@@ -1,331 +1,327 @@
 -- seed_template_wsi_multi_format_bank_cash.sql
 -- =============================================================
 -- Template ekstraksi rekening koran (financial_transaction_bank_cash_import_templates)
--- + mapping bank -> akun COA (financial_transaction_bank_cash_bank_mappings) untuk klien WSI
--- (PT Well Star Indonesia), format MULTI seperti seed NBM/NPI/SAU:
--- SATU baris template file_type 'Multi' yang membawa array "variants".
+-- + mapping rekening -> akun COA (financial_transaction_bank_cash_bank_mappings)
+-- untuk klien WSI (PT WELL STAR INDONESIA). Format baru: 1 template PER BENTUK FILE, sama seperti seed ABE/NPI/UBD.
+-- Menggantikan seed WSI lama (file_type 'Multi' + variants) yang tidak dibaca extractor; template 'Multi' lama dihapus.
 --
--- VARIAN (urutan = urutan hash di bawah):
---   1. OCBC    - Account Statement IDR & USD (PDF)         rek. 163800002368 (mata uang IDR dan USD)
---   2. Mandiri - Kopra Account Statement (PDF)             rek. 1750003270294, 1750036677788
+-- HASIL UJI (extractor ASLI bank_statement_extractor.py ke 4 file contoh Juni 2026, semua 'verified' 100%, saldo berjalan 0 selisih):
+--   key                 metode  baris  file contoh                               cek ringkasan
+--   mandiri_kopra_pdf   words      98  WSI_MANDIRI_1750003270294_202606.pdf      debit 82 / kredit 16, total & saldo akhir cocok
+--   mandiri_kopra_pdf   words       8  WSI_MANDIRI_1750036677788_202606.pdf      debit 4 / kredit 4, total & saldo akhir cocok
+--   ocbc_pdf            grid        2  WSI_OCBC_IDR_163800002368_202606.pdf      debit 7 / kredit 34, saldo akhir 80.346
+--   ocbc_pdf            grid        9  WSI_OCBC_USD_163800002368_202606.pdf      debit 31.315,02 / kredit 29.995,08, saldo akhir 95,66
+--   Signature kedua template sama dengan seed NPI/ABE (Mandiri Kopra & OCBC 'Transaction Date | Value Date | Reference No. | Cheque No. ...').
+--   Nominal USD disimpan apa adanya (tabel mutasi tidak punya kolom mata uang/kurs).
 --
--- SUMBER ISI: diuji terhadap 4 file contoh Agustus 2026:
+-- MAPPING (akun dicari lewat acc_no/source_acc_no dulu, lalu cadangan lewat NAMA akun kalau tepat 1 cocok):
+--   Mandiri 1750003270294  -> 1-1001D  / nama '%MANDIRI%0294%'
+--   Mandiri 1750036677788  -> 1-1103   / nama '%MANDIRI%7788%'
+--   OCBC IDR (163800002368) -> 1-1104  / nama '%OCBC%IDR%'   kata kunci judul '163800002368 - IDR'
+--   OCBC USD (163800002368) -> 1-1105  / nama '%OCBC%USD%'   kata kunci judul '163800002368 - USD'
+--   OCBC IDR & USD bernomor SAMA, indeks unik melarang 2 mapping ber-account_number sama, jadi kedua mapping OCBC
+--   TANPA nomor rekening dan dibedakan lewat teks awal PDF ("Account No : 163800002368 - IDR" / "- USD"; terbukti ada di kedua contoh).
+--   JANGAN centang 'simpan mapping' saat upload OCBC: itu membuat mapping ber-nomor rekening yang mengambil alih kedua file.
+--   Kode akun COA (1-1001D, 1-1103, 1-1104, 1-1105) MASIH DARI SEED LAMA -- belum dicek ke DB. Mapping yang akunnya tidak ketemu DILEWATI (NOTICE).
 --
---   | File                                   | Baris | Hasil                                                     |
---   |----------------------------------------|-------|-----------------------------------------------------------|
---   | WSI_OCBC_IDR_163800002368_202608.pdf   |     8 | 3 debit / 5 kredit; total + saldo awal/akhir = kotak ringkasan |
---   | WSI_OCBC_USD_163800002368_202608.pdf   |    34 | 31 debit / 3 kredit; total + saldo awal/akhir = kotak ringkasan |
---   | WSI_MANDIRI_1750003270294_202608.pdf   |   147 | 118 debit / 29 kredit; total + saldo = Account Statement Summary |
---   | WSI_MANDIRI_1750036677788_202608.pdf   |    15 | 10 debit / 5 kredit; total + saldo = Account Statement Summary |
---   Saldo berjalan 0 selisih di keempat file. Varian Mandiri diuji LANGSUNG lewat recipe mandiri_pdf
---   (bank_statement_recipes). Varian OCBC (jalur grid generik, tanpa recipe) diuji lewat ekstraksi tabel
---   pdfplumber dengan hasil yang sama; jalankan sekali lewat /statements/preview untuk konfirmasi akhir.
---   Angka per file ada di mapping_rules.variants[].mapping_rules.validation_expected.samples.
---
--- KUNCI INTEGRASI (jangan dihapus):
---   * Varian Mandiri membawa mapping_rules.recipe = mandiri_pdf (layout Kopra identik dengan SAU/NPI).
---     Tanpa recipe parser generik hanya membaca sebagian kecil baris.
---   * Varian OCBC TANPA recipe: tabel bergaris -> jalur grid generik (sama dengan OCBC NPI).
---   * REKENING OCBC IDR & USD BERNOMOR SAMA (163800002368). Indeks unik
---     uq_bank_cash_bank_mappings_account_aktif melarang dua mapping dengan account_number yang sama
---     per klien, dan _cari_mapping mendahulukan nomor rekening dokumen. Karena itu kedua mapping OCBC
---     dibuat TANPA account_number dan dicocokkan lewat match_keyword pada NAMA FILE:
---       'ocbc_idr_163800002368'  -> akun OCBC IDR
---       'ocbc_usd_163800002368'  -> akun OCBC USD
---     => file OCBC WAJIB bernama WSI_OCBC_IDR_163800002368_<YYYYMM>.pdf / WSI_OCBC_USD_163800002368_<YYYYMM>.pdf.
---     Kalau nama file diganti, pilih akun kas/bank secara manual di dialog upload.
---     JANGAN centang "simpan mapping" saat upload OCBC: itu membuat mapping ber-account_number
---     163800002368 yang akan mengambil alih KEDUA file OCBC.
---   * Nominal USD disimpan apa adanya (tabel mutasi tidak punya kolom mata uang / kurs).
---
--- PEMETAAN AKUN (dibaca dari management_client_coa klien WSI):
---   OCBC    163800002368 IDR -> 1-1104  Bank OCBC - IDR #2368
---   OCBC    163800002368 USD -> 1-1105  Bank OCBC - USD #2368   <-- KONFIRMASI: ada juga 1-1001C 'OCBC USD'
---   Mandiri 1750003270294    -> 1-1001D Bank Mandiri - IDR #0294
---   Mandiri 1750036677788    -> 1-1103  Bank Mandiri - IDR #7788
---
--- column_signature_hash varian = bsp.signature(header_columns) (sha256 header ternormalisasi digabung '|');
--- header OCBC & Mandiri identik dengan seed NPI sehingga hash varian sama:
---   OCBC    2f97aaf399733b13eaa08367c219b24abd7d3759afb10f3361937db6e7d4d4ab
---   Mandiri 3988ff8bc0377c4fd98f1ebfc6eced1838aee71d2b51e80ccf1ba530da02e52a
--- level baris = SHA-256("<hash_ocbc>:<hash_mandiri>")
---   = a9a18ef122f7e8e7c9ec081d6df20748c724cd5bba4777d5d7f91848551e339f
---
--- Klien dicari lewat client_code = 'WSI' (bukan nama klien); GAGAL jelas kalau klien atau akun COA
--- belum ada. client_id / coa id TIDAK di-hardcode.
+-- Klien dicari lewat nama_client = 'PT WELL STAR INDONESIA'. GAGAL kalau tidak ada.
+-- BOLEH DIJALANKAN ULANG (upsert).
 --
 -- Cara pakai:
 --   cd backend
---   venv\Scripts\python migrations\36-create_bank_cash_import_templates_and_bank_mappings.py   (sekali, kalau belum)
---   venv\Scripts\python migrations\run_seed.py migrations\bank_cash\seed_template_wsi_multi_format_bank_cash.sql
+--   venv/bin/python migrations/run_seed.py migrations/bank_cash/seed_template_wsi_multi_format_bank_cash.sql
 --
--- Idempotensi: TIDAK pakai ON CONFLICT supaya run-2x kelihatan. Untuk menjalankan ulang:
+-- Hapus total (lalu jalankan ulang):
 --   DELETE FROM financial_transaction_bank_cash_bank_mappings m USING management_clients c
---    WHERE m.client_id = c.id AND upper(trim(c.client_code)) = 'WSI';
+--    WHERE m.client_id = c.id AND upper(trim(c.nama_client)) IN ('PT WELL STAR INDONESIA');
 --   DELETE FROM financial_transaction_bank_cash_import_templates t USING management_clients c
---    WHERE t.client_id = c.id AND upper(trim(c.client_code)) = 'WSI';
+--    WHERE t.client_id = c.id AND upper(trim(c.nama_client)) IN ('PT WELL STAR INDONESIA');
 
 DO $do$
 DECLARE
-    -- acc_no akun kas-bank WSI di management_client_coa (dicek langsung di DB)
-    v_acc_ocbc_idr TEXT := '1-1104';   -- Bank OCBC - IDR #2368
-    v_acc_ocbc_usd TEXT := '1-1105';   -- Bank OCBC - USD #2368 (KONFIRMASI: ada juga 1-1001C 'OCBC USD')
-    v_acc_mdr_0294 TEXT := '1-1001D';  -- Bank Mandiri - IDR #0294
-    v_acc_mdr_7788 TEXT := '1-1103';   -- Bank Mandiri - IDR #7788
-
-    v_client_id    UUID;
-    v_client_code  VARCHAR(50);
-    v_coa_ocbc_idr UUID;
-    v_coa_ocbc_usd UUID;
-    v_coa_mdr_0294 UUID;
-    v_coa_mdr_7788 UUID;
-    v_tpl_multi    UUID;
+    v_client_id   UUID;
+    v_client_code VARCHAR(50);
+    v_n           INT;
+    v_tpl_ids     JSONB := '{}'::jsonb;
+    t             JSONB;
+    m             JSONB;
+    v_kode        TEXT;
+    v_tid         UUID;
+    v_coa         UUID;
+    v_coa_kode    TEXT;
+    v_map_id      UUID;
+    v_templates   JSONB := $tpl$[
+  {
+    "key": "mandiri_kopra_pdf",
+    "name": "Mandiri - Kopra Account Statement (PDF)",
+    "file_type": "PDF",
+    "header_row_index": 1,
+    "signature": "ac5ac68033fef29681dc99e1491a97bc2bbe4b66760868de85aea7c4efff1f31",
+    "header_columns": [
+      "Posting Date",
+      "Remark",
+      "Reference No.",
+      "Debit",
+      "Credit",
+      "Balance"
+    ],
+    "mapping_rules": {
+      "columns": [
+        {
+          "header": "Posting Date",
+          "role": "date"
+        },
+        {
+          "header": "Remark",
+          "role": "description"
+        },
+        {
+          "header": "Reference No.",
+          "role": "reference"
+        },
+        {
+          "header": "Debit",
+          "role": "debit"
+        },
+        {
+          "header": "Credit",
+          "role": "credit"
+        },
+        {
+          "header": "Balance",
+          "role": "balance"
+        }
+      ],
+      "amount_mode": "split",
+      "default_direction": null,
+      "number_format": "en",
+      "date_order": "dmy",
+      "method": "words",
+      "bank_name": "Mandiri"
+    }
+  },
+  {
+    "key": "ocbc_pdf",
+    "name": "OCBC - Account Statement (PDF)",
+    "file_type": "PDF",
+    "header_row_index": 1,
+    "signature": "5fe193b3cdd3feb30bbeb79af4e0ad803ad8f33104f78a411dad9e272ed557f4",
+    "header_columns": [
+      "Transaction Date",
+      "Value Date",
+      "Reference No.",
+      "Cheque No.",
+      "Description",
+      "Debit",
+      "Credit",
+      "Balance"
+    ],
+    "mapping_rules": {
+      "columns": [
+        {
+          "header": "Transaction Date",
+          "role": "date"
+        },
+        {
+          "header": "Value Date",
+          "role": "ignore"
+        },
+        {
+          "header": "Reference No.",
+          "role": "reference"
+        },
+        {
+          "header": "Cheque No.",
+          "role": "ignore"
+        },
+        {
+          "header": "Description",
+          "role": "description"
+        },
+        {
+          "header": "Debit",
+          "role": "debit"
+        },
+        {
+          "header": "Credit",
+          "role": "credit"
+        },
+        {
+          "header": "Balance",
+          "role": "balance"
+        }
+      ],
+      "amount_mode": "split",
+      "default_direction": null,
+      "number_format": "en",
+      "date_order": "dmy",
+      "method": "grid",
+      "bank_name": "OCBC"
+    }
+  }
+]$tpl$::jsonb;
+    v_mappings    JSONB := $map$[
+  {
+    "bank": "Mandiri",
+    "norek": "1750003270294",
+    "keyword": null,
+    "tpl": "mandiri_kopra_pdf",
+    "akun": [
+      "1-1001D"
+    ],
+    "nama_like": [
+      "%MANDIRI%0294%"
+    ],
+    "notes": "Bank Mandiri 1750003270294 (Kopra Account Statement). IDR #0294."
+  },
+  {
+    "bank": "Mandiri",
+    "norek": "1750036677788",
+    "keyword": null,
+    "tpl": "mandiri_kopra_pdf",
+    "akun": [
+      "1-1103"
+    ],
+    "nama_like": [
+      "%MANDIRI%7788%"
+    ],
+    "notes": "Bank Mandiri 1750036677788 (Kopra Account Statement). IDR #7788."
+  },
+  {
+    "bank": "OCBC",
+    "norek": null,
+    "keyword": "163800002368 - IDR",
+    "tpl": "ocbc_pdf",
+    "akun": [
+      "1-1104"
+    ],
+    "nama_like": [
+      "%OCBC%IDR%"
+    ],
+    "notes": "OCBC 163800002368 mata uang IDR. TANPA nomor rekening (IDR & USD bernomor sama), dicocokkan lewat kata kunci judul \"163800002368 - IDR\"."
+  },
+  {
+    "bank": "OCBC",
+    "norek": null,
+    "keyword": "163800002368 - USD",
+    "tpl": "ocbc_pdf",
+    "akun": [
+      "1-1105"
+    ],
+    "nama_like": [
+      "%OCBC%USD%"
+    ],
+    "notes": "OCBC 163800002368 mata uang USD. TANPA nomor rekening (IDR & USD bernomor sama), dicocokkan lewat kata kunci judul \"163800002368 - USD\"."
+  }
+]$map$::jsonb;
 BEGIN
-    SELECT id, client_code INTO v_client_id, v_client_code
-    FROM management_clients
-    WHERE deleted_at IS NULL
-      AND upper(trim(client_code)) = 'WSI'
-    ORDER BY created_at
+    SELECT count(*) INTO v_n FROM management_clients
+    WHERE deleted_at IS NULL AND upper(trim(nama_client)) IN ('PT WELL STAR INDONESIA');
+    IF v_n = 0 THEN
+        RAISE EXCEPTION 'Klien WSI belum ada di management_clients (dicari nama_client IN (''PT WELL STAR INDONESIA'')). Buat dulu lewat halaman Clients, lalu jalankan ulang seed ini.';
+    END IF;
+    SELECT id, client_code INTO v_client_id, v_client_code FROM management_clients
+    WHERE deleted_at IS NULL AND upper(trim(nama_client)) IN ('PT WELL STAR INDONESIA')
+    ORDER BY (upper(trim(client_code)) = 'WSI') DESC, created_at
     LIMIT 1;
-
-    IF v_client_id IS NULL THEN
-        RAISE EXCEPTION 'Klien WSI belum ada di management_clients (dicari client_code = ''WSI''). Buat dulu lewat halaman Clients, lalu jalankan ulang seed ini.';
+    IF v_n > 1 AND upper(trim(coalesce(v_client_code, ''))) <> 'WSI' THEN
+        RAISE EXCEPTION 'Ada % klien aktif bernama WSI. Hapus/gabungkan duplikatnya dulu (supaya template tidak menempel ke klien yang salah), lalu jalankan ulang seed ini.', v_n;
     END IF;
 
-    SELECT id INTO v_coa_ocbc_idr FROM management_client_coa WHERE client_id = v_client_id AND acc_no = v_acc_ocbc_idr AND deleted_at IS NULL LIMIT 1;
-    SELECT id INTO v_coa_ocbc_usd FROM management_client_coa WHERE client_id = v_client_id AND acc_no = v_acc_ocbc_usd AND deleted_at IS NULL LIMIT 1;
-    SELECT id INTO v_coa_mdr_0294 FROM management_client_coa WHERE client_id = v_client_id AND acc_no = v_acc_mdr_0294 AND deleted_at IS NULL LIMIT 1;
-    SELECT id INTO v_coa_mdr_7788 FROM management_client_coa WHERE client_id = v_client_id AND acc_no = v_acc_mdr_7788 AND deleted_at IS NULL LIMIT 1;
+    -- Template format 'Multi' (seed lama branch hendra) tidak dibaca extractor -> buang
+    -- (template_id mapping yang menunjuknya otomatis NULL: FK ON DELETE SET NULL).
+    DELETE FROM financial_transaction_bank_cash_import_templates
+    WHERE client_id = v_client_id AND file_type = 'Multi';
 
-    IF v_coa_ocbc_idr IS NULL THEN RAISE EXCEPTION 'Akun COA WSI acc_no = ''%'' (OCBC IDR # 163800002368) tidak ditemukan -- isi v_acc_ocbc_idr di seed ini / jalankan dulu seed COA WSI.', v_acc_ocbc_idr; END IF;
-    IF v_coa_ocbc_usd IS NULL THEN RAISE EXCEPTION 'Akun COA WSI acc_no = ''%'' (OCBC USD # 163800002368) tidak ditemukan -- isi v_acc_ocbc_usd di seed ini / jalankan dulu seed COA WSI.', v_acc_ocbc_usd; END IF;
-    IF v_coa_mdr_0294 IS NULL THEN RAISE EXCEPTION 'Akun COA WSI acc_no = ''%'' (Mandiri # 1750003270294) tidak ditemukan -- isi v_acc_mdr_0294 di seed ini / jalankan dulu seed COA WSI.', v_acc_mdr_0294; END IF;
-    IF v_coa_mdr_7788 IS NULL THEN RAISE EXCEPTION 'Akun COA WSI acc_no = ''%'' (Mandiri # 1750036677788) tidak ditemukan -- isi v_acc_mdr_7788 di seed ini / jalankan dulu seed COA WSI.', v_acc_mdr_7788; END IF;
+    -- ---------------------------------------------------------
+    -- Template ekstraksi (upsert per file_type + signature)
+    -- ---------------------------------------------------------
+    FOR t IN SELECT * FROM jsonb_array_elements(v_templates) LOOP
+        SELECT id INTO v_tid FROM financial_transaction_bank_cash_import_templates
+        WHERE client_id = v_client_id AND file_type = t->>'file_type' AND column_signature_hash = t->>'signature';
+        IF v_tid IS NULL THEN
+            INSERT INTO financial_transaction_bank_cash_import_templates (
+                client_id, client_code, template_name, file_type, sheet_name, header_row_index, data_start_row_index,
+                column_signature_hash, header_columns, mapping_rules, detected_by, ai_confidence, is_active, usage_count
+            ) VALUES (
+                v_client_id, coalesce(v_client_code, ''), t->>'name', t->>'file_type', NULL,
+                (t->>'header_row_index')::int, (t->>'header_row_index')::int + 1,
+                t->>'signature', t->'header_columns', t->'mapping_rules', 'manual', 100.00, true, 0
+            ) RETURNING id INTO v_tid;
+        ELSE
+            UPDATE financial_transaction_bank_cash_import_templates
+               SET template_name = t->>'name', header_columns = t->'header_columns', mapping_rules = t->'mapping_rules',
+                   header_row_index = (t->>'header_row_index')::int, data_start_row_index = (t->>'header_row_index')::int + 1,
+                   detected_by = 'manual', ai_confidence = 100.00, is_active = true,
+                   deleted_at = NULL, deleted_by = NULL, edited_at = now()
+             WHERE id = v_tid;
+        END IF;
+        v_tpl_ids := v_tpl_ids || jsonb_build_object(t->>'key', v_tid);
+    END LOOP;
 
-    INSERT INTO financial_transaction_bank_cash_import_templates (
-        client_id, client_code, template_name, file_type, sheet_name, header_row_index, data_start_row_index,
-        column_signature_hash, header_columns, mapping_rules, detected_by, ai_confidence, is_active, usage_count
-    ) VALUES (
-        v_client_id, v_client_code, 'WSI - Multi Format (OCBC, Mandiri; PDF)', 'Multi', NULL, 1, 2,
-        'a9a18ef122f7e8e7c9ec081d6df20748c724cd5bba4777d5d7f91848551e339f',
-        '[]'::jsonb,
-        $json${
-  "format_type": "multi_format",
-  "description": "1 setting klien WSI untuk import rekening koran Cash & Bank > Source Data. 2 varian: OCBC Account Statement (PDF; rek. 163800002368 mata uang IDR dan USD) dan Mandiri Kopra Account Statement (PDF; rek. 1750003270294 dan 1750036677788). Backend memilih varian yang file_type dan header-nya cocok; akun COA ditentukan lewat financial_transaction_bank_cash_bank_mappings (nomor rekening dokumen > kata kunci > template > nama bank).",
-  "variants": [
-    {
-      "column_signature_hash": "2f97aaf399733b13eaa08367c219b24abd7d3759afb10f3361937db6e7d4d4ab",
-      "variant_name": "OCBC - Account Statement IDR & USD (PDF)",
-      "file_type": "PDF",
-      "sheet_name": null,
-      "header_row_index": 1,
-      "data_start_row_index": 2,
-      "header_columns": [
-        "Transaction Date",
-        "Value Date",
-        "Reference No.",
-        "Cheque No.",
-        "Description",
-        "Debit",
-        "Credit",
-        "Balance"
-      ],
-      "mapping_rules": {
-        "columns": [
-          {
-            "header": "Transaction Date",
-            "role": "date"
-          },
-          {
-            "header": "Value Date",
-            "role": "ignore"
-          },
-          {
-            "header": "Reference No.",
-            "role": "reference"
-          },
-          {
-            "header": "Cheque No.",
-            "role": "ignore"
-          },
-          {
-            "header": "Description",
-            "role": "description"
-          },
-          {
-            "header": "Debit",
-            "role": "debit"
-          },
-          {
-            "header": "Credit",
-            "role": "credit"
-          },
-          {
-            "header": "Balance",
-            "role": "balance"
-          }
-        ],
-        "amount_mode": "split",
-        "default_direction": null,
-        "number_format": "en",
-        "date_order": "dmy",
-        "method": "grid",
-        "bank_name": "OCBC",
-        "date_format": "DD/MM/YYYY (jam di baris bawahnya diabaikan); angka format en: 1,087,380.00",
-        "detect": {
-          "account_number_regex": "Account No\\s*:\\s*(\\d+)",
-          "filename_regex": "^WSI_OCBC_(?:IDR|USD)_(\\d+)_(\\d{6})",
-          "catatan": "Satu nomor rekening OCBC (163800002368) membawa DUA mata uang: IDR dan USD, masing-masing file & akun COA sendiri ('Account No : 163800002368 - IDR' / '- USD'). Nomor rekening unik per klien di bank mapping, jadi kedua mapping OCBC memakai match_keyword berbasis nama file (ocbc_idr_... / ocbc_usd_...), BUKAN account_number. Nama bank OCBC hanya logo; label dari bank_name template."
-        },
-        "validation_expected": {
-          "source": "kotak ringkasan di header tiap halaman (Opening Balance, Closing Balance, Total Debit, Total Credit); jumlah baris dihitung dari hasil ekstraksi",
-          "samples": [
-            {
-              "file": "WSI_OCBC_IDR_163800002368_202608.pdf",
-              "account": "163800002368",
-              "currency": "IDR",
-              "pages": 1,
-              "rows": 8,
-              "count_debit": 3,
-              "count_credit": 5,
-              "opening_balance": "89293.00",
-              "closing_balance": "9339.00",
-              "total_debit": "1267391.00",
-              "total_credit": "1187437.00"
-            },
-            {
-              "file": "WSI_OCBC_USD_163800002368_202608.pdf",
-              "account": "163800002368",
-              "currency": "USD",
-              "pages": 4,
-              "rows": 34,
-              "count_debit": 31,
-              "count_credit": 3,
-              "opening_balance": "6429.09",
-              "closing_balance": "8862.99",
-              "total_debit": "72525.23",
-              "total_credit": "74959.13"
-            }
-          ]
-        },
-        "catatan_analisis": "OCBC 'ACCOUNT STATEMENT' (Agustus 2026) a.n. PT. WELL STAR INDONESIA, layout sama dengan OCBC NPI: tabel bergaris 8 kolom (Transaction Date | Value Date | Reference No. | Cheque No. | Description | Debit | Credit | Balance), jam transaksi di baris bawah tanggal, keterangan bisa 2-3 baris dalam satu sel. Value Date & Cheque No. diabaikan; Reference No. dipakai sebagai referensi. Debit & Kredit dua kolom, saldo tercetak di tiap baris. File IDR 1 halaman (8 baris = 3 debit + 5 kredit), file USD 4 halaman (34 baris = 31 debit + 3 kredit). Jalur grid generik tanpa recipe. Cek independen lewat pdfplumber (extract_tables): jumlah baris, total debit/kredit, saldo akhir sama dengan kotak ringkasan dan saldo berjalan 0 selisih untuk kedua file. CATATAN USD: di kotak ringkasan 'Ledger Balance' dan 'Available Balance' = 62.99 (saldo saat dicetak 01-Sep), BERBEDA dari 'Closing Balance' 8,862.99 (= saldo baris terakhir). Acuan validasi adalah Closing Balance. Nominal USD tersimpan apa adanya (tabel mutasi tidak punya kolom mata uang / kurs)."
-      }
-    },
-    {
-      "column_signature_hash": "3988ff8bc0377c4fd98f1ebfc6eced1838aee71d2b51e80ccf1ba530da02e52a",
-      "variant_name": "Mandiri - Kopra Account Statement (PDF)",
-      "file_type": "PDF",
-      "sheet_name": null,
-      "header_row_index": 1,
-      "data_start_row_index": 2,
-      "header_columns": [
-        "Posting Date",
-        "Remark",
-        "Reference No.",
-        "Debit",
-        "Credit",
-        "Balance"
-      ],
-      "mapping_rules": {
-        "columns": [
-          {
-            "header": "Posting Date",
-            "role": "date"
-          },
-          {
-            "header": "Remark",
-            "role": "description"
-          },
-          {
-            "header": "Reference No.",
-            "role": "reference"
-          },
-          {
-            "header": "Debit",
-            "role": "debit"
-          },
-          {
-            "header": "Credit",
-            "role": "credit"
-          },
-          {
-            "header": "Balance",
-            "role": "balance"
-          }
-        ],
-        "amount_mode": "split",
-        "default_direction": null,
-        "number_format": "en",
-        "date_order": "dmy",
-        "method": "words",
-        "bank_name": "Mandiri",
-        "date_format": "DD MMM YYYY, HH:mm:ss (bulan Inggris: Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec)",
-        "detect": {
-          "account_number_regex": "(?s)Account No\\.\\s+Account Name\\s+Alias\\s+(\\d+)",
-          "filename_regex": "^WSI_MANDIRI(?:_[A-Z]+)?_(\\d+)_(\\d{6})",
-          "catatan": "Layout Kopra sama persis dengan Mandiri SAU/NPI (header sama -> hash sama). Satu varian dipakai semua rekening Mandiri WSI; akun COA dipilih lewat bank mapping (nomor rekening dokumen)."
-        },
-        "validation_expected": {
-          "source": "Account Statement Summary di halaman 1 (Opening/Closing Balance, No. of Debit/Credit, Total Amount Debited/Credited)",
-          "samples": [
-            {
-              "file": "WSI_MANDIRI_1750003270294_202608.pdf",
-              "account": "1750003270294",
-              "pages": 14,
-              "rows": 147,
-              "count_debit": 118,
-              "count_credit": 29,
-              "opening_balance": "272084.50",
-              "closing_balance": "8102153.36",
-              "total_debit": "227908958.33",
-              "total_credit": "235739027.19"
-            },
-            {
-              "file": "WSI_MANDIRI_1750036677788_202608.pdf",
-              "account": "1750036677788",
-              "pages": 2,
-              "rows": 15,
-              "count_debit": 10,
-              "count_credit": 5,
-              "opening_balance": "1037231.76",
-              "closing_balance": "1113289.76",
-              "total_debit": "31423942.00",
-              "total_credit": "31500000.00"
-            }
-          ]
-        },
-        "catatan_analisis": "Contoh Agustus 2026: rek. 1750003270294 (14 hal, 147 baris) dan rek. 1750036677788 (2 hal, 15 baris), Branch Denpasar Dalung, a.n. WELL STAR INDONESIA. Dengan recipe mandiri_pdf kedua file cocok 100% dengan Summary: jumlah baris debit/kredit, total debit/kredit, saldo akhir, dan saldo berjalan 0 selisih (diuji langsung terhadap bank_statement_recipes._parse_mandiri). Sel rata-tengah vertikal -> tanggal, remark & nominal satu transaksi tercetak di baris visual berbeda (digabung per blok); sisa remark bisa tumpah ke ATAS header halaman berikutnya (mis. hal. 5, 9, 11, 13 rek. 0294). Reference No. bernilai '-' = kosong. Satu transaksi transfer online biasanya diikuti baris biaya terpisah (Rp2.500 / Rp3.500 / Rp5.000 / Rp6.500 / Rp5.400) -- tetap mutasi biasa. Baris 31/08 23:59:00 (Biaya Adm, Saldo Min, Bunga) juga mutasi biasa. Tanpa recipe parser generik tidak membaca layout ini dengan benar.",
-        "recipe": "mandiri_pdf",
-        "recipe_catatan": "Dibaca oleh bank_statement_recipes.py (posisi kata / tabel), bukan parser generik. Kalau header file tidak cocok, parser generik tetap jalan."
-      }
-    }
-  ]
-}$json$::jsonb,
-        'manual', 100.00, true, 0
-    ) RETURNING id INTO v_tpl_multi;
+    -- ---------------------------------------------------------
+    -- Mapping rekening / buku kas -> akun COA
+    -- ---------------------------------------------------------
+    FOR m IN SELECT * FROM jsonb_array_elements(v_mappings) LOOP
+        v_coa := NULL;
+        v_coa_kode := NULL;
+        FOR v_kode IN SELECT jsonb_array_elements_text(m->'akun') LOOP
+            SELECT count(*) INTO v_n FROM management_client_coa
+            WHERE client_id = v_client_id AND deleted_at IS NULL AND (acc_no = v_kode OR source_acc_no = v_kode);
+            IF v_n = 1 THEN
+                SELECT id INTO v_coa FROM management_client_coa
+                WHERE client_id = v_client_id AND deleted_at IS NULL AND (acc_no = v_kode OR source_acc_no = v_kode);
+                v_coa_kode := v_kode;
+                EXIT;
+            END IF;
+        END LOOP;
+        IF v_coa IS NULL AND m ? 'nama_like' THEN
+            -- cadangan: cari lewat NAMA akun (hanya dipakai kalau tepat 1 akun cocok)
+            FOR v_kode IN SELECT jsonb_array_elements_text(m->'nama_like') LOOP
+                SELECT count(*) INTO v_n FROM management_client_coa
+                WHERE client_id = v_client_id AND deleted_at IS NULL AND account_name ILIKE v_kode;
+                IF v_n = 1 THEN
+                    SELECT id, acc_no INTO v_coa, v_coa_kode FROM management_client_coa
+                    WHERE client_id = v_client_id AND deleted_at IS NULL AND account_name ILIKE v_kode;
+                    EXIT;
+                END IF;
+            END LOOP;
+        END IF;
+        IF v_coa IS NULL THEN
+            RAISE NOTICE 'Mapping % % dilewati: tidak ada akun COA % di klien ini.',
+                m->>'bank', coalesce(m->>'norek', m->>'keyword'), m->'akun';
+            CONTINUE;
+        END IF;
 
-    INSERT INTO financial_transaction_bank_cash_bank_mappings (
-        client_id, client_code, bank_name, account_number, match_keyword, bank_coa_id, template_id, notes, is_active, usage_count
-    ) VALUES
-        -- OCBC IDR & USD: nomor rekening SAMA -> account_number NULL, dicocokkan lewat kata kunci pada nama file.
-        (v_client_id, v_client_code, 'OCBC', NULL, 'ocbc_idr_163800002368', v_coa_ocbc_idr, v_tpl_multi,
-         'Rekening OCBC 163800002368 mata uang IDR a.n. PT. WELL STAR INDONESIA (PDF Account Statement). Dicocokkan lewat kata kunci nama file WSI_OCBC_IDR_163800002368_*.', true, 0),
-        (v_client_id, v_client_code, 'OCBC', NULL, 'ocbc_usd_163800002368', v_coa_ocbc_usd, v_tpl_multi,
-         'Rekening OCBC 163800002368 mata uang USD a.n. PT. WELL STAR INDONESIA (PDF Account Statement). Dicocokkan lewat kata kunci nama file WSI_OCBC_USD_163800002368_*. Nominal USD disimpan apa adanya.', true, 0),
-        (v_client_id, v_client_code, 'Mandiri', '1750003270294', NULL, v_coa_mdr_0294, v_tpl_multi,
-         'Rekening Mandiri Kopra a.n. WELL STAR INDONESIA, Branch Denpasar Dalung (#0294) -- rekening operasional utama (147 baris Agustus 2026).', true, 0),
-        (v_client_id, v_client_code, 'Mandiri', '1750036677788', NULL, v_coa_mdr_7788, v_tpl_multi,
-         'Rekening Mandiri Kopra a.n. WELL STAR INDONESIA, Branch Denpasar Dalung (#7788) -- rekening transit dana dari NUSA PENIDA INVESTMENTS (15 baris Agustus 2026).', true, 0);
+        v_map_id := NULL;
+        IF m->>'norek' IS NOT NULL THEN
+            SELECT id INTO v_map_id FROM financial_transaction_bank_cash_bank_mappings
+            WHERE client_id = v_client_id AND deleted_at IS NULL
+              AND ltrim(regexp_replace(coalesce(account_number, ''), '\D', '', 'g'), '0') = ltrim(m->>'norek', '0')
+            LIMIT 1;
+        ELSE
+            SELECT id INTO v_map_id FROM financial_transaction_bank_cash_bank_mappings
+            WHERE client_id = v_client_id AND deleted_at IS NULL AND account_number IS NULL
+              AND upper(trim(match_keyword)) = upper(m->>'keyword')
+            LIMIT 1;
+        END IF;
+
+        IF v_map_id IS NULL THEN
+            INSERT INTO financial_transaction_bank_cash_bank_mappings (
+                client_id, client_code, bank_name, account_number, match_keyword, bank_coa_id, template_id, notes,
+                is_active, usage_count
+            ) VALUES (
+                v_client_id, coalesce(v_client_code, ''), m->>'bank', m->>'norek', m->>'keyword', v_coa,
+                (v_tpl_ids->>(m->>'tpl'))::uuid, m->>'notes', true, 0
+            );
+        ELSE
+            UPDATE financial_transaction_bank_cash_bank_mappings
+               SET bank_name = m->>'bank', account_number = m->>'norek', match_keyword = m->>'keyword',
+                   bank_coa_id = v_coa, template_id = (v_tpl_ids->>(m->>'tpl'))::uuid, notes = m->>'notes',
+                   is_active = true, edited_at = now()
+             WHERE id = v_map_id;
+        END IF;
+        RAISE NOTICE 'Mapping % % -> akun %', m->>'bank', coalesce(m->>'norek', m->>'keyword'), v_coa_kode;
+    END LOOP;
 END
 $do$;
-
--- Verifikasi setelah dijalankan:
--- SELECT t.template_name, t.file_type, jsonb_array_length(t.mapping_rules->'variants') AS jumlah_varian
--- FROM financial_transaction_bank_cash_import_templates t
--- JOIN management_clients c ON c.id = t.client_id
--- WHERE upper(c.client_code) = 'WSI' AND t.deleted_at IS NULL;
--- SELECT m.bank_name, m.account_number, m.match_keyword, a.acc_no, a.account_name
--- FROM financial_transaction_bank_cash_bank_mappings m
--- JOIN management_client_coa a ON a.id = m.bank_coa_id
--- JOIN management_clients c ON c.id = m.client_id
--- WHERE upper(c.client_code) = 'WSI' AND m.deleted_at IS NULL;
