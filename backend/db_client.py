@@ -9,7 +9,7 @@ import os
 import uuid
 from datetime import datetime, date
 from decimal import Decimal
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Tuple
 
 import pandas as pd
 from sqlalchemy import (
@@ -5014,6 +5014,80 @@ def peta_kode_tampil(client_id: Optional[str]) -> Dict[str, str]:
         session.close()
 
 
+def peta_kode_ke_acc_no(client_id: Optional[str], session=None) -> Dict[str, Tuple[str, str]]:
+    """kode (huruf kecil) -> (acc_no, account_name) untuk akun AKTIF 1 klien.
+    Berisi 2 jenis kunci: acc_no (kode ZAFEB / kunci internal) DAN source_acc_no
+    (kode sistem lama klien, mis. 1-10102 -> 130001). Kalau 1 kode muncul sebagai
+    acc_no akun A dan source_acc_no akun B, acc_no (A) yang menang. Dipakai untuk
+    menerjemahkan akun di transaksi hasil import (yang masih membawa kode lama)
+    ke acc_no sebelum divalidasi / diposting ke GL."""
+    if not client_id:
+        return {}
+    milik_sendiri = session is None
+    session = session or SessionLocal()
+    try:
+        C = ManagementClientCoa
+        peta: Dict[str, Tuple[str, str]] = {}
+        for acc, src, nama in session.query(C.acc_no, C.source_acc_no, C.account_name).filter(
+            C.client_id == client_id, C.deleted_at.is_(None),
+        ).order_by(C.acc_no).all():
+            acc = str(acc or "").strip()
+            src = (src or "").strip()
+            if src and src.lower() not in peta:
+                peta[src.lower()] = (acc, nama or "")
+        for acc, src, nama in session.query(C.acc_no, C.source_acc_no, C.account_name).filter(
+            C.client_id == client_id, C.deleted_at.is_(None),
+        ).all():
+            acc = str(acc or "").strip()
+            if acc:
+                peta[acc.lower()] = (acc, nama or "")  # acc_no menimpa source_acc_no yang kebetulan sama
+        return peta
+    except Exception as e:
+        print(f"Error peta_kode_ke_acc_no: {e}")
+        return {}
+    finally:
+        if milik_sendiri:
+            session.close()
+
+
+def terjemah_kode_akun(kode: Optional[str], peta: Dict[str, Tuple[str, str]]) -> Optional[Tuple[str, str]]:
+    """(acc_no, account_name) untuk `kode` (acc_no ATAU source_acc_no), None kalau tidak ada di COA."""
+    k = (kode or "").strip().lower()
+    return peta.get(k) if k else None
+
+
+def normalisasi_kode_objek(o: Any, kolom_kode: str, kolom_nama: Optional[str], peta: Dict[str, Tuple[str, str]]) -> bool:
+    """Ubah o.<kolom_kode> dari kode lama (source_acc_no) ke acc_no COA klien; nama ikut COA.
+    o boleh dict atau ORM object. Kode yang sudah acc_no / tidak dikenal TIDAK diubah.
+    True kalau ada yang berubah."""
+    dict_ = isinstance(o, dict)
+    kode = o.get(kolom_kode) if dict_ else getattr(o, kolom_kode, None)
+    hit = terjemah_kode_akun(kode, peta)
+    if not hit or hit[0] == (kode or "").strip():
+        return False
+    if dict_:
+        o[kolom_kode] = hit[0]
+        if kolom_nama:
+            o[kolom_nama] = hit[1]
+    else:
+        setattr(o, kolom_kode, hit[0])
+        if kolom_nama:
+            setattr(o, kolom_nama, hit[1])
+    return True
+
+
+def normalisasi_akun_purchase(transaction: Any, lines: List[Any], peta: Dict[str, Tuple[str, str]]) -> bool:
+    """Terjemahkan akun AP / PPN header & akun tiap baris Purchase dari kode lama klien ke acc_no."""
+    if not peta:
+        return False
+    diubah = False
+    for prefix in ("ap_account", "tax_account"):
+        diubah |= normalisasi_kode_objek(transaction, f"{prefix}_code", f"{prefix}_name", peta)
+    for l in lines:
+        diubah |= normalisasi_kode_objek(l, "account_code", "account_name", peta)
+    return diubah
+
+
 def cari_bentrok_kode_tampil(client_id: Optional[str], kode: str, kecuali_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """Akun aktif (belum dihapus) 1 klien yang kode tampilannya = `kode`
     (case-insensitive), selain `kecuali_id`. None kalau tidak ada / client_id None."""
@@ -5786,7 +5860,15 @@ def akun_default_sales(management_client_id: Optional[str], cabang: Optional[str
         }
         if not akun["piutang"] or not akun["pendapatan"]:
             return None
-        return {k: (v.get("account_code"), v.get("account_name")) if v else None for k, v in akun.items()}
+        peta_coa = peta_kode_ke_acc_no(management_client_id, session=session)
+
+        def _ke_coa(v):
+            if not v:
+                return None
+            kode, nama = v.get("account_code"), v.get("account_name")
+            hit = terjemah_kode_akun(kode, peta_coa)
+            return (hit[0], hit[1] or nama) if hit else (kode, nama)
+        return {k: _ke_coa(v) for k, v in akun.items()}
     except Exception as e:
         print(f"Error akun_default_sales: {e}")
         return None
@@ -5839,6 +5921,17 @@ def validasi_posting_sales(invoice_id: str) -> List[str]:
     m = get_sales_account_mapping_by_invoice(invoice_id)
     if not m:
         return ["Accounts are not mapped yet -- set the accounts in Journal Preview first."]
+    # Mapping lama / hasil import bisa membawa kode lama klien (source_acc_no) -> ubah ke acc_no COA & simpan,
+    # supaya jurnal GL / laporan (yang memakai acc_no) cocok.
+    peta_coa = peta_kode_ke_acc_no(inv["management_client_id"])
+    perubahan: Dict[str, Any] = {}
+    for pre in ("piutang", "pendapatan", "ppn", "pph"):
+        tmp = {"c": m.get(f"{pre}_account_code"), "n": m.get(f"{pre}_account_name")}
+        if tmp["c"] and normalisasi_kode_objek(tmp, "c", "n", peta_coa):
+            perubahan[f"{pre}_account_code"], perubahan[f"{pre}_account_name"] = tmp["c"], tmp["n"]
+    if perubahan:
+        update_sales_account_mapping(m["id"], perubahan)
+        m = {**m, **perubahan}
     dipakai = {m["piutang_account_code"], m["pendapatan_account_code"]}
     if float(inv.get("ppn") or 0) > 0 or not float(inv.get("dpp") or 0):
         # PPN ikut jurnal kalau ada (atau kalau dpp kosong -> dihitung dari gross).
@@ -6926,6 +7019,10 @@ def _validasi_posting_je_draft(session, draft: "JournalEntryDraft", lines: List[
             ).all()
         }
         if coa:
+            # Baris yang masih memakai kode lama klien (source_acc_no) diubah ke acc_no dulu.
+            peta_coa = peta_kode_ke_acc_no(draft.management_client_id, session=session)
+            for l in lines:
+                normalisasi_kode_objek(l, "account_code", "account_name", peta_coa)
             tidak_ada = sorted({l.account_code for l in lines if l.account_code and l.account_code not in coa})
             if tidak_ada:
                 alasan.append(f"Account(s) not found in the client's chart of accounts: {', '.join(tidak_ada)}.")
@@ -7825,9 +7922,15 @@ def create_purchase_transactions_bulk(items: List[Dict[str, Any]], created_by: O
         return True
     session = SessionLocal()
     try:
+        peta_coa_bulk: Dict[str, Dict[str, Tuple[str, str]]] = {}
         for item in items:
             transaction_data = item["transaction"]
             lines_data = item["lines"]
+            _cid = transaction_data.get("management_client_id")
+            if _cid:
+                if _cid not in peta_coa_bulk:
+                    peta_coa_bulk[_cid] = peta_kode_ke_acc_no(_cid, session=session)
+                normalisasi_akun_purchase(transaction_data, lines_data, peta_coa_bulk[_cid])
             subtotal = sum(Decimal(str(l.get("subtotal") or 0)) for l in lines_data)
             discount = sum(Decimal(str(l.get("discount") or 0)) for l in lines_data)
             tax_amount = sum(Decimal(str(l.get("tax_amount") or 0)) for l in lines_data)
@@ -7893,6 +7996,7 @@ def _validasi_posting_purchase(session, tx: "PurchaseTransaction", lines: List["
             ).all()
         }
         if coa:
+            normalisasi_akun_purchase(tx, lines, peta_kode_ke_acc_no(tx.management_client_id, session=session))
             akun = akun_posting_purchase(tx)
             dipakai = {l.account_code for l in lines if l.account_code} | {akun["ap"][0]}
             if Decimal(str(tx.tax_amount or 0)) > 0:
@@ -7938,6 +8042,7 @@ def ubah_status_purchase_transactions(
 
         sekarang = datetime.now()
         akun_setting_per_klien: Dict[str, Dict[str, Any]] = {}
+        peta_coa_per_klien: Dict[str, Dict[str, Tuple[str, str]]] = {}
         for tx_id in dict.fromkeys(transaction_ids):
             tx = txs.get(tx_id)
             if tx is None:
@@ -7950,6 +8055,9 @@ def ubah_status_purchase_transactions(
                 if tx.management_client_id not in akun_setting_per_klien:
                     akun_setting_per_klien[tx.management_client_id] = akun_purchase_setting(tx.management_client_id, session=session)
                 lengkapi_akun_purchase(tx, lines_per_tx.get(tx_id, []), akun_setting_per_klien[tx.management_client_id])
+                if tx.management_client_id not in peta_coa_per_klien:
+                    peta_coa_per_klien[tx.management_client_id] = peta_kode_ke_acc_no(tx.management_client_id, session=session)
+                normalisasi_akun_purchase(tx, lines_per_tx.get(tx_id, []), peta_coa_per_klien[tx.management_client_id])
             if aksi == "approve":
                 if status_lama not in PURCHASE_STATUS_BISA_APPROVE:
                     hasil["skipped"].append({"id": tx_id, "purchase_no": tx.purchase_no, "reason": f"Status '{tx.status}' cannot be approved."})
@@ -8022,6 +8130,10 @@ def create_purchase_transaction_with_lines(
             lengkapi_akun_purchase(
                 transaction_data, lines_data,
                 akun_purchase_setting(transaction_data["management_client_id"], session=session),
+            )
+            normalisasi_akun_purchase(
+                transaction_data, lines_data,
+                peta_kode_ke_acc_no(transaction_data["management_client_id"], session=session),
             )
         subtotal = sum(Decimal(str(l.get("subtotal") or 0)) for l in lines_data)
         discount = sum(Decimal(str(l.get("discount") or 0)) for l in lines_data)
