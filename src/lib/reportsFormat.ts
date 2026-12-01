@@ -220,17 +220,19 @@ export interface SheetTitle {
 
 const BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
-export function periodTextId(kind: TitlePeriodKind, year: number, endMonth: number): string {
+const tglId = (iso: string) => `${Number(iso.slice(8, 10))} ${BULAN_ID[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+
+export function periodTextId(kind: TitlePeriodKind, year: number, endMonth: number, startDate?: string, endDate?: string): string {
   const lastDay = new Date(year, endMonth, 0).getDate();
-  const end = `${lastDay} ${BULAN_ID[endMonth - 1]} ${year}`;
+  const end = endDate ? tglId(endDate) : `${lastDay} ${BULAN_ID[endMonth - 1]} ${year}`;
   if (kind === 'asof') return `Per ${end}`;
   if (kind === 'year') return `Tahun buku ${year}`;
-  return `Periode 1 Januari - ${end}`;
+  return `Periode ${startDate ? tglId(startDate) : '1 Januari'} - ${end}`;
 }
 
 export function writeTitleBlock(
   ws: Worksheet,
-  ctx: { companyName: string; year: number; endMonth: number },
+  ctx: { companyName: string; year: number; endMonth: number; startDate?: string; endDate?: string },
   t: SheetTitle,
 ): void {
   const base = { name: REPORT_FONT_NAME };
@@ -247,7 +249,7 @@ export function writeTitleBlock(
   title.alignment = left;
 
   const period = ws.getCell(3, t.firstCol);
-  period.value = periodTextId(t.period, ctx.year, ctx.endMonth);
+  period.value = periodTextId(t.period, ctx.year, ctx.endMonth, ctx.startDate, ctx.endDate);
   period.font = { ...base, size: REPORT_FONT_SIZE };
   period.alignment = left;
 

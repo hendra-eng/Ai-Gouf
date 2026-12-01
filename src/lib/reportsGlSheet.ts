@@ -1,11 +1,11 @@
 // Isi sheet "GL" untuk workbook Financial Statement (halaman Reports).
 // Disalin dari workbook acuan PT_BIT_WS_Financial_Statement, sheet GL:
-//   - 30 kolom A-AD, header di baris 3 (tinggi 34,15), data mulai baris 5 (tanpa baris kosong setelah judul seksi)
+//   - 18 kolom A-R (kolom manual rekonsiliasi acuan yang selalu kosong sudah dibuang; kolom Notes untuk catatan manual tetap ada), header di baris 3 (tinggi 34,15), data mulai baris 5 (tanpa baris kosong setelah judul seksi)
 //   - baris 1-2 = rumus bantu (cek selisih, total SUBTOTAL, contoh XLOOKUP/MONTH)
 //   - baris judul seksi di kolom A (mis. "BANK BCA - JOURNAL") tebal & berborder
-//   - kolom C = XLOOKUP nama akun dari sheet COA, E = MONTH(F), K = Debit - Kredit
-//   - kolom A-B terkunci di kiri (baris atas tidak dikunci), autofilter di header, kolom L sampai Z digrup (outline 1)
-//   - aturan highlight: VOC BANTU (V) duplikat & kolom Check (AA) berisi "x"
+//   - kolom C = XLOOKUP nama akun dari sheet COA, E = MONTH(D), K = Debit - Kredit
+//   - kolom A-B terkunci di kiri (baris atas tidak dikunci), autofilter di header, kolom M sampai Q digrup (outline 1)
+//   - kolom yang dirujuk sheet lain (TB: GL!B, GL!E, GL!I, GL!J) tetap di posisi semula
 //
 // TAHAP 1: yang dibawa hanya struktur + 10 baris CONTOH (seksi pertama acuan).
 // Data transaksi sebenarnya diisi nanti dari General Ledger aplikasi.
@@ -17,30 +17,29 @@ import { addStatusColumn } from './reportsStatus';
 type Cell = string | number | null | { formula: string };
 export type GlCell = Cell;
 
+// Urutan: identitas baris (No, COA, AKUN) -> kapan (Tanggal, MONTH) -> nomor jurnal -> uraian -> nominal -> klasifikasi -> detail tambahan.
+// Kolom B (COA), E (MONTH), I (Debit), J (Kredit) TIDAK boleh pindah: dirujuk rumus SUMIFS sheet TB.
 export const GL_HEADERS = [
-  'No', 'COA', 'AKUN', 'Bank', 'MONTH', 'Tanggal Transaksi', 'Keterangan', 'Supplier/Customer',
-  'Debit', 'Kredit', 'Balance', 'Voucher Bantu', 'Payment ID', 'Order ID', 'Category',
-  'rekon', 'selisih', 'Refund', 'Rekon Pendapatan', 'No Kamar/No Rekon', 'No Voucher Bantu',
-  'VOC BANTU DI BUKU BANTU', 'LOOKUP', 'KETERANGAN', 'NOMINAL', 'SELISIH', 'Check',
-  'Notes Hanif', 'no akun reklass', 'nama akun reklass',
+  'No', 'COA', 'AKUN', 'Tanggal Transaksi', 'MONTH', 'Voucher Bantu', 'Keterangan', 'Supplier/Customer',
+  'Debit', 'Kredit', 'Balance', 'Category', 'Bank', 'Payment ID', 'Order ID',
+  'Refund', 'No Kamar/No Rekon', 'Notes',
 ] as const;
 
-// Lebar kolom persis seperti acuan (kolom O, S, V-Z sebelumnya salah, jadi teks header terpotong).
+// Lebar kolom disesuaikan isi tiap kolom (urutan sudah disusun ulang dari template acuan).
 const COL_WIDTHS = [
-  6.29, 14, 28.86, 7.29, 9.86, 9.71, 52.29, 28.57, 16, 16, 14.14, 19.71, 31.14, 15.43, 15.43,
-  16.14, 16.57, 23.14, 23.14, 15.43, 15.14, 15.14, 15.14, 15.14, 15.14, 15.14, 12.86, 15.71, 17.14, 17,
+  6.29, 14, 28.86, 12, 9.86, 19.71, 52.29, 28.57, 16, 16, 14.14, 15.43, 14, 31.14, 15.43,
+  12, 17, 28,
 ];
-// Header yang rata kiri di acuan: Bank (D), No Kamar/No Rekon (T), Notes Hanif (AB). Lainnya tengah.
-const HEADER_LEFT = new Set([4, 20, 28]);
-// Kolom yang digrup (outline level 1) seperti acuan: L sampai Z (kolom 12-26).
-const OUTLINE_COLS = new Set([12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]);
+// Header yang rata kiri: Bank (M), No Kamar/No Rekon (Q), dan Notes (R). Lainnya tengah.
+const HEADER_LEFT = new Set([13, 17, 18]);
+// Kolom yang digrup (outline level 1): M sampai Q (kolom 13-17), yaitu detail tambahan yang sering kosong.
+const OUTLINE_COLS = new Set([13, 14, 15, 16, 17]);
 
 const NUM_ACCT = '_(* #,##0_);_(* \\(#,##0\\);_(* "-"??_);_(@_)';
 const NUM_2DP = '_-* #,##0.00_-;\\-* #,##0.00_-;_-* "-"??_-;_-@_-';
 const DATE_FMT = '[$-409]d\\-mmm\\-yy;@';
 
 const HEADER_GREEN = 'FF385623'; // accent6 (70AD47) gelap 50%, sama dengan acuan
-const ORANGE = 'FFFFC000';
 const thin = { style: 'thin' } as const;
 const BORDER: Partial<Borders> = { left: thin, right: thin, top: thin, bottom: thin };
 const FONT = { name: REPORT_FONT_NAME, size: REPORT_FONT_SIZE };
@@ -65,10 +64,10 @@ const SAMPLE: Cell[][] = [
 
 // Format per kolom data (A-O): [format angka, rata]
 const DATA_FMT: Record<number, [string | undefined, Partial<Alignment>['horizontal']]> = {
-  2: [undefined, 'center'], 3: [undefined, 'left'], 4: [undefined, 'left'], 5: [undefined, 'center'],
-  6: [DATE_FMT, 'center'], 7: [undefined, 'left'], 8: [undefined, 'left'],
+  2: [undefined, 'center'], 3: [undefined, 'left'], 4: [DATE_FMT, 'center'], 5: [undefined, 'center'],
+  6: [undefined, 'left'], 7: [undefined, 'left'], 8: [undefined, 'left'],
   9: [NUM_ACCT, 'right'], 10: [NUM_ACCT, 'right'], 11: [NUM_ACCT, 'right'],
-  12: [NUM_2DP, undefined], 13: [NUM_2DP, undefined], 14: [NUM_2DP, undefined], 15: [NUM_2DP, undefined],
+  12: [undefined, 'left'], 13: [undefined, 'left'], 14: [undefined, undefined], 15: [undefined, undefined],
 };
 
 /** `rows` = baris transaksi dari aplikasi (kolom A-O); default kosong (template hanya header). SAMPLE di atas hanya contoh acuan. */
@@ -99,7 +98,7 @@ export function fillGlSheet(
   c2.font = FONT;
 
   const e2 = ws.getCell(`E${R2}`);
-  e2.value = { formula: `MONTH(F${R2})` };
+  e2.value = { formula: `MONTH(D${R2})` };
   e2.border = BORDER;
   e2.alignment = { horizontal: 'center' };
   e2.font = FONT;
@@ -127,16 +126,9 @@ export function fillGlSheet(
     const col = i + 1;
     c.value = h;
     c.alignment = { horizontal: HEADER_LEFT.has(col) ? 'left' : 'center', vertical: 'middle', wrapText: true };
-    if (col <= 15) {
-      c.font = { ...FONT, bold: true, color: { argb: 'FFFFFFFF' } };
-      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: HEADER_GREEN } };
-      c.border = BORDER;
-    } else {
-      c.font = { ...FONT, bold: true };
-      if (col === 27 || col === 28) {
-        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ORANGE } };
-      }
-    }
+    c.font = { ...FONT, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: HEADER_GREEN } };
+    c.border = BORDER;
   });
 
   // ── Baris 4: judul seksi ─────────────────────────────────────────────────
@@ -159,7 +151,7 @@ export function fillGlSheet(
       const col = i + 1;
       const c = ws.getCell(r, col);
       let v: Cell | Date = raw;
-      if (col === 6 && typeof raw === 'string') v = new Date(`${raw}T00:00:00Z`);
+      if (col === 4 && typeof raw === 'string') v = new Date(`${raw}T00:00:00Z`);
       if (v !== null) c.value = v as never;
       const [nf, h] = DATA_FMT[col] ?? [undefined, undefined];
       if (nf) c.numFmt = nf;
@@ -174,7 +166,7 @@ export function fillGlSheet(
 
   const lastRow = rows.length ? FIRST + rows.length - 1 : R3;
 
-  // Kolom P-AD (header tanpa data contoh): tabel yang sama (garis & font) tapi isi kosong.
+  // Kolom P-R (Refund, No Kamar/No Rekon, Notes): tabel yang sama (garis & font); Refund/No Kamar terisi hanya bila tertulis di keterangan transaksi, Notes untuk catatan manual.
   for (let r = FIRST; r <= lastRow; r++) {
     for (let col = 16; col <= GL_HEADERS.length; col++) {
       const c = ws.getCell(r, col);
@@ -187,26 +179,9 @@ export function fillGlSheet(
   // Hanya kolom A-B (No, COA) yang terkunci di kiri; baris atas TIDAK dikunci
   // supaya header & baris 1-2 ikut bergulir saat di-scroll.
   ws.views = [{ state: 'frozen', xSplit: 2, ySplit: 0, topLeftCell: 'C1', activeCell: 'C4', showGridLines: false }];
-  ws.autoFilter = `A${R3}:AD${lastRow}`;
+  ws.autoFilter = `A${R3}:${ws.getColumn(GL_HEADERS.length).letter}${lastRow}`;
 
-  // Kolom AE "Status Transaksi": status tiap baris jurnal di aplikasi (Draft / Pending / Approved / Posted).
+  // Kolom S "Status Transaksi": status tiap baris jurnal di aplikasi (Draft / Pending / Approved / Posted).
   addStatusColumn(ws, { col: GL_HEADERS.length + 1, headerRow: R3, firstDataRow: FIRST, values: statuses });
   ws.properties.tabColor = { argb: 'FF92D050' };
-
-  // ── Aturan highlight (merah muda / teks merah tua) ───────────────────────
-  const red = {
-    font: { color: { argb: 'FF9C0006' } },
-    fill: { type: 'pattern' as const, pattern: 'solid' as const, bgColor: { argb: 'FFFFC7CE' } },
-  };
-  ws.addConditionalFormatting({
-    ref: 'V1:V1048576',
-    rules: [{ type: 'expression', priority: 1, formulae: ['AND(V1<>"",COUNTIF($V:$V,V1)>1)'], style: red }],
-  });
-  ws.addConditionalFormatting({
-    ref: 'AA1:AA1048576',
-    rules: [{
-      type: 'containsText', operator: 'containsText', text: 'x', priority: 2,
-      formulae: ['NOT(ISERROR(SEARCH("x",AA1)))'], style: red,
-    } as never],
-  });
 }

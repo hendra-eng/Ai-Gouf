@@ -45,6 +45,9 @@ export interface ReportsWorkbookContext {
   /** Tahun buku dan bulan akhir (1-12); periode = 1 Januari s.d. akhir bulan tsb. */
   year: number;
   endMonth: number;
+  /** Opsional (YYYY-MM-DD): rentang tanggal persis dari filter halaman (dipakai download GL). Kosong = 1 Januari s.d. akhir bulan. */
+  startDate?: string;
+  endDate?: string;
   managementClientId: string | null;
   /** Data asli (COA, GL, TB; semua status jurnal). Kosong = template tanpa isi. Diisi oleh downloadReportsWorkbook. */
   data?: ReportsSourceData;
@@ -155,7 +158,7 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
         ctx.aiFilled.CatKosongFs = d.missingCategory.filter(m => m.impactsFs).length;
       }
     } },
-  { name: 'GL', source: 'General Ledger', headerRows: [3 + T], lastCol: 15,
+  { name: 'GL', source: 'General Ledger', headerRows: [3 + T], lastCol: 18,
     title: {
       title: 'BUKU BESAR (GENERAL LEDGER)',
       description: 'Rincian transaksi jurnal perusahaan per akun dan per bank selama periode laporan, berisi tanggal, keterangan, pihak terkait, debit, kredit, dan saldo. Sheet ini menjadi sumber data untuk Neraca Saldo (TB).',

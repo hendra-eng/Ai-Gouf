@@ -29,6 +29,9 @@ export interface ReportsSourceQuery {
   managementClientId: string | null;
   year: number;
   endMonth: number;
+  /** Opsional (YYYY-MM-DD). Diisi hanya oleh download GL satu sheet agar isi file sama dengan filter di layar. Kosong = 1 Januari s.d. akhir bulan. */
+  startDate?: string;
+  endDate?: string;
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -41,8 +44,8 @@ export async function fetchReportsSourceData(q: ReportsSourceQuery): Promise<Rep
     fetchClientCoa(clientId),
     fetchGeneralLedger({
       managementClientId: clientId,
-      startDate: `${q.year}-01-01`,
-      endDate: `${q.year}-${pad2(q.endMonth)}-${pad2(lastDay)}`,
+      startDate: q.startDate ?? `${q.year}-01-01`,
+      endDate: q.endDate ?? `${q.year}-${pad2(q.endMonth)}-${pad2(lastDay)}`,
       include: 'with_activity',
     }),
     fetchTrialBalance({ managementClientId: clientId, year: q.year, endMonth: q.endMonth, include: 'all', statusFilter: 'all' }),
@@ -119,8 +122,8 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
       if (party.auto) autoParty.push(rows.length);
       extras.push(...extrasForLine(rows.length, acc.account_name, l.description));
       rows.push([
-        no, asCode(shownCode(acc.account_code)), null, '', Number(l.date.slice(5, 7)), l.date, l.description, party.value,
-        l.debit, l.credit, null, l.number, null, null, l.source,
+        no, asCode(shownCode(acc.account_code)), null, l.date, Number(l.date.slice(5, 7)), l.number, l.description, party.value,
+        l.debit, l.credit, null, l.source, null, null, null,
       ]);
       statuses.push(statusLabel(l.status));
       names.push(acc.account_name);

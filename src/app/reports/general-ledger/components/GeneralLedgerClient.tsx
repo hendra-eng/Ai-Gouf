@@ -612,12 +612,17 @@ export default function GeneralLedgerClient() {
     try {
       if (format === 'excel') {
         // Excel = sheet "GL" saja, dengan template yang sama seperti sheet GL di workbook Financial Statement (halaman Reports).
-        // Periode template = 1 Januari s.d. akhir bulan dari End date yang sedang tampil di halaman ini.
+        // Periode = Start date s.d. End date yang sedang tampil di halaman ini.
         const y = Number(data.filter.end_date.slice(0, 4));
         const m = Number(data.filter.end_date.slice(5, 7));
         const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const label = `${m === 1 ? 'Jan' : `Jan – ${MON[m - 1]}`} ${y}`;
-        await downloadReportsSheet({ companyName, periodLabel: label, year: y, endMonth: m, managementClientId: activeClientId ?? null }, 'GL');
+        const label = `${data.filter.start_date} – ${data.filter.end_date}`;
+        // Isi file = rentang tanggal yang sedang tampil di layar (bukan 1 Januari s.d. akhir bulan).
+        await downloadReportsSheet({
+          companyName, periodLabel: label, year: y, endMonth: m,
+          startDate: data.filter.start_date, endDate: data.filter.end_date,
+          managementClientId: activeClientId ?? null,
+        }, 'GL');
       } else {
         await printReport(buildPrintReport(data, companyName, user?.nama || user?.username), format);
       }
