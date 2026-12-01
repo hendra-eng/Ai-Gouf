@@ -9,7 +9,7 @@
 
 import type { Worksheet } from 'exceljs';
 import { fillCoaSheet, markMissingCategory, FIRST_DATA_ROW as COA_FIRST_DATA_ROW } from './reportsCoaSheet';
-import { fillGlSheet, FIRST_DATA_ROW as GL_FIRST_DATA_ROW } from './reportsGlSheet';
+import { fillGlSheet, glSectionTitle, FIRST_DATA_ROW as GL_FIRST_DATA_ROW } from './reportsGlSheet';
 import { fillAdjSheet } from './reportsAdjSheet';
 import { fetchReportsSourceData, coaSheetRows, glSheetRows, adjSheetRows, displayCodeFn, type ReportsSourceData } from './reportsData';
 import { addStatusColumn } from './reportsStatus';
@@ -167,7 +167,10 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
     fill: (ws, ctx) => {
       const d = ctx.data ? glSheetRows(ctx.data, ctx.ai) : null;
       // File 1 sheet (sheet COA tidak ikut): nama akun ditulis sebagai teks, bukan XLOOKUP ke COA.
-      fillGlSheet(ws, d?.rows ?? [], T, d?.statuses ?? [], ctx.standalone ? (d?.names ?? []) : undefined);
+      fillGlSheet(
+        ws, d?.rows ?? [], T, d?.statuses ?? [], ctx.standalone ? (d?.names ?? []) : undefined,
+        glSectionTitle({ year: ctx.year, endMonth: ctx.endMonth, startDate: ctx.startDate, endDate: ctx.endDate }),
+      );
       // Supplier/Customer hasil AI atau pola data (kolom H) diberi latar biru muda.
       for (const idx of d?.autoParty ?? []) markAiCell(ws, GL_FIRST_DATA_ROW + T + idx, 8);
       // Bank, Payment ID, Order ID, Refund, No Kamar: hanya yang tertulis eksplisit di data transaksi (reportsGlExtract.ts).

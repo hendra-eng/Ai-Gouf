@@ -16,6 +16,7 @@
 // Kegagalan modul ini TIDAK PERNAH menggagalkan download: file tetap terunduh dengan sel kosong.
 
 import type { ReportsSourceData } from './reportsData';
+import { pihakDariUraian } from './reportsGlExtract';
 import type { Worksheet } from 'exceljs';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
@@ -92,6 +93,7 @@ function collectParty(data: ReportsSourceData): { resolved: Map<string, string>;
       if (l.is_adjustment || (l.party ?? '').trim()) continue;
       const teks = (l.description ?? '').trim();
       if (teks.length < 4 || NON_PARTY_RE.test(teks)) continue;
+      if (pihakDariUraian(teks)) continue; // nama sudah terbaca langsung dari uraian (reportsData.glSheetRows): tidak perlu token AI
       const sig = textSignature(teks);
       const cur = unique.get(sig);
       if (cur) cur.count += 1; else unique.set(sig, { teks, count: 1 });

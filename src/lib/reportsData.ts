@@ -15,7 +15,7 @@ import type { GlCell } from './reportsGlSheet';
 import type { AdjCell } from './reportsAdjSheet';
 import { accountStatus, statusLabel, tbAccountIndex } from './reportsStatus';
 import { partyForLine, type ReportsAiResult } from './reportsAiFill';
-import { extrasForLine, type GlExtra } from './reportsGlExtract';
+import { extrasForLine, pihakDariUraian, bersihkanKeterangan, type GlExtra } from './reportsGlExtract';
 
 export interface ReportsSourceData {
   coa: CoaAccount[];
@@ -113,21 +113,34 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
   const extras: GlExtra[] = []; // sel tambahan hasil ekstraksi (Bank, Payment ID, Order ID, Refund, No Kamar)
   let no = 1000;
   const shownCode = displayCodeFn(data.coa);
+  // Seluruh transaksi GL diurutkan dari tanggal paling awal (atas) ke paling akhir (bawah), lintas akun:
+  // tahun -> bulan -> tanggal (format YYYY-MM-DD), lalu nomor jurnal, lalu urutan asli (sort stabil).
+  const flat: { acc: (typeof data.gl.accounts)[number]; l: (typeof data.gl.accounts)[number]['lines'][number]; seq: number }[] = [];
   for (const acc of data.gl.accounts) {
     for (const l of acc.lines) {
       // Jurnal penyesuaian tidak masuk GL: ditampilkan di sheet ADJ (kolom ADJ di TB), supaya tidak terhitung dua kali.
       if (l.is_adjustment) continue;
-      no += 1;
-      const party = partyForLine(ai, l.party, l.description);
-      if (party.auto) autoParty.push(rows.length);
-      extras.push(...extrasForLine(rows.length, acc.account_name, l.description));
-      rows.push([
-        no, asCode(shownCode(acc.account_code)), null, l.date, Number(l.date.slice(5, 7)), l.number, l.description, party.value,
-        l.debit, l.credit, null, l.source, null, null, null,
-      ]);
-      statuses.push(statusLabel(l.status));
-      names.push(acc.account_name);
+      flat.push({ acc, l, seq: flat.length });
     }
+  }
+  flat.sort((a, b) =>
+    (a.l.date < b.l.date ? -1 : a.l.date > b.l.date ? 1 : 0)
+    || String(a.l.number ?? '').localeCompare(String(b.l.number ?? ''), undefined, { numeric: true })
+    || a.seq - b.seq);
+  for (const { acc, l } of flat) {
+    no += 1;
+    // Pihak: nilai asli sistem -> nama yang tertulis di uraian rekening koran -> hasil AI/pola data. Sisipan "[Auto rule: ...]" tidak ikut ke Excel.
+    const ket = bersihkanKeterangan(l.description);
+    const dariUraian = (l.party ?? '').trim() ? null : pihakDariUraian(l.description);
+    const party = dariUraian ? { value: dariUraian, auto: true } : partyForLine(ai, l.party, l.description); // l.description asli: tanda tangan teks harus sama dengan yang dipakai pengumpul AI
+    if (party.auto) autoParty.push(rows.length);
+    extras.push(...extrasForLine(rows.length, acc.account_name, l.description));
+    rows.push([
+      no, asCode(shownCode(acc.account_code)), null, l.date, Number(l.date.slice(5, 7)), l.number, ket, party.value,
+      l.debit, l.credit, null, l.source, null, null, null,
+    ]);
+    statuses.push(statusLabel(l.status));
+    names.push(acc.account_name);
   }
   return { rows, statuses, autoParty, extras, names };
 }

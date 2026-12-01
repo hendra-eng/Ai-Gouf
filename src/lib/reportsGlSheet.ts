@@ -70,11 +70,35 @@ const DATA_FMT: Record<number, [string | undefined, Partial<Alignment>['horizont
   12: [undefined, 'left'], 13: [undefined, 'left'], 14: [undefined, undefined], 15: [undefined, undefined],
 };
 
+const BULAN_ID_UP = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
+
+/**
+ * Judul seksi sheet GL mengikuti periode yang dipilih pengguna (bulan + tahun):
+ *   1 bulan            -> "GENERAL LEDGER - JUNI 2026"
+ *   beda bulan, 1 tahun -> "GENERAL LEDGER - JUNI - AGUSTUS 2026"
+ *   beda tahun          -> "GENERAL LEDGER - DESEMBER 2025 - FEBRUARI 2026"
+ * Tanpa startDate/endDate (workbook penuh) = Januari s.d. bulan akhir pada tahun buku.
+ */
+export function glSectionTitle(p: { year: number; endMonth: number; startDate?: string; endDate?: string }): string {
+  const sy = p.startDate ? Number(p.startDate.slice(0, 4)) : p.year;
+  const sm = p.startDate ? Number(p.startDate.slice(5, 7)) : 1;
+  const ey = p.endDate ? Number(p.endDate.slice(0, 4)) : p.year;
+  const em = p.endDate ? Number(p.endDate.slice(5, 7)) : p.endMonth;
+  const bulan = (m: number) => BULAN_ID_UP[m - 1] ?? '';
+  let range: string;
+  if (sy === ey && sm === em) range = `${bulan(sm)} ${sy}`;
+  else if (sy === ey) range = `${bulan(sm)} - ${bulan(em)} ${sy}`;
+  else range = `${bulan(sm)} ${sy} - ${bulan(em)} ${ey}`;
+  return `GENERAL LEDGER - ${range}`;
+}
+
 /** `rows` = baris transaksi dari aplikasi (kolom A-O); default kosong (template hanya header). SAMPLE di atas hanya contoh acuan. */
 export function fillGlSheet(
   ws: Worksheet, rows: Cell[][] = [], top = 0, statuses: string[] = [],
   /** Mode file 1 sheet (sheet COA tidak ikut): nama akun per baris ditulis sebagai teks, bukan XLOOKUP ke COA. */
   names?: string[],
+  /** Teks judul seksi (baris 4); default mengikuti glSectionTitle dari pemanggil. */
+  sectionTitle = 'GENERAL LEDGER',
 ): void {
   // `top` = jumlah baris judul di atas sheet; semua baris template digeser sebesar ini.
   const R1 = 1 + top;
@@ -134,14 +158,18 @@ export function fillGlSheet(
   // ── Baris 4: judul seksi ─────────────────────────────────────────────────
   // Template kosong: tanpa judul seksi; baris 4 baru dipakai kalau ada data dari aplikasi.
   if (rows.length) {
-    for (let col = 1; col <= GL_HEADERS.length; col++) {
+    // Sampai kolom Status Transaksi (S) juga, supaya baris judul seksi tidak bolong di pojok kanan.
+    for (let col = 1; col <= GL_HEADERS.length + 1; col++) {
       const c = ws.getCell(R4, col);
       c.border = BORDER;
       c.font = FONT;
     }
     const sec = ws.getCell(`A${R4}`);
-    sec.value = 'GENERAL LEDGER - SEMUA STATUS TRANSAKSI';
+    sec.value = sectionTitle;
     sec.font = { ...FONT, bold: true };
+    sec.alignment = { horizontal: 'left', vertical: 'middle' };
+    // Judul seksi digabung dari kolom A sampai ujung kanan (S, Status Transaksi) supaya baris paling atas tabel bersih.
+    ws.mergeCells(R4, 1, R4, GL_HEADERS.length + 1);
   }
 
   // ── Baris data contoh ────────────────────────────────────────────────────

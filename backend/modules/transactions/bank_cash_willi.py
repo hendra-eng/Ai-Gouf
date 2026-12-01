@@ -74,6 +74,7 @@ from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
 from ..management.clients_v1 import _require_level_v1
 from . import bank_statement_extractor as bx
+from .pihak_uraian import pihak_dari_uraian
 
 logger = get_module_logger("transactions_bank_cash_v1")
 
@@ -2218,7 +2219,8 @@ def _buat_tx_dari_mutasi(session, kid: str, m: Any, baris_in: List[BarisIn], use
         tx_date=m.mutation_date, bank_coa_id=akun_bank.id, bank_account_code=akun_bank.acc_no,
         bank_account_name=akun_bank.account_name, amount=nominal_mutasi, kind=jenis,
         category=(kategori or "").strip() or (KATEGORI_INVOICE[arah] if jenis == "invoice" else "Other"),
-        counterparty=(pihak or "").strip() or pihak_inv, description=(deskripsi or "").strip() or m.description,
+        counterparty=(pihak or "").strip() or pihak_inv or pihak_dari_uraian(m.description),
+        description=(deskripsi or "").strip() or m.description,
         reference=None, source="bank_feed", mutation_id=m.id, status="draft",
         currency=mata_uang_transaksi(session, baris),
         created_by=user.get("id"), created_by_name=_nama(user),

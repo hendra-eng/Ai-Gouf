@@ -45,3 +45,22 @@ export function extrasForLine(idx: number, accountName: string, description: str
   if (room) out.push({ idx, col: GL_COL_ROOM, value: room });
   return out;
 }
+
+// ── Nama pihak & pembersihan keterangan untuk transaksi rekening koran ───────────────────────────────────────
+// Uraian transfer antarbank memuat kode BIC bank lawan + "/" + nama, mis. "... CENAIDJA/ASEP SURYONO 2026061814239344".
+// Pola yang SAMA dipakai backend (backend/modules/transactions/pihak_uraian.py) dan SQL backfill.
+const PIHAK_RE = /[A-Z]{4}ID[A-Z]{2}\/([A-Z][A-Za-z .,'&-]{1,80})/;
+
+/** Nama pihak yang tertulis eksplisit di uraian (null = tidak ada, tidak menebak). */
+export function pihakDariUraian(uraian: string | null | undefined): string | null {
+  const m = PIHAK_RE.exec(uraian ?? '');
+  if (!m) return null;
+  const nama = m[1].replace(/\s+/g, ' ').replace(/^[ .,&-]+|[ .,&-]+$/g, '');
+  return nama.length >= 3 ? nama.slice(0, 255) : null;
+}
+
+/** Buang sisipan sistem "[Auto rule: ...]" dari keterangan (tetap tersimpan di database, hanya tidak ikut ke Excel). */
+export function bersihkanKeterangan(ket: string | null | undefined): string {
+  return (ket ?? '').replace(/\s*\[Auto rule:[^\]]*\]?\s*$/i, '').trim();
+}
+
