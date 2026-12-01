@@ -54,6 +54,8 @@ interface ParsedGroup {
 }
 
 type ImportResult = { je_number: string; ok: boolean; message: string };
+// Hasil upload banyak file sekaligus (satu baris per file).
+type BatchRow = { file_name: string; status: 'ok' | 'unrecognized' | 'error'; message: string };
 
 // Diekspor juga untuk modal Mapping Rules tab Source Data (bagian kolom generik).
 export const JE_REQUIRED_COLUMNS = ['je_number', 'entry_date', 'account_code'];
@@ -171,6 +173,8 @@ export default function ImportJournalModal({
   const [checkingTemplate, setCheckingTemplate] = useState(false);
   const [results, setResults] = useState<ImportResult[]>([]);
   const [resultMessage, setResultMessage] = useState<string | null>(null);
+  const [batchRows, setBatchRows] = useState<BatchRow[]>([]);
+  const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { activeClientId } = useActiveClient();
 
@@ -232,10 +236,50 @@ export default function ImportJournalModal({
     await parseLokal(file);
   };
 
+  // Upload BANYAK file sekaligus: tiap file dikirim berurutan ke backend (jalur template). File yang polanya belum
+  // dikenal tidak diproses di sini -- upload satu per satu supaya bisa lewat preview pemetaan kolom (jalur 2).
+  const handleBatch = async (files: File[]) => {
+    if (!activeClientId) {
+      toast.error('Select a company first', { description: 'Uploading several files at once needs an active company (Switch Company).' });
+      return;
+    }
+    setResultMessage(null);
+    setCheckingTemplate(true);
+    setBatchProgress({ done: 0, total: files.length });
+    const rows: BatchRow[] = [];
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      try {
+        const hasil = await uploadJeSourceFile(file, activeClientId);
+        if (hasil.template_matched) {
+          rows.push({ file_name: file.name, status: 'ok', message: `${hasil.groups_detected} journal entries extracted and added to Source Data.` });
+        } else {
+          rows.push({ file_name: file.name, status: 'unrecognized', message: 'Column pattern not recognized. Upload this file on its own to map the columns manually.' });
+        }
+      } catch (err) {
+        rows.push({ file_name: file.name, status: 'error', message: err instanceof Error ? err.message : 'Failed to upload.' });
+      }
+      setBatchProgress({ done: i + 1, total: files.length });
+    }
+    setBatchRows(rows);
+    const okCount = rows.filter(r => r.status === 'ok').length;
+    setResultMessage(`${okCount} of ${rows.length} files extracted and added to Source Data. Open each file there and click Create Journal to create the entries.`);
+    setBatchProgress(null);
+    setCheckingTemplate(false);
+    setStep('result');
+  };
+
+  const handleFiles = (list: FileList | File[] | null | undefined) => {
+    const files = Array.from(list ?? []);
+    if (files.length === 0) return;
+    setBatchRows([]);
+    if (files.length === 1) handleFile(files[0]);
+    else handleBatch(files);
+  };
+
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    const file = e.dataTransfer.files?.[0];
-    if (file) handleFile(file);
+    handleFiles(e.dataTransfer.files);
   };
 
   const balancedGroups = groups.filter(g => g.balanced);
@@ -304,16 +348,19 @@ export default function ImportJournalModal({
             >
               <ArrowUpTrayIcon className="w-8 h-8 text-muted-foreground mx-auto mb-3" />
               <p className="text-sm font-medium text-foreground">
-                {checkingTemplate ? 'Checking for a known column pattern…' : 'Drag & drop a file here, or click to choose a file'}
+                {batchProgress
+                  ? `Uploading file ${Math.min(batchProgress.done + 1, batchProgress.total)} of ${batchProgress.total}…`
+                  : checkingTemplate ? 'Checking for a known column pattern…' : 'Drag & drop files here, or click to choose one or more files'}
               </p>
               <p className="text-xs text-muted-foreground mt-1">Format: .csv, .xlsx, .xls</p>
               <input
                 ref={fileInputRef}
                 type="file"
                 accept=".csv,.xlsx,.xls"
+                multiple
                 className="hidden"
                 disabled={checkingTemplate}
-                onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); }}
+                onChange={e => { handleFiles(e.target.files); e.target.value = ''; }}
               />
             </div>
             {missingColumns.length > 0 && (
@@ -392,6 +439,36 @@ export default function ImportJournalModal({
               <CheckCircleIcon className="w-5 h-5 flex-shrink-0" />
               {resultMessage || `${successCount} of ${results.length} journal entries imported successfully.`}
             </div>
+            {batchRows.length > 0 ? (
+              <div className="border border-border rounded-lg overflow-hidden max-h-[360px] overflow-y-auto scrollbar-thin">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-muted/40 border-b border-border">
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">File</th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Status</th>
+                      <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {batchRows.map((r, i) => (
+                      <tr key={`${r.file_name}-${i}`}>
+                        <td className="px-3 py-2 font-medium text-blue-700 whitespace-nowrap">{r.file_name}</td>
+                        <td className="px-3 py-2">
+                          {r.status === 'ok' ? (
+                            <span className="inline-flex items-center gap-1 text-neutral-900"><CheckCircleIcon className="w-3.5 h-3.5" /> Success</span>
+                          ) : r.status === 'unrecognized' ? (
+                            <span className="inline-flex items-center gap-1 text-amber-700"><ExclamationTriangleIcon className="w-3.5 h-3.5" /> Skipped</span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-red-700"><XCircleIcon className="w-3.5 h-3.5" /> Failed</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-muted-foreground">{r.message}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
             <div className="border border-border rounded-lg overflow-hidden max-h-[360px] overflow-y-auto scrollbar-thin">
               <table className="w-full text-xs">
                 <thead>
@@ -418,6 +495,7 @@ export default function ImportJournalModal({
                 </tbody>
               </table>
             </div>
+            )}
             <button onClick={onClose} type="button" className="w-full py-2 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 transition-colors">Done</button>
           </div>
         )}

@@ -71,7 +71,7 @@ export default function JournalEntryTransactionPage() {
   const [sourceFilter, setSourceFilter] = useState('All');
   const [periodFilter, setPeriodFilter] = useState('All');
   const [sortField, setSortField] = useState('date');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc'); // default: tanggal terawal -> terakhir (Jan -> Des, tgl 1 -> 31), sama dengan Sales/Purchase Transaction
 
   // Pagination (opsi & default sama dengan Sales Transaction)
   const [pageSize, setPageSize] = useState(10);
@@ -101,12 +101,25 @@ export default function JournalEntryTransactionPage() {
     if (statusFilter !== 'All') data = data.filter(r => r.status === statusFilter);
     if (sourceFilter !== 'All') data = data.filter(r => r.sourceType === sourceFilter);
     if (periodFilter !== 'All') data = data.filter(r => r.period === periodFilter);
+    const byNo = (a: { jeNumber: string }, b: { jeNumber: string }) =>
+      a.jeNumber.localeCompare(b.jeNumber, undefined, { numeric: true });
     data.sort((a, b) => {
+      if (sortField === 'date') {
+        // Urut tanggal; tanggal sama -> nomor JE (angka dibaca natural). Tanpa tanggal selalu paling atas.
+        const da = (a.date || '').slice(0, 10);
+        const db = (b.date || '').slice(0, 10);
+        if (da !== db) {
+          if (!da) return -1;
+          if (!db) return 1;
+          return (da < db ? -1 : 1) * (sortDir === 'asc' ? 1 : -1);
+        }
+        return byNo(a, b);
+      }
       const av = (a as unknown as Record<string, unknown>)[sortField] as string | number;
       const bv = (b as unknown as Record<string, unknown>)[sortField] as string | number;
       if (av < bv) return sortDir === 'asc' ? -1 : 1;
       if (av > bv) return sortDir === 'asc' ? 1 : -1;
-      return 0;
+      return byNo(a, b);
     });
     return data;
   }, [journalEntries, search, statusFilter, sourceFilter, periodFilter, sortField, sortDir]);
@@ -117,7 +130,7 @@ export default function JournalEntryTransactionPage() {
 
   const handleSort = (field: string) => {
     if (sortField === field) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
-    else { setSortField(field); setSortDir('desc'); }
+    else { setSortField(field); setSortDir(field === 'date' ? 'asc' : 'desc'); }
     setCurrentPage(1);
   };
 
@@ -186,44 +199,26 @@ export default function JournalEntryTransactionPage() {
           ))}
         </div>
 
-        {/* Filters -- baris terpisah di atas tabel, sama dengan Purchase Transaction */}
-        <div className="card relative px-0 pb-0 pt-3">
-          <div className="flex items-center gap-2 flex-wrap">
-            <JeFilterSelect
-              value={statusFilter}
-              onChange={v => { setStatusFilter(v); setCurrentPage(1); }}
-              options={[{ value: 'All', label: 'All Status' }, ...STATUS_ORDER.map(s => ({ value: s, label: statusLabels[s] }))]}
-            />
-            <JeFilterSelect
-              value={sourceFilter}
-              onChange={v => { setSourceFilter(v); setCurrentPage(1); }}
-              options={[{ value: 'All', label: 'All Sources' }, ...sourceTypes.map(s => ({ value: s, label: s }))]}
-            />
-            <JeFilterSelect
-              value={periodFilter}
-              onChange={v => { setPeriodFilter(v); setCurrentPage(1); }}
-              options={[{ value: 'All', label: 'All Periods' }, ...periods.map(p => ({ value: p, label: p }))]}
-            />
-            <button onClick={resetFilters} className="px-1 text-xs font-semibold text-neutral-700 hover:text-neutral-900 hover:underline">Reset</button>
-          </div>
-        </div>
-
         {/* Table + Drawer */}
         <div className="flex gap-4 !mt-1">
-          <div className={`card overflow-hidden flex-1 min-w-0 transition-all ${selectedRow ? 'xl:w-auto' : 'w-full'}`}>
-            <div className="flex flex-wrap items-end justify-between gap-3 px-0 pb-3 pt-1 border-b border-border">
-              <div>
-                <h3 className="text-2xl font-semibold tracking-tight text-neutral-900">Journal Entry Transactions</h3>
-                <p className="text-sm text-neutral-500 mt-0.5">
-                  {loading
-                    ? 'Loading…'
-                    : filtered.length === 0
-                    ? 'Showing 0 of 0 journal entries'
-                    : `Showing ${(pageSafe - 1) * pageSize + 1} - ${Math.min(pageSafe * pageSize, filtered.length)} of ${filtered.length} journal entries`}
-                </p>
-              </div>
-              <div className="ml-auto flex w-full flex-col items-end gap-1.5 sm:w-auto">
+          <div className={`card flex-1 min-w-0 transition-all ${selectedRow ? 'xl:w-auto' : 'w-full'}`}>
+            {/* Header + filter bar -- sama dengan Purchase Transaction List: judul kiri, Reset + Print All kanan; dropdown filter kiri, kolom cari (400px) kanan */}
+            <div className="flex flex-col gap-3 px-0 py-3 border-b border-border">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-2xl font-semibold tracking-tight text-neutral-900">Journal Entry Transactions</h3>
+                  <p className="text-sm text-neutral-500 mt-0.5">
+                    {loading
+                      ? 'Loading…'
+                      : filtered.length === 0
+                      ? 'Showing 0 of 0 journal entries'
+                      : `Showing ${(pageSafe - 1) * pageSize + 1} - ${Math.min(pageSafe * pageSize, filtered.length)} of ${filtered.length} journal entries`}
+                  </p>
+                </div>
                 <div className="flex items-center justify-end gap-2">
+                  <button onClick={resetFilters} className="text-xs font-semibold text-neutral-700 hover:text-neutral-900 hover:underline">
+                    Reset
+                  </button>
                   <PrintMenu
                     onPrint={printList}
                     label="Print All"
@@ -232,7 +227,24 @@ export default function JournalEntryTransactionPage() {
                     buttonClassName={PRINT_BTN}
                   />
                 </div>
-                <div className="relative w-full sm:w-[400px]">
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <JeFilterSelect
+                  value={statusFilter}
+                  onChange={v => { setStatusFilter(v); setCurrentPage(1); }}
+                  options={[{ value: 'All', label: 'All Status' }, ...STATUS_ORDER.map(s => ({ value: s, label: statusLabels[s] }))]}
+                />
+                <JeFilterSelect
+                  value={sourceFilter}
+                  onChange={v => { setSourceFilter(v); setCurrentPage(1); }}
+                  options={[{ value: 'All', label: 'All Sources' }, ...sourceTypes.map(s => ({ value: s, label: s }))]}
+                />
+                <JeFilterSelect
+                  value={periodFilter}
+                  onChange={v => { setPeriodFilter(v); setCurrentPage(1); }}
+                  options={[{ value: 'All', label: 'All Periods' }, ...periods.map(p => ({ value: p, label: p }))]}
+                />
+                <div className="relative ml-auto w-full sm:w-[400px]">
                   <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
                   <input
                     type="text"

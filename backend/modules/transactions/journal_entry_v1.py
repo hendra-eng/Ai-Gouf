@@ -442,17 +442,28 @@ def update_source_file(
 
 @router.delete(
     "/source-files/{source_file_id}",
-    summary="Nonaktifkan (soft-delete) file hasil upload -- draft yang sudah dibuat dari file ini TIDAK ikut terhapus",
-    responses={200: {"description": "OK."}, 401: {"description": "Unauthorized."}, 403: {"description": "Forbidden."}, 404: {"description": "Tidak ditemukan."}},
+    summary="Hapus TOTAL file hasil upload beserta baris, draft jurnal (semua status, termasuk Posted), dan datanya di database (khusus Supervisor ke atas)",
+    responses={200: {"description": "OK."}, 401: {"description": "Unauthorized."}, 403: {"description": "Forbidden."}, 404: {"description": "Tidak ditemukan."}, 409: {"description": "Jurnal dipakai modul lain."}},
 )
 def hapus_source_file(
     source_file_id: str,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
-    berhasil = dbc.soft_delete_je_source_file(source_file_id, deleted_by=current_user.get("id"))
-    if not berhasil:
-        return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
-    return sukses(message="Source file deactivated successfully.")
+    # [DIUBAH] Hapus TOTAL: source file + baris + semua draft jurnal turunannya (juga yang sudah Posted) di semua tab Journal Entry.
+    hasil = dbc.hapus_total_je_source_file(source_file_id)
+    if not hasil.get("ok"):
+        if hasil.get("kode") == "NOT_FOUND":
+            return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+        if hasil.get("kode") == "DIPAKAI_MODUL_LAIN":
+            return gagal(
+                message=(f"{hasil['jumlah']} referensi jurnal dari file ini dipakai modul lain "
+                         "(opening balance, fiscal closing, atau valas). Batalkan dulu di modul tersebut, lalu hapus file ini lagi."),
+                errors={"code": "DIPAKAI_MODUL_LAIN"}, status_code=409)
+        return gagal(message="Failed to delete source file (database error).", errors={"code": "DB_ERROR"}, status_code=500)
+    return sukses(
+        data=hasil,
+        message=f"Source file permanently deleted along with {hasil['draft_dihapus']} journal entries and {hasil['baris_dihapus']} data rows.",
+    )
 
 
 @router.get(

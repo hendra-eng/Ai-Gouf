@@ -6643,6 +6643,61 @@ def soft_delete_je_source_file(source_file_id: str, deleted_by: Optional[str] = 
     return _je_crud_soft_delete(JournalEntrySourceFile, source_file_id, deleted_by)
 
 
+def hapus_total_je_source_file(source_file_id: str) -> Dict[str, Any]:
+    """[BARU] Hapus PERMANEN satu source file Journal Entry beserta SEMUA turunannya: baris source, draft jurnal yang
+    dibuat dari file ini (semua status, termasuk Posted -- GL/laporan membaca langsung dari draft + lines, jadi jurnalnya
+    ikut hilang), baris debit/kredit draft, dan activity log. Tab Exceptions/Preview/Posted/Transactions JE diturunkan dari
+    status draft, jadi ikut kosong. Hard delete (bukan soft delete) supaya no. JE bebas dipakai lagi saat file di-upload
+    ulang. Pola sama dengan hapus_total_source_file (Sales) dan hapus_total_purchase_source_file.
+    DITOLAK kalau salah satu draft dipakai modul lain (opening balance COA, fiscal closing, revaluasi/transfer valas)
+    supaya data modul itu tidak yatim. Return {ok, ...}."""
+    session = SessionLocal()
+    try:
+        sf = session.query(JournalEntrySourceFile).filter(JournalEntrySourceFile.id == source_file_id).first()
+        if sf is None:
+            return {"ok": False, "kode": "NOT_FOUND"}
+        baris = session.query(JournalEntrySourceRow.id, JournalEntrySourceRow.draft_id).filter(
+            JournalEntrySourceRow.source_file_id == source_file_id).all()
+        n_baris = len(baris)
+        id_draft = list({r[1] for r in baris if r[1]})
+
+        if id_draft:
+            dipakai = 0
+            for model, kolom in (
+                (ManagementClientCoaOpeningBalance, "journal_entry_id"),
+                (ManagementClientFiscalClosing, "journal_entry_id"),
+                (ManagementClientFiscalClosingLog, "journal_entry_id"),
+                (FxRevaluationRun, "journal_id"),
+                (FxRevaluationRun, "reversal_journal_id"),
+                (FxTransfer, "journal_id"),
+                (FxTransfer, "reversal_journal_id"),
+            ):
+                dipakai += session.query(model).filter(getattr(model, kolom).in_(id_draft)).count()
+            if dipakai:
+                return {"ok": False, "kode": "DIPAKAI_MODUL_LAIN", "jumlah": dipakai}
+            session.query(JournalEntryActivityLog).filter(
+                JournalEntryActivityLog.draft_id.in_(id_draft)).delete(synchronize_session=False)
+
+        # Urutan penting: source_rows menunjuk ke draft (FK tanpa cascade) -> hapus dulu sebelum draft.
+        session.query(JournalEntrySourceRow).filter(
+            JournalEntrySourceRow.source_file_id == source_file_id).delete(synchronize_session=False)
+        n_draft = 0
+        if id_draft:
+            # baris debit/kredit draft ikut terhapus lewat ON DELETE CASCADE
+            n_draft = session.query(JournalEntryDraft).filter(
+                JournalEntryDraft.id.in_(id_draft)).delete(synchronize_session=False)
+        session.query(JournalEntrySourceFile).filter(
+            JournalEntrySourceFile.id == source_file_id).delete(synchronize_session=False)
+        session.commit()
+        return {"ok": True, "draft_dihapus": n_draft, "baris_dihapus": n_baris}
+    except Exception as e:
+        session.rollback()
+        print(f"Error hapus_total_je_source_file: {e}")
+        return {"ok": False, "kode": "DB_ERROR", "error": str(e)[:300]}
+    finally:
+        session.close()
+
+
 CRUD_FIELDS_JE_SOURCE_ROW = [
     "source_file_id", "client_id", "row_no", "tanggal", "je_number", "description", "source_type",
     "line_count", "debit_total", "credit_total", "is_valid", "validation_notes",

@@ -228,49 +228,46 @@ export default function JournalEntryExceptionsPage() {
           ))}
         </div>
 
-        {/* Filters */}
-        <div className="card relative px-0 pb-0 pt-3">
-          <div className="flex items-center gap-2 flex-wrap">
-            <FilterSelect
-              value={kindFilter}
-              onChange={v => { setKindFilter(v); setCurrentPage(1); }}
-              options={[
-                { value: 'all', label: 'All (Exception Type)' },
-                { value: 'Exception', label: 'Marked as Exception' },
-                { value: 'Rejected', label: 'Rejected' },
-                { value: 'Imbalanced', label: 'Imbalanced' },
-              ]}
-            />
-            <FilterSelect
-              value={sourceFilter}
-              onChange={v => { setSourceFilter(v); setCurrentPage(1); }}
-              options={[{ value: 'all', label: 'All (Source Type)' }, ...sourceTypes.map(s => ({ value: s, label: s }))]}
-            />
-          </div>
-        </div>
-
         {/* Table + Drawer */}
         <div className="flex gap-4">
           {loading && flaggedEntries.length === 0 ? (
             <SalesLoading loading message="Loading..." className="flex-1 min-w-0" />
           ) : (
-          <div className="card overflow-hidden flex-1 min-w-0">
-            <div className="flex flex-wrap items-end justify-between gap-3 px-0 pb-3 pt-1 border-b border-border">
-              <div>
-                <h3 className="text-2xl font-semibold tracking-tight text-neutral-900">Exception List</h3>
-                <p className="text-sm text-neutral-500 mt-0.5">
-                  {loading
-                    ? 'Loading...'
-                    : filtered.length === 0
-                    ? 'Showing 0 of 0 entries'
-                    : `Showing ${(pageSafe - 1) * pageSize + 1} - ${Math.min(pageSafe * pageSize, filtered.length)} of ${filtered.length} entries`}
-                </p>
-              </div>
-              <div className="ml-auto flex w-full flex-col items-end gap-1.5 sm:w-auto">
+          <div className="card flex-1 min-w-0">
+            {/* Header + filter bar -- sama dengan Journal Entry Transactions / Purchase: judul kiri, Reset kanan; dropdown filter kiri, kolom cari (400px) kanan */}
+            <div className="flex flex-col gap-3 px-0 py-3 border-b border-border">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-2xl font-semibold tracking-tight text-neutral-900">Exception List</h3>
+                  <p className="text-sm text-neutral-500 mt-0.5">
+                    {loading
+                      ? 'Loading...'
+                      : filtered.length === 0
+                      ? 'Showing 0 of 0 entries'
+                      : `Showing ${(pageSafe - 1) * pageSize + 1} - ${Math.min(pageSafe * pageSize, filtered.length)} of ${filtered.length} entries`}
+                  </p>
+                </div>
                 <div className="flex items-center justify-end gap-2">
                   <button onClick={resetFilters} className="text-xs font-semibold text-neutral-700 hover:text-neutral-900 hover:underline">Reset</button>
                 </div>
-                <div className="relative w-full sm:w-[400px]">
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <FilterSelect
+                  value={kindFilter}
+                  onChange={v => { setKindFilter(v); setCurrentPage(1); }}
+                  options={[
+                    { value: 'all', label: 'All (Exception Type)' },
+                    { value: 'Exception', label: 'Marked as Exception' },
+                    { value: 'Rejected', label: 'Rejected' },
+                    { value: 'Imbalanced', label: 'Imbalanced' },
+                  ]}
+                />
+                <FilterSelect
+                  value={sourceFilter}
+                  onChange={v => { setSourceFilter(v); setCurrentPage(1); }}
+                  options={[{ value: 'all', label: 'All (Source Type)' }, ...sourceTypes.map(s => ({ value: s, label: s }))]}
+                />
+                <div className="relative ml-auto w-full sm:w-[400px]">
                   <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
                   <input
                     type="text"

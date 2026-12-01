@@ -135,12 +135,12 @@ export default function SourceDataPage() {
   const previewPageSafe = Math.min(previewPage, previewTotalPages);
   const pagedPreviewRows = previewRows.slice((previewPageSafe - 1) * PREVIEW_PAGE_SIZE, previewPageSafe * PREVIEW_PAGE_SIZE);
 
-  // Menu aksi "···" per baris file: hapus (soft-delete).
+  // Menu aksi "···" per baris file: hapus TOTAL (file + semua jurnal turunannya + data di database).
   const [menuFileId, setMenuFileId] = useState<string | null>(null);
   const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
   const handleDeleteFile = async (f: BackendJeSourceFile) => {
     setMenuFileId(null);
-    if (!window.confirm(`Delete file "${f.file_name}"?\n\nJournal entries already created from this file will not be deleted.`)) return;
+    if (!window.confirm(`Delete file "${f.file_name}"?\n\nPERMANENT: all journal entries from this file in every Journal Entry tab (including Posted ones), their lines, and their data in the database will be deleted and cannot be restored.`)) return;
     setDeletingFileId(f.id);
     try {
       await deleteJeSourceFile(f.id);

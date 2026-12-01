@@ -380,7 +380,7 @@ export async function updateJeSourceFile(id: string, payload: Partial<BackendJeS
   return row;
 }
 
-/** Soft-delete file sumber -- journal entry yang sudah dibuat dari file ini TIDAK ikut terhapus. */
+/** Hapus TOTAL file sumber -- baris, draft jurnal (semua status, termasuk Posted) dan datanya di database ikut terhapus permanen. */
 export async function deleteJeSourceFile(id: string): Promise<void> {
   await del(`${JE_BASE_URL}/source-files/${id}`);
   notifyJeChanged();
