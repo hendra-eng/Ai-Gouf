@@ -13,13 +13,13 @@
 //      file secara otomatis begitu user login lagi.
 //   3. navigator.locks dipakai supaya batch yang sama tidak dijalankan dobel kalau ada 2 tab browser.
 //
-// Handler per modul (sales / purchase / bankcash) ada di uploadBatchHandlers.ts dan
+// Handler per modul (sales / purchase / journal / bankcash) ada di uploadBatchHandlers.ts dan
 // bank-cash/lib/bankUploadBatch.ts.
 
 import { useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 
-export type BatchModul = 'sales' | 'purchase' | 'bankcash';
+export type BatchModul = 'sales' | 'purchase' | 'bankcash' | 'journal';
 
 export interface CatatanBatch {
   jenis: 'gagal' | 'peringatan' | 'info';

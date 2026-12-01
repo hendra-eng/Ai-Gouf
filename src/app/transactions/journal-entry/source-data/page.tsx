@@ -5,7 +5,7 @@ import ExcelJS from 'exceljs';
 import { toast } from 'sonner';
 import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs';
 import { salesFont as sourceFont } from '@/app/transactions/sales/components/salesFont';
-import { Upload, Download, Settings, CheckCircle, Clock, AlertTriangle, FileText, ShieldCheck, MoreHorizontal, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
+import { Upload, Download, Settings, CheckCircle, Clock, AlertTriangle, FileText, ShieldCheck, MoreHorizontal, ChevronLeft, ChevronRight, Trash2, Layers, Loader2 } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import {
   useJeSourceFiles, useJeSourceRows, deleteJeSourceFile, promoteJeSourceFileToJournals, listJeImportTemplates,
@@ -153,6 +153,12 @@ export default function SourceDataPage() {
   };
 
   const [isPromoting, setIsPromoting] = useState(false);
+  // Semua baris valid file ini sudah jadi journal entry -> tabel preview diganti panel centang hijau (dan tombol
+  // Create Journal disembunyikan). Dibaca dari draft_id di backend, jadi tetap tampil setelah refresh.
+  // Sama dengan semuaSudahInvoice di Sales Source Data.
+  const jumlahSudahJurnal = previewRows.filter(r => !!r.draft_id).length;
+  const jumlahTidakValid = previewRows.filter(r => !r.is_valid).length;
+  const semuaSudahJurnal = previewRows.length > 0 && jumlahSudahJurnal > 0 && previewRows.every(r => !!r.draft_id || !r.is_valid);
   const handleCreateJournal = async () => {
     if (!selectedFile) return;
     setIsPromoting(true);
@@ -169,6 +175,58 @@ export default function SourceDataPage() {
       toast.error(err instanceof Error ? err.message : 'Failed to create journals');
     } finally {
       setIsPromoting(false);
+    }
+  };
+
+  // Create All Journals: jalankan promote untuk SEMUA file sumber company aktif sekali klik (sama dengan "Buat Semua
+  // Invoice" di Sales). Endpoint promote aman diulang (baris yang sudah punya draft dilewati backend), jadi file yang
+  // sudah beres tidak menimbulkan duplikat. Dijalankan berurutan (bukan paralel) supaya tidak membebani database &
+  // no. JE tidak saling bentrok; progres tampil di tombol.
+  const masihAdaYangBisaDibuat = sourceFiles.some(f => (f.rows_pending ?? 0) > 0);
+  const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
+  const isBulkPromoting = bulkProgress !== null;
+  const handleCreateAllJournals = async () => {
+    if (isBulkPromoting || isPromoting) return;
+    const targets = sourceFiles.filter(f => (f.rows_detected ?? 0) > 0);
+    if (targets.length === 0) {
+      toast.info('No files to process');
+      return;
+    }
+    let totalCreated = 0;
+    let totalAlready = 0;
+    let totalInvalid = 0;
+    let totalConflict = 0;
+    const failedFiles: string[] = [];
+    setBulkProgress({ done: 0, total: targets.length });
+    for (let i = 0; i < targets.length; i++) {
+      const f = targets[i];
+      try {
+        const hasil = await promoteJeSourceFileToJournals(f.id);
+        totalCreated += hasil.journals_created ?? 0;
+        totalAlready += hasil.skipped_already_promoted ?? 0;
+        totalInvalid += hasil.skipped_invalid ?? 0;
+        totalConflict += hasil.skipped_number_conflict ?? 0;
+      } catch (err) {
+        failedFiles.push(`${f.file_name} (${err instanceof Error ? err.message : 'Failed to create journals'})`);
+      }
+      setBulkProgress({ done: i + 1, total: targets.length });
+    }
+    setBulkProgress(null);
+
+    if (totalCreated > 0) {
+      toast.success('All journals created', {
+        description: `${totalCreated} new journal entries from ${targets.length} files -- check the JE Transaction tab.`,
+      });
+    } else if (failedFiles.length === 0) {
+      toast.info('No new journals', {
+        description: `${totalAlready} already created, ${totalInvalid} invalid, ${totalConflict} JE number conflicts.`,
+      });
+    }
+    if (failedFiles.length > 0) {
+      toast.error(`${failedFiles.length} files failed to process`, {
+        description: `${failedFiles.slice(0, 3).join('; ')}${failedFiles.length > 3 ? ' ...' : ''}`,
+        duration: 20000,
+      });
     }
   };
 
@@ -412,15 +470,30 @@ export default function SourceDataPage() {
           <SourcePanel
             title="File Preview"
             leading={<span className={PANEL_ICON_CHIP}><FileText size={17} /></span>}
-            action={selectedFile && previewRows.length > 0 ? (
-              <button
-                onClick={handleCreateJournal}
-                disabled={isPromoting}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                title="Promote valid rows to official draft journals in the JE Transaction tab"
-              >
-                {isPromoting ? 'Processing...' : 'Create Journal'}
-              </button>
+            action={sourceFiles.length > 0 ? (
+              <div className="flex shrink-0 items-center gap-2">
+                {selectedFile && previewRows.length > 0 && !semuaSudahJurnal && (
+                  <button
+                    onClick={handleCreateJournal}
+                    disabled={isPromoting || isBulkPromoting}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    title="Promote valid rows to official draft journals in the JE Transaction tab"
+                  >
+                    {isPromoting ? 'Processing...' : 'Create Journal'}
+                  </button>
+                )}
+                {(masihAdaYangBisaDibuat || isBulkPromoting) && (
+                  <button
+                    onClick={handleCreateAllJournals}
+                    disabled={isPromoting || isBulkPromoting}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    title="Create journals from all source files at once (files already created are skipped automatically)"
+                  >
+                    {isBulkPromoting ? <Loader2 size={13} className="animate-spin" /> : <Layers size={13} />}
+                    {isBulkPromoting ? `Processing ${bulkProgress!.done}/${bulkProgress!.total}` : 'Create All Journals'}
+                  </button>
+                )}
+              </div>
             ) : undefined}
           >
             {selectedFile ? (
@@ -437,7 +510,19 @@ export default function SourceDataPage() {
             {selectedFile && !loadingRows && previewRows.length === 0 && (
               <p className="py-6 text-center text-xs text-neutral-500">No data rows for this file yet.</p>
             )}
-            {selectedFile && previewRows.length > 0 && (
+            {selectedFile && semuaSudahJurnal && (
+              <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                  <CheckCircle size={32} />
+                </span>
+                <p className="text-sm font-semibold text-emerald-700">Journals already created</p>
+                <p className="max-w-xs text-xs text-neutral-500">
+                  {jumlahSudahJurnal} journal entries from this file are already in the JE Transaction tab.
+                  {jumlahTidakValid > 0 ? ` ${jumlahTidakValid} invalid rows were not created as journals.` : ''}
+                </p>
+              </div>
+            )}
+            {selectedFile && previewRows.length > 0 && !semuaSudahJurnal && (
               <>
                 <div className="overflow-x-auto scrollbar-thin">
                   <table className="w-full select-text border-separate border-spacing-0 text-xs">

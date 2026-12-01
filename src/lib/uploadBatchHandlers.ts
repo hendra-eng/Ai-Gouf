@@ -6,6 +6,7 @@
 import { toast } from 'sonner';
 import { uploadSalesSourceFile } from '@/lib/salesStore';
 import { uploadPurchaseSourceFile } from '@/lib/purchaseStore';
+import { uploadJeSourceFile } from '@/lib/journalEntryStore';
 import type { BatchHandler, HasilFile, RingkasanBatch } from '@/lib/uploadBatch';
 
 function peringatanTerputus(r: RingkasanBatch, pesan: (nama: string) => string) {
@@ -41,6 +42,39 @@ export function buatHandlerSales(clientId: string, t: (text: string) => string):
         });
       }
       peringatanTerputus(r, (nama) => `${nama}: upload terputus karena halaman di-refresh. Cek di Source Data, upload ulang kalau belum ada.`);
+    },
+  };
+}
+
+export function buatHandlerJournal(clientId: string): BatchHandler {
+  return {
+    // Sama seperti Sales: kirim ulang bisa menghasilkan file dobel di Source Data -> yang terputus tidak diulang otomatis.
+    ulangiYangTerputus: false,
+    proses: async (file): Promise<HasilFile> => {
+      try {
+        const hasil = await uploadJeSourceFile(file, clientId);
+        if (hasil.template_matched) {
+          toast.success('File extracted', {
+            description: `${file.name}: ${hasil.groups_detected} journal entries detected and added to Source Data.`,
+          });
+          return { ok: true, stats: { berhasil: 1, totalDetected: hasil.groups_detected } };
+        }
+        toast.info('No journal template matches', {
+          description: `${file.name}: marked "Needs Review" in Source Data -- this file format has not been set up for the active company yet.`,
+        });
+        return { ok: false, stats: { butuhReview: 1 } };
+      } catch (err) {
+        toast.error(`${file.name}: ${err instanceof Error ? err.message : 'Failed to upload file'}`);
+        return { ok: false, stats: { gagal: 1 } };
+      }
+    },
+    selesai: (r) => {
+      if (r.total > 1) {
+        toast.message('Upload finished', {
+          description: `${r.stats.berhasil ?? 0} extracted (${r.stats.totalDetected ?? 0} journal entries), ${r.stats.butuhReview ?? 0} need review.`,
+        });
+      }
+      peringatanTerputus(r, (nama) => `${nama}: upload was interrupted by a page refresh. Check Source Data and upload it again if it is missing.`);
     },
   };
 }

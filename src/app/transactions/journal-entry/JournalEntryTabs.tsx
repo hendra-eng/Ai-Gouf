@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { BadgeCheck, CalendarDays, ChevronDown, Layers, LayoutDashboard, Plus, ReceiptText, ScanSearch, ShieldAlert, Upload } from 'lucide-react';
 import { toast } from 'sonner';
@@ -8,7 +8,8 @@ import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { useLanguage } from '@/lib/language';
 import { useAuth } from '@/lib/auth';
 import { useActiveClient } from '@/lib/activeClient';
-import ImportJournalModal from '@/app/transactions/journal-entry/components/ImportJournalModal';
+import { mulaiBatch, useProgresBatch } from '@/lib/uploadBatch';
+import { buatHandlerJournal } from '@/lib/uploadBatchHandlers';
 import NewJournalEntryModal from '@/app/transactions/journal-entry/components/NewJournalEntryModal';
 import { jeFlagReasons, mapJeDraftToUi, useJeDrafts } from '@/lib/journalEntryStore';
 
@@ -60,19 +61,39 @@ export default function JournalEntryTabs({ activeTab, actions, tabActions }: Jou
   const { user } = useAuth();
   const { activeClientId } = useActiveClient();
   // Upload File & Add Transaction -- tampil di header SEMUA tab Journal Entry (posisi sama dgn Sales/Purchase).
-  // Upload File = ImportJournalModal, Add Transaction = NewJournalEntryModal (ex "New Journal Entry").
-  // Store jurnal memanggil notifyJeChanged() setelah simpan/upload, jadi daftar di tab lain ter-refresh otomatis.
-  const [showImport, setShowImport] = useState(false);
+  // Upload File = langsung membuka dialog pilih file (tanpa modal), file dikirim lewat engine batch global
+  // (lib/uploadBatch.ts) persis seperti Sales. Add Transaction = NewJournalEntryModal (ex "New Journal Entry").
+  // uploadJeSourceFile() memanggil notifyJeChanged(), jadi daftar Source Data ter-refresh otomatis.
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [showNew, setShowNew] = useState(false);
   const userId = user?.id ?? null;
   const createdByName = user?.nama || user?.username || 'System';
+
+  const uploadProgres = useProgresBatch('journal', activeClientId ?? null);
+  const isUploading = !!uploadProgres;
 
   const handleUploadClick = () => {
     if (!userId || !activeClientId) {
       toast.error('Select a company in the header before uploading a file.');
       return;
     }
-    setShowImport(true);
+    fileInputRef.current?.click();
+  };
+
+  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    if (!userId) {
+      toast.error('Login session not found, please log in again.');
+      return;
+    }
+    if (!activeClientId) {
+      toast.error('Select a company in the header before uploading a file.');
+      return;
+    }
+    // Loop upload jalan di engine global -> tetap berjalan walau pindah tab / halaman.
+    mulaiBatch('journal', activeClientId, files, buatHandlerJournal(activeClientId));
   };
 
   // Badge di tab "Exceptions" -- jumlah JE bermasalah dari data asli (aturan sama dengan halaman
@@ -99,13 +120,14 @@ export default function JournalEntryTabs({ activeTab, actions, tabActions }: Jou
             <ChevronDown size={14} className="text-neutral-500" />
           </button>
           {actions}
+          <input ref={fileInputRef} type="file" multiple accept=".xlsx,.xls,.csv,.pdf,.txt" className="hidden" onChange={handleFilesSelected} />
           <button
             type="button"
             onClick={handleUploadClick}
-            disabled={!userId || !activeClientId}
+            disabled={isUploading || !userId || !activeClientId}
             className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-800 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Upload size={14} /> Upload File
+            <Upload size={14} /> {isUploading ? (uploadProgres ? `${t('Mengunggah')} ${uploadProgres.berhasil}/${uploadProgres.total}...` : t('Mengunggah...')) : 'Upload File'}
           </button>
           <button
             type="button"
@@ -117,9 +139,6 @@ export default function JournalEntryTabs({ activeTab, actions, tabActions }: Jou
           </button>
         </div>
       </div>
-      {showImport && userId && (
-        <ImportJournalModal clientId={userId} createdByName={createdByName} onClose={() => setShowImport(false)} />
-      )}
       {showNew && userId && (
         <NewJournalEntryModal clientId={userId} createdByName={createdByName} onClose={() => setShowNew(false)} />
       )}

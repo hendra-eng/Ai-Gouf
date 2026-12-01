@@ -6729,6 +6729,29 @@ def get_je_source_file_by_id(source_file_id: str, termasuk_nonaktif: bool = Fals
 def list_je_source_files(management_client_id: Optional[str] = None, termasuk_nonaktif: bool = False) -> List[Dict[str, Any]]:
     return _je_crud_list(JournalEntrySourceFile, CRUD_FIELDS_JE_SOURCE_FILE, {"management_client_id": management_client_id}, termasuk_nonaktif)
 
+def hitung_je_baris_siap_jurnal(source_file_ids: List[str]) -> Dict[str, int]:
+    """Jumlah baris staging per file yang MASIH bisa dijadikan draft Journal Entry (valid, punya no. JE & tanggal, belum
+    punya draft_id) -- aturan sama dengan promote_je_rows_to_drafts. Dipakai tombol Create All Journals: kalau semua file
+    bernilai 0, tombolnya disembunyikan. 1 query untuk semua file. Pola sama dengan hitung_sales_baris_siap_invoice."""
+    if not source_file_ids:
+        return {}
+    session = SessionLocal()
+    try:
+        q = session.query(JournalEntrySourceRow.source_file_id, func.count(JournalEntrySourceRow.id)).filter(
+            JournalEntrySourceRow.source_file_id.in_(source_file_ids),
+            JournalEntrySourceRow.deleted_at.is_(None),
+            JournalEntrySourceRow.is_valid.is_(True),
+            JournalEntrySourceRow.je_number.isnot(None), JournalEntrySourceRow.je_number != "",
+            JournalEntrySourceRow.tanggal.isnot(None),
+            JournalEntrySourceRow.draft_id.is_(None),
+        ).group_by(JournalEntrySourceRow.source_file_id)
+        return {str(fid): int(n) for fid, n in q.all()}
+    except Exception:
+        session.rollback()
+        return {}
+    finally:
+        session.close()
+
 def update_je_source_file(source_file_id: str, data: Dict[str, Any], updated_by: Optional[str] = None) -> Optional[Dict[str, Any]]:
     return _je_crud_update(JournalEntrySourceFile, CRUD_FIELDS_JE_SOURCE_FILE, source_file_id, data, updated_by)
 

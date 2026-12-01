@@ -332,6 +332,8 @@ export interface BackendJeSourceFile {
   period_label: string | null;
   /** Jumlah journal entry (voucher) yang terdeteksi -- BUKAN jumlah baris debit/kredit. */
   rows_detected: number;
+  /** Baris yang masih bisa dijadikan draft JE (dihitung backend saat list). Tombol Create All Journals hanya tampil kalau ada file dengan nilai > 0. */
+  rows_pending?: number;
   rows_valid: number;
   rows_invalid: number;
   duplicate_count: number;
