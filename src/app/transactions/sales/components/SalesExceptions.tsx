@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import {
   ChevronLeft, ChevronRight, ChevronDown, Check, Search,
   X, Edit, CheckCircle, MoreHorizontal, Eye, Calendar,
-  FileText, AlertTriangle, Receipt, Gauge, Copy,
+  FileText, AlertTriangle, Gauge, Copy,
 } from 'lucide-react';
 import { salesFont } from './salesFont';
 import { useLanguage } from '@/lib/language';
@@ -218,8 +218,9 @@ export default function SalesExceptions() {
     const inv = e.invoice_id ? invoiceById.get(e.invoice_id) : undefined;
     return {
       ...e,
-      displayId: inv?.invoice_no || e.id.slice(0, 8),
-      customer: inv?.customer_name || '-',
+      // Exception dari baris source (belum jadi invoice) membawa no. invoice & customer di source_snippet.
+      displayId: inv?.invoice_no || (e.source_snippet as Record<string, any> | null)?.no_invoice || e.id.slice(0, 8),
+      customer: inv?.customer_name || (e.source_snippet as Record<string, any> | null)?.customer || '-',
       date: formatTanggalSingkat(e.created_at),
     };
   };
@@ -353,21 +354,21 @@ export default function SalesExceptions() {
       )}
 
       {/* KPI Cards -- desain sama dengan tab Sales Transaction */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {(() => {
           const total = exceptions.length;
           const pctOf = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
           const unresolved = (rows: typeof exceptions) => rows.filter(e => e.status !== 'Resolved').length;
+          // Low Confidence & Missing Tax Info dihapus: ai_confidence kosong (dihitung 0 -> semua exception ikut "low")
+          // dan tipe 'Tax status unclear' tidak pernah dibuat oleh sistem, jadi dua kartu itu menyesatkan.
+          const belumSelesai = exceptions.filter(e => e.status !== 'Resolved');
           const high = exceptions.filter(e => e.priority === 'High');
-          const tax = exceptions.filter(e => e.exception_type === 'Tax status unclear');
-          const lowConf = exceptions.filter(e => (e.ai_confidence ?? 0) < 40);
           const dup = exceptions.filter(e => e.exception_type === 'Duplicate invoice');
           const pctLabel = t('dari total exception');
           const tiles: { label: string; rows: typeof exceptions; icon: React.ElementType }[] = [
             { label: 'Total Exceptions', rows: exceptions, icon: FileText },
+            { label: 'Belum Selesai', rows: belumSelesai, icon: Gauge },
             { label: 'High Risk', rows: high, icon: AlertTriangle },
-            { label: 'Missing Tax Info', rows: tax, icon: Receipt },
-            { label: 'Low Confidence', rows: lowConf, icon: Gauge },
             { label: 'Duplicate Invoice', rows: dup, icon: Copy },
           ];
           return tiles.map(k => (

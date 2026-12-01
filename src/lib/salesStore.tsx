@@ -196,6 +196,8 @@ export interface PromoteToInvoicesResult {
   invoice_dibatalkan_file_baru?: number;
   invoice_diperbarui_file_baru?: number;
   exception_perlu_reversal?: number;
+  /** Exception baru yang otomatis dibuat untuk baris yang dilewati (tidak valid / no. invoice bentrok). */
+  exception_dibuat?: number;
 }
 
 /**

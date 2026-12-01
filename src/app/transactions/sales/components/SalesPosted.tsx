@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import {
   Download, ChevronLeft, ChevronRight, MoreHorizontal, ChevronDown,
   X, Eye, Printer, Copy, FileSpreadsheet, BookOpen,
-  FileText, CalendarDays, ShieldCheck, CheckCircle, Clock, LayoutGrid, Check, Search,
+  FileText, CalendarDays, ShieldCheck, CheckCircle, Clock, LayoutGrid, Check, Search, AlertTriangle,
 } from 'lucide-react';
 import { salesFont } from './salesFont';
 import { useLanguage } from '@/lib/language';
@@ -304,11 +304,14 @@ export default function SalesPosted({ actionSlot }: { actionSlot?: HTMLElement |
   const selected = postedInvoices.find(r => r.invoice_no === selectedInvoiceNo) || null;
 
   const totalPostedValue = postedInvoices.reduce((s, r) => s + r.gross_amount, 0);
-  const postedToday = postedInvoices.filter(r => r.posted_at && new Date(r.posted_at).toDateString() === new Date().toDateString()).length;
-  const journalSynced = postedInvoices.filter(r => r.journal_sync_status === 'Synced').length;
   const fullyPaid = postedInvoices.filter(r => r.payStatus === 'Paid').length;
   const outstandingAR = postedInvoices.filter(r => r.payStatus !== 'Paid').reduce((s, r) => s + r.outstanding_amount, 0);
   const outstandingCount = postedInvoices.filter(r => r.payStatus !== 'Paid').length;
+  // Overdue = masih ada sisa piutang DAN jatuh tempo sudah lewat (due_date < hari ini).
+  const hariIni = new Date(); hariIni.setHours(0, 0, 0, 0);
+  const jatuhTempo = postedInvoices.filter(r => r.payStatus !== 'Paid' && r.due_date && new Date(r.due_date + 'T00:00:00') < hariIni);
+  const overdueCount = jatuhTempo.length;
+  const overdueAmount = jatuhTempo.reduce((s, r) => s + r.outstanding_amount, 0);
 
   const totalPosted = postedInvoices.length;
   const pctOf = (n: number, d: number) => (d > 0 ? (n / d) * 100 : 0);
@@ -428,13 +431,12 @@ export default function SalesPosted({ actionSlot }: { actionSlot?: HTMLElement |
       {actionSlot === undefined ? actionBar : actionSlot ? createPortal(actionBar, actionSlot) : null}
 
       {/* KPI Cards -- desain sama dengan tab Sales Transaction & Source Data */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         <PostedKpiTile label={t('Total Posted')} value={String(totalPosted)} pct={pctOf(totalPosted, allInvoices.length)} pctLabel={t('dari semua invoice')} icon={FileText} />
         <PostedKpiTile label={t('Nilai Terposting')} value={formatIDR(totalPostedValue)} pct={pctOf(totalPostedValue - outstandingAR, totalPostedValue)} pctLabel={t('sudah terbayar')} icon={BookOpen} />
-        <PostedKpiTile label={t('Posted Hari Ini')} value={String(postedToday)} pct={pctOf(postedToday, totalPosted)} pctLabel={t('dari total posted')} icon={CalendarDays} />
-        <PostedKpiTile label={t('Journal Synced')} value={String(journalSynced)} pct={pctOf(journalSynced, totalPosted)} pctLabel={t('dari total posted')} icon={ShieldCheck} />
-        <PostedKpiTile label={t('Fully Paid')} value={String(fullyPaid)} pct={pctOf(fullyPaid, totalPosted)} pctLabel={t('dari total transaksi')} icon={CheckCircle} />
+        <PostedKpiTile label={t('Fully Paid')} value={String(fullyPaid)} pct={pctOf(fullyPaid, totalPosted)} pctLabel={t('dari total posted')} icon={CheckCircle} />
         <PostedKpiTile label={t('Outstanding AR')} value={formatIDR(outstandingAR)} sub={`${outstandingCount} ${t('transaksi')}`} pct={pctOf(outstandingAR, totalPostedValue)} pctLabel={t('dari nilai terposting')} icon={Clock} />
+        <PostedKpiTile label={t('Overdue')} value={formatIDR(overdueAmount)} sub={`${overdueCount} ${t('transaksi')}`} pct={pctOf(overdueAmount, outstandingAR)} pctLabel={t('dari piutang')} icon={AlertTriangle} />
       </div>
 
       {/* Filters -- desain sama dengan filter di tab Sales Transaction */}

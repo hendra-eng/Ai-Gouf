@@ -70,6 +70,17 @@
 --     Tunjangan Pajak pph 21 -> 52010001 | Utang Pajak pph 21 -> 21400002.
 --   Label yang tidak ada di account_map TIDAK hilang diam-diam: jurnalnya muncul TIDAK VALID di File Preview.
 --
+-- FILTER PERIODE DARI NAMA FILE (sama seperti halaman Sales): template [1]-[4] memakai
+--   "filter_periode_nama_file": "jika_ada". Nama file memuat bulan+tahun (SAU_Jurnal_Kas_Kasir_202608_Mega.xlsx,
+--   ..._Agustus_2026.xlsx, ..._20260801-20260815.xlsx) -> HANYA jurnal bertanggal di periode itu yang masuk Source
+--   Data, berapa pun bulan lain di dalam file. Nama file TANPA bulan+tahun (mis. 1_3_SAU_Jurnal_Accrue__Keluar_...)
+--   -> semua jurnal masuk. Tidak ada satu pun jurnal di periode nama file -> upload ditolak ("Failed") dgn pesan jelas.
+--   Template [5] rekap gaji juga "jika_ada": file gaji bersifat KUMULATIF (Jan..Des), jadi beri nama per bulan
+--   (REKAP_GAJI_SAU_202606.xlsx -> hanya Juni 2026). JANGAN taruh tanggal lain di nama file: nama lama
+--   REKAP_GAJI_SAU_2026_10-06-2026.xlsx (tanggal file dibuat) terbaca sbg periode 10 Juni 2026 -> upload ditolak
+--   dgn pesan jelas (tidak ada data masuk diam-diam). Tanpa bulan di nama file -> semua bulan terisi masuk.
+--   Untuk database yang SUDAH ter-seed jalankan apply_filter_periode_sau.sql (seed ini DO NOTHING bila hash ada).
+--
 -- BATAS RESEP:
 --   * Nomor jurnal = nilai kunci apa adanya (struk: maks. 21 karakter). Draft unik per (klien, je_number):
 --     upload ulang file yang sama bentrok (disengaja, tidak ganda). Rekap gaji memuat SEMUA bulan terisi tiap
@@ -161,6 +172,7 @@ BEGIN
   "date_format": "YYYY-MM-DD",
   "currency_default": "IDR",
   "source_type_default": "Import - Kas Kasir",
+  "filter_periode_nama_file": "jika_ada",
   "group_by": "voucher",
   "min_lines_per_group": 2,
   "split_by_date": true,
@@ -233,6 +245,7 @@ BEGIN
   "date_format": "YYYY-MM-DD",
   "currency_default": "IDR",
   "source_type_default": "Import - Cash Bank",
+  "filter_periode_nama_file": "jika_ada",
   "group_by": "voucher",
   "min_lines_per_group": 2,
   "split_by_date": true,
@@ -303,6 +316,7 @@ BEGIN
   "date_format": "YYYY-MM-DD",
   "currency_default": "IDR",
   "source_type_default": "Import - Accrual",
+  "filter_periode_nama_file": "jika_ada",
   "group_by": "voucher",
   "min_lines_per_group": 2,
   "split_by_date": true,
@@ -375,6 +389,7 @@ BEGIN
   "date_format": "YYYY-MM-DD",
   "currency_default": "IDR",
   "source_type_default": "Import - Sales",
+  "filter_periode_nama_file": "jika_ada",
   "group_by": "voucher",
   "min_lines_per_group": 2,
   "split_by_date": true,
@@ -443,6 +458,7 @@ BEGIN
         '["JURNAL GAJI", "DEBIT", "KREDIT", "DEBIT", "KREDIT", "DEBIT", "KREDIT", "DEBIT", "KREDIT", "DEBIT", "KREDIT", "DEBIT", "KREDIT", "DEBIT", "KREDIT", "DEBIT", "KREDIT", "DEBIT", "KREDIT", "DEBIT", "KREDIT", "DEBIT", "KREDIT", "DEBIT", "KREDIT"]'::jsonb,
         $json${
   "format_type": "month_matrix_journal",
+  "filter_periode_nama_file": "jika_ada",
   "description": "Rekap Gaji SAU -- blok 'JURNAL GAJI' di sheet 'Summry Jurnal Gaji 2026' (sheet bulanan JANUARI..MEI dan sheet tersembunyi tidak dipakai). Matriks: kolom A = nama akun, kolom B.. berpasangan DEBIT/KREDIT per bulan 1-12 (header baris 37 = teks DEBIT/KREDIT, baris 38 = nomor bulan, data mulai baris 39). Blok akun dipisah baris label kosong (BIAYA GAJI..UTANG GAJI, BPJS KES, BPJS TK, Tunjangan Pajak PPH 21); 1 blok x 1 bulan = 1 jurnal bertanggal akhir bulan. File tidak memuat kode akun: dipetakan lewat account_map (label -> kode COA SAU). Tahun diambil dari nama sheet.",
   "source_kind": "excel_sheet",
   "number_format": {

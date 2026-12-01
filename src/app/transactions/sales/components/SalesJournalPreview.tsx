@@ -319,12 +319,13 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
     const siap = hitung('Siap Posting');
     const diposting = hitung('Diposting');
     return {
-      total: invoices.length,
+      // Antrian = invoice yang BELUM diposting (Diproses + Siap Posting); yang sudah Posted/Partial ada di tab Posted.
+      total: diproses.length + siap.length,
       diproses: diproses.length,
       siap: siap.length,
       diposting: diposting.length,
       nilaiAntrian: jumlah(diproses) + jumlah(siap),
-      nilaiTotal: jumlah(invoices),
+      nilaiTotal: jumlah(diproses) + jumlah(siap),
     };
   }, [invoices]);
   const persen = (a: number, b: number) => (b > 0 ? (a / b) * 100 : 0);

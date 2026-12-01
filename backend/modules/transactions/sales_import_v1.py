@@ -3417,7 +3417,9 @@ def promote_source_file_to_invoices(
     dilewati_invoice_bentrok = hasil_promote["dilewati_invoice_no_bentrok"]
     rows = [None] * hasil_promote["total_baris"]  # hanya untuk len(rows) di ringkasan di bawah
 
-    if dibuat > 0:
+    # Status file hanya jadi "Berhasil" kalau TIDAK ada baris tidak valid; kalau masih ada, tetap "Butuh Review"
+    # supaya kartu KPI Source Data dan tab Exceptions tidak menyembunyikan masalah yang belum dibereskan.
+    if dibuat > 0 and (source_file.get("rows_invalid") or 0) == 0 and dilewati_tidak_valid == 0:
         dbc.update_sales_source_file(source_file_id, {"status_ekstraksi": "Berhasil"}, updated_by=user_id)
 
     # [BARU] File kumulatif (mapping_rules.file_kumulatif): file terbaru menggantikan file lama -- voucher yang hilang
@@ -3433,6 +3435,7 @@ def promote_source_file_to_invoices(
         "dilewati_invoice_no_bentrok": dilewati_invoice_bentrok,
         "dilewati_gagal_insert": hasil_promote.get("dilewati_gagal_insert", 0),
         "error_insert": hasil_promote.get("error_insert"),
+        "exception_dibuat": hasil_promote.get("exception_dibuat", 0),
         "invoice_dibatalkan_file_baru": rekon.get("dibatalkan", 0),
         "invoice_diperbarui_file_baru": rekon.get("diperbarui", 0),
         "exception_perlu_reversal": rekon.get("perlu_reversal", 0),

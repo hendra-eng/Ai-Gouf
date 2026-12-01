@@ -18,6 +18,7 @@ const UP = '#2563EB';
 const DOWN = '#F97316';
 const FLAT = '#bdbdbd';
 const COLUMN = '#2563EB';
+const POSTED = '#10B981';
 const CLIP_ID = 'sales-candle-clip';
 
 interface Props {
@@ -31,9 +32,11 @@ interface Props {
   /** Awal periode berikutnya (menentukan lebar tiap batang/candle). */
   nextOf: (t: number) => number;
   type: 'column' | 'candle' | 'ohlc';
+  /** true = kolom digambar bertingkat: total (biru muda) + bagian yang sudah diposting (hijau). */
+  showPosted?: boolean;
 }
 
-export default function SalesCandleLayer({ wrapRef, geometry, view, yMin, yMax, points, nextOf, type }: Props) {
+export default function SalesCandleLayer({ wrapRef, geometry, view, yMin, yMax, points, nextOf, type, showPosted }: Props) {
   const [width, setWidth] = useState(0);
   const { plotLeft, plotRightMargin, plotTop, plotBottom } = geometry;
 
@@ -71,8 +74,15 @@ export default function SalesCandleLayer({ wrapRef, geometry, view, yMin, yMax, 
       const yTotal = yOf(p.total);
       const yZero = yOf(0);
       shapes.push(
-        <rect key={p.t} x={cx - bodyW / 2} y={Math.min(yTotal, yZero)} width={bodyW} height={Math.max(1, Math.abs(yZero - yTotal))} fill={COLUMN} fillOpacity={0.9} rx={1} />
+        <rect key={p.t} x={cx - bodyW / 2} y={Math.min(yTotal, yZero)} width={bodyW} height={Math.max(1, Math.abs(yZero - yTotal))} fill={COLUMN} fillOpacity={showPosted ? 0.35 : 0.9} rx={1} />
       );
+      const posted = showPosted ? (p.posted ?? 0) : 0;
+      if (posted > 0) {
+        const yPosted = yOf(posted);
+        shapes.push(
+          <rect key={`${p.t}-posted`} x={cx - bodyW / 2} y={Math.min(yPosted, yZero)} width={bodyW} height={Math.max(1, Math.abs(yZero - yPosted))} fill={POSTED} fillOpacity={0.95} rx={1} />
+        );
+      }
       return;
     }
 

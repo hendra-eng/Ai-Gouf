@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { ChevronLeft, ChevronRight, ChevronDown, Check, Search, Store, Trophy, ShoppingCart, FileText, Calculator, Clock, CheckCircle, Scale, Percent, Landmark, CreditCard, Banknote, AlertTriangle, Info } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, Check, Search, Store, Trophy, ShoppingCart, Percent, CreditCard, Banknote, AlertTriangle, Info } from 'lucide-react';
 import { formatIDR } from '../../lib/groupAnalytics';
 import InteractiveDonutChart, { type DonutLivePreview } from '@/components/shared/InteractiveDonutChart';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer } from 'recharts';
@@ -10,9 +10,9 @@ import { useActiveClient } from '@/lib/activeClient';
 import { useSalesInvoices, formatTanggalSingkat, type BackendSalesInvoice } from '@/lib/salesStore';
 import {
   buildTrendIndex, buildSeries, buildTicks, makeBounds, pickGranularity, zoomRange, panRange, utc, addGran, DAY_MS,
-  niceTicksRange, niceStep, smoothSeries, buildSeriesInterval, buildIntradayTicks, makeBoundsForInterval, defaultWindowForInterval,
+  niceTicksRange, buildSeriesInterval, makeBoundsForInterval, defaultWindowForInterval,
   intervalStart, intervalNext, isIntraday, INTERVALS, INTERVAL_BY_ID,
-  type TimeRange, type TickInfo, type Granularity, type IntervalId, type IntervalDef,
+  type TimeRange, type TrendPoint, type TickInfo, type Granularity, type IntervalId, type IntervalDef,
 } from './salesTrendTime';
 import SalesChartCrosshair from './SalesChartCrosshair';
 import { salesFont } from './salesFont';
@@ -33,6 +33,7 @@ const SALES_CHART_HEIGHT = 220;
 const SALES_PLOT_TOP = 5;         // margin.top AreaChart
 const SALES_TIME_ZOOM_PX = 220;   // jarak tarik (px) untuk melebarkan/menyempitkan jendela ~2,7x
 const SALES_AXIS_BORDER = '#404040'; // abu gelap untuk garis tepi sumbu harga & bulan
+const SALES_POSTED_COLOR = '#10B981'; // hijau: bagian sales yang sudah diposting
 const SALES_LINE_COLOR = '#2563EB';  // biru garis chart (sama dengan warna nomor invoice)
 const salesEaseOutQuint = (t: number) => 1 - Math.pow(1 - t, 5);
 
@@ -170,14 +171,13 @@ function FilterSelect({ value, onChange, options, searchable: searchableProp, ti
 // Pilihan dropdown timeframe & bentuk grafik Tren Sales.
 const INTERVAL_OPTIONS: FilterOption[] = [
   { value: 'auto', label: 'Auto', short: 'Auto' },
-  ...INTERVALS.map((d) => ({ value: d.id, label: `${d.label} · ${d.title}`, short: d.label })),
+  // Invoice hanya punya tanggal (tanpa jam), jadi timeframe di bawah 1 hari tidak ditawarkan.
+  ...INTERVALS.filter((d) => !isIntraday(d)).map((d) => ({ value: d.id, label: `${d.label} · ${d.title}`, short: d.label })),
 ];
 const CHART_TYPE_OPTIONS: FilterOption[] = [
   { value: 'area', label: 'Area' },
   { value: 'line', label: 'Line' },
   { value: 'column', label: 'Column' },
-  { value: 'candle', label: 'Candle' },
-  { value: 'ohlc', label: 'OHLC Bar' },
 ];
 
 function buildPageItems(current: number, total: number): (number | '…')[] {
@@ -250,7 +250,9 @@ function SalesXTick({ x, y, payload, info }: { x?: number; y?: number; payload?:
 // ── Kartu Sales per Branch (donut) & Top Customer (leaderboard) ──
 // Desain mengikuti kartu KPI di atas: palet hijau brand, strip aksen, glow
 // mint lembut, ikon dalam chip, angka tabular.
-const BRANCH_COLORS = ['#2563EB', '#0EA5E9', '#6366F1', '#14B8A6', '#F59E0B', '#EC4899'];
+// Warna cerah & berbeda-beda tiap irisan. Irisan "Unassigned" sengaja abu-abu supaya jelas = belum diisi.
+const BRANCH_COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EC4899', '#8B5CF6', '#06B6D4'];
+const BRANCH_UNASSIGNED_COLOR = '#94A3B8';
 const BRANCH_OTHERS_COLOR = '#CBD5E1';
 
 const fmtPct = (p: number) => `${p > 0 && p < 10 ? p.toFixed(1) : p.toFixed(0)}%`;
@@ -323,27 +325,40 @@ function SalesCardHeader({ icon: Icon, title, subtitle, right, neutral }: {
   );
 }
 
-function BranchDonutCard({ branches, total }: { branches: { name: string; value: number }[]; total: number }) {
+type DonutRow = { name: string; value: number };
+type DonutMode = 'branch' | 'type';
+
+// Donut komposisi sales. Default: per cabang kalau ada invoice yang cabangnya terisi; kalau semua cabang
+// kosong (semua "Unassigned" = 100%, tidak informatif) otomatis pindah ke per tipe transaksi.
+// Kalau keduanya tersedia, pengguna bisa pindah lewat toggle kecil di kanan atas kartu.
+function BranchDonutCard({ branches, types, total, hasBranch }: { branches: DonutRow[]; types: DonutRow[]; total: number; hasBranch: boolean }) {
   const { t } = useLanguage();
+  const [picked, setPicked] = useState<DonutMode | null>(null);
+  const mode: DonutMode = hasBranch ? (picked ?? 'branch') : 'type';
+  const rows = mode === 'branch' ? branches : types;
   // Sama seperti Purchase Status: klik segmen (atau baris legenda) -> segmen
   // membesar, yang lain meredup, dan kotak di tengah donut menampilkan nama
-  // cabang + persen + nilainya. Tarik garis pemisah untuk preview "what-if".
+  // irisan + persen + nilainya. Tarik garis pemisah untuk preview "what-if".
   const [active, setActive] = useState<number | null>(null);
   const [live, setLive] = useState<DonutLivePreview[] | null>(null);
 
   const segs = useMemo(() => {
-    const list = branches.map((b, i) => ({
-      name: b.name === 'Unassigned' ? t('Unassigned') : b.name,
-      value: b.value,
-      color: BRANCH_COLORS[i % BRANCH_COLORS.length],
-    }));
-    const rest = total - branches.reduce((s2, b) => s2 + b.value, 0);
+    let ci = 0;
+    const list = rows.map((b) => {
+      const unassigned = b.name === 'Unassigned';
+      return {
+        name: unassigned ? t('Unassigned') : b.name,
+        value: b.value,
+        color: unassigned ? BRANCH_UNASSIGNED_COLOR : BRANCH_COLORS[ci++ % BRANCH_COLORS.length],
+      };
+    });
+    const rest = total - rows.reduce((s2, b) => s2 + b.value, 0);
     if (total > 0 && rest > 1) list.push({ name: t('Others'), value: rest, color: BRANCH_OTHERS_COLOR });
     return list;
-  }, [branches, total, t]);
+  }, [rows, total, t]);
 
   // Jumlah segmen bisa berubah (ganti company / data baru) -> reset pilihan.
-  useEffect(() => { setActive(null); }, [segs.length]);
+  useEffect(() => { setActive(null); setLive(null); }, [segs.length, mode]);
 
   // Angka yang sedang tampil (nilai asli, atau nilai preview saat garis pemisah ditarik),
   // lalu dibulatkan bersama supaya persen = 100,0% dan nominal = total.
@@ -355,7 +370,26 @@ function BranchDonutCard({ branches, total }: { branches: { name: string; value:
 
   return (
     <div className="card-elevated-md flex h-full flex-col rounded-xl p-5">
-      <SalesCardHeader neutral icon={Store} title={t('Sales per Branch')} subtitle={t('Gross sales by branch')} />
+      <SalesCardHeader
+        neutral
+        icon={Store}
+        title={mode === 'branch' ? t('Sales per Branch') : t('Sales per Transaction Type')}
+        subtitle={mode === 'branch' ? t('Gross sales by branch') : t('Gross sales by transaction type')}
+        right={hasBranch ? (
+          <div className="flex shrink-0 rounded-full bg-neutral-100 p-0.5 text-[11px] font-semibold ring-1 ring-neutral-200">
+            {(['branch', 'type'] as DonutMode[]).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setPicked(m)}
+                className={`rounded-full px-2.5 py-1 transition-colors ${mode === m ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'}`}
+              >
+                {m === 'branch' ? t('By Branch') : t('By Type')}
+              </button>
+            ))}
+          </div>
+        ) : undefined}
+      />
       {segs.length === 0 || total <= 0 ? (
         <p className="py-10 text-center text-xs text-muted-foreground">{t('Belum ada data.')}</p>
       ) : (
@@ -403,7 +437,9 @@ function BranchDonutCard({ branches, total }: { branches: { name: string; value:
 function TopCustomerCard({ customers, total }: { customers: { name: string; amount: number; count: number }[]; total: number }) {
   const { t } = useLanguage();
   const max = customers[0]?.amount || 1;
-  const topShare = total > 0 ? (customers.reduce((s2, c) => s2 + c.amount, 0) / total) * 100 : 0;
+  const shares = customers.map((c) => (total > 0 ? (c.amount / total) * 100 : 0));
+  const topShare = shares.reduce((a, b) => a + b, 0);
+  const restShare = Math.max(0, 100 - topShare);
 
   return (
     <div className="card-elevated-md rounded-xl p-5">
@@ -421,46 +457,58 @@ function TopCustomerCard({ customers, total }: { customers: { name: string; amou
       {customers.length === 0 ? (
         <p className="py-6 text-center text-xs text-muted-foreground">{t('Belum ada data.')}</p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {customers.map((c, i) => {
-            const first = i === 0;
-            const share = total > 0 ? (c.amount / total) * 100 : 0;
-            const badge = first ? 'bg-blue-600 text-white' : 'bg-neutral-100 text-neutral-700';
-            return (
+        <>
+          {/* Bar konsentrasi tipis: porsi tiap top customer terhadap total sales, sisanya abu-abu. */}
+          <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-neutral-100">
+            {customers.map((c, i) => (
               <div
-                key={`top-customer-${c.name}`}
-                className="rounded-[10px] border border-neutral-300 bg-white p-4 transition-colors duration-200 hover:border-neutral-500 hover:bg-neutral-50"
-              >
-                <div className="flex items-center justify-between">
-                  <span className={`inline-flex h-6 min-w-[24px] items-center justify-center gap-1 rounded-full px-1.5 text-[11px] font-semibold ${badge}`}>
-                    {first ? <Trophy size={12} /> : null}#{i + 1}
+                key={`seg-${c.name}`}
+                title={`${c.name} · ${fmtPct(shares[i])}`}
+                className="h-full first:rounded-l-full"
+                style={{ width: `${shares[i]}%`, background: BRANCH_COLORS[i % BRANCH_COLORS.length] }}
+              />
+            ))}
+            {restShare > 0 && (
+              <div title={`${t('Others')} · ${fmtPct(restShare)}`} className="h-full last:rounded-r-full" style={{ width: `${restShare}%`, background: BRANCH_OTHERS_COLOR }} />
+            )}
+          </div>
+
+          <ul className="mt-3 divide-y divide-neutral-100">
+            {customers.map((c, i) => {
+              const color = BRANCH_COLORS[i % BRANCH_COLORS.length];
+              return (
+                <li
+                  key={`top-customer-${c.name}`}
+                  className="flex items-center gap-3 rounded-lg px-2 py-3 transition-colors duration-200 hover:bg-neutral-50"
+                >
+                  <span className="flex w-5 shrink-0 items-center justify-center text-[11px] font-semibold tabular-nums text-neutral-400">
+                    {i === 0 ? <Trophy size={15} style={{ color: '#F59E0B' }} /> : `#${i + 1}`}
                   </span>
-                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-neutral-600">
-                    {fmtPct(share)}
-                  </span>
-                </div>
-                <div className="mt-3 flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-xs font-semibold text-neutral-700 ring-1 ring-neutral-200">
+                  <span
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                    style={{ background: `${color}1A`, color }}
+                  >
                     {initialsOf(c.name)}
                   </span>
-                  <p className="min-w-0 truncate text-sm font-semibold text-neutral-900" title={c.name}>{c.name}</p>
-                </div>
-                <p className="mt-3 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900" title={formatIDR(c.amount)}>
-                  {formatIDR(c.amount)}
-                </p>
-                <p className="text-[11px] font-medium text-neutral-500">
-                  {c.count} {t('invoices')}
-                </p>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
-                  <div
-                    className="h-full rounded-full bg-blue-600"
-                    style={{ width: `${Math.max(3, (c.amount / max) * 100)}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-neutral-900" title={c.name}>{c.name}</p>
+                    <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-neutral-100">
+                      <div className="h-full rounded-full" style={{ width: `${Math.max(3, (c.amount / max) * 100)}%`, background: color }} />
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-sm font-semibold tabular-nums tracking-tight text-neutral-900" title={formatIDR(c.amount)}>
+                      {formatIDR(c.amount)}
+                    </p>
+                    <p className="text-[11px] font-medium tabular-nums text-neutral-500">
+                      {fmtPct(shares[i])} · {c.count} {c.count === 1 ? t('invoice') : t('invoices')}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
     </div>
   );
@@ -477,6 +525,26 @@ const sumBy = (rows: BackendSalesInvoice[], pick: (r: BackendSalesInvoice) => un
 const yearOf = (iso: string | null | undefined) => {
   const y = Number((iso || '').slice(0, 4));
   return Number.isFinite(y) && y > 0 ? y : null;
+};
+
+// Hari termin dari teks ("Net 30", "30 hari", "COD"). null = tidak terbaca.
+const hariTermin = (txt: string | null | undefined): number | null => {
+  const s = (txt || '').trim().toLowerCase();
+  if (!s) return null;
+  if (['cod', 'cash', 'tunai', 'cbd', 'due on receipt'].includes(s)) return 0;
+  const m = s.match(/(\d{1,3})/);
+  return m ? Number(m[1]) : null;
+};
+// YYYY-MM-DD jatuh tempo invoice: due_date, atau invoice_date + termin bila due_date kosong.
+const dueDateOf = (inv: BackendSalesInvoice): string | null => {
+  if (inv.due_date) return (inv.due_date as string).slice(0, 10);
+  const base = (inv.invoice_date || '').slice(0, 10);
+  if (!base) return null;
+  const hari = hariTermin(inv.term_of_payment);
+  if (!hari) return base;
+  const d = new Date(`${base}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + hari);
+  return d.toISOString().slice(0, 10);
 };
 
 const NUMERIC_COLS = ['DPP', 'PPN', 'PPh', 'Gross', 'Paid', 'Outstanding'];
@@ -510,22 +578,23 @@ export default function SalesOverview() {
   // ── KPI baris 1 ──
   const grossSales = sumBy(invoices, (i) => i.gross_amount);
   const txCount = invoices.length;
-  const avgTxValue = txCount > 0 ? grossSales / txCount : 0;
   const pendingCount = pendingInvoices.length;
   const pendingTotal = sumBy(pendingInvoices, (i) => i.gross_amount);
   const postedTotal = sumBy(postedInvoices, (i) => i.gross_amount);
-  const reconciledCount = postedInvoices.filter((i) => i.reconcile_status === 'Reconciled').length;
-  const reconciledPct = postedInvoices.length > 0 ? (reconciledCount / postedInvoices.length) * 100 : 0;
 
   // ── KPI baris 2 ──
   const totalDPP = sumBy(invoices, (i) => i.dpp);
   const totalPPN = sumBy(invoices, (i) => i.ppn);
-  const totalPPh = sumBy(invoices, (i) => i.pph);
   const totalPaid = sumBy(postedInvoices, (i) => i.paid_amount);
   const totalOutstanding = sumBy(postedInvoices, (i) => i.outstanding_amount);
+  // Jatuh tempo: due_date; kalau kosong, tanggal invoice + hari termin (aturan sama dengan halaman AR).
+  // "Hari ini" memakai zona waktu WITA (UTC+8) supaya tidak meleset di sekitar tengah malam.
   const overdue = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
-    const rows = postedInvoices.filter((i) => !!i.due_date && (i.due_date as string).slice(0, 10) < today && num(i.outstanding_amount) > 0);
+    const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const rows = postedInvoices.filter((i) => {
+      const due = dueDateOf(i);
+      return !!due && due < today && num(i.outstanding_amount) > 0;
+    });
     return { count: rows.length, total: sumBy(rows, (i) => i.outstanding_amount) };
   }, [postedInvoices]);
 
@@ -544,6 +613,11 @@ export default function SalesOverview() {
   const trendIndex = useMemo(
     () => buildTrendIndex(invoices, (i) => i.invoice_date, (i) => num(i.gross_amount)),
     [invoices]
+  );
+  // Indeks yang sama, tapi hanya invoice yang sudah diposting -- untuk memisahkan bagian "Posted" di grafik.
+  const trendIndexPosted = useMemo(
+    () => buildTrendIndex(postedInvoices, (i) => i.invoice_date, (i) => num(i.gross_amount)),
+    [postedInvoices]
   );
   const hasAnySales = useMemo(() => Array.from(trendIndex.month.values()).some((b) => b.total !== 0), [trendIndex]);
   const allTimeMaxMonth = useMemo(() => Math.max(0, ...Array.from(trendIndex.month.values()).map((b) => b.total)), [trendIndex]);
@@ -591,30 +665,56 @@ export default function SalesOverview() {
 
   // Titik chart untuk jendela saat ini (+1 bucket di tiap sisi supaya garis menyentuh tepi).
   const trend = useMemo(
-    () => (intervalDef
-      ? buildSeriesInterval(trendIndex, view.from, view.to, intervalDef, (tm) => intervalLabel(tm, intervalDef))
-      : buildSeries(trendIndex, view.from, view.to, gran, pointLabel)),
-    [trendIndex, view.from, view.to, gran, pointLabel, intervalDef, intervalLabel]
+    () => {
+      const build = (idx: typeof trendIndex) => (intervalDef
+        ? buildSeriesInterval(idx, view.from, view.to, intervalDef, (tm) => intervalLabel(tm, intervalDef))
+        : buildSeries(idx, view.from, view.to, gran, pointLabel));
+      const all = build(trendIndex);
+      const posted = build(trendIndexPosted);
+      return all.map((p, i) => ({ ...p, posted: posted[i]?.total ?? 0 }));
+    },
+    [trendIndex, trendIndexPosted, view.from, view.to, gran, pointLabel, intervalDef, intervalLabel]
+  );
+  // Pisahkan Posted vs Total di grafik hanya kalau memang ada invoice yang belum diposting
+  // (kalau semuanya sudah diposting, dua garis akan tumpang tindih persis).
+  const showSplit = pendingCount > 0;
+  const splitExtra = useCallback(
+    (i: number) => {
+      const p = trend[i];
+      if (!showSplit || !p || p.total === 0) return null;
+      const posted = p.posted ?? 0;
+      return `${t('Posted')} ${formatIDR(posted, true)} · ${t('Not posted')} ${formatIDR(p.total - posted, true)}`;
+    },
+    [trend, showSplit, t]
   );
   // Jumlah label sumbu waktu maksimum yang muat di lebar chart (~70px per label), supaya label
   // tidak menumpuk saat jendela waktu ditarik/di-zoom out -- sama seperti TradingView.
   const [wrapPx, setWrapPx] = useState(900);
   const maxXTicks = Math.max(3, Math.floor((wrapPx - 90) / 70));
   const xTicks = useMemo(
-    () => (intervalDef && isIntraday(intervalDef)
-      ? buildIntradayTicks(view.from, view.to, tickFormatters, maxXTicks)
-      : buildTicks(view.from, view.to, gran, tickFormatters, maxXTicks)),
-    [view.from, view.to, gran, tickFormatters, intervalDef, maxXTicks]
+    () => buildTicks(view.from, view.to, gran, tickFormatters, maxXTicks),
+    [view.from, view.to, gran, tickFormatters, maxXTicks]
   );
-  // Lebar tiap batang/candle = jarak ke awal periode berikutnya; teks Open -> Close untuk crosshair.
+  // Lebar tiap batang = jarak ke awal periode berikutnya.
   const bucketEnd = useCallback(
     (tm: number) => (intervalDef ? intervalNext(tm, intervalDef, 1) : addGran(tm, gran, 1)),
     [intervalDef, gran]
   );
-  const candleExtra = useCallback(
-    (i: number) => (i > 0 && trend[i] ? `Open ${formatIDR(trend[i - 1].total)} → Close ${formatIDR(trend[i].total)}` : null),
-    [trend]
-  );
+
+  // Ringkasan periode yang sedang terlihat di grafik: total, periode terbaik, dan perbandingan dengan
+  // periode sebelumnya yang sama panjang (jumlah bucket sama, digeser ke belakang).
+  const trendStats = useMemo(() => {
+    const vis = trend.filter((p) => p.t >= view.from && p.t <= view.to);
+    const total = vis.reduce((a, p) => a + p.total, 0);
+    const count = vis.reduce((a, p) => a + p.count, 0);
+    let best: TrendPoint | null = null;
+    for (const p of vis) { if (p.total > 0 && (best === null || p.total > best.total)) best = p; }
+    const k = vis.length;
+    const prevFrom = intervalDef ? intervalNext(view.from, intervalDef, -k) : addGran(view.from, gran, -k);
+    let prev = 0;
+    trendIndex.day.forEach((b, tm) => { if (tm >= prevFrom && tm < view.from) prev += b.total; });
+    return { total, count, best, prev, growth: prev > 0 ? ((total - prev) / prev) * 100 : null };
+  }, [trend, view.from, view.to, intervalDef, gran, trendIndex]);
   const xTickValues = useMemo(() => xTicks.map((k) => k.t), [xTicks]);
   const xTickInfo = useMemo(() => new Map(xTicks.map((k) => [k.t, k])), [xTicks]);
 
@@ -623,25 +723,33 @@ export default function SalesOverview() {
   useMemo(() => { salesDotsRef.current = []; }, [trend]);
 
   // ── Sales per cabang & top customer ──
-  const byBranch = useMemo(() => {
+  const groupGross = useCallback((pick: (i: BackendSalesInvoice) => string | null | undefined) => {
     const map = new Map<string, number>();
     invoices.forEach((i) => {
-      const key = (i.cabang || '').trim() || 'Unassigned';
+      const key = (pick(i) || '').trim() || 'Unassigned';
       map.set(key, (map.get(key) || 0) + num(i.gross_amount));
     });
     return Array.from(map, ([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value).slice(0, 6);
   }, [invoices]);
+  const byBranch = useMemo(() => groupGross((i) => i.cabang), [groupGross]);
+  const byType = useMemo(() => groupGross((i) => i.transaction_type), [groupGross]);
+  const hasBranch = useMemo(() => invoices.some((i) => !!(i.cabang || '').trim()), [invoices]);
 
+  // Nama customer dinormalisasi (spasi dirapikan, huruf besar/kecil diabaikan) -- aturan sama dengan
+  // halaman AR -- supaya "Thomas", "THOMAS" dan "Thomas  " dihitung satu customer. Invoice tanpa nama
+  // bukan customer, jadi tidak ikut peringkat (nominalnya tetap ada di total sales / sisa "Others").
   const topCustomers = useMemo(() => {
-    const map = new Map<string, { amount: number; count: number }>();
+    const map = new Map<string, { name: string; amount: number; count: number }>();
     invoices.forEach((i) => {
-      const key = (i.customer_name || '').trim() || '-';
-      const cur = map.get(key) ?? { amount: 0, count: 0 };
+      const clean = (i.customer_name || '').replace(/\s+/g, ' ').trim();
+      if (!clean || clean === '-') return;
+      const key = clean.toUpperCase();
+      const cur = map.get(key) ?? { name: clean, amount: 0, count: 0 };
       cur.amount += num(i.gross_amount);
       cur.count += 1;
       map.set(key, cur);
     });
-    return Array.from(map, ([name, v]) => ({ name, amount: v.amount, count: v.count })).sort((a, b) => b.amount - a.amount).slice(0, 5);
+    return Array.from(map.values()).sort((a, b) => b.amount - a.amount).slice(0, 5);
   }, [invoices]);
 
   // ── Tabel invoice (cari + filter cabang + paging) ──
@@ -653,13 +761,19 @@ export default function SalesOverview() {
     () => Array.from(new Set(invoices.map((i) => (i.cabang || '').trim()).filter(Boolean))).sort(),
     [invoices]
   );
+  // Cabang hanya ditampilkan (kolom + filter) kalau ada invoice yang cabangnya terisi.
+  const tableCols = useMemo(
+    () => ['Date', 'Invoice', 'Customer', 'Tipe Transaksi', ...(branches.length > 0 ? ['Cabang'] : []), 'DPP', 'PPN', 'PPh', 'Gross', 'Paid', 'Outstanding', 'Due Date', 'Journal', 'Status'],
+    [branches]
+  );
+  const todayWita = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
   const tableRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return invoices
       .filter((i) => {
         if (branchFilter !== 'all' && (i.cabang || '') !== branchFilter) return false;
         if (!q) return true;
-        return [i.invoice_no, i.customer_name, i.cabang, i.description].some((v) => (v || '').toLowerCase().includes(q));
+        return [i.invoice_no, i.customer_name, i.cabang, i.description, i.journal_no, i.transaction_type].some((v) => (v || '').toLowerCase().includes(q));
       })
       .sort((a, b) => (b.invoice_date || '').localeCompare(a.invoice_date || ''));
   }, [invoices, search, branchFilter]);
@@ -669,7 +783,7 @@ export default function SalesOverview() {
 
   // ── Zoom skala harga (drag vertikal di sumbu Y) — sama seperti chart
   // Financial Overview / Balance Sheet. ──
-  // Skala dasar: dari sedikit di bawah 0 (supaya ada ruang bernilai negatif, label "-") sampai nilai
+  // Skala dasar: dari 0 (atau sedikit di bawah nilai negatif terkecil) sampai nilai
   // tertinggi yang terlihat. Bisa digeser naik/turun (tarik grafik) dan di-zoom (tarik sumbu Y).
   const salesBase = useMemo(() => {
     const vals = trend.filter((d) => d.t >= view.from && d.t <= view.to).map((d) => d.total);
@@ -679,8 +793,8 @@ export default function SalesOverview() {
     if (hiData <= 0) hiData = allTimeMaxMonth;
     hiData = Math.max(1, hiData);
     const hi = hiData * 1.08;
-    // Data tanpa nilai negatif: sisakan ruang tepat satu langkah tick di bawah 0 (muncul label "-").
-    return { lo: loData < 0 ? loData * 1.08 : -niceStep(hi, 4), hi };
+    // Tanpa nilai negatif sumbu Y mulai tepat dari 0 (tidak ada ruang kosong di bawah).
+    return { lo: loData < 0 ? loData * 1.08 : 0, hi };
   }, [trend, view.from, view.to, allTimeMaxMonth]);
   const [salesPriceZoom, setSalesPriceZoom] = useState(1);
   const [salesYShift, setSalesYShift] = useState(0);
@@ -844,18 +958,10 @@ export default function SalesOverview() {
     };
   }, [springBackSales]);
 
-  // Interval < 1 hari: isi tiap hari hanya hasil bagi rata, jadi garis dihaluskan (khusus tampilan Area/Line)
-  // supaya tidak berbentuk kotak-kotak. Nilai asli tetap dipakai di legenda crosshair & skala sumbu Y.
-  const lineTrend = useMemo(
-    () => (intervalDef && isIntraday(intervalDef) && (chartType === 'area' || chartType === 'line')
-      ? smoothSeries(trend, Math.max(1, (DAY_MS / intervalDef.ms) * 0.12))
-      : trend),
-    [trend, intervalDef, chartType]
-  );
   const salesDisplayTrend = useMemo(() => {
-    if (!salesDragPreview) return lineTrend;
-    return lineTrend.map((d, i) => (i === salesDragPreview.index ? { ...d, total: salesDragPreview.value } : d));
-  }, [lineTrend, salesDragPreview]);
+    if (!salesDragPreview) return trend;
+    return trend.map((d, i) => (i === salesDragPreview.index ? { ...d, total: salesDragPreview.value } : d));
+  }, [trend, salesDragPreview]);
 
   // Dot tak terlihat: cuma merekam posisi piksel & nilai asli tiap titik, buat kalibrasi drag.
   const renderSalesCalibrationDot = (props: any) => {
@@ -987,87 +1093,39 @@ export default function SalesOverview() {
         </div>
       )}
 
-      {/* KPI Cards -- desain sama dengan KPI di tab lain */}
-      {(() => {
-        const maxGross = invoices.reduce((m, i) => Math.max(m, num(i.gross_amount)), 0);
-        const label = (txt: string) => (
-          <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-700">
-            <span className="h-3.5 w-1 rounded-full bg-blue-600" />{txt}
-          </p>
-        );
-        return (
-          <>
-            <div>
-              {label(t('Performa Penjualan'))}
-              <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-                <OverviewKpiTile
-                  label={t('Total Sales')} value={formatIDR(grossSales)} tone="green" icon={ShoppingCart}
-                  sub={txCount > 0 ? `${formatIDR(postedTotal, true)} ${t('posted')}` : undefined}
-                  pct={pctOf(postedTotal, grossSales)} pctLabel={t('of sales posted')}
-                />
-                <OverviewKpiTile
-                  label={t('Number of Transactions')} value={String(txCount)} tone="slate" icon={FileText}
-                  sub={`${postedInvoices.length} ${t('posted')}`}
-                  pct={pctOf(postedInvoices.length, txCount)} pctLabel={t('of transactions posted')}
-                />
-                <OverviewKpiTile
-                  label={t('Average per Transaction')} value={formatIDR(avgTxValue)} tone="sky" icon={Calculator}
-                  sub={maxGross > 0 ? `${t('Largest')} ${formatIDR(maxGross, true)}` : undefined}
-                  pct={pctOf(avgTxValue, maxGross)} pctLabel={t('of largest invoice')}
-                />
-                <OverviewKpiTile
-                  label={t('Not Posted')} value={String(pendingCount)} tone={pendingCount > 0 ? 'warn' : 'amber'} icon={Clock}
-                  sub={pendingCount > 0 ? `${t('Worth')} ${formatIDR(pendingTotal, true)}` : undefined}
-                  pct={pctOf(pendingCount, txCount)} pctLabel={t('of all transactions')}
-                />
-                <OverviewKpiTile
-                  label={t('Reconciliation')} value={`${reconciledPct.toFixed(0)}%`} tone="green" icon={CheckCircle}
-                  sub={`${reconciledCount} / ${postedInvoices.length} ${t('posted')}`}
-                  pct={reconciledPct} pctLabel={t('of posted reconciled')}
-                />
-              </div>
-            </div>
-
-            <div>
-              {label(t('Pajak & Piutang'))}
-              <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-                <OverviewKpiTile
-                  label={t('Total Tax Base (DPP)')} value={formatIDR(totalDPP)} tone="slate" icon={Scale}
-                  pct={pctOf(totalDPP, grossSales)} pctLabel={t('of total sales')}
-                />
-                <OverviewKpiTile
-                  label={t('VAT Output')} value={formatIDR(totalPPN)} tone="amber" icon={Percent}
-                  pct={pctOf(totalPPN, totalDPP)} pctLabel={t('of tax base')}
-                />
-                <OverviewKpiTile
-                  label={t('Total Withholding Tax (PPh)')} value={formatIDR(totalPPh)} tone="sky" icon={Landmark}
-                  pct={pctOf(totalPPh, totalDPP)} pctLabel={t('of tax base')}
-                />
-                <OverviewKpiTile
-                  label={t('Paid')} value={formatIDR(totalPaid)} tone="green" icon={CreditCard}
-                  pct={pctOf(totalPaid, postedTotal)} pctLabel={t('of posted sales')}
-                />
-                <OverviewKpiTile
-                  label={t('Accounts Receivable')} value={formatIDR(totalOutstanding)} tone={totalOutstanding > 0 ? 'warn' : 'amber'} icon={Banknote}
-                  pct={pctOf(totalOutstanding, postedTotal)} pctLabel={t('of posted sales')}
-                />
-                <OverviewKpiTile
-                  label={t('Overdue Invoices')} value={String(overdue.count)} tone={overdue.count > 0 ? 'danger' : 'sky'} icon={AlertTriangle}
-                  sub={overdue.count > 0 ? `${t('Worth')} ${formatIDR(overdue.total, true)}` : undefined}
-                  pct={pctOf(overdue.count, postedInvoices.length)} pctLabel={t('of posted invoices')}
-                />
-              </div>
-            </div>
-          </>
-        );
-      })()}
+      {/* KPI Cards -- 5 kartu inti: penjualan, pajak keluaran, kas masuk, piutang, tunggakan */}
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+        <OverviewKpiTile
+          label={t('Total Sales')} value={formatIDR(grossSales)} tone="green" icon={ShoppingCart}
+          sub={txCount > 0 ? `${txCount} ${t('invoices')} · ${formatIDR(postedTotal, true)} ${t('posted')}` : undefined}
+          pct={pctOf(postedTotal, grossSales)} pctLabel={t('of sales posted')}
+        />
+        <OverviewKpiTile
+          label={t('VAT Output')} value={formatIDR(totalPPN)} tone="amber" icon={Percent}
+          sub={totalDPP > 0 ? `${t('DPP')} ${formatIDR(totalDPP, true)}` : undefined}
+          pct={pctOf(totalPPN, totalDPP)} pctLabel={t('of tax base')}
+        />
+        <OverviewKpiTile
+          label={t('Paid')} value={formatIDR(totalPaid)} tone="green" icon={CreditCard}
+          pct={pctOf(totalPaid, postedTotal)} pctLabel={t('of posted sales')}
+        />
+        <OverviewKpiTile
+          label={t('Accounts Receivable')} value={formatIDR(totalOutstanding)} tone={totalOutstanding > 0 ? 'warn' : 'amber'} icon={Banknote}
+          pct={pctOf(totalOutstanding, postedTotal)} pctLabel={t('of posted sales')}
+        />
+        <OverviewKpiTile
+          label={t('Overdue Invoices')} value={String(overdue.count)} tone={overdue.count > 0 ? 'danger' : 'sky'} icon={AlertTriangle}
+          sub={overdue.count > 0 ? `${t('Worth')} ${formatIDR(overdue.total, true)}` : undefined}
+          pct={pctOf(overdue.count, postedInvoices.length)} pctLabel={t('of posted invoices')}
+        />
+      </div>
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 card-elevated-md rounded-xl p-5">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-neutral-900">{t('Tren Sales Bulanan')}</h2>
+              <h2 className="text-sm font-semibold text-neutral-900">{t('Sales Trend')}</h2>
               <p className="text-xs text-neutral-500 mt-0.5">{t('Based on invoice date, gross amount')}</p>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -1108,6 +1166,38 @@ export default function SalesOverview() {
               )}
             </div>
           </div>
+
+          {hasAnySales && showSplit && (
+            <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-neutral-600">
+              <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: SALES_LINE_COLOR }} />{t('Total (all invoices)')}</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: SALES_POSTED_COLOR }} />{t('Posted')}</span>
+            </div>
+          )}
+          {hasAnySales && (
+            <div className="mb-4 flex flex-wrap gap-x-8 gap-y-2 border-y border-neutral-100 py-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{t('Period Total')}</p>
+                <p className="text-sm font-semibold tabular-nums text-neutral-900">{formatIDR(trendStats.total)}</p>
+                <p className="text-[11px] text-neutral-500">{trendStats.count} {trendStats.count === 1 ? t('invoice') : t('invoices')}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{t('Best Period')}</p>
+                <p className="text-sm font-semibold tabular-nums text-neutral-900">{trendStats.best ? formatIDR(trendStats.best.total, true) : '-'}</p>
+                <p className="text-[11px] text-neutral-500">{trendStats.best ? trendStats.best.label : '\u00A0'}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{t('vs Previous Period')}</p>
+                {trendStats.growth == null ? (
+                  <p className="text-sm font-semibold text-neutral-400">-</p>
+                ) : (
+                  <p className={`text-sm font-semibold tabular-nums ${trendStats.growth >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+                    {trendStats.growth >= 0 ? '▲' : '▼'} {Math.abs(trendStats.growth).toFixed(1)}%
+                  </p>
+                )}
+                <p className="text-[11px] text-neutral-500">{trendStats.prev > 0 ? formatIDR(trendStats.prev, true) : '\u00A0'}</p>
+              </div>
+            </div>
+          )}
           {!hasAnySales ? (
             <p className="text-xs text-muted-foreground py-10 text-center">{loading ? t('Loading...') : t('No sales invoices to display yet.')}</p>
           ) : (
@@ -1123,6 +1213,10 @@ export default function SalesOverview() {
                     <linearGradient id="gradSalesMain" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor={SALES_LINE_COLOR} stopOpacity={0.30} />
                       <stop offset="95%" stopColor={SALES_LINE_COLOR} stopOpacity={0.02} />
+                    </linearGradient>
+                    <linearGradient id="gradSalesPosted" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={SALES_POSTED_COLOR} stopOpacity={0.28} />
+                      <stop offset="95%" stopColor={SALES_POSTED_COLOR} stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#ececec" />
@@ -1164,6 +1258,20 @@ export default function SalesOverview() {
                       isAnimationActive={!salesDragPreview && range === null}
                     />
                   )}
+                  {showSplit && (chartType === 'area' || chartType === 'line') && (
+                    <Area
+                      type="monotone"
+                      dataKey="posted"
+                      name="Posted"
+                      stroke={SALES_POSTED_COLOR}
+                      strokeWidth={2}
+                      baseValue={0}
+                      fill={chartType === 'area' ? 'url(#gradSalesPosted)' : 'none'}
+                      dot={false}
+                      activeDot={false}
+                      isAnimationActive={!salesDragPreview && range === null}
+                    />
+                  )}
                 </AreaChart>
               </ResponsiveContainer>
               {/* Overlay drag: tarik naik/turun di atas sumbu harga buat zoom in/out skala harga */}
@@ -1182,7 +1290,7 @@ export default function SalesOverview() {
                 className="absolute bottom-0 cursor-ew-resize"
                 style={{ left: salesAxisOverlayWidth, right: SALES_PLOT_RIGHT, height: SALES_XAXIS_HEIGHT, touchAction: 'none' }}
               />
-              {(chartType === 'column' || chartType === 'candle' || chartType === 'ohlc') && (
+              {chartType === 'column' && (
                 <SalesCandleLayer
                   wrapRef={chartWrapRef}
                   geometry={chartGeometry}
@@ -1192,6 +1300,7 @@ export default function SalesOverview() {
                   points={trend}
                   nextOf={bucketEnd}
                   type={chartType}
+                  showPosted={showSplit}
                 />
               )}
               {/* Crosshair: garis horizontal + vertikal di kursor dengan label harga & tanggal */}
@@ -1206,25 +1315,16 @@ export default function SalesOverview() {
                 pointLabel={pointLabel}
                 bucketOf={intervalDef ? (tm) => intervalStart(tm, intervalDef) : undefined}
                 labelOf={intervalDef ? (tm) => intervalLabel(tm, intervalDef) : undefined}
-                extraOf={chartType === 'candle' || chartType === 'ohlc' ? candleExtra : undefined}
+                extraOf={showSplit ? splitExtra : undefined}
                 dragPreview={salesDragPreview}
                 estimatedLabel={t('Estimated')}
                 salesLabel={t('Sales')}
               />
             </div>
           )}
-          {intervalDef && isIntraday(intervalDef) && hasAnySales && (
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              {lang === 'id'
-                ? 'Data invoice tercatat per hari; interval di bawah 1 hari = total harian dibagi rata.'
-                : lang === 'zh'
-                  ? '发票按天记录；小于1天的周期将当日总额平均分配。'
-                  : 'Invoices are recorded per day; intervals under 1 day split the daily total evenly.'}
-            </p>
-          )}
         </div>
 
-        <BranchDonutCard branches={byBranch} total={grossSales} />
+        <BranchDonutCard branches={byBranch} types={byType} total={grossSales} hasBranch={hasBranch} />
       </div>
 
       {/* Top Customer -- leaderboard lebar penuh */}
@@ -1252,12 +1352,14 @@ export default function SalesOverview() {
 
           {/* Filter -- desain sama dengan filter di Sales Transaction */}
           <div className="py-3 flex flex-wrap items-center gap-2 border-b border-border">
-            <FilterSelect
-              neutral
-              value={branchFilter}
-              onChange={(v) => { setBranchFilter(v); setTablePage(1); }}
-              options={[{ value: 'all', label: t('All Branches') }, ...branches.map((b) => ({ value: b, label: b }))]}
-            />
+            {branches.length > 0 && (
+              <FilterSelect
+                neutral
+                value={branchFilter}
+                onChange={(v) => { setBranchFilter(v); setTablePage(1); }}
+                options={[{ value: 'all', label: t('All Branches') }, ...branches.map((b) => ({ value: b, label: b }))]}
+              />
+            )}
             <div className="relative ml-auto w-full sm:w-[400px]">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
               <input
@@ -1273,7 +1375,7 @@ export default function SalesOverview() {
             <table className="w-full min-w-[1300px] select-text border-separate border-spacing-0">
               <thead>
                 <tr className="bg-neutral-300">
-                  {['Date', 'Invoice', 'Customer', 'Cabang', 'DPP', 'PPN', 'PPh', 'Gross', 'Paid', 'Outstanding', 'Due Date', 'Journal', 'Status'].map((h) => (
+                  {tableCols.map((h) => (
                     <th key={h} className={`py-2 px-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800 ${NUMERIC_COLS.includes(h) ? 'text-right' : 'text-left'}`}>{t(h)}</th>
                   ))}
                 </tr>
@@ -1281,7 +1383,7 @@ export default function SalesOverview() {
               <tbody>
                 {pagedRows.length === 0 && (
                   <tr>
-                    <td colSpan={13} className="py-2 px-2 text-center text-xs text-muted-foreground">
+                    <td colSpan={tableCols.length} className="py-2 px-2 text-center text-xs text-muted-foreground">
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-transparent px-2 py-0.5 text-xs">{t('Tidak ada transaksi yang cocok dengan filter.')}</span>
                     </td>
                   </tr>
@@ -1296,15 +1398,27 @@ export default function SalesOverview() {
                       <td className="py-2 px-2 text-foreground whitespace-nowrap">{formatTanggalSingkat(r.invoice_date)}</td>
                       <td className="py-2 px-2 font-medium text-blue-700 whitespace-nowrap">{r.invoice_no}</td>
                       <td className="py-2 px-2 font-medium text-neutral-900 whitespace-nowrap">{r.customer_name}</td>
-                      <td className="py-2 px-2 text-neutral-600 whitespace-nowrap">{r.cabang || '—'}</td>
+                      <td className="py-2 px-2 text-neutral-600 whitespace-nowrap max-w-[220px] truncate" title={r.transaction_type || ''}>{r.transaction_type || '—'}</td>
+                      {branches.length > 0 && <td className="py-2 px-2 text-neutral-600 whitespace-nowrap">{r.cabang || '—'}</td>}
                       {money(r.dpp)}
                       {money(r.ppn)}
                       {money(r.pph)}
                       {money(r.gross_amount, 'font-semibold')}
                       {money(r.paid_amount)}
-                      {money(r.outstanding_amount, isPosted(r) && num(r.outstanding_amount) > 0 ? 'font-semibold' : '')}
-                      <td className="py-2 px-2 text-neutral-600 whitespace-nowrap">{r.due_date ? formatTanggalSingkat(r.due_date) : '—'}</td>
-                      <td className="py-2 px-2 font-medium text-blue-700 whitespace-nowrap">{r.journal_entry_id ? `JE-${r.journal_entry_id}` : '—'}</td>
+                      {isPosted(r)
+                        ? money(r.outstanding_amount, num(r.outstanding_amount) > 0 ? 'font-semibold' : '')
+                        : <td className="py-2 px-2 text-right text-neutral-400 whitespace-nowrap">—</td>}
+                      {(() => {
+                        // Jatuh tempo merah = sudah lewat & masih ada sisa piutang (invoice yang sudah diposting).
+                        const due = dueDateOf(r);
+                        const late = isPosted(r) && !!due && due < todayWita && num(r.outstanding_amount) > 0;
+                        return (
+                          <td className={`py-2 px-2 whitespace-nowrap ${late ? 'font-semibold text-red-600' : 'text-neutral-600'}`}>
+                            {r.due_date ? formatTanggalSingkat(r.due_date) : '—'}
+                          </td>
+                        );
+                      })()}
+                      <td className="py-2 px-2 font-medium text-blue-700 whitespace-nowrap">{r.journal_no || '—'}</td>
                       <td className="py-2 px-2 whitespace-nowrap">
                         <span className={`inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full font-medium border ${st.pill}`}>
                           <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />{t(r.posting_status)}
@@ -1317,7 +1431,7 @@ export default function SalesOverview() {
                     jadi layar tidak bergeser saat filter/halaman menampilkan lebih sedikit baris. */}
                 {Array.from({ length: Math.max(0, tablePageSize - Math.max(pagedRows.length, 1)) }).map((_, i) => (
                   <tr key={`pad-${i}`} aria-hidden="true" className="invisible text-xs">
-                    <td colSpan={13} className="py-2 px-2 whitespace-nowrap">
+                    <td colSpan={tableCols.length} className="py-2 px-2 whitespace-nowrap">
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-transparent px-2 py-0.5 text-[11px] font-medium">&nbsp;</span>
                     </td>
                   </tr>

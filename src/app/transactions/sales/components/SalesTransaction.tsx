@@ -441,9 +441,15 @@ export default function SalesTransaction() {
   const saveEdit = async () => {
     if (!selectedTrx) return;
     const dpp = Number(editForm.dpp) || 0;
-    const ppn = Math.round(dpp * 0.11);
-    const pph = Math.round(dpp * 0.01);
-    const gross = dpp + ppn - pph;
+    // PPN/PPh dari file sumber JANGAN ditimpa kalau DPP tidak diubah. Kalau DPP diubah, hitung ulang
+    // memakai rasio invoice itu sendiri (fallback PPN 11%, PPh 0%) supaya tarif aslinya tetap terjaga.
+    const asli = selectedTrx;
+    const dppBerubah = dpp !== asli.dpp;
+    const rasioPpn = asli.dpp > 0 ? asli.ppn / asli.dpp : 0.11;
+    const rasioPph = asli.dpp > 0 ? asli.pph / asli.dpp : 0;
+    const ppn = dppBerubah ? Math.round(dpp * rasioPpn) : asli.ppn;
+    const pph = dppBerubah ? Math.round(dpp * rasioPph) : asli.pph;
+    const gross = dppBerubah ? dpp + ppn - pph : asli.gross;
     setSaving(true);
     try {
       await updateSalesInvoice(selectedTrx.uuid, {
@@ -576,14 +582,15 @@ export default function SalesTransaction() {
           const sumGross = (rows: typeof transactions) => rows.reduce((acc, r) => acc + r.gross, 0);
           const pctOf = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
           const draft = transactions.filter(r => r.status === 'Draft');
-          const review = transactions.filter(r => r.status === 'Review');
+          // 'Review' tidak pernah terisi oleh alur nyata (Draft -> Approved -> Posted), jadi KPI ini membaca status Approved (Siap Posting).
+          const review = transactions.filter(r => r.status === 'Approved');
           const posted = transactions.filter(r => r.status === 'Posted' || r.status === 'Paid' || r.status === 'Partial');
           const owing = transactions.filter(r => r.outstanding > 0);
           const owingTotal = transactions.reduce((acc, r) => acc + r.outstanding, 0);
           const pctLabel = t('dari total transaksi');
           const tiles: { label: string; rows: typeof transactions; amount: number; icon: React.ElementType }[] = [
             { label: 'Draft', rows: draft, amount: sumGross(draft), icon: FileText },
-            { label: 'Ready for Approval', rows: review, amount: sumGross(review), icon: Clock },
+            { label: 'Siap Posting', rows: review, amount: sumGross(review), icon: Clock },
             { label: 'Posted', rows: posted, amount: sumGross(posted), icon: CheckCircle },
             { label: 'Outstanding AR', rows: owing, amount: owingTotal, icon: Banknote },
           ];
@@ -787,12 +794,12 @@ export default function SalesTransaction() {
                           <button onClick={() => { openDetail(row); startEdit(row); }} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-900 hover:bg-neutral-100 rounded-md">
                             <Edit size={12} /> {t('Edit')}
                           </button>
-                          {row.status === 'Review' && (
+                          {(row.status === 'Draft' || row.status === 'Review') && (
                             <button onClick={() => approveTrx(row.uuid, row.id)} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-800 hover:bg-neutral-100 rounded-md">
                               <CheckCircle size={12} /> {t('Approve')}
                             </button>
                           )}
-                          {row.status !== 'Posted' && (
+                          {['Draft', 'Review', 'Approved'].includes(row.status) && (
                             <button onClick={() => postTrx(row.uuid, row.id)} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-800 hover:bg-neutral-100 rounded-md">
                               <Send size={12} /> {t('Post')}
                             </button>
@@ -932,7 +939,7 @@ export default function SalesTransaction() {
                 </div>
                 <div>
                   <label className="text-[11px] text-neutral-500">{t('DPP')}</label>
-                  <input type="number" value={editForm.dpp} onChange={ev => setEditForm(f => ({ ...f, dpp: Number(ev.target.value) }))} className="w-full text-xs border border-neutral-300 rounded-lg px-2 py-1.5 bg-white text-neutral-900 mt-0.5 focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300" />
+                  <input type="number" value={editForm.dpp} disabled={['Posted', 'Partial', 'Paid'].includes(selectedTrx.status)} title={['Posted', 'Partial', 'Paid'].includes(selectedTrx.status) ? t('Invoice yang sudah diposting tidak bisa diubah nilainya.') : undefined} onChange={ev => setEditForm(f => ({ ...f, dpp: Number(ev.target.value) }))} className="w-full text-xs border border-neutral-300 rounded-lg px-2 py-1.5 bg-white text-neutral-900 mt-0.5 focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300" />
                 </div>
                 <div>
                   <label className="text-[11px] text-neutral-500">{t('Project')}</label>
@@ -959,14 +966,14 @@ export default function SalesTransaction() {
                 <div className="flex gap-2">
                   <button
                     onClick={() => approveTrx(selectedTrx.uuid, selectedTrx.id)}
-                    disabled={selectedTrx.status !== 'Review'}
+                    disabled={selectedTrx.status !== 'Draft' && selectedTrx.status !== 'Review'}
                     className={`flex-1 py-1.5 ${BTN_SECONDARY} text-center disabled:opacity-40 disabled:cursor-not-allowed`}
                   >
                     {t('Approve')}
                   </button>
                   <button
                     onClick={() => postTrx(selectedTrx.uuid, selectedTrx.id)}
-                    disabled={selectedTrx.status === 'Posted'}
+                    disabled={!['Draft', 'Review', 'Approved'].includes(selectedTrx.status)}
                     className="flex-1 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 transition-colors text-center disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     {t('Post')}

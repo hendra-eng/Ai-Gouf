@@ -50,7 +50,7 @@ import json
 import re
 import time
 from calendar import monthrange
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
@@ -68,9 +68,11 @@ from .sales_import_v1 import (  # algoritma baca-file & signature SAMA PERSIS, t
     _baca_file_jadi_baris,
     _detect_file_type,
     _hash_baris,
+    _label_periode,
     _nama_sheet_excel,
     _parse_angka,
     _parse_tanggal,
+    _periode_filter_dari_nama_file,
     ringkas_import_template,
 )
 
@@ -690,6 +692,58 @@ def _period_label(d: date) -> str:
     return f"{_BULAN_ID[d.month - 1]} {d.year}"
 
 
+# ------------------------------------------------------------
+# FILTER PERIODE DARI NAMA FILE (resep: filter_periode_nama_file = "jika_ada" / true)
+# Port dari Sales/Purchase (sales_import_v1._saring_periode_nama_file) -- konsepnya sama: file jurnal boleh
+# memuat banyak bulan, tapi yang diambil hanya jurnal yang tanggalnya di periode yang tertulis di NAMA FILE
+# (mis. SAU_Jurnal_Kas_Kasir_202608_Mega.xlsx -> hanya Agustus 2026). Format nama yang dikenali sama dengan
+# Sales (_periode_filter_dari_nama_file): 202608, 2026-08, Agustus_2026, 20260801-20260815, 15-08-2026, dst.
+# ------------------------------------------------------------
+
+def _saring_periode_nama_file(groups: List[Dict[str, Any]], mapping_rules: Dict[str, Any],
+                              file_name: Optional[str]) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    """Resep filter_periode_nama_file:
+      - tidak ada / false  -> semua jurnal diambil (perilaku lama), info None.
+      - "jika_ada"         -> nama file memuat periode: hanya jurnal bertanggal di periode itu yang diambil;
+                              nama file TANPA periode: semua jurnal diambil, info None.
+      - true (ketat)       -> nama file wajib memuat periode, kalau tidak ValueError (tidak ada yang diimpor).
+    Return (jurnal_terpilih, info); info = {label, awal, akhir, diambil, dilewati, total_di_file}.
+    ValueError (tampil apa adanya ke user, file tersimpan sbg 'Failed'): mode ketat tanpa periode di nama file,
+    atau tidak satu pun jurnal jatuh di periode itu (kemungkinan bulan di nama file salah).
+    Jurnal tanpa tanggal tetap dibawa (sudah ditandai tidak valid oleh parser, bukan hilang diam-diam)."""
+    flag = (mapping_rules or {}).get("filter_periode_nama_file")
+    if not flag:
+        return groups, None
+    jika_ada = isinstance(flag, str) and flag.strip().lower() in ("jika_ada", "jika-ada", "if_present")
+    p = _periode_filter_dari_nama_file(file_name)
+    if p is None and jika_ada:
+        return groups, None
+    if p is None:
+        raise ValueError(
+            "The file name has no period, so nothing was imported (to avoid duplicates with other months). "
+            "Rename the file and upload again, e.g. KODE_JURNAL_202608.xlsx (one month) or "
+            "KODE_JURNAL_20260801-20260815.xlsx (date range)."
+        )
+
+    def _tgl(g: Dict[str, Any]) -> Optional[date]:
+        d = g.get("entry_date")
+        return d.date() if isinstance(d, datetime) else d
+
+    terpilih = [g for g in groups if _tgl(g) is None or p["awal"] <= _tgl(g) <= p["akhir"]]
+    dilewati = len(groups) - len(terpilih)
+    label = _label_periode(p)
+    if groups and not terpilih:
+        raise ValueError(
+            f"No journal entries in period {label} (from the file name); {dilewati} entries in this file are "
+            "outside that period. Check that the month in the file name is correct, and that the file name has no "
+            "other date in it (e.g. the date the file was created), because that date is read as the period."
+        )
+    return terpilih, {
+        "label": label, "awal": p["awal"].isoformat(), "akhir": p["akhir"].isoformat(),
+        "diambil": len(terpilih), "dilewati": dilewati, "total_di_file": len(groups),
+    }
+
+
 # ============================================================
 # ENDPOINT
 # ============================================================
@@ -742,9 +796,13 @@ async def upload_journal_entry_import(
 
     template, rows = cocok
     currency = (template.get("mapping_rules") or {}).get("currency_default", "IDR")
+    info_periode: Optional[Dict[str, Any]] = None
     try:
         # extra_sheets (mis. sheet 'Jurnal sales pribadi' SAU) ikut diekstrak dengan resep yang sama
         ekstrak = await run_in_threadpool(_ekstrak_dengan_sheet_tambahan, content, file_type, rows, template)
+        # resep filter_periode_nama_file: hanya jurnal yang masuk periode di NAMA FILE yang diambil (sama seperti Sales)
+        ekstrak["groups"], info_periode = _saring_periode_nama_file(
+            ekstrak["groups"], template.get("mapping_rules") or {}, file.filename)
     except Exception as e:
         logger.error(f"Gagal ekstraksi file {file.filename} pakai template {template['id']}: {e}")
         file_gagal = await run_in_threadpool(dbc.create_je_source_file, {
@@ -887,12 +945,15 @@ async def upload_journal_entry_import(
             "rows_extracted": len(baris),
             "skipped_no_key_rows": ekstrak.get("skipped_no_key", 0),
             "skipped_zero_lines": ekstrak.get("skipped_zero_lines", 0),
+            "skipped_by_period": info_periode["dilewati"] if info_periode else 0,
+            "file_name_period": info_periode["label"] if info_periode else None,
             "created": 0,  # draft baru dibuat lewat "Create Journal" (promote-to-journals)
             "drafts": drafts_result,
         },
         message=(
             f"{len(baris)} journal entries extracted ({rows_valid} valid, {rows_invalid} need review). "
-            "Open Source Data and click Create Journal to create them."
+            + (f"{info_periode['dilewati']} entries outside {info_periode['label']} (from the file name) were skipped. " if info_periode and info_periode["dilewati"] else "")
+            + "Open Source Data and click Create Journal to create them."
         ),
         status_code=201,
     )

@@ -280,6 +280,10 @@ export interface UploadJeSourceFileResult extends Partial<BackendJeSourceFile> {
   groups_detected: number;
   rows_extracted?: number;
   skipped_no_key_rows?: number;
+  /** Jumlah journal entry di luar periode yang tertulis di NAMA FILE (resep filter_periode_nama_file) -- dilewati. */
+  skipped_by_period?: number;
+  /** Periode dari nama file yang dipakai menyaring (mis. "Agustus 2026"); null/tidak ada = nama file tanpa periode. */
+  file_name_period?: string | null;
   created: number;
   drafts: JeImportDraftResult[];
   /** Pesan tambahan dari backend (mis. ekstraksi gagal walau template cocok). */

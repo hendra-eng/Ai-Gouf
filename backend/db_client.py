@@ -6032,15 +6032,23 @@ def promote_sales_rows_bulk(source_file_id: str, management_client_id: Optional[
     gagal_insert = 0  # [BARU] gagal karena ERROR database (bukan bentrok no. invoice) -- dipisah supaya tidak menyesatkan
     error_insert: Optional[str] = None
     kandidat = []
+    masalah = []  # [BARU] baris yang dilewati -> dibuatkan Exception otomatis (tab Exceptions), lihat _catat_exception_promote
     for (rid, valid, no, tgl, cust, cab, dpp, ppn, total) in rows:
+        _snip = {"no_invoice": no, "customer": cust, "tanggal": str(tgl) if tgl else None, "total": float(total or 0)}
         if not valid:
-            tidak_valid += 1; continue
+            tidak_valid += 1
+            masalah.append((str(rid), "Invalid source row", "Medium", "Baris tidak lolos validasi ekstraksi. Periksa kolom tanggal, no. invoice dan nilai di file sumber, lalu upload ulang file yang sudah diperbaiki.", _snip))
+            continue
         if str(rid) in sudah_row:
             sudah_pernah += 1; continue
         if not no or tgl is None:  # invoice_date NOT NULL: baris tanpa tanggal tidak bisa jadi invoice
-            tidak_valid += 1; continue
+            tidak_valid += 1
+            masalah.append((str(rid), "Invalid source row", "Medium", "Baris tidak punya nomor invoice atau tanggal sehingga tidak bisa dijadikan invoice. Lengkapi datanya di file sumber.", _snip))
+            continue
         if no in dipakai_no:
-            bentrok += 1; continue
+            bentrok += 1
+            masalah.append((str(rid), "Duplicate invoice", "High", f"No. invoice {no} sudah dipakai invoice lain milik klien ini. Pastikan bukan transaksi dobel; kalau memang transaksi baru, beri nomor berbeda di file sumber.", _snip))
+            continue
         dipakai_no.add(no)
         kandidat.append({
             "id": str(_uuid.uuid4()), "client_id": user_id, "management_client_id": management_client_id,
@@ -6095,9 +6103,47 @@ def promote_sales_rows_bulk(source_file_id: str, management_client_id: Optional[
                 error_insert = (str(getattr(e, "orig", None) or e)).strip()[:400]
         finally:
             session.close()
+    exception_dibuat = _catat_exception_promote(masalah, management_client_id, user_id)
     return {"total_baris": len(rows), "invoice_dibuat": dibuat, "dilewati_tidak_valid": tidak_valid,
             "dilewati_sudah_pernah_dipromosikan": sudah_pernah, "dilewati_invoice_no_bentrok": bentrok,
-            "dilewati_gagal_insert": gagal_insert, "error_insert": error_insert}
+            "dilewati_gagal_insert": gagal_insert, "error_insert": error_insert,
+            "exception_dibuat": exception_dibuat}
+
+
+def _catat_exception_promote(masalah: List[tuple], management_client_id: Optional[str], user_id: Optional[str],
+                             chunk: int = 500) -> int:
+    """[BARU] Tab Exceptions sebelumnya tidak pernah terisi otomatis. Sekarang setiap baris source yang DILEWATI saat Buat
+    Invoice (tidak valid / no. invoice bentrok) dicatat sebagai Exception Open dengan saran perbaikan. Idempoten:
+    baris yang sudah punya exception Open bertipe sama tidak dicatat lagi, jadi menekan Buat Invoice berulang aman.
+    Tidak pernah menggagalkan pembuatan invoice (error -> hanya log). Return jumlah exception baru."""
+    if not masalah:
+        return 0
+    from sqlalchemy.dialects.postgresql import insert as _pg_insert
+    baru = 0
+    session = SessionLocal()
+    try:
+        id_baris = [m[0] for m in masalah]
+        ada = set()
+        for k in range(0, len(id_baris), 1000):
+            for (rid, tipe) in session.query(SalesException.source_row_id, SalesException.exception_type).filter(
+                    SalesException.source_row_id.in_(id_baris[k:k + 1000]), SalesException.status != "Resolved",
+                    SalesException.deleted_at.is_(None)).all():
+                ada.add((str(rid), tipe))
+        data = [{"client_id": management_client_id, "source_row_id": rid, "exception_type": tipe, "priority": prio,
+                 "status": "Open", "ai_suggestion": saran, "source_snippet": snip, "created_by": user_id}
+                for (rid, tipe, prio, saran, snip) in masalah if (rid, tipe) not in ada]
+        for k in range(0, len(data), chunk):
+            potong = data[k:k + chunk]
+            session.execute(_pg_insert(SalesException.__table__).values(potong))
+            baru += len(potong)
+        session.commit()
+    except Exception as e:
+        session.rollback()
+        print(f"Error _catat_exception_promote: {e}", flush=True)
+        baru = 0
+    finally:
+        session.close()
+    return baru
 
 
 def hapus_total_source_file(source_file_id: str) -> Dict[str, Any]:

@@ -32,6 +32,8 @@ export interface TrendPoint {
   t: number;
   total: number;
   count: number;
+  /** Bagian total yang sudah diposting (diisi SalesOverview; kosong = tidak dipisah). */
+  posted?: number;
   /** Teks untuk tooltip, mis. "15 Aug 2026", "Aug 2026", "2026". */
   label: string;
 }

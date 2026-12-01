@@ -53,9 +53,17 @@ export function buatHandlerJournal(clientId: string): BatchHandler {
     proses: async (file): Promise<HasilFile> => {
       try {
         const hasil = await uploadJeSourceFile(file, clientId);
+        // Template cocok tapi ekstraksi gagal (mis. nama file memuat bulan yang tidak ada di isi file) -> backend
+        // menyimpan file sbg 'Failed' + note; jangan tampil sebagai sukses.
+        if (hasil.template_matched && hasil.groups_detected === 0 && hasil.note) {
+          toast.error(`${file.name}: ${hasil.note}`);
+          return { ok: false, stats: { gagal: 1 } };
+        }
         if (hasil.template_matched) {
+          const dilewati = hasil.skipped_by_period ?? 0;
+          const infoPeriode = dilewati > 0 ? ` ${dilewati} entries outside ${hasil.file_name_period ?? 'the file-name period'} were skipped.` : '';
           toast.success('File extracted', {
-            description: `${file.name}: ${hasil.groups_detected} journal entries detected and added to Source Data.`,
+            description: `${file.name}: ${hasil.groups_detected} journal entries detected and added to Source Data.${infoPeriode}`,
           });
           return { ok: true, stats: { berhasil: 1, totalDetected: hasil.groups_detected } };
         }

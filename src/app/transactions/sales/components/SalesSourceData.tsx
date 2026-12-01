@@ -231,7 +231,7 @@ export default function SalesSourceData({ actionSlot }: { actionSlot?: HTMLEleme
       const hasil = await promoteSourceFileToInvoices(selectedFile.id);
       if (hasil.invoice_dibuat > 0) {
         toast.success(t('Invoice berhasil dibuat'), {
-          description: `${hasil.invoice_dibuat} ${t('invoice baru -- cek tab Sales Transaction.')}`,
+          description: `${hasil.invoice_dibuat} ${t('invoice baru -- cek tab Sales Transaction.')}${(hasil.exception_dibuat ?? 0) > 0 ? ` ${hasil.exception_dibuat} ${t('baris bermasalah masuk tab Exceptions.')}` : ''}`,
         });
       } else if ((hasil.dilewati_gagal_insert ?? 0) > 0) {
         toast.error(t('Gagal menyimpan invoice'), {
@@ -240,7 +240,7 @@ export default function SalesSourceData({ actionSlot }: { actionSlot?: HTMLEleme
         });
       } else {
         toast.info(t('Tidak ada invoice baru'), {
-          description: `${hasil.dilewati_sudah_pernah_dipromosikan} ${t('sudah pernah dipromosikan')}, ${hasil.dilewati_tidak_valid} ${t('tidak valid')}, ${hasil.dilewati_invoice_no_bentrok} ${t('bentrok no. invoice.')}`,
+          description: `${hasil.dilewati_sudah_pernah_dipromosikan} ${t('sudah pernah dipromosikan')}, ${hasil.dilewati_tidak_valid} ${t('tidak valid')}, ${hasil.dilewati_invoice_no_bentrok} ${t('bentrok no. invoice.')}${(hasil.exception_dibuat ?? 0) > 0 ? ` ${t('Lihat tab Exceptions.')}` : ''}`,
         });
       }
     } catch (err) {
@@ -445,23 +445,25 @@ export default function SalesSourceData({ actionSlot }: { actionSlot?: HTMLEleme
           const total = sourceFiles.length;
           const sumRows = (rows: typeof sourceFiles) => rows.reduce((acc, r) => acc + (r.rows_detected || 0), 0);
           const pctOf = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
-          const menunggu = sourceFiles.filter(f => f.status_ekstraksi === 'Diproses');
           const berhasil = sourceFiles.filter(f => f.status_ekstraksi === 'Berhasil');
-          const review = sourceFiles.filter(f => f.status_ekstraksi === 'Butuh Review');
+          const review = sourceFiles.filter(f => f.status_ekstraksi === 'Butuh Review' || f.status_ekstraksi === 'Gagal');
+          // Belum Jadi Invoice = file yang masih punya baris valid yang belum naik jadi invoice (rows_pending dari backend).
+          const belumInvoice = sourceFiles.filter(f => (f.rows_pending ?? 0) > 0);
+          const sumPending = belumInvoice.reduce((acc, f) => acc + (f.rows_pending ?? 0), 0);
           const pctLabel = t('dari total file');
-          const tiles: { label: string; rows: typeof sourceFiles; icon: React.ElementType }[] = [
+          const tiles: { label: string; rows: typeof sourceFiles; icon: React.ElementType; detail?: string; detailUnit?: string }[] = [
             { label: 'Total File Upload', rows: sourceFiles, icon: Upload },
-            { label: 'Menunggu Diproses', rows: menunggu, icon: Clock },
             { label: 'Berhasil Diproses', rows: berhasil, icon: CheckCircle },
-            { label: 'Butuh Review', rows: review, icon: AlertTriangle },
+            { label: 'Butuh Review / Gagal', rows: review, icon: AlertTriangle },
+            { label: 'Belum Jadi Invoice', rows: belumInvoice, icon: Clock, detail: sumPending.toLocaleString('id-ID'), detailUnit: t('baris siap dibuat invoice') },
           ];
           return tiles.map(k => (
             <SourceKpiTile
               key={k.label}
               label={t(k.label)}
               count={k.rows.length}
-              detail={sumRows(k.rows).toLocaleString('id-ID')}
-              detailUnit={t('baris terdeteksi')}
+              detail={k.detail ?? sumRows(k.rows).toLocaleString('id-ID')}
+              detailUnit={k.detailUnit ?? t('baris terdeteksi')}
               pct={pctOf(k.rows.length)}
               pctLabel={pctLabel}
               icon={k.icon}
@@ -675,9 +677,9 @@ export default function SalesSourceData({ actionSlot }: { actionSlot?: HTMLEleme
                         <td className="whitespace-nowrap px-2 py-2 font-medium text-blue-700">{r.no_invoice || '-'}</td>
                         <td className="whitespace-nowrap px-2 py-2 font-medium text-neutral-900">{r.nama_customer || '-'}</td>
                         <td className="whitespace-nowrap px-2 py-2 text-neutral-600">{r.cabang || '-'}</td>
-                        <td className="px-2 py-2 text-right tabular-nums">{(r.dpp / 1000).toFixed(0)}</td>
-                        <td className="px-2 py-2 text-right tabular-nums">{(r.ppn / 1000).toFixed(0)}</td>
-                        <td className="px-2 py-2 text-right font-semibold tabular-nums">{(r.total / 1000).toFixed(0)}</td>
+                        <td className="px-2 py-2 text-right tabular-nums">{(r.dpp || 0).toLocaleString('id-ID')}</td>
+                        <td className="px-2 py-2 text-right tabular-nums">{(r.ppn || 0).toLocaleString('id-ID')}</td>
+                        <td className="px-2 py-2 text-right font-semibold tabular-nums">{(r.total || 0).toLocaleString('id-ID')}</td>
                       </tr>
                     ))}
                   </tbody>
