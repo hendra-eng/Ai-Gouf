@@ -47,8 +47,8 @@ const statusLabels: Record<JEStatus, string> = {
 const STATUS_ORDER: JEStatus[] = ['draft', 'pending', 'approved', 'posted', 'rejected', 'exception'];
 
 const TABLE_COLUMNS: { label: string; field: string; align?: 'right' }[] = [
-  { label: 'JE Number', field: 'jeNumber' },
   { label: 'Date', field: 'date' },
+  { label: 'JE Number', field: 'jeNumber' },
   { label: 'Description', field: 'description' },
   { label: 'Source', field: 'sourceType' },
   { label: 'Debit', field: 'totalDebit', align: 'right' },
@@ -291,8 +291,8 @@ export default function JournalEntryTransactionPage() {
                       onClick={() => openDetail(row)}
                       className={`cursor-pointer [&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200 text-xs ${selectedRow?.id === row.id ? '[&>td]:bg-neutral-100' : ''}`}
                     >
-                      <td className="py-2 px-2 whitespace-nowrap text-blue-700 font-medium">{row.jeNumber}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-500">{row.date}</td>
+                      <td className="py-2 px-2 whitespace-nowrap text-blue-700 font-medium">{row.jeNumber}</td>
                       <td className="py-2 px-2 max-w-[200px] truncate text-neutral-500" title={row.description}>{row.description}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-500">{row.sourceType}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-right">{fmt(row.totalDebit)}</td>

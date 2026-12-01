@@ -2,8 +2,9 @@
 
 import React from 'react';
 
-// Kartu KPI JE Transaction -- tema hitam putih, sama dengan JePostedKpiTile
-// (garis aksen hitam tipis di atas, ikon netral, bar proporsi netral).
+// Kartu KPI JE Transaction -- desain sama dengan KpiTile di Journal Preview (JE) / JournalKpiTile di Sales Preview:
+// garis aksen biru tipis, label + ikon kecil netral, angka text-lg, bar proporsi. Baris nominal (Rp) tetap
+// ditampilkan di bawah angka, seperti SalesKpiTile di Sales Transaction.
 export type KpiTone = 'slate' | 'amber' | 'green' | 'sky';
 
 export default function JeKpiTile({ label, count, amount, pct, pctLabel, icon: Icon }: {
@@ -15,23 +16,22 @@ export default function JeKpiTile({ label, count, amount, pct, pctLabel, icon: I
   tone?: KpiTone;
   icon: React.ElementType;
 }) {
+  const p = Math.min(100, Math.max(0, Math.round(Number.isFinite(pct) ? pct : 0)));
   return (
     <div className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
       <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-xs font-semibold uppercase tracking-wide text-neutral-600">{label}</p>
-          <p className="mt-2 text-3xl font-semibold leading-none tabular-nums tracking-tight text-neutral-900">{count.toLocaleString('id-ID')}</p>
-        </div>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 ring-1 ring-blue-100">
-          <Icon size={16} className="text-blue-600" />
+      <div className="relative flex items-start justify-between gap-2">
+        <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-700" title={label}>{label}</p>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-neutral-50">
+          <Icon size={16} className="text-neutral-600" />
         </span>
       </div>
-      <p className="mt-3 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{amount}</p>
-      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
-        <div className="h-full rounded-full bg-blue-600" style={{ width: `${count > 0 ? Math.max(pct, 3) : 0}%` }} />
+      <p className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{count.toLocaleString('id-ID')}</p>
+      <p className="relative h-4 truncate text-[11px] font-medium text-neutral-500">{amount}</p>
+      <div className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
+        <div className="h-full rounded-full bg-blue-600" style={{ width: `${p > 0 ? Math.max(p, 3) : 0}%` }} />
       </div>
-      <p className="mt-1.5 text-[11px] font-medium text-neutral-600">{pct}% {pctLabel}</p>
+      <p className="relative mt-1 truncate text-[11px] font-semibold text-neutral-700">{p}% {pctLabel}</p>
     </div>
   );
 }

@@ -1,15 +1,16 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
+import { toast } from 'sonner';
 import {
   Search, Check, X, Eye, Info, FileText, Clock, ShieldCheck, BookOpen,
-  Hash, CalendarDays, Workflow, FileSpreadsheet,
+  Hash, CalendarDays, Workflow, FileSpreadsheet, CheckCircle, Send,
 } from 'lucide-react';
 import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs';
 import { useAuth } from '@/lib/auth';
 import { useLanguage } from '@/lib/language';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
-import { useJeDrafts, useJeDraftLines, mapJeDraftToUi, mapJeDraftLineToUi, type JeUiStatus } from '@/lib/journalEntryStore';
+import { useJeDrafts, useJeDraftLines, mapJeDraftToUi, mapJeDraftLineToUi, runJeDraftAction, JE_ACTION_FROM, type JeUiStatus, type JeStatusAction } from '@/lib/journalEntryStore';
 import { PickerPagination } from '@/app/transactions/components/PreviewLayout';
 import { JE_PAGE_SIZE } from '@/app/transactions/journal-entry/components/JePagination';
 import SalesLoading from '@/app/transactions/sales/components/SalesLoading';
@@ -158,6 +159,12 @@ function Rows({ rows }: { rows: RowSpec[] }) {
 
 type StatusFilter = 'all' | JEStatus;
 
+// Gaya tombol aksi di baris tab -- sama persis dengan ACTION_BTN_* di Sales Journal Preview
+// (outline = Approve All, primary = Post All).
+const ACTION_BTN_BASE = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
+const ACTION_BTN_SECONDARY = `${ACTION_BTN_BASE} border border-neutral-300 bg-white text-neutral-800 hover:border-neutral-700 hover:bg-neutral-50`;
+const ACTION_BTN_PRIMARY = `${ACTION_BTN_BASE} border border-blue-600 bg-blue-600 text-white hover:bg-blue-700`;
+
 export default function JournalPreviewPage() {
   const { t } = useLanguage();
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
@@ -220,6 +227,69 @@ export default function JournalPreviewPage() {
 
   const persen = (n: number, d: number) => (d > 0 ? (n / d) * 100 : 0);
 
+  // ---- Approve All / Post All (tombol di baris tab) -- cara kerja sama dengan Sales Journal Preview ----
+  // Berlaku untuk SEMUA journal entry di antrian (tidak terpengaruh pencarian/filter di panel kiri):
+  //   Approve All -> JE yang belum disetujui (draft / pending / exception);  Post All -> JE yang sudah Approved.
+  // Tiap tombol hanya dirender kalau masih ada JE yang bisa diproses; kalau sudah habis, tombolnya hilang.
+  // Syarat lengkap (role, jurnal seimbang, akun ada di COA, dst) tetap diputuskan backend; JE yang tidak lolos
+  // dikembalikan sebagai "skipped" lengkap dengan alasannya.
+  const [bulkBusy, setBulkBusy] = useState<'approve' | 'post' | null>(null);
+  const bisaDiapprove = useMemo(() => journalEntries.filter(e => JE_ACTION_FROM.approve.includes(e.status)), [journalEntries]);
+  const bisaDipost = useMemo(() => journalEntries.filter(e => JE_ACTION_FROM.post.includes(e.status)), [journalEntries]);
+
+  // t() tidak punya parameter: kalimat utuh dengan placeholder {n} diterjemahkan dulu, baru diisi.
+  const isi = (kunci: string, nilai: Record<string, number>) =>
+    Object.entries(nilai).reduce((teks, [k, v]) => teks.split(`{${k}}`).join(String(v)), t(kunci));
+
+  const ringkasSkip = (skipped: { id: string; je_number: string | null; reason: string }[]) =>
+    skipped.slice(0, 3).map(f => `${f.je_number ?? f.id}: ${f.reason}`).join('\n') +
+    (skipped.length > 3 ? `\n${isi('…dan {n} lainnya', { n: skipped.length - 3 })}` : '');
+
+  const jalankanBulk = async (aksi: Extract<JeStatusAction, 'approve' | 'post'>) => {
+    const target = aksi === 'approve' ? bisaDiapprove : bisaDipost;
+    if (target.length === 0 || bulkBusy) return;
+    const konfirmasi = aksi === 'approve'
+      ? isi('Setujui {n} journal entry sekaligus?', { n: target.length })
+      : isi('Posting {n} journal entry ke buku besar sekaligus?', { n: target.length });
+    if (!window.confirm(konfirmasi)) return;
+    setBulkBusy(aksi);
+    const toastId = toast.loading(t(aksi === 'approve' ? 'Menyetujui...' : 'Memposting...'));
+    try {
+      const res = await runJeDraftAction(aksi, target.map(e => e.id));
+      toast.dismiss(toastId);
+      if (res.done.length) {
+        toast.success(isi(aksi === 'approve' ? '{n} journal entry disetujui' : '{n} journal entry diposting', { n: res.done.length }));
+      }
+      if (res.skipped.length) {
+        const judul = aksi === 'approve' ? '{n} journal entry tidak bisa disetujui' : '{n} journal entry tidak bisa diposting';
+        toast.error(isi(judul, { n: res.skipped.length }), { description: ringkasSkip(res.skipped), duration: 12000 });
+      }
+      if (!res.done.length && !res.skipped.length) {
+        toast.info(t(aksi === 'approve' ? 'Tidak ada journal entry yang perlu disetujui.' : 'Tidak ada journal entry yang perlu diposting.'));
+      }
+    } catch (err) {
+      toast.dismiss(toastId);
+      toast.error(err instanceof Error ? err.message : t(aksi === 'approve' ? 'Gagal menyetujui' : 'Gagal memposting jurnal'));
+    } finally {
+      setBulkBusy(null);
+    }
+  };
+
+  const actionBar = bisaDiapprove.length === 0 && bisaDipost.length === 0 ? null : (
+    <div className={`${salesFont.className} flex flex-wrap items-center justify-end gap-2`}>
+      {bisaDiapprove.length > 0 && (
+        <button onClick={() => jalankanBulk('approve')} disabled={bulkBusy !== null} className={ACTION_BTN_SECONDARY}>
+          <CheckCircle size={14} /> {bulkBusy === 'approve' ? t('Menyetujui...') : t('Approve All')} ({bisaDiapprove.length})
+        </button>
+      )}
+      {bisaDipost.length > 0 && (
+        <button onClick={() => jalankanBulk('post')} disabled={bulkBusy !== null} className={ACTION_BTN_PRIMARY}>
+          <Send size={14} /> {bulkBusy === 'post' ? t('Memposting...') : t('Post All')} ({bisaDipost.length})
+        </button>
+      )}
+    </div>
+  );
+
   if (loading) {
     return (
       <div className={`${salesFont.className} space-y-6 fade-in`}>
@@ -242,7 +312,7 @@ export default function JournalPreviewPage() {
 
   return (
     <div className={`${salesFont.className} space-y-5 fade-in`}>
-      <JournalEntryTabs activeTab="preview" />
+      <JournalEntryTabs activeTab="preview" tabActions={actionBar} />
       {error && <JeErrorBanner message={error} onRetry={refresh} />}
 
       {/* KPI -- desain sama dengan Sales Preview */}
