@@ -88,16 +88,48 @@ def main(argv) -> int:
                     print(f"[gagal]  {f.name} ({st['klien']}): {e.message}")
                     continue
                 bsp.beri_hash(st["b"], ex["records"])
-                ada = [r for r in ex["records"] if (r.get("reference") or "").strip() and r.get("row_hash")]
-                terisi = 0
+                # Cocokkan tiap baris PDF ke mutasi di database: utama lewat row_hash, cadangan lewat
+                # (tanggal, debit, kredit, saldo) kalau hash beda (mis. aturan parser saat upload dulu beda).
+                muts = s.execute(text("""SELECT id::text AS id, mutation_date, debit, credit, balance_after, row_hash, reference
+                                         FROM financial_transaction_bank_cash_mutations
+                                         WHERE client_id = :c AND statement_id = :s AND deleted_at IS NULL ORDER BY line_no"""),
+                                 {"c": st["cid"], "s": st["id"]}).mappings().all()
+
+                def kunci(d, db, kr, bal):
+                    return (d, round(float(db or 0), 2), round(float(kr or 0), 2), None if bal is None else round(float(bal), 2))
+
+                by_hash = {m["row_hash"]: m for m in muts if m["row_hash"]}
+                by_key = {}
+                for m in muts:
+                    by_key.setdefault(kunci(m["mutation_date"], m["debit"], m["credit"], m["balance_after"]), []).append(m)
+                terpakai = set()
+                ada = [r for r in ex["records"] if r.get("date") is not None and (r.get("reference") or "").strip()]
+                dari_hash = dari_kunci = tidak_ketemu = terisi = 0
                 for r in ada:
+                    m = by_hash.get(r.get("row_hash"))
+                    metode = "hash"
+                    if m is None or m["id"] in terpakai:
+                        calon = by_key.get(kunci(r["date"], r["debit"], r["credit"], r["balance"]), [])
+                        m = next((c for c in calon if c["id"] not in terpakai), None)
+                        metode = "kunci"
+                    if m is None:
+                        tidak_ketemu += 1
+                        continue
+                    terpakai.add(m["id"])
+                    if metode == "hash":
+                        dari_hash += 1
+                    else:
+                        dari_kunci += 1
+                    if (m["reference"] or "").strip():
+                        continue
                     hasil = s.execute(text("""UPDATE financial_transaction_bank_cash_mutations SET reference = :r
-                                              WHERE client_id = :c AND statement_id = :s AND row_hash = :h
-                                                AND deleted_at IS NULL AND (reference IS NULL OR reference = '')"""),
-                                      {"r": r["reference"].strip()[:255], "c": st["cid"], "s": st["id"], "h": r["row_hash"]})
+                                              WHERE id = CAST(:i AS uuid) AND (reference IS NULL OR reference = '')"""),
+                                      {"r": r["reference"].strip()[:255], "i": m["id"]})
                     terisi += hasil.rowcount
                 total_isi += terisi
-                print(f"[ok]     {st['klien']} | {f.name}: {len(ex['records'])} baris dibaca, {len(ada)} punya referensi, {terisi} mutasi diisi.")
+                print(f"[ok]     {st['klien']} | {f.name}: {len(ex['records'])} baris dibaca, {len(ada)} punya referensi "
+                      f"({dari_hash} cocok lewat hash, {dari_kunci} lewat tanggal+nominal, {tidak_ketemu} tidak ketemu di database), "
+                      f"{len(muts)} mutasi di database, {terisi} mutasi diisi.")
 
         # Statement di database yang file-nya tidak ada di folder (supaya kelihatan apa yang masih kurang).
         sql_semua = """SELECT st.client_id::text AS cid, c.nama_client AS klien, st.file_name
