@@ -1,17 +1,23 @@
 """
 scripts/backfill_mutation_reference.py
 ======================================
-Isi kolom financial_transaction_bank_cash_mutations.reference untuk mutasi yang SUDAH ter-upload
-(sebelum migration 66), dengan membaca ulang file PDF rekening koran aslinya.
+Isi kolom financial_transaction_bank_cash_mutations.reference untuk SEMUA mutasi yang sudah ter-upload
+(sebelum migration 66), untuk SEMUA klien sekaligus, tanpa hapus & upload ulang di aplikasi.
 
-Pencocokan aman: statement dicari lewat NAMA FILE, lalu tiap baris dicocokkan lewat row_hash
-(hash yang sama dengan saat upload). Hanya mengisi mutasi yang referensinya masih kosong.
-Tidak mengubah transaksi/jurnal apa pun. Default DRY-RUN; tambahkan --apply untuk menyimpan.
+Kenapa butuh file PDF: nomor referensi bank hanya ada di dokumen rekening koran. Aplikasi tidak menyimpan
+file aslinya (hanya hasil bacaannya), jadi skrip membaca ulang file dari SATU folder di server.
+Cukup kumpulkan semua file rekening koran yang pernah di-upload ke satu folder (boleh berisi subfolder;
+nama file harus sama dengan yang di-upload). Skrip mencari sendiri statement + klien yang cocok.
 
-Cara pakai (di server, dari folder backend):
-    venv/bin/python migrations/66-add_bank_cash_mutation_reference.py        # sekali
-    venv/bin/python scripts/backfill_mutation_reference.py "PT YONISO MASIKARA" /path/folder_pdf
-    venv/bin/python scripts/backfill_mutation_reference.py "PT YONISO MASIKARA" /path/folder_pdf --apply
+Pencocokan aman: statement dicari lewat NAMA FILE, lalu tiap baris dicocokkan lewat row_hash (hash yang sama
+dengan saat upload). Hanya mengisi mutasi yang referensinya masih kosong. TIDAK mengubah transaksi/jurnal.
+Default DRY-RUN; tambahkan --apply untuk menyimpan.
+
+Cara pakai (dari folder backend):
+    venv/bin/python scripts/backfill_mutation_reference.py /path/folder_rekening_koran
+    venv/bin/python scripts/backfill_mutation_reference.py /path/folder_rekening_koran --apply
+Opsional, batasi satu klien:
+    venv/bin/python scripts/backfill_mutation_reference.py /path/folder --client "PT YONISO MASIKARA"
 """
 
 import sys
@@ -31,49 +37,75 @@ from db_client import engine
 from modules.transactions import bank_statement_parser as bsp
 from modules.transactions.bank_cash_v1 import _kandidat_template
 
+EKSTENSI = (".pdf", ".xlsx", ".xls", ".csv")
+
 
 def main(argv) -> int:
-    args = [a for a in argv[1:] if not a.startswith("--")]
     terapkan = "--apply" in argv
-    if len(args) != 2:
+    klien = None
+    if "--client" in argv:
+        i = argv.index("--client")
+        klien = argv[i + 1] if i + 1 < len(argv) else None
+    posisi = [a for j, a in enumerate(argv[1:], start=1) if not a.startswith("--") and not (klien and a == klien)]
+    if len(posisi) != 1:
         print(__doc__)
         return 1
-    nama_klien, folder = args[0], Path(args[1])
-    files = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in (".pdf", ".xlsx", ".xls", ".csv"))
-    if not files:
-        print(f"Tidak ada file rekening koran di {folder}")
+    folder = Path(posisi[0])
+    if not folder.is_dir():
+        print(f"Folder tidak ditemukan: {folder}")
         return 1
+    files = sorted(p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in EKSTENSI)
+    if not files:
+        print(f"Tidak ada file rekening koran (.pdf/.xlsx/.xls/.csv) di {folder}")
+        return 1
+    print(f"{len(files)} file ditemukan di {folder}\n")
 
     total_isi = 0
+    ditemukan = set()  # (client_id, file_name) yang file-nya ada di folder
     with Session(engine) as s:
-        cid = s.execute(text("SELECT id::text FROM management_clients WHERE deleted_at IS NULL AND upper(trim(nama_client)) = upper(trim(:n)) LIMIT 1"),
-                        {"n": nama_klien}).scalar()
-        if not cid:
-            print(f"Klien '{nama_klien}' tidak ditemukan.")
-            return 1
+        sql_st = """SELECT st.id::text AS id, st.client_id::text AS cid, st.bank_coa_id::text AS b, c.nama_client AS klien
+                    FROM financial_transaction_bank_cash_statements st JOIN management_clients c ON c.id = st.client_id
+                    WHERE st.file_name = :f AND st.deleted_at IS NULL"""
+        if klien:
+            sql_st += " AND upper(trim(c.nama_client)) = upper(trim(:k))"
         for f in files:
-            st = s.execute(text("""SELECT id::text AS id, bank_coa_id::text AS b FROM financial_transaction_bank_cash_statements
-                                   WHERE client_id = :c AND file_name = :f AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1"""),
-                           {"c": cid, "f": f.name}).mappings().first()
-            if not st:
-                print(f"[lewati] {f.name}: belum pernah di-upload untuk klien ini.")
+            stmts = s.execute(text(sql_st), {"f": f.name, "k": klien}).mappings().all()
+            if not stmts:
+                print(f"[lewati] {f.name}: tidak ada statement dengan nama file ini di database.")
                 continue
-            try:
-                ex = bsp.ekstrak_rekening_koran(f.read_bytes(), f.name, None, _kandidat_template(s, cid, bsp.deteksi_tipe(f.name)))
-            except bsp.ParserError as e:
-                print(f"[gagal]  {f.name}: {e.message}")
-                continue
-            bsp.beri_hash(st["b"], ex["records"])
-            ada = [r for r in ex["records"] if (r.get("reference") or "").strip() and r.get("row_hash")]
-            terisi = 0
-            for r in ada:
-                hasil = s.execute(text("""UPDATE financial_transaction_bank_cash_mutations SET reference = :r
-                                          WHERE client_id = :c AND statement_id = :s AND row_hash = :h
-                                            AND deleted_at IS NULL AND (reference IS NULL OR reference = '')"""),
-                                  {"r": r["reference"].strip()[:255], "c": cid, "s": st["id"], "h": r["row_hash"]})
-                terisi += hasil.rowcount
-            total_isi += terisi
-            print(f"[ok]     {f.name}: {len(ex['records'])} baris dibaca, {len(ada)} punya referensi, {terisi} mutasi diisi.")
+            content = f.read_bytes()
+            for st in stmts:
+                ditemukan.add((st["cid"], f.name))
+                try:
+                    ex = bsp.ekstrak_rekening_koran(content, f.name, None, _kandidat_template(s, st["cid"], bsp.deteksi_tipe(f.name)))
+                except bsp.ParserError as e:
+                    print(f"[gagal]  {f.name} ({st['klien']}): {e.message}")
+                    continue
+                bsp.beri_hash(st["b"], ex["records"])
+                ada = [r for r in ex["records"] if (r.get("reference") or "").strip() and r.get("row_hash")]
+                terisi = 0
+                for r in ada:
+                    hasil = s.execute(text("""UPDATE financial_transaction_bank_cash_mutations SET reference = :r
+                                              WHERE client_id = :c AND statement_id = :s AND row_hash = :h
+                                                AND deleted_at IS NULL AND (reference IS NULL OR reference = '')"""),
+                                      {"r": r["reference"].strip()[:255], "c": st["cid"], "s": st["id"], "h": r["row_hash"]})
+                    terisi += hasil.rowcount
+                total_isi += terisi
+                print(f"[ok]     {st['klien']} | {f.name}: {len(ex['records'])} baris dibaca, {len(ada)} punya referensi, {terisi} mutasi diisi.")
+
+        # Statement di database yang file-nya tidak ada di folder (supaya kelihatan apa yang masih kurang).
+        sql_semua = """SELECT st.client_id::text AS cid, c.nama_client AS klien, st.file_name
+                       FROM financial_transaction_bank_cash_statements st JOIN management_clients c ON c.id = st.client_id
+                       WHERE st.deleted_at IS NULL"""
+        if klien:
+            sql_semua += " AND upper(trim(c.nama_client)) = upper(trim(:k))"
+        sql_semua += " ORDER BY c.nama_client, st.file_name"
+        kurang = [r for r in s.execute(text(sql_semua), {"k": klien}).mappings() if (r["cid"], r["file_name"]) not in ditemukan]
+        if kurang:
+            print(f"\n{len(kurang)} statement di database yang file-nya TIDAK ada di folder (referensinya tetap kosong):")
+            for r in kurang:
+                print(f"   - {r['klien']} | {r['file_name']}")
+
         if terapkan:
             s.commit()
             print(f"\nSELESAI (disimpan): {total_isi} mutasi diisi.")
