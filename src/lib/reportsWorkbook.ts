@@ -17,9 +17,8 @@ import { fetchReportsSourceData, coaSheetRows, glSheetRows, adjSheetRows, displa
 import { addStatusColumn } from './reportsStatus';
 import { describeAiResult, markAiCell, REPORTS_AI_ENABLED, runReportsAiFill, type AiProgress, type ReportsAiResult } from './reportsAiFill';
 import { colLetter, fillTbSheet, relabelTbHeaders, type TbSheetResult, type TbStandaloneValues } from './reportsTbSheet';
-import { fetchSaldoRk, fillSaldoRk, TB_COL_SALDO_RK, TB_COL_SELISIH_RK, type SaldoRkData } from './reportsSaldoRk';
 import { fillBsSheet, fillPnlSheet } from './reportsStatementSheets';
-import { applySheetSpec, dropSpecCells, dropSpecRows, normalizeSpecCf, permuteSpecColumns, shiftSpecColumns, shiftSpecRows, type SheetSpec } from './reportsSheetSpec';
+import { applySheetSpec, keepSpecColumnsUpTo, dropSpecCells, dropSpecRows, normalizeSpecCf, permuteSpecColumns, shiftSpecColumns, shiftSpecRows, type SheetSpec } from './reportsSheetSpec';
 import {
   boxBorders, HEADER_FILL_ARGB, normalizeFonts, polishHeaderRows, TITLE_BLOCK_ROWS, unfreezeTopRows, writeTitleBlock,
   type SheetTitle,
@@ -55,8 +54,6 @@ export interface ReportsWorkbookContext {
   managementClientId: string | null;
   /** Data asli (COA, GL, TB; semua status jurnal). Kosong = template tanpa isi. Diisi oleh downloadReportsWorkbook. */
   data?: ReportsSourceData;
-  /** Saldo akhir rekening koran per akun bank (dari Bank & Cash, tanpa AI). Diisi oleh downloadReportsWorkbook; null/kosong = kolom Saldo RK dibiarkan kosong. */
-  saldoRk?: SaldoRkData | null;
   /** Hasil Isi AI (Supplier/Customer GL, Notes TB, catatan selisih PNL CF). Kosong = tidak ada yang diisi AI. Diisi oleh downloadReportsWorkbook. */
   ai?: ReportsAiResult;
   /** Jumlah sel yang diisi AI per sheet (GL / COA / TB); diisi oleh pengisi sheet, dipakai untuk pesan ringkasan. */
@@ -221,47 +218,32 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
             // Baris 1 (penghitung urutan kolom) dibuang: tidak dipakai rumus mana pun. Baris 4 (nomor bulan) DIPERTAHANKAN
             // karena dirujuk rumus SUMIFS di tabel TB ($E$4 / $F$4 = bulan yang difilter dari GL).
             dropSpecRows(dropSpecCells(
-              dropRowsBelow(permuteSpecColumns(shiftSpecColumns(s, 81, 3), { 79: 81, 80: 82, 81: 79, 82: 80 }), TB_HEADER_LAST_ROW),
+              dropRowsBelow(keepSpecColumnsUpTo(permuteSpecColumns(shiftSpecColumns(s, 81, 3), { 79: 81, 80: 82, 81: 79, 82: 80 }), 77), TB_HEADER_LAST_ROW),
               [[2, 1], [3, 1]],
             ), [1]),
             T,
           ),
-          { negative: `J${7 + T}:CD${CF_LAST_ROW}`, duplicates: `A${7 + T}:A${CF_LAST_ROW}` },
+          { negative: `J${7 + T}:BY${CF_LAST_ROW}`, duplicates: `A${7 + T}:A${CF_LAST_ROW}` },
         ))!(ws, ctx);
-      // Blok kolom kerja di kanan YTD: Check (BZ, TRUE/FALSE), check weda (CA), Notes (CB), Saldo RK (CC-CD).
-      // Semuanya diberi header 2 baris (seperti header TB lain) dan kotak hitam dari header sampai baris terakhir tabel.
-      const FIRST_CHECK_COL = 78;
-      const LAST_CHECK_COL = 82;
-      ws.getCell(5 + T, FIRST_CHECK_COL).value = 'Check';
-      for (let col = FIRST_CHECK_COL; col <= LAST_CHECK_COL; col++) {
-        for (const r of [5 + T, 6 + T]) {
-          const c = ws.getCell(r, col);
-          c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: HEADER_FILL_ARGB } };
-          c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-          c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: false };
-        }
+      // Kolom kerja di kanan YTD: hanya Notes (BZ). Kolom Check, check weda, Saldo RK, dan Selisih sudah dihapus.
+      // Notes diberi header 2 baris (seperti header TB lain) dan kotak hitam dari header sampai baris terakhir tabel.
+      const NOTES_COL = 78;
+      ws.getCell(5 + T, NOTES_COL).value = 'Notes';
+      for (const r of [5 + T, 6 + T]) {
+        const c = ws.getCell(r, NOTES_COL);
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: HEADER_FILL_ARGB } };
+        c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: false };
       }
-      // Judul kolom Saldo RK / Selisih ditulis eksplisit (sebelumnya CD kosong karena tidak ada di template).
-      ws.getCell(5 + T, TB_COL_SALDO_RK).value = 'Saldo RK';
-      ws.getCell(5 + T, TB_COL_SELISIH_RK).value = 'Selisih';
-      boxBorders(ws, 5 + T, 6 + T, FIRST_CHECK_COL, LAST_CHECK_COL);
-      // Header 2 baris yang baris bawahnya kosong (hanya tombol filter) digabung vertikal jadi 1 sel header tebal;
-      // yang punya sub-header (ADJ -> DEBIT/KREDIT) tetap 2 tingkat.
-      for (let col = 1; col <= LAST_CHECK_COL; col++) {
-        const top = ws.getCell(5 + T, col);
-        const bottom = ws.getCell(6 + T, col);
-        const bottomEmpty = bottom.value === null || bottom.value === undefined || bottom.value === '';
-        if (top.isMerged || bottom.isMerged || !bottomEmpty) continue;
-        ws.mergeCells(5 + T, col, 6 + T, col);
-      }
-      if ((ws.getColumn(FIRST_CHECK_COL).width ?? 0) < 12) ws.getColumn(FIRST_CHECK_COL).width = 12;
+      boxBorders(ws, 5 + T, 6 + T, NOTES_COL, NOTES_COL);
+      // Header 2 baris: baris atas = judul kolom, baris bawah = baris khusus tombol dropdown filter (TIDAK digabung vertikal,
+      // supaya tombol filter tidak menimpa teks judul). Tinggi dan lebar header diatur styleReportSheet (opsi filterRow).
       // Judul kolom ber-tahun/bulan (acuan hardcode 2026) mengikuti tahun terpilih.
       relabelTbHeaders(ws, 5 + T, ctx.year);
       // Baris akun + saldo awal + rumus ke GL/ADJ (hanya kalau data aplikasi tersedia; template kosong = header saja).
       const tbRows = fillTbSheet(ws, ctx.data?.tb, T, displayCodeFn(ctx.data?.coa), ctx.standalone ? buildTbStandalone(ctx.data) : undefined);
       ctx.tbLayout = tbRows;
-      // Kolom Notes (kolom ke-80): dugaan penyebab akun yang janggal dari Isi AI, selalu berawalan "Dugaan AI:" dan berlatar kuning.
-      const NOTES_COL = 80;
+      // Kolom Notes (kolom ke-78): dugaan penyebab akun yang janggal dari Isi AI, selalu berawalan "Dugaan AI:" dan berlatar kuning.
       let tbNotes = 0;
       for (const ref of tbRows.refs) {
         const note = ref.kind === 'account' ? ctx.ai?.catatan.get(ref.code) : undefined;
@@ -274,18 +256,10 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
         tbNotes += 1;
       }
       if (ctx.aiFilled && tbNotes) ctx.aiFilled.TB = tbNotes;
-      // Kolom Saldo RK (CC) + selisih terhadap saldo TB (CD): dari rekening koran yang sudah tersimpan di Bank & Cash.
-      const rk = fillSaldoRk(ws, tbRows.refs, ctx.saldoRk, ctx.endMonth);
-      if (ctx.aiFilled && rk.compared) ctx.aiFilled.RK = rk.compared;
-      if (ctx.aiFilled && rk.flagged) ctx.aiFilled.RKFlag = rk.flagged;
-      if (rk.compared || rk.flagged) {
-        if ((ws.getColumn(TB_COL_SALDO_RK).width ?? 0) < 18) ws.getColumn(TB_COL_SALDO_RK).width = 18;
-        if ((ws.getColumn(TB_COL_SELISIH_RK).width ?? 0) < 34) ws.getColumn(TB_COL_SELISIH_RK).width = 34; // muat penanda teks
-      }
       if ((ws.getColumn(NOTES_COL).width ?? 0) < 40) ws.getColumn(NOTES_COL).width = 40;
-      // Kolom CE "Status Transaksi" di kanan Saldo RK (header 2 baris digabung vertikal): status per akun dari Trial Balance.
+      // Kolom "Status Transaksi" di kanan Notes (header 2 baris, tidak digabung): status per akun dari Trial Balance.
       addStatusColumn(ws, {
-        col: LAST_CHECK_COL + 1, headerRow: 5 + T, headerRowEnd: 6 + T,
+        col: NOTES_COL + 1, headerRow: 5 + T, headerRowEnd: 6 + T, mergeHeader: false,
         firstDataRow: tbRows.firstDataRow, values: tbRows.statuses,
       });
     } },
@@ -377,7 +351,7 @@ const SHEET_STYLE: Record<string, Omit<ReportStyleOptions, 'headerRows' | 'title
     footerName: 'Adjustment', lastCol: 17, codeCol: 2, centerCols: [1, 2, 5, 12, 13, 14, 15, 16, 17], leftCols: [3, 4, 7, 8],
     dateCols: [6], wrapCols: [3, 7, 8], sectionRow: 4 + T, summaryRows: true,
   },
-  TB: { footerName: 'Trial Balance', lastCol: 83, codeCol: 1, centerCols: [78, 79, 83], leftCols: [2, 80], printTitleCols: 'A:B', wide: true },
+  TB: { footerName: 'Trial Balance', lastCol: 79, codeCol: 1, centerCols: [79], leftCols: [2, 78], printTitleCols: 'A:B', wide: true, gridBorders: true, filterRow: true },
   BS: { footerName: 'Balance Sheet', lastCol: 20, codeCol: 2, centerCols: [19, 20], leftCols: [1, 3], printTitleCols: 'B:C' },
   'PNL CF': { footerName: 'Profit & Loss + Cash Flow', lastCol: 23, codeCol: 5, centerCols: [22, 23], leftCols: [3, 4, 6, 24], printTitleCols: 'E:F', showCols: [23, 24] },
 };
@@ -410,7 +384,7 @@ export async function buildReportsWorkbook(ctx: ReportsWorkbookContext, onlyShee
     if (onlySheet && def.name !== onlySheet) continue; // download 1 sheet: sheet lain tidak dibuat
     const ws = wb.addWorksheet(def.name);
     if (def.fill) await def.fill(ws, ctx);
-    polishHeaderRows(ws, def.headerRows, def.lastCol);
+    polishHeaderRows(ws, def.headerRows, def.lastCol, { wrap: !!SHEET_STYLE[def.name]?.filterRow });
     unfreezeTopRows(ws); // tidak ada baris atas yang terkunci, seperti GL
     // TB per bulan awal tertentu: teks periode di judul ikut ("Periode 1 Juni 2026 - 31 Agustus 2026"); data tetap diambil sejak 1 Januari.
     const tbFrom = def.name === 'TB' && ctx.startMonth && ctx.startMonth > 1 ? Math.min(ctx.startMonth, ctx.endMonth) : 1;
@@ -454,8 +428,7 @@ async function downloadWorkbookFile(ctx: ReportsWorkbookContext, onlySheet?: str
     }
   }
   const aiFilled: Record<string, number> = {};
-  const saldoRk = await fetchSaldoRk(ctx); // tanpa AI; gagal = kolom Saldo RK kosong
-  const wb = await buildReportsWorkbook({ ...ctx, data, ai, aiFilled, saldoRk }, onlySheet);
+  const wb = await buildReportsWorkbook({ ...ctx, data, ai, aiFilled }, onlySheet);
 
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -468,13 +441,9 @@ async function downloadWorkbookFile(ctx: ReportsWorkbookContext, onlySheet?: str
   a.remove();
   URL.revokeObjectURL(url);
   const notice = describeAiResult(ai, aiFilled);
-  const rk = aiFilled.RK ? `Saldo RK compared for ${aiFilled.RK} bank account(s) from uploaded bank statements.` : null;
-  const rkFlag = aiFilled.RKFlag
-    ? `${aiFilled.RKFlag} bank account(s) were NOT compared (foreign currency, statement not reaching period end, or balance unreadable): see the yellow cells in the TB sheet.`
-    : null;
   const catKosong = aiFilled.CatKosong
     ? `${aiFilled.CatKosong} active account(s) have no Category in the COA${aiFilled.CatKosongFs ? ` (${aiFilled.CatKosongFs} asset/liability account(s) can shift the Balance Sheet / Cash Flow split)` : ''}: `
       + 'see the yellow cells in the COA sheet, fill them in Chart of Accounts, then download again.'
     : null;
-  return [notice, rk, rkFlag, catKosong].filter(Boolean).join(' ') || null;
+  return [notice, catKosong].filter(Boolean).join(' ') || null;
 }

@@ -25,6 +25,7 @@ const OLD_HEADER = 'FF385623';
 const FONT_NAME = 'Calibri';
 const BLACK = { style: 'thin', color: { argb: 'FF000000' } } as const;
 const HAIR = { style: 'thin', color: { argb: LINE } } as const;
+const GRID = { style: 'thin', color: { argb: 'FF9DB8AA' } } as const; // garis kotak tabel (opsi gridBorders)
 const NUM_2DP = '#,##0.00;[Red]\\(#,##0.00\\);"-"';
 const DATE_FMT = 'dd\\-mmm\\-yyyy';
 
@@ -77,6 +78,13 @@ export interface ReportStyleOptions {
   showCols?: number[];
   /** Lebar minimum kolom angka. */
   minNumWidth?: number;
+  /** true = semua sel di bawah header (termasuk baris pemisah dan baris total) diberi garis kotak penuh seperti tabel. */
+  gridBorders?: boolean;
+  /**
+   * true = header 2 baris dipisah: baris atas untuk judul kolom (tinggi, teks turun ke bawah, kolom cukup lebar sehingga tidak terpotong),
+   * baris bawah khusus untuk tombol dropdown filter.
+   */
+  filterRow?: boolean;
 }
 
 export function styleReportSheet(ws: Worksheet, o: ReportStyleOptions): void {
@@ -186,7 +194,7 @@ export function styleReportSheet(ws: Worksheet, o: ReportStyleOptions): void {
   // ── Header tabel ───────────────────────────────────────────────────────
   const twoLevel = o.headerRows.length > 1;
   for (const r of o.headerRows) {
-    ws.getRow(r).height = twoLevel ? 22 : 30;
+    ws.getRow(r).height = o.filterRow && twoLevel ? (r === hdrFirst ? 58 : 22) : twoLevel ? 22 : 30;
     for (let c = headerFirst; c <= lastCol; c++) {
       const cell = ws.getCell(r, c);
       const blankOutside = c < tableFirst && (cell.value === null || cell.value === undefined || cell.value === '') && solidArgb(cell.fill) !== OLD_HEADER;
@@ -197,6 +205,19 @@ export function styleReportSheet(ws: Worksheet, o: ReportStyleOptions): void {
         alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
         border: { left: BLACK, right: BLACK, top: BLACK, bottom: BLACK }, // header tetap bergaris hitam
       });
+    }
+  }
+
+  // Opsi filterRow: lebar kolom cukup supaya judul muat di maksimal 3 baris dan tidak ada kata yang terpotong.
+  if (o.filterRow) {
+    for (let c = tableFirst; c <= lastCol; c++) {
+      const cell = ws.getCell(hdrFirst, c);
+      const col = ws.getColumn(c);
+      if (col.hidden || cell.isMerged || typeof cell.value !== 'string' || !cell.value) continue;
+      const text = String(cell.value).trim();
+      const longestWord = Math.max(...text.split(/\s+/).map((w: string) => w.length));
+      const need = Math.max(Math.ceil(text.length * 1.15 / 3) + 3, Math.ceil(longestWord * 1.2) + 3, 12);
+      if ((col.width ?? 8.43) < need) col.width = need;
     }
   }
 
@@ -218,6 +239,9 @@ export function styleReportSheet(ws: Worksheet, o: ReportStyleOptions): void {
   // ── Baris data ─────────────────────────────────────────────────────────
   const firstData = (o.sectionRow ?? hdrLast) + 1;
   let n = 0;
+  const grid = !!o.gridBorders;
+  const H = grid ? GRID : HAIR; // garis horizontal biasa
+  const sides = grid ? { left: GRID, right: GRID } : {}; // garis vertikal hanya bila gridBorders
   for (let r = firstData; r <= ws.rowCount; r++) {
     let hasContent = false;
     for (let c = tableFirst; c <= lastCol; c++) {
@@ -226,7 +250,7 @@ export function styleReportSheet(ws: Worksheet, o: ReportStyleOptions): void {
     }
     // Baris tanpa isi: hanya latar polos tanpa garis (pemisah antar kelompok).
     if (!hasContent) {
-      for (let c = tableFirst; c <= lastCol; c++) sty(ws.getCell(r, c), { fill: NO_FILL, border: {} });
+      for (let c = tableFirst; c <= lastCol; c++) sty(ws.getCell(r, c), { fill: NO_FILL, border: grid ? { left: GRID, right: GRID, top: GRID, bottom: GRID } : {} });
       continue;
     }
 
@@ -248,10 +272,10 @@ export function styleReportSheet(ws: Worksheet, o: ReportStyleOptions): void {
           fill: keepOther ? (cell.fill as Fill) : solid(isLabel ? LABEL : isGrand ? PRIMARY : TINT),
           font: { name: FONT_NAME, size: 10, bold: true, color: { argb: isGrand ? WHITE : NAV } },
           border: isGrand
-            ? { top: { style: 'medium', color: { argb: PRIMARY } }, bottom: { style: 'double', color: { argb: PRIMARY } } }
+            ? { ...sides, top: { style: 'medium', color: { argb: PRIMARY } }, bottom: { style: 'double', color: { argb: PRIMARY } } }
             : isLabel
-              ? { top: HAIR, bottom: { style: 'thin', color: { argb: PRIMARY } } }
-              : { top: { style: 'thin', color: { argb: PRIMARY } }, bottom: isCheck ? { style: 'thin', color: { argb: PRIMARY } } : HAIR },
+              ? { ...sides, top: H, bottom: { style: 'thin', color: { argb: PRIMARY } } }
+              : { ...sides, top: { style: 'thin', color: { argb: PRIMARY } }, bottom: isCheck ? { style: 'thin', color: { argb: PRIMARY } } : H },
           alignment: {
             horizontal: centerSet.has(c) ? 'center' : numeric ? 'right' : 'left',
             vertical: 'middle', ...(c === o.codeCol ? { indent: 0 } : {}),
@@ -280,7 +304,7 @@ export function styleReportSheet(ws: Worksheet, o: ReportStyleOptions): void {
       sty(cell, {
         fill,
         font: { name: FONT_NAME, size: 10, bold: isCode && !textInCode, color: { argb: isCode && !textInCode ? NAV : TEXT } },
-        border: { top: HAIR, bottom: HAIR },
+        border: { ...sides, top: H, bottom: H },
         alignment: { horizontal, vertical: 'top', wrapText: wrapSet.has(c) },
         ...(dateSet.has(c) ? { numFmt: DATE_FMT } : {}),
         ...(numeric ? { numFmt: NUM_2DP } : {}),

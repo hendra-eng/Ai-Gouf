@@ -70,6 +70,8 @@ export interface StatusColumnOptions {
   values?: string[];
   /** Teks header kolom; default STATUS_HEADER ("Status Transaksi"). Sheet berbahasa Inggris (GL) memakai STATUS_HEADER_EN. */
   header?: string;
+  /** false = baris header kedua dibiarkan terpisah (baris khusus tombol filter), tidak digabung vertikal. Default true. */
+  mergeHeader?: boolean;
 }
 
 /** Tambah kolom "Status Transaksi" (header + tabel bergaris) di sisi kanan tabel sheet. */
@@ -86,7 +88,7 @@ export function addStatusColumn(ws: Worksheet, o: StatusColumnOptions): void {
     c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: false };
   }
   ws.getCell(headerRow, col).value = o.header ?? STATUS_HEADER;
-  if (endRow > headerRow) ws.mergeCells(headerRow, col, endRow, col);
+  if (endRow > headerRow && o.mergeHeader !== false) ws.mergeCells(headerRow, col, endRow, col);
   boxBorders(ws, headerRow, endRow, col, col);
 
   values.forEach((v, i) => {

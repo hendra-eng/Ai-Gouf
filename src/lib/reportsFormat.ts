@@ -61,7 +61,11 @@ function filterRowOf(ws: Worksheet): number | null {
 }
 
 /** Rapikan baris header: 1 baris, tidak terpotong, rata tengah, tinggi seragam. */
-export function polishHeaderRows(ws: Worksheet, rows: number[], lastCol?: number): void {
+/**
+ * opts.wrap = true (header TB): teks label boleh turun ke beberapa baris dan lebar kolom TIDAK dilebarkan sampai muat 1 baris;
+ * lebarnya diatur styleReportSheet (opsi filterRow). Baris filter (baris dropdown) dibiarkan kosong.
+ */
+export function polishHeaderRows(ws: Worksheet, rows: number[], lastCol?: number, opts: { wrap?: boolean } = {}): void {
   const fRow = filterRowOf(ws);
   const fCol = filterColOf(ws);
   for (const r of rows) {
@@ -77,7 +81,7 @@ export function polishHeaderRows(ws: Worksheet, rows: number[], lastCol?: number
         : cell.isMerged || hasBorder || inTable;
       if (isHeaderCell) {
         // Semua header: rata tengah, hijau tua, teks putih tebal.
-        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: false };
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: !!opts.wrap };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: HEADER_FILL_ARGB } };
         cell.font = { ...cell.font, bold: true, color: { argb: 'FFFFFFFF' } };
         // Garis pinggir hitam di semua sisi sel header (termasuk di bawah kolom).
@@ -85,7 +89,7 @@ export function polishHeaderRows(ws: Worksheet, rows: number[], lastCol?: number
       }
       if (cell.value === null || cell.value === undefined) return;
       const col = ws.getColumn(colNumber);
-      if (col.hidden || cell.isMerged) return;
+      if (col.hidden || cell.isMerged || opts.wrap) return;
       const v = cell.value;
       let need = 0;
       const pad = r === fRow ? PAD_FILTER : PAD_PLAIN;

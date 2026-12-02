@@ -17,7 +17,7 @@
 //
 // Tata letak kolom (1-based): A kode, B nama, C saldo awal tahun lalu (kosong), D saldo awal tahun terpilih,
 // lalu 12 blok bulan @6 kolom [Debet, Kredit, Balance, ADJ Debit, ADJ Kredit, Balance after ADJ] mulai kolom E,
-// BY = YTD, BZ = Check. Kolom CE (Status Transaksi) ditambahkan oleh addStatusColumn.
+// BY = YTD, BZ = Notes. Kolom CA (Status Transaksi) ditambahkan oleh addStatusColumn.
 
 import type { Worksheet } from 'exceljs';
 import { boxBorders } from './reportsFormat';
@@ -44,8 +44,7 @@ const cAdjK = (m: number) => blockStart(m) + 4;
 const cAfter = (m: number) => blockStart(m) + 5;
 export const tbColAfter = cAfter;
 export const TB_COL_YTD = 77; // BY
-export const TB_COL_CHECK = 78; // BZ
-export const TB_COL_LAST = 82; // CD (kolom kerja terakhir sebelum Status Transaksi)
+export const TB_COL_LAST = 78; // BZ = Notes (kolom kerja terakhir sebelum Status Transaksi)
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
@@ -247,7 +246,6 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
     ws.getCell(row, TB_COL_YTD).value = {
       formula: neraca ? `${colLetter(cAfter(12))}${row}` : MONTHS.map(m => `${colLetter(cAfter(m))}${row}`).join('+'),
     };
-    ws.getCell(row, TB_COL_CHECK).value = { formula: `SUM(D${row}:${colLetter(cAfter(12))}${row})<>0` };
     statusAt.set(row, accountStatus(a));
   };
 
@@ -272,7 +270,6 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
       ws.getCell(row, cAfter(m)).value = { formula: `${prev}+${colLetter(cAfter(m))}${profitRowNo}` };
     }
     ws.getCell(row, TB_COL_YTD).value = { formula: `${colLetter(cAfter(12))}${row}` };
-    ws.getCell(row, TB_COL_CHECK).value = { formula: `SUM(D${row}:${colLetter(cAfter(12))}${row})<>0` };
     statusAt.set(row, profitStatus);
   };
 
@@ -286,7 +283,6 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
       ws.getCell(row, cAfter(m)).value = { formula: `${colLetter(cBal(m))}${row}` };
     }
     ws.getCell(row, TB_COL_YTD).value = { formula: `${colLetter(cAfter(12))}${row}` };
-    ws.getCell(row, TB_COL_CHECK).value = { formula: `SUM(D${row}:${colLetter(cAfter(12))}${row})<>0` };
   };
 
   const accountRows = (g: TbGroup, allowProfit = false): { from: number; to: number } => {
@@ -421,7 +417,6 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
   for (let row = first; row <= lastRow; row++) setNumFmtRowIfEmpty(ws, row);
   boxBorders(ws, first, lastRow, 1, TB_COL_LAST);
   for (let row = first; row <= lastRow; row++) {
-    ws.getCell(row, TB_COL_CHECK).alignment = { horizontal: 'center' };
     ws.getCell(row, COL_CODE).alignment = { horizontal: 'left' };
   }
 

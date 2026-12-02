@@ -113,6 +113,21 @@ export function permuteSpecColumns(spec: SheetSpec, map: Record<number, number>)
   };
 }
 
+/** Buang SEMUA kolom di kanan `lastCol` (sel, lebar kolom, merge); batas kanan filter dipangkas ke `lastCol`. */
+export function keepSpecColumnsUpTo(spec: SheetSpec, lastCol: number): SheetSpec {
+  const clampA1 = (s: string) =>
+    s.replace(/(\$?)([A-Z]{1,3})(\$?)(\d+)/g, (m, d1: string, col: string, d2: string, row: string) =>
+      colNum(col) > lastCol ? `${d1}${colLetters(lastCol)}${d2}${row}` : m);
+  const mergeInside = (m: string) => m.split(':').every(part => colNum(/^\$?([A-Z]+)/.exec(part)![1]) <= lastCol);
+  return {
+    ...spec,
+    cells: spec.cells.filter(([, col]) => col <= lastCol),
+    cols: spec.cols.filter(([i]) => i <= lastCol),
+    merges: spec.merges.filter(mergeInside),
+    filter: spec.filter ? clampA1(spec.filter) : null,
+  };
+}
+
 /** Buang sel tertentu ([baris, kolom]) dari spesifikasi, mis. judul lama yang diganti blok judul baru. */
 export function dropSpecCells(spec: SheetSpec, addrs: [number, number][]): SheetSpec {
   const drop = new Set(addrs.map(([r, c]) => `${r}:${c}`));
