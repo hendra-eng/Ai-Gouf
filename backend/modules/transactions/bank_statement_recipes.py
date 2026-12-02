@@ -411,7 +411,9 @@ def _parse_mandiri(pages: List[Dict[str, Any]]) -> Dict[str, Any]:
             continue
         tgl = date(int(m.group(3)), BULAN_EN[m.group(2).lower()], int(m.group(1)))
         remark = " ".join(w["text"] for w in sorted(r["remark"], key=lambda w: (w["top"], w["x0"])))
-        ref = " ".join(w["text"] for w in sorted(r["ref"], key=lambda w: (w["top"], w["x0"])))
+        potongan = [w["text"] for w in sorted(r["ref"], key=lambda w: (w["top"], w["x0"]))]
+        # Nomor referensi panjang yang turun baris tercetak sebagai 2 potongan angka: sambung tanpa spasi.
+        ref = "".join(potongan) if potongan and all(p.isdigit() for p in potongan) else " ".join(potongan)
         if ref.strip() == "-":
             ref = ""
         _tambah(h, tgl, m.group(4), remark, r["debit"], r["credit"], r["balance"], ref, r["page"])

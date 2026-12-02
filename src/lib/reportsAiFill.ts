@@ -43,7 +43,7 @@ export interface ReportsAiResult {
   error: string | null;
 }
 
-export const SEL_AI_FILL = 'FFDDEBF7'; // biru muda: sel yang diisi otomatis dan perlu direview
+export const SEL_AI_FILL = 'FFFFFF99'; // kuning: sel yang diisi otomatis dan perlu direview
 
 // ── Utilitas teks (cerminan isi_ai_core.py) ──────────────────────────────────
 
@@ -279,7 +279,7 @@ export async function runReportsAiFill(data: ReportsSourceData, opt: RunAiFillOp
 
 // ── Penerapan ke sheet ───────────────────────────────────────────────────────
 
-/** Beri latar biru muda pada sel yang diisi otomatis (garis dan font sel tidak diubah). */
+/** Beri latar kuning pada sel yang diisi otomatis (garis dan font sel tidak diubah). */
 export function markAiCell(ws: Worksheet, row: number, col: number): void {
   ws.getCell(row, col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: SEL_AI_FILL } };
 }
@@ -299,7 +299,7 @@ export function describeAiResult(ai: ReportsAiResult | undefined, filled: Record
   if (filled.TB) parts.push(`${filled.TB} notes in TB`);
   if (filled.PNL) parts.push(`${filled.PNL} difference note(s) in PNL CF`);
   const lines: string[] = [];
-  if (parts.length) lines.push(`Auto-filled ${parts.join(', ')} (light-blue cells, please review).`);
+  if (parts.length) lines.push(`Auto-filled ${parts.join(', ')} (yellow cells, please review).`);
   if (ai.skipped > 0) {
     const why: Record<string, string> = {
       batas_unduhan: 'the per-download AI limit was reached', batas_hari: "today's AI limit was reached",

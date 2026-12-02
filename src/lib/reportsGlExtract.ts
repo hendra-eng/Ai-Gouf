@@ -6,7 +6,7 @@
 //   R  Room No./Recon No. hanya bila tertulis ("Kamar 205", "Room 12B")
 // Kolom rekonsiliasi (rekon, selisih, Rekon Pendapatan, NOMINAL, LOOKUP, Check) sengaja TIDAK diisi: datanya dari luar
 // aplikasi (rekening koran / laporan PMS). Kolom reklass (AB-AD) butuh keputusan akuntan.
-// Semua sel hasil ekstraksi diberi latar biru muda (sama seperti Isi AI) supaya direview.
+// Semua sel hasil ekstraksi diberi latar kuning (sama seperti Isi AI) supaya direview.
 
 /** `sys` = nilai dari data sistem (pasti, tidak perlu ditandai review); tanpa `sys` = hasil ekstraksi teks. */
 export interface GlExtra { idx: number; col: number; value: string; sys?: boolean }
@@ -31,6 +31,17 @@ const first = (re: RegExp, text: string): string | null => {
   return m ? m[1].toUpperCase() : null;
 };
 
+// Payment ID untuk baris Cash & Bank yang nomor referensi banknya kosong (mis. Mandiri): kode yang TERTULIS di uraian,
+// disalin apa adanya (tanpa AI, tanpa menebak): kode berawalan 3 huruf + angka panjang ("UBP602123998028000008")
+// atau angka 16-22 digit. Bukan nomor referensi resmi bank, jadi sel diberi latar kuning untuk direview.
+const KODE_URAIAN_RE = /\b(UBP[A-Z0-9]{12,30}|[A-Z]{3}\d{15,22}|\d{16,22})\b/;
+
+/** Kode transaksi yang tertulis di uraian (null = tidak ada). */
+export function kodeDariUraian(uraian: string | null | undefined): string | null {
+  const m = KODE_URAIAN_RE.exec(uraian ?? '');
+  return m ? m[1] : null;
+}
+
 /** Sel tambahan untuk satu baris GL. `idx` = indeks baris di array rows (diisi pemanggil). */
 export function extrasForLine(idx: number, accountName: string, description: string): GlExtra[] {
   const out: GlExtra[] = [];
@@ -52,9 +63,13 @@ export function extrasForLine(idx: number, accountName: string, description: str
 // Pola yang SAMA dipakai backend (backend/modules/transactions/pihak_uraian.py) dan SQL backfill.
 const PIHAK_RE = /[A-Z]{4}ID[A-Z]{2}\/([A-Z][A-Za-z .,'&-]{1,80})/;
 
+// BNI: "PEMINDAHAN DARI 502438160 Bpk JOERG ALEXANDER MANFRED 944981" / "PEMINDAHAN KE 223682820 Ibu NI PUTU SRI MULIANI 973023".
+// Nama = teks sesudah nomor rekening (sapaan Bpk/Ibu dibuang), berhenti di nomor jurnal di ujung atau tanda "|".
+const PIHAK_BNI_RE = /PEMINDAHAN\s+(?:DARI|KE)\s+\d+\s+(?:(?:Bpk|Ibu|Sdr|Sdri|Tn|Ny|Bp)\.?\s+)?([A-Za-z][A-Za-z .'&-]{2,60}?)(?=\s+\d{5,}\s*$|\s*\||\s*$)/i;
+
 /** Nama pihak yang tertulis eksplisit di uraian (null = tidak ada, tidak menebak). */
 export function pihakDariUraian(uraian: string | null | undefined): string | null {
-  const m = PIHAK_RE.exec(uraian ?? '');
+  const m = PIHAK_RE.exec(uraian ?? '') ?? PIHAK_BNI_RE.exec(uraian ?? '');
   if (!m) return null;
   const nama = m[1].replace(/\s+/g, ' ').replace(/^[ .,&-]+|[ .,&-]+$/g, '');
   return nama.length >= 3 ? nama.slice(0, 255) : null;

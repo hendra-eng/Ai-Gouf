@@ -8401,7 +8401,8 @@ def _baris_gl_kas_bank(session, management_client_id: str, sampai_tanggal: Optio
     id_mutasi = {t.mutation_id for t in transaksi if t.mutation_id}
     no_sales = dict(session.query(SalesInvoice.id, SalesInvoice.invoice_no).filter(SalesInvoice.id.in_(id_sales)).all()) if id_sales else {}
     no_beli = {r[0]: (r[1] or r[2]) for r in session.query(PurchaseTransaction.id, PurchaseTransaction.invoice_number, PurchaseTransaction.purchase_no).filter(PurchaseTransaction.id.in_(id_beli)).all()} if id_beli else {}
-    info_mutasi = {r[0]: (f"{r[1]}#{r[2]}", (r[3] or "").strip()) for r in session.query(
+    # Referensi yang terpotong baris (mis. "2026061008405 03740") disambung: angka-spasi-angka = satu nomor.
+    info_mutasi = {r[0]: (f"{r[1]}#{r[2]}", re.sub(r"(?<=\d) (?=\d)", "", (r[3] or "").strip())) for r in session.query(
         BankCashMutation.id, BankCashStatement.file_name, BankCashMutation.line_no, BankCashMutation.reference).join(
         BankCashStatement, BankCashStatement.id == BankCashMutation.statement_id).filter(BankCashMutation.id.in_(id_mutasi)).all()} if id_mutasi else {}
     asal_mutasi = {k: v[0] for k, v in info_mutasi.items()}

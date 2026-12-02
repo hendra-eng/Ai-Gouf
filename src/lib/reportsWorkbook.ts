@@ -171,13 +171,13 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
         ws, d?.rows ?? [], T, d?.statuses ?? [], ctx.standalone ? (d?.names ?? []) : undefined,
         glSectionTitle({ year: ctx.year, endMonth: ctx.endMonth, startDate: ctx.startDate, endDate: ctx.endDate }),
       );
-      // Supplier/Customer hasil AI atau pola data (kolom H) diberi latar biru muda.
+      // Supplier/Customer hasil AI atau pola data (kolom H) diberi latar kuning.
       for (const idx of d?.autoParty ?? []) markAiCell(ws, GL_FIRST_DATA_ROW + T + idx, 8);
       // Bank, Payment ID, Order ID, Refund, No Kamar: hanya yang tertulis eksplisit di data transaksi (reportsGlExtract.ts).
       for (const x of d?.extras ?? []) {
         const r = GL_FIRST_DATA_ROW + T + x.idx;
         ws.getCell(r, x.col).value = x.value;
-        if (!x.sys) markAiCell(ws, r, x.col); // data sistem tidak perlu direview; hasil ekstraksi teks tetap biru muda
+        if (!x.sys) markAiCell(ws, r, x.col); // data sistem tidak perlu direview; hasil ekstraksi teks tetap kuning
       }
       if (ctx.aiFilled && d?.autoParty.length) ctx.aiFilled.GL = d.autoParty.length;
     } },
@@ -256,7 +256,7 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
       // Baris akun + saldo awal + rumus ke GL/ADJ (hanya kalau data aplikasi tersedia; template kosong = header saja).
       const tbRows = fillTbSheet(ws, ctx.data?.tb, T, displayCodeFn(ctx.data?.coa), ctx.standalone ? buildTbStandalone(ctx.data) : undefined);
       ctx.tbLayout = tbRows;
-      // Kolom Notes (kolom ke-80): dugaan penyebab akun yang janggal dari Isi AI, selalu berawalan "Dugaan AI:" dan berlatar biru muda.
+      // Kolom Notes (kolom ke-80): dugaan penyebab akun yang janggal dari Isi AI, selalu berawalan "Dugaan AI:" dan berlatar kuning.
       const NOTES_COL = 80;
       let tbNotes = 0;
       for (const ref of tbRows.refs) {

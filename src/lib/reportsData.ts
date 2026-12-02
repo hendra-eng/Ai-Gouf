@@ -15,7 +15,7 @@ import type { GlCell } from './reportsGlSheet';
 import type { AdjCell } from './reportsAdjSheet';
 import { accountStatus, statusLabel, tbAccountIndex } from './reportsStatus';
 import { partyForLine, type ReportsAiResult } from './reportsAiFill';
-import { extrasForLine, pihakDariUraian, bersihkanKeterangan, GL_COL_BANK, GL_COL_PAYMENT, GL_COL_ORDER, GL_COL_REFUND, GL_COL_ROOM, type GlExtra } from './reportsGlExtract';
+import { extrasForLine, kodeDariUraian, pihakDariUraian, bersihkanKeterangan, GL_COL_BANK, GL_COL_PAYMENT, GL_COL_ORDER, GL_COL_REFUND, GL_COL_ROOM, type GlExtra } from './reportsGlExtract';
 
 export interface ReportsSourceData {
   coa: CoaAccount[];
@@ -131,6 +131,19 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
     }
   }
 
+  // Nama pihak per nomor jurnal Cash & Bank: baris lawan (biaya, pajak, dst) yang namanya kosong ikut memakai nama di jurnal yang sama.
+  // Hanya bila jurnal itu memuat tepat SATU nama; lebih dari satu = ambigu, baris dibiarkan kosong.
+  const partyByJournal = new Map<string, string | null>();
+  for (const acc of data.gl.accounts) {
+    for (const l of acc.lines) {
+      if (l.is_adjustment || !l.number || l.source !== 'Cash & Bank') continue;
+      const nama = ((l.party ?? '').trim() || pihakDariUraian(l.description) || partyForLine(ai, l.party, l.description).value || '').trim();
+      if (!nama) continue;
+      const prev = partyByJournal.get(l.number);
+      partyByJournal.set(l.number, prev === undefined || prev === nama ? nama : null);
+    }
+  }
+
   // Urutan baris = per akun (sama dengan layar), di dalam akun urut tanggal lalu nomor jurnal (sudah diurutkan backend),
   // supaya Balance bisa dibaca sebagai saldo berjalan: saldo sebelumnya + Debit - Kredit = saldo baris ini.
   // Rumus SUMIFS di sheet TB hanya melihat kolom B/E/I/J, jadi urutan baris tidak memengaruhi TB.
@@ -162,6 +175,10 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
       const ket = bersihkanKeterangan(l.description);
       const dariUraian = (l.party ?? '').trim() ? null : pihakDariUraian(l.description);
       const party = dariUraian ? { value: dariUraian, auto: true } : partyForLine(ai, l.party, l.description); // l.description asli: tanda tangan teks harus sama dengan yang dipakai pengumpul AI
+      if (!party.value.trim() && l.source === 'Cash & Bank') {
+        const jp = partyByJournal.get(l.number);
+        if (jp) { party.value = jp; party.auto = true; }
+      }
       if (party.auto) autoParty.push(rows.length);
       const ex = extrasForLine(rows.length, acc.account_name, l.description);
       if (!ex.some(x => x.col === GL_COL_BANK)) {
@@ -178,6 +195,11 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
         const at = ex.findIndex(x => x.col === col);
         if (at >= 0) ex.splice(at, 1);
         ex.push({ idx: rows.length, col, value: val, sys: true });
+      }
+      // Baris Cash & Bank tanpa Payment ID (referensi bank kosong, mis. Mandiri): pakai kode yang tertulis di uraian (tanpa `sys` = kuning, direview).
+      if (l.source === 'Cash & Bank' && !ex.some(x => x.col === GL_COL_PAYMENT)) {
+        const kode = kodeDariUraian(l.description);
+        if (kode) ex.push({ idx: rows.length, col: GL_COL_PAYMENT, value: kode });
       }
       extras.push(...ex);
       rows.push([
