@@ -54,6 +54,36 @@ function fmt(n: number | null | undefined): string {
 
 function pad2(n: number) { return String(n).padStart(2, '0'); }
 
+// Dropdown Period (sama dengan General Ledger). Trial Balance dihitung per bulan dalam satu tahun, jadi tiap pilihan
+// diterjemahkan ke tahun + bulan awal + bulan akhir. Saldo tetap dihitung sejak 1 Januari; bulan awal hanya membatasi kolom yang tampil/diunduh.
+type TbPeriodId = 'latest' | 'this_month' | 'last_month' | 'this_quarter' | 'last_quarter' | 'this_year' | 'last_year' | 'custom';
+
+const TB_PERIODS: { id: TbPeriodId; label: string }[] = [
+  { id: 'latest', label: 'Year to Date (latest data)' },
+  { id: 'this_month', label: 'This Month' },
+  { id: 'last_month', label: 'Last Month' },
+  { id: 'this_quarter', label: 'This Quarter' },
+  { id: 'last_quarter', label: 'Last Quarter' },
+  { id: 'this_year', label: 'This Year' },
+  { id: 'last_year', label: 'Last Year' },
+  { id: 'custom', label: 'Custom' },
+];
+
+function periodRange(p: TbPeriodId, today = new Date()): { year: number; from: number; to: number } | null {
+  const y = today.getFullYear();
+  const m = today.getMonth() + 1; // 1..12
+  const q = Math.floor((m - 1) / 3); // 0..3
+  switch (p) {
+    case 'this_month': return { year: y, from: m, to: m };
+    case 'last_month': return m === 1 ? { year: y - 1, from: 12, to: 12 } : { year: y, from: m - 1, to: m - 1 };
+    case 'this_quarter': return { year: y, from: q * 3 + 1, to: q * 3 + 3 };
+    case 'last_quarter': return q === 0 ? { year: y - 1, from: 10, to: 12 } : { year: y, from: (q - 1) * 3 + 1, to: q * 3 };
+    case 'this_year': return { year: y, from: 1, to: 12 };
+    case 'last_year': return { year: y - 1, from: 1, to: 12 };
+    default: return null;
+  }
+}
+
 function monthRange(year: number, month: number): { start: string; end: string } {
   const last = new Date(year, month, 0).getDate();
   return { start: `${year}-${pad2(month)}-01`, end: `${year}-${pad2(month)}-${pad2(last)}` };
@@ -107,14 +137,15 @@ function NeutralSelect<T extends string>({ value, onChange, options }: {
 
 // ── Export ───────────────────────────────────────────────────────────
 
-function buildPrintReport(tb: TrialBalance, companyName: string, printedBy?: string): PrintReport {
+function buildPrintReport(tb: TrialBalance, companyName: string, printedBy?: string, fromMonth = 1): PrintReport {
   const n = tb.periode.end_month;
+  const from = Math.min(Math.max(fromMonth, 1), n);
   const columns: PrintColumn[] = [
     { key: 'code', header: 'No Account', width: 14 },
     { key: 'name', header: 'Account', width: 40 },
     { key: 'opening', header: 'Opening', type: 'money', width: 18 },
   ];
-  for (let i = 0; i < n; i++) {
+  for (let i = from - 1; i < n; i++) {
     columns.push({ key: `d${i}`, header: `${MONTH_NAMES[i]} Debit`, type: 'money', width: 16, excelOnly: true });
     columns.push({ key: `k${i}`, header: `${MONTH_NAMES[i]} Credit`, type: 'money', width: 16, excelOnly: true });
     columns.push({ key: `b${i}`, header: `${MONTH_NAMES[i]}`, type: 'money', width: 18 });
@@ -153,9 +184,9 @@ function buildPrintReport(tb: TrialBalance, companyName: string, printedBy?: str
   const statusTxt = tb.filter.status_filter === 'posted' ? 'Posted journals only' : 'All journals in Journal Preview (incl. not yet posted)';
   return {
     title: 'Trial Balance',
-    fileBase: `Trial-Balance-${tb.periode.year}-${MONTH_NAMES[n - 1]}`,
+    fileBase: `Trial-Balance-${tb.periode.year}-${from > 1 ? `${MONTH_NAMES[from - 1]}-` : ''}${MONTH_NAMES[n - 1]}`,
     companyName,
-    subtitle: `Jan – ${MONTH_NAMES[n - 1]} ${tb.periode.year} · ${statusTxt} · Balance shown on the normal side of each account; P&L accounts per month, YTD = sum of months`,
+    subtitle: `${MONTH_NAMES[from - 1]} – ${MONTH_NAMES[n - 1]} ${tb.periode.year} · ${statusTxt} · Balance shown on the normal side of each account; P&L accounts per month, YTD = sum of months`,
     orientation: 'landscape',
     printedBy,
     table: { columns, rows, rowStyles: styles },
@@ -176,7 +207,7 @@ function Cell({ v, bold, muted }: { v: number | null | undefined; bold?: boolean
   );
 }
 
-function AccountRow({ a, tb }: { a: TbAccount; tb: TrialBalance }) {
+function AccountRow({ a, tb, from }: { a: TbAccount; tb: TrialBalance; from: number }) {
   const { year } = tb.periode;
   const tag = a.unposted_lines > 0
     ? `${a.unposted_lines} line(s) not posted yet — Dr ${fmtNumber(a.unposted_debit)} / Cr ${fmtNumber(a.unposted_kredit)}`
@@ -194,6 +225,7 @@ function AccountRow({ a, tb }: { a: TbAccount; tb: TrialBalance }) {
       </td>
       <Cell v={a.opening_balance} muted />
       {a.months.map((m, i) => {
+        if (i + 1 < from) return null;
         const active = m.debit !== 0 || m.kredit !== 0;
         const r = monthRange(year, i + 1);
         return (
@@ -216,9 +248,9 @@ function AccountRow({ a, tb }: { a: TbAccount; tb: TrialBalance }) {
   );
 }
 
-function SumRow({ label, opening, months, ytd, tone = 'total', showDK, n }: {
+function SumRow({ label, opening, months, ytd, tone = 'total', showDK, n, from = 1 }: {
   label: string; opening?: number; months: { debit?: number; kredit?: number; balance: number }[]; ytd: number;
-  tone?: 'total' | 'grand' | 'plain'; showDK?: boolean; n: number;
+  tone?: 'total' | 'grand' | 'plain'; showDK?: boolean; n: number; from?: number;
 }) {
   const cls = tone === 'grand' ? 'bg-neutral-800 text-white' : tone === 'total' ? 'bg-neutral-100 font-semibold' : '';
   const stickyBg = tone === 'grand' ? 'bg-neutral-800' : tone === 'total' ? 'bg-neutral-100' : 'bg-white';
@@ -231,6 +263,7 @@ function SumRow({ label, opening, months, ytd, tone = 'total', showDK, n }: {
       <td className={`${STICKY_2} ${stickyBg} px-3 py-2`}>{label}</td>
       {num(opening)}
       {Array.from({ length: n }, (_, i) => {
+        if (i + 1 < from) return null;
         const m = months[i];
         return (
           <React.Fragment key={i}>
@@ -245,11 +278,12 @@ function SumRow({ label, opening, months, ytd, tone = 'total', showDK, n }: {
   );
 }
 
-function TbTable({ tb, search }: { tb: TrialBalance; search: string }) {
+function TbTable({ tb, search, fromMonth }: { tb: TrialBalance; search: string; fromMonth: number }) {
   const n = tb.periode.end_month;
+  const from = Math.min(Math.max(fromMonth, 1), n);
   const q = search.trim().toLowerCase();
   const match = (a: TbAccount) => !q || a.account_code.toLowerCase().includes(q) || kodeAkun(a.account_code).toLowerCase().includes(q) || a.account_name.toLowerCase().includes(q);
-  const span = 3 + n * 3;
+  const span = 3 + (n - from + 1) * 3;
   const prior = tb.carry_forward.prior_year_profit;
   const searching = q.length > 0;
 
@@ -260,14 +294,14 @@ function TbTable({ tb, search }: { tb: TrialBalance; search: string }) {
           <tr>
             <th rowSpan={2} className={`${TH} ${STICKY_1} !z-30 px-4 py-2.5 text-left`}>No Account</th>
             <th rowSpan={2} className={`${TH} ${STICKY_2} !z-30 px-3 py-2.5 text-left`}>Account</th>
-            <th rowSpan={2} className={`${TH} px-3 py-2.5 text-right min-w-[7rem]`}>Opening</th>
-            {tb.periode.months.map(m => (
+            <th rowSpan={2} className={`${TH} px-3 py-2.5 text-right min-w-[7rem]`}>{from > 1 ? 'Opening (1 Jan)' : 'Opening'}</th>
+            {tb.periode.months.filter((_, i) => i + 1 >= from).map(m => (
               <th key={m} colSpan={3} className={`${TH} border-l border-neutral-500 px-3 py-2 text-center`}>{m} {tb.periode.year}</th>
             ))}
             <th rowSpan={2} className={`${TH} border-l border-neutral-500 px-3 py-2.5 text-right min-w-[7.5rem]`}>YTD</th>
           </tr>
           <tr>
-            {tb.periode.months.map(m => (
+            {tb.periode.months.filter((_, i) => i + 1 >= from).map(m => (
               <React.Fragment key={m}>
                 <th className={`${TH} border-l border-neutral-500 px-3 py-1.5 text-right min-w-[6rem]`}>Debit</th>
                 <th className={`${TH} px-3 py-1.5 text-right min-w-[6rem]`}>Credit</th>
@@ -283,19 +317,19 @@ function TbTable({ tb, search }: { tb: TrialBalance; search: string }) {
             return (
               <React.Fragment key={g.key}>
                 <tr><td colSpan={span + 1} className="border-t border-neutral-800 bg-neutral-200 py-2 text-[11px] font-bold uppercase tracking-wide text-neutral-900"><div className="sticky left-4 w-max">{g.label}</div></td></tr>
-                {accounts.map(a => <AccountRow key={a.account_code} a={a} tb={tb} />)}
+                {accounts.map(a => <AccountRow key={a.account_code} a={a} tb={tb} from={from} />)}
                 {g.key === 'EQUITY' && !searching && (
                   <>
                     {Math.abs(prior) >= 0.005 && (
-                      <SumRow tone="plain" n={n} label="Prior Year Profit / Loss (not yet closed)" opening={prior}
+                      <SumRow from={from} tone="plain" n={n} label="Prior Year Profit / Loss (not yet closed)" opening={prior}
                         months={Array.from({ length: n }, () => ({ balance: prior }))} ytd={prior} />
                     )}
-                    <SumRow tone="plain" n={n} label="3300 · Current Year Profit / Loss"
+                    <SumRow from={from} tone="plain" n={n} label="3300 · Current Year Profit / Loss"
                       months={tb.current_year_profit.cumulative.map(v => ({ balance: v }))} ytd={tb.current_year_profit.ytd} />
                   </>
                 )}
                 {!searching && (
-                  <SumRow tone="total" n={n} showDK label={`Total ${g.label}`} opening={g.total.opening_balance} months={g.total.months} ytd={g.total.ytd} />
+                  <SumRow from={from} tone="total" n={n} showDK label={`Total ${g.label}`} opening={g.total.opening_balance} months={g.total.months} ytd={g.total.ytd} />
                 )}
               </React.Fragment>
             );
@@ -303,10 +337,10 @@ function TbTable({ tb, search }: { tb: TrialBalance; search: string }) {
           {!searching && (
             <>
               <tr><td colSpan={span + 1} className="h-3" /></tr>
-              <SumRow tone="grand" n={n} label="Total Assets" months={tb.totals.total_asset.map(v => ({ balance: v }))} ytd={tb.totals.total_asset_ytd} />
-              <SumRow tone="grand" n={n} label="Total Liabilities + Equities" months={tb.totals.total_liabilities_equity.map(v => ({ balance: v }))} ytd={tb.totals.total_liabilities_equity_ytd} />
-              <SumRow tone="total" n={n} label="Control (Assets − Liabilities − Equities)" months={tb.totals.control.map(v => ({ balance: v }))} ytd={tb.totals.control_ytd} />
-              <SumRow tone="total" n={n} label="Profit (Loss)" months={tb.current_year_profit.months.map(v => ({ balance: v }))} ytd={tb.current_year_profit.ytd} />
+              <SumRow from={from} tone="grand" n={n} label="Total Assets" months={tb.totals.total_asset.map(v => ({ balance: v }))} ytd={tb.totals.total_asset_ytd} />
+              <SumRow from={from} tone="grand" n={n} label="Total Liabilities + Equities" months={tb.totals.total_liabilities_equity.map(v => ({ balance: v }))} ytd={tb.totals.total_liabilities_equity_ytd} />
+              <SumRow from={from} tone="total" n={n} label="Control (Assets − Liabilities − Equities)" months={tb.totals.control.map(v => ({ balance: v }))} ytd={tb.totals.control_ytd} />
+              <SumRow from={from} tone="total" n={n} label="Profit (Loss)" months={tb.current_year_profit.months.map(v => ({ balance: v }))} ytd={tb.current_year_profit.ytd} />
             </>
           )}
         </tbody>
@@ -325,6 +359,9 @@ export default function TrialBalanceClient() {
   const [periods, setPeriods] = useState<TbPeriods | null>(null);
   const [year, setYear] = useState<number>(new Date().getFullYear());
   const [endMonth, setEndMonth] = useState<string>('auto');
+  const [period, setPeriod] = useState<TbPeriodId>('latest');
+  const [startMonth, setStartMonth] = useState<string>('1');
+  const [viewFrom, setViewFrom] = useState<number>(1); // bulan awal yang sedang tampil (hasil Apply Filter terakhir)
   const [include, setInclude] = useState<TbInclude>('non_zero');
   const [statusFilter, setStatusFilter] = useState<TbStatusFilter>('all');
 
@@ -339,7 +376,7 @@ export default function TrialBalanceClient() {
 
   const companyName = activeClientName ?? clients.find(c => c.id === activeClientId)?.companyName ?? '';
 
-  const runQuery = useCallback(async (q: { year: number; endMonth: string; include: TbInclude; statusFilter: TbStatusFilter }) => {
+  const runQuery = useCallback(async (q: { year: number; endMonth: string; include: TbInclude; statusFilter: TbStatusFilter; from?: number }) => {
     if (!activeClientId) return;
     abortRef.current?.abort();
     const ctrl = new AbortController();
@@ -352,6 +389,7 @@ export default function TrialBalanceClient() {
         endMonth: q.endMonth === 'auto' ? undefined : Number(q.endMonth),
       }, ctrl.signal);
       setData(tb);
+      setViewFrom(q.from ?? 1);
       setSearch('');
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
@@ -379,7 +417,9 @@ export default function TrialBalanceClient() {
         const em = dariReports ? String(dariReports.month) : 'auto';
         setYear(y);
         setEndMonth(em);
-        runQuery({ year: y, endMonth: em, include, statusFilter });
+        setPeriod(dariReports ? 'custom' : 'latest');
+        setStartMonth('1');
+        runQuery({ year: y, endMonth: em, include, statusFilter, from: 1 });
       })
       .catch(e => { if ((e as Error).name !== 'AbortError') setError(e instanceof Error ? e.message : 'Failed to load periods'); });
     return () => ctrl.abort();
@@ -406,12 +446,30 @@ export default function TrialBalanceClient() {
     ...MONTH_NAMES.map((m, i) => ({ id: String(i + 1), label: `Up to ${m}` })),
   ], []);
 
-  const validation = !activeClientId ? 'Select a company first.' : null;
-  const apply = () => { if (!validation) runQuery({ year, endMonth, include, statusFilter }); };
+  const fromOptions = useMemo(() => MONTH_NAMES.map((m, i) => ({ id: String(i + 1), label: m })), []);
+
+  const changePeriod = (p: TbPeriodId) => {
+    setPeriod(p);
+    if (p === 'latest') {
+      setYear(periods?.default_year ?? new Date().getFullYear());
+      setStartMonth('1');
+      setEndMonth('auto');
+      return;
+    }
+    const r = periodRange(p);
+    if (r) { setYear(r.year); setStartMonth(String(r.from)); setEndMonth(String(r.to)); }
+  };
+
+  const validation = !activeClientId
+    ? 'Select a company first.'
+    : endMonth !== 'auto' && Number(startMonth) > Number(endMonth)
+      ? 'The start month must not be after the end month.'
+      : null;
+  const apply = () => { if (!validation) runQuery({ year, endMonth, include, statusFilter, from: Number(startMonth) }); };
   const reset = () => {
     const y = periods?.default_year ?? new Date().getFullYear();
-    setYear(y); setEndMonth('auto'); setInclude('non_zero'); setStatusFilter('all');
-    runQuery({ year: y, endMonth: 'auto', include: 'non_zero', statusFilter: 'all' });
+    setYear(y); setEndMonth('auto'); setStartMonth('1'); setPeriod('latest'); setInclude('non_zero'); setStatusFilter('all');
+    runQuery({ year: y, endMonth: 'auto', include: 'non_zero', statusFilter: 'all', from: 1 });
   };
 
   const download = async (format: PrintFormat) => {
@@ -423,10 +481,11 @@ export default function TrialBalanceClient() {
         // Excel = sheet "TB" saja, dengan template yang sama seperti sheet TB di workbook Financial Statement (halaman Reports).
         // Periode mengikuti data yang sedang tampil di halaman ini.
         const { year: y, end_month: m } = data.periode;
-        const label = `${m === 1 ? 'Jan' : `Jan – ${MONTH_NAMES[m - 1]}`} ${y}`;
-        await downloadReportsSheet({ companyName, periodLabel: label, year: y, endMonth: m, managementClientId: activeClientId ?? null }, 'TB');
+        const from = Math.min(viewFrom, m);
+        const label = from === m ? `${MONTH_NAMES[m - 1]} ${y}` : `${MONTH_NAMES[from - 1]} – ${MONTH_NAMES[m - 1]} ${y}`;
+        await downloadReportsSheet({ companyName, periodLabel: label, year: y, endMonth: m, startMonth: from, managementClientId: activeClientId ?? null }, 'TB');
       } else {
-        await printReport(buildPrintReport(data, companyName, user?.nama || user?.username), format);
+        await printReport(buildPrintReport(data, companyName, user?.nama || user?.username, viewFrom), format);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to download the Excel file.');
@@ -485,14 +544,22 @@ export default function TrialBalanceClient() {
       <form onSubmit={e => { e.preventDefault(); apply(); }} className="relative space-y-4 rounded-[10px] border border-neutral-300 bg-white p-5 pt-6 shadow-sm">
         <span className="absolute inset-x-0 top-0 h-0.5 rounded-t-[10px] bg-neutral-800" />
         <KpiSectionLabel><Filter size={14} className="text-neutral-700" /> Filters</KpiSectionLabel>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[8rem_13rem_18rem_minmax(0,1fr)] gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[13rem_7rem_7rem_12rem_16rem_minmax(0,1fr)] gap-4">
+          <label className="block">
+            <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">Period</span>
+            <NeutralSelect value={period} onChange={changePeriod} options={TB_PERIODS} />
+          </label>
           <label className="block">
             <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">Year</span>
-            <NeutralSelect value={String(year)} onChange={v => setYear(Number(v))} options={yearOptions} />
+            <NeutralSelect value={String(year)} onChange={v => { setYear(Number(v)); setPeriod('custom'); }} options={yearOptions} />
+          </label>
+          <label className="block">
+            <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">From</span>
+            <NeutralSelect value={startMonth} onChange={v => { setStartMonth(v); setPeriod('custom'); }} options={fromOptions} />
           </label>
           <label className="block">
             <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">Until</span>
-            <NeutralSelect value={endMonth} onChange={setEndMonth} options={monthOptions} />
+            <NeutralSelect value={endMonth} onChange={v => { setEndMonth(v); setPeriod('custom'); }} options={monthOptions} />
           </label>
           <label className="block">
             <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">Include Account</span>
@@ -576,7 +643,7 @@ export default function TrialBalanceClient() {
 
           {/* KPI */}
           <div>
-            <KpiSectionLabel>Trial Balance Summary · Jan – {data.periode.months[data.periode.months.length - 1]} {data.periode.year}</KpiSectionLabel>
+            <KpiSectionLabel>Trial Balance Summary · {data.periode.months[Math.min(viewFrom, data.periode.months.length) - 1]} – {data.periode.months[data.periode.months.length - 1]} {data.periode.year}</KpiSectionLabel>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <PurchaseKpiTile
                 label="Total Assets" value={fmtNumber(data.totals.total_asset_ytd)} icon={Wallet}
@@ -619,7 +686,7 @@ export default function TrialBalanceClient() {
               <p className="text-xs text-neutral-500 mt-1">There are no transactions for this filter.</p>
             </div>
           ) : (
-            <TbTable tb={data} search={search} />
+            <TbTable tb={data} search={search} fromMonth={viewFrom} />
           )}
         </div>
       )}

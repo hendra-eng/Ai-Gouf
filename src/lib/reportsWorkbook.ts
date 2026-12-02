@@ -50,6 +50,8 @@ export interface ReportsWorkbookContext {
   /** Opsional (YYYY-MM-DD): rentang tanggal persis dari filter halaman (dipakai download GL). Kosong = 1 Januari s.d. akhir bulan. */
   startDate?: string;
   endDate?: string;
+  /** Opsional (1-12): bulan pertama yang ditampilkan di sheet TB. Kolom bulan sebelumnya disembunyikan (saldo tetap dihitung sejak 1 Januari). Kosong = 1. */
+  startMonth?: number;
   managementClientId: string | null;
   /** Data asli (COA, GL, TB; semua status jurnal). Kosong = template tanpa isi. Diisi oleh downloadReportsWorkbook. */
   data?: ReportsSourceData;
@@ -388,6 +390,14 @@ function namaFileAman(s: string): string {
   return s.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, '_').replace(/^_+|_+$/g, '') || 'Company';
 }
 
+/** Sembunyikan blok kolom bulan 1..(from-1) di sheet TB (6 kolom per bulan mulai kolom E). Rumus tidak berubah, hanya tampilan. */
+function hideTbMonthsBefore(ws: Worksheet, from: number): void {
+  for (let m = 1; m < from; m++) {
+    const start = 5 + 6 * (m - 1);
+    for (let c = start; c < start + 6; c++) ws.getColumn(c).hidden = true;
+  }
+}
+
 export async function buildReportsWorkbook(ctx: ReportsWorkbookContext, onlySheet?: string) {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
@@ -402,7 +412,10 @@ export async function buildReportsWorkbook(ctx: ReportsWorkbookContext, onlyShee
     if (def.fill) await def.fill(ws, ctx);
     polishHeaderRows(ws, def.headerRows, def.lastCol);
     unfreezeTopRows(ws); // tidak ada baris atas yang terkunci, seperti GL
-    writeTitleBlock(ws, ctx, { ...def.title, description: def.name === 'GL' ? def.title.description : def.title.description + (def.title.lang === 'en' ? STATUS_NOTE_EN : STATUS_NOTE) }); // nama PT, judul, periode, dan deskripsi (bahasa Indonesia) di atas sheet
+    // TB per bulan awal tertentu: teks periode di judul ikut ("Periode 1 Juni 2026 - 31 Agustus 2026"); data tetap diambil sejak 1 Januari.
+    const tbFrom = def.name === 'TB' && ctx.startMonth && ctx.startMonth > 1 ? Math.min(ctx.startMonth, ctx.endMonth) : 1;
+    if (tbFrom > 1) hideTbMonthsBefore(ws, tbFrom);
+    writeTitleBlock(ws, tbFrom > 1 ? { ...ctx, startDate: `${ctx.year}-${String(tbFrom).padStart(2, '0')}-01` } : ctx, { ...def.title, description: def.name === 'GL' ? def.title.description : def.title.description + (def.title.lang === 'en' ? STATUS_NOTE_EN : STATUS_NOTE) }); // nama PT, judul, periode, dan deskripsi (bahasa Indonesia) di atas sheet
     normalizeFonts(ws, TITLE_BLOCK_ROWS); // satu jenis & ukuran font di semua sheet (blok judul tetap pakai ukurannya sendiri)
     // Sheet GL: tampilan mengikuti warna brand aplikasi (hanya gaya; isi & rumus tidak berubah). Harus setelah normalizeFonts.
     const style = SHEET_STYLE[def.name];
