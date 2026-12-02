@@ -1045,6 +1045,45 @@ export async function tambahDokumen(clientId, data) {
 }
 
 /**
+ * [BARU] Upload file dokumen ASLI (disimpan di server, tampil di halaman Documents).
+ * Backend: POST /api/v1/management/documents/upload (multipart).
+ */
+export async function unggahDokumen(clientId, file, category) {
+  const form = new FormData();
+  form.append("client_id", clientId);
+  form.append("file", file);
+  if (category) form.append("category", category);
+  return requestEnvelope(`/api/v1/management/documents/upload`, { method: "POST", body: form });
+}
+
+/**
+ * [BARU] Download file asli dokumen. Backend: GET /api/v1/management/documents/{id}/download.
+ * Dipakai fetch + blob (bukan link biasa) supaya header Authorization ikut terkirim.
+ */
+export async function unduhDokumen(clientId, documentId, namaFile) {
+  const headers = {};
+  const token = tokenTersimpan();
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  const res = await fetch(
+    `${API_BASE_URL}/api/v1/management/documents/${documentId}/download?client_id=${clientId}`,
+    { headers }
+  );
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.message || `Download gagal (${res.status})`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = namaFile || "dokumen";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/**
  * [BARU] Ubah status satu dokumen (mis. "Pending Review" -> "Processed").
  * Backend: PATCH /api/v1/management/documents/{id}/status -> dbc.ubah_status_dokumen().
  */

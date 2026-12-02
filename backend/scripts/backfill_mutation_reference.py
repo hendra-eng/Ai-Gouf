@@ -12,6 +12,7 @@ nama file harus sama dengan yang di-upload). Skrip mencari sendiri statement + k
 Pencocokan aman: statement dicari lewat NAMA FILE, lalu tiap baris dicocokkan lewat row_hash (hash yang sama
 dengan saat upload). Hanya mengisi mutasi yang referensinya masih kosong. TIDAK mengubah transaksi/jurnal.
 Default DRY-RUN; tambahkan --apply untuk menyimpan.
+Dengan --apply, file asli juga disimpan ke halaman Documents (butuh migration 67). Tambahkan --tanpa-dokumen untuk melewatinya.
 
 Cara pakai (dari folder backend):
     venv/bin/python scripts/backfill_mutation_reference.py /path/folder_rekening_koran
@@ -36,6 +37,7 @@ from sqlalchemy.orm import Session
 from db_client import engine
 from modules.transactions import bank_statement_parser as bsp
 from modules.transactions.bank_cash_v1 import _kandidat_template
+from modules import document_files
 
 EKSTENSI = (".pdf", ".xlsx", ".xls", ".csv")
 
@@ -76,6 +78,10 @@ def main(argv) -> int:
             content = f.read_bytes()
             for st in stmts:
                 ditemukan.add((st["cid"], f.name))
+                if terapkan and "--tanpa-dokumen" not in argv:
+                    # Daftarkan juga file asli ke halaman Documents (hash sama = tidak disimpan dobel).
+                    document_files.simpan_file_dokumen_aman(
+                        st["cid"], f.name, content, "Bank Statement", "bank_statement", None, "backfill", "Processed", "rekening-koran")
                 try:
                     ex = bsp.ekstrak_rekening_koran(content, f.name, None, _kandidat_template(s, st["cid"], bsp.deteksi_tipe(f.name)))
                 except bsp.ParserError as e:

@@ -18,7 +18,7 @@
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useActiveClient } from '@/lib/activeClient';
-import { documentsDataClient, tambahDokumen, ubahStatusDokumen } from '@/app/zafeb-ai/lib/api';
+import { documentsDataClient, unggahDokumen, unduhDokumen, ubahStatusDokumen } from '@/app/zafeb-ai/lib/api';
 import type {
   FinancialDocument,
   DocumentFolder,
@@ -163,6 +163,8 @@ export interface DocumentsBridgeData {
    * `category` opsional, dipakai sebagai kategori semua file yang
    * diunggah kalau diisi (mis. folder aktif saat upload). */
   uploadDocuments: (files: File[], category?: DocumentType) => Promise<void>;
+  /** [BARU] Download file asli dokumen dari server. */
+  downloadDocument: (doc: { id: string; name: string }) => Promise<void>;
   /** [BARU] Ubah status satu dokumen. Backend:
    * PATCH /api/v1/management/documents/{id}/status -> dbc.ubah_status_dokumen(). */
   changeDocumentStatus: (documentId: string, status: DocumentStatus) => Promise<void>;
@@ -202,16 +204,19 @@ export function useDocumentsDbData(): DocumentsBridgeData {
     async (files: File[], category?: DocumentType) => {
       if (!activeClientId) throw new Error('Belum ada client yang dipilih.');
       for (const file of files) {
-        await tambahDokumen(activeClientId, {
-          name: file.name,
-          category,
-          fileFormat: tebakFileFormat(file.name),
-          fileSize: formatUkuranFile(file.size),
-        });
+        await unggahDokumen(activeClientId, file, category);
       }
       refetch();
     },
     [activeClientId, refetch]
+  );
+
+  const downloadDocument = useCallback(
+    async (doc: { id: string; name: string }) => {
+      if (!activeClientId) throw new Error('Belum ada client yang dipilih.');
+      await unduhDokumen(activeClientId, doc.id, doc.name);
+    },
+    [activeClientId]
   );
 
   const changeDocumentStatus = useCallback(
@@ -236,6 +241,7 @@ export function useDocumentsDbData(): DocumentsBridgeData {
       activeClientId: activeClientId ?? null,
       refetch,
       uploadDocuments,
+      downloadDocument,
       changeDocumentStatus,
     };
   }
@@ -248,6 +254,7 @@ export function useDocumentsDbData(): DocumentsBridgeData {
     activeClientId: activeClientId ?? null,
     refetch,
     uploadDocuments,
+    downloadDocument,
     changeDocumentStatus,
   };
 }

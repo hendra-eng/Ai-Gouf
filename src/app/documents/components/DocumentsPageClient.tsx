@@ -114,9 +114,12 @@ function DocumentPreviewPanel({
   doc,
   onClose,
   onChangeStatus,
+  onDownload,
 }: {
   doc: FinancialDocument;
   onClose: () => void;
+  /** [BARU] Download file asli dari server. */
+  onDownload?: (doc: FinancialDocument) => Promise<void>;
   /** [BARU] Ubah status dokumen (PATCH /api/v1/management/documents/{id}/status)
    * -- opsional supaya panel ini tetap bisa dipakai tanpa mutasi kalau
    * suatu saat dibutuhkan mode read-only. */
@@ -129,6 +132,10 @@ function DocumentPreviewPanel({
   const confidence = doc.aiAnalysis?.confidence ?? 0;
 
   function handleAction(action: string) {
+    if (action === 'download' && onDownload) {
+      onDownload(doc).catch(err => toast.error('Gagal download', { description: err instanceof Error ? err.message : String(err) }));
+      return;
+    }
     setActiveAction(action);
     setTimeout(() => setActiveAction(null), 1500);
     // Backend integration: POST /api/documents/[doc.id]/[action]
@@ -337,7 +344,7 @@ function DocumentPreviewPanel({
 
 // ─── Document Row ────────────────────────────────────────────────────────────
 
-function DocumentRow({ doc, selected, onClick }: { doc: FinancialDocument; selected: boolean; onClick: () => void }) {
+function DocumentRow({ doc, selected, onClick, onDownload }: { doc: FinancialDocument; selected: boolean; onClick: () => void; onDownload?: (doc: FinancialDocument) => Promise<void> }) {
   const hasFlags = (doc.aiAnalysis?.flags?.length ?? 0) > 0;
   return (
     <tr
@@ -375,7 +382,10 @@ function DocumentRow({ doc, selected, onClick }: { doc: FinancialDocument; selec
             <Eye size={13} />
           </button>
           <button
-            onClick={e => e.stopPropagation()}
+            onClick={e => {
+              e.stopPropagation();
+              onDownload?.(doc).catch(err => toast.error('Gagal download', { description: err instanceof Error ? err.message : String(err) }));
+            }}
             className="rounded-lg p-1.5 text-neutral-500 transition-colors hover:bg-neutral-300 hover:text-neutral-900"
             title="Download"
           >
@@ -459,7 +469,7 @@ function EmptyState({ onUpload }: { onUpload?: () => void }) {
 export default function DocumentsPageClient() {
   const {
     documents, documentFolders, isSampleData, loading: loadingDocs,
-    activeClientId, uploadDocuments, changeDocumentStatus,
+    activeClientId, uploadDocuments, downloadDocument, changeDocumentStatus,
   } = useDocumentsData();
   const [activeFolder, setActiveFolder] = useState('folder-all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -500,8 +510,8 @@ export default function DocumentsPageClient() {
     try {
       const category = (folderTypeMap[activeFolder] || undefined) as FinancialDocument['type'] | undefined;
       await uploadDocuments(Array.from(files), category);
-      toast.success(`${files.length} dokumen berhasil dicatat`, {
-        description: 'Metadata tersimpan -- file fisik belum diunggah ke storage.',
+      toast.success(`${files.length} dokumen berhasil disimpan`, {
+        description: 'File asli tersimpan di server dan bisa di-download.',
       });
       setShowUploadZone(false);
     } catch (err) {
@@ -717,7 +727,7 @@ export default function DocumentsPageClient() {
                       </thead>
                       <tbody className="divide-y divide-neutral-300">
                         {pageRows.map(doc => (
-                          <DocumentRow key={doc.id} doc={doc} selected={selectedDoc?.id === doc.id} onClick={() => toggleDoc(doc)} />
+                          <DocumentRow key={doc.id} doc={doc} selected={selectedDoc?.id === doc.id} onClick={() => toggleDoc(doc)} onDownload={downloadDocument} />
                         ))}
                       </tbody>
                     </table>
@@ -751,7 +761,7 @@ export default function DocumentsPageClient() {
           {selectedDoc && (
             <div className="min-w-0 lg:sticky lg:top-4">
               <Card className="flex max-h-[calc(100vh-2rem)] flex-col overflow-hidden">
-                <DocumentPreviewPanel doc={selectedDoc} onClose={() => setSelectedDoc(null)} onChangeStatus={changeDocumentStatus} />
+                <DocumentPreviewPanel doc={selectedDoc} onClose={() => setSelectedDoc(null)} onChangeStatus={changeDocumentStatus} onDownload={downloadDocument} />
               </Card>
             </div>
           )}

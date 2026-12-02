@@ -41,6 +41,8 @@ export interface DocumentsData {
   /** [BARU] Catat metadata dokumen baru + refresh daftar. Lempar error
    * kalau belum ada client aktif -- tangkap di pemanggil (toast.error). */
   uploadDocuments: ReturnType<typeof useDocumentsDbData>['uploadDocuments'];
+  /** [BARU] Download file asli dokumen. */
+  downloadDocument: ReturnType<typeof useDocumentsDbData>['downloadDocument'];
   /** [BARU] Ubah status dokumen + refresh daftar. */
   changeDocumentStatus: ReturnType<typeof useDocumentsDbData>['changeDocumentStatus'];
 }
@@ -48,7 +50,7 @@ export interface DocumentsData {
 export function useDocumentsData(): DocumentsData {
   const {
     loading, isSampleData, companyName, documents, documentFolders,
-    activeClientId, uploadDocuments, changeDocumentStatus,
+    activeClientId, uploadDocuments, downloadDocument, changeDocumentStatus,
   } = useDocumentsDbData();
 
   return {
@@ -59,6 +61,7 @@ export function useDocumentsData(): DocumentsData {
     documentFolders: isSampleData ? sampleDocumentFolders : documentFolders,
     activeClientId,
     uploadDocuments,
+    downloadDocument,
     changeDocumentStatus,
   };
 }

@@ -71,6 +71,7 @@ import db_client as dbc
 from ..api_response import gagal, sukses
 from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
+from .. import document_files
 from .purchase_v1 import _require_level_v1  # dependency level-3 yang sama, hindari duplikasi
 from .sales_import_v1 import (  # algoritma baca-file & signature SAMA PERSIS, tidak ada alasan duplikasi
     FILE_TYPE_MULTI,
@@ -1235,6 +1236,12 @@ async def upload_purchase_import(
             errors={"code": "FILE_TOO_LARGE"},
             status_code=400,
         )
+
+    # Simpan file asli ke Documents (kegagalan di sini tidak menggagalkan upload).
+    await run_in_threadpool(
+        document_files.simpan_file_dokumen_aman, management_client_id, file.filename or "file", content,
+        "Invoice", "purchase_import", None, document_files.user_label(current_user), "Processed", "purchase",
+    )
 
     file_type = _detect_file_type(file.filename or "file")
     client_id = current_user.get("id")  # management_users.id_user -- pemilik transaksi (akun yang login)

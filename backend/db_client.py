@@ -2487,6 +2487,9 @@ class DocumentRow(Base):
     status = Column(String(30), nullable=True)  # Processed/Pending Review/Needs Attention/Archived
     tags = Column(String(255), nullable=True)  # disimpan sebagai 1 string dipisah koma, bukan array
     related_record = Column(String(200), nullable=True)  # mis. nomor invoice/PO terkait
+    file_path = Column(Text, nullable=True)  # [BARU] lokasi file asli di disk server (modules/document_files.py)
+    file_hash = Column(String(64), nullable=True)  # [BARU] SHA-256 isi file, untuk cegah simpan ganda
+    source = Column(String(60), nullable=True)  # [BARU] asal upload: bank_statement / sales_import / dst
     created_at = Column(DateTime(timezone=True), nullable=True)
     updated_at = Column("edited_at", DateTime(timezone=True), nullable=True)
 
@@ -2519,6 +2522,8 @@ def ambil_data_documents(client_id: str) -> List[Dict[str, Any]]:
                 "status": d.status,
                 "tags": d.tags,
                 "related_record": d.related_record,
+                "has_file": bool(d.file_path),
+                "source": d.source,
                 "created_at": _iso(d.created_at),
                 "updated_at": _iso(d.updated_at),
             }

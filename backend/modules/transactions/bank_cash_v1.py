@@ -58,6 +58,7 @@ import db_client as dbc
 from ..api_response import gagal, sukses
 from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
+from .. import document_files
 from . import bank_statement_parser as bsp
 from .sales_v1 import _require_level_v1
 
@@ -1031,6 +1032,11 @@ async def upload_statement(
         content = await file.read()
         if len(content) > MAX_UPLOAD_BYTES:
             raise _Err(f"Ukuran file melebihi {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.", "FILE_TOO_LARGE", 400)
+        # Simpan file asli ke Documents (kegagalan di sini tidak menggagalkan upload).
+        await run_in_threadpool(
+            document_files.simpan_file_dokumen_aman, cid, file.filename or "file", content, "Bank Statement",
+            "bank_statement", None, document_files.user_label(user), "Processed", "rekening-koran",
+        )
         rules = _rules_dari_form(mapping_rules)
         hasil = await run_in_threadpool(
             _upload_sync, cid, content, file.filename or "file", bank_coa_id or None, rules,

@@ -107,6 +107,7 @@ from ..auth import core as auth
 from ..auth.v1 import get_current_user_v1
 from ..api_response import gagal, sukses
 from ..logging_config import get_module_logger
+from .. import document_files
 from .sales_v1 import _require_level_v1  # dependency level-3 yang sama, hindari duplikasi
 
 logger = get_module_logger("transactions_sales_import_v1")
@@ -3247,6 +3248,12 @@ async def upload_source_file(
             errors={"code": "FILE_TOO_LARGE"},
             status_code=400,
         )
+
+    # Simpan file asli ke Documents (kegagalan di sini tidak menggagalkan upload).
+    await run_in_threadpool(
+        document_files.simpan_file_dokumen_aman, management_client_id, file.filename or "file", content,
+        "Invoice", "sales_import", None, document_files.user_label(current_user), "Processed", "sales",
+    )
 
     file_type = _detect_file_type(file.filename or "file")
     user_id = current_user.get("id")  # management_users.id -- untuk uploaded_by / created_by
