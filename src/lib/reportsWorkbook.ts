@@ -158,11 +158,11 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
         ctx.aiFilled.CatKosongFs = d.missingCategory.filter(m => m.impactsFs).length;
       }
     } },
-  { name: 'GL', source: 'General Ledger', headerRows: [3 + T], lastCol: 18,
+  { name: 'GL', source: 'General Ledger', headerRows: [3 + T], lastCol: 19,
     title: {
-      title: 'BUKU BESAR (GENERAL LEDGER)',
-      description: 'Rincian transaksi jurnal perusahaan per akun dan per bank selama periode laporan, berisi tanggal, keterangan, pihak terkait, debit, kredit, dan saldo. Sheet ini menjadi sumber data untuk Neraca Saldo (TB).',
-      period: 'range', firstCol: 1, lastCol: 11,
+      title: 'GENERAL LEDGER',
+      description: 'Journal transaction details per account and per bank for the reporting period, including date, description, related party, debit, credit, and running balance per account (D/C: Dr = debit balance, Cr = credit balance). This sheet is the data source for the Trial Balance (TB).',
+      period: 'range', firstCol: 1, lastCol: 11, lang: 'en',
     },
     fill: (ws, ctx) => {
       const d = ctx.data ? glSheetRows(ctx.data, ctx.ai) : null;
@@ -368,6 +368,7 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
 
 // Catatan di blok judul tiap sheet: sumber data & arti kolom Status Transaksi.
 const STATUS_NOTE = ' Data diambil dari Journal Preview (semua status, tidak hanya Posted); kolom Status Transaksi menunjukkan status transaksinya di aplikasi.';
+const STATUS_NOTE_EN = ' Data is taken from Journal Preview (all statuses, not only Posted); the Transaction Status column shows the status of each transaction in the app.';
 
 function namaFileAman(s: string): string {
   return s.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, '_').replace(/^_+|_+$/g, '') || 'Company';
@@ -387,7 +388,7 @@ export async function buildReportsWorkbook(ctx: ReportsWorkbookContext, onlyShee
     if (def.fill) await def.fill(ws, ctx);
     polishHeaderRows(ws, def.headerRows, def.lastCol);
     unfreezeTopRows(ws); // tidak ada baris atas yang terkunci, seperti GL
-    writeTitleBlock(ws, ctx, { ...def.title, description: def.title.description + STATUS_NOTE }); // nama PT, judul, periode, dan deskripsi (bahasa Indonesia) di atas sheet
+    writeTitleBlock(ws, ctx, { ...def.title, description: def.title.description + (def.title.lang === 'en' ? STATUS_NOTE_EN : STATUS_NOTE) }); // nama PT, judul, periode, dan deskripsi (bahasa Indonesia) di atas sheet
     normalizeFonts(ws, TITLE_BLOCK_ROWS); // satu jenis & ukuran font di semua sheet (blok judul tetap pakai ukurannya sendiri)
   }
   return wb;

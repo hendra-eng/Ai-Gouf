@@ -213,6 +213,8 @@ export interface SheetTitle {
   description: string;
   /** range = "Periode 1 Januari – 31 Oktober 2026", asof = "Per 31 Oktober 2026", year = "Tahun buku 2026". */
   period: TitlePeriodKind;
+  /** Bahasa teks periode di blok judul: 'id' (default) atau 'en'. Judul & deskripsi ditulis langsung oleh pemanggil. */
+  lang?: 'id' | 'en';
   /** Kolom awal teks (kolom pertama yang tampil) dan kolom akhir lebar deskripsi. */
   firstCol: number;
   lastCol: number;
@@ -228,6 +230,19 @@ export function periodTextId(kind: TitlePeriodKind, year: number, endMonth: numb
   if (kind === 'asof') return `Per ${end}`;
   if (kind === 'year') return `Tahun buku ${year}`;
   return `Periode ${startDate ? tglId(startDate) : '1 Januari'} - ${end}`;
+}
+
+const BULAN_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+const tglEn = (iso: string) => `${Number(iso.slice(8, 10))} ${BULAN_EN[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+
+/** Versi Inggris dari periodTextId: "Period 1 June 2026 - 31 August 2026", "As of ...", "Fiscal year 2026". */
+export function periodTextEn(kind: TitlePeriodKind, year: number, endMonth: number, startDate?: string, endDate?: string): string {
+  const lastDay = new Date(year, endMonth, 0).getDate();
+  const end = endDate ? tglEn(endDate) : `${lastDay} ${BULAN_EN[endMonth - 1]} ${year}`;
+  if (kind === 'asof') return `As of ${end}`;
+  if (kind === 'year') return `Fiscal year ${year}`;
+  return `Period ${startDate ? tglEn(startDate) : '1 January'} - ${end}`;
 }
 
 export function writeTitleBlock(
@@ -249,7 +264,7 @@ export function writeTitleBlock(
   title.alignment = left;
 
   const period = ws.getCell(3, t.firstCol);
-  period.value = periodTextId(t.period, ctx.year, ctx.endMonth, ctx.startDate, ctx.endDate);
+  period.value = (t.lang === 'en' ? periodTextEn : periodTextId)(t.period, ctx.year, ctx.endMonth, ctx.startDate, ctx.endDate);
   period.font = { ...base, size: REPORT_FONT_SIZE };
   period.alignment = left;
 

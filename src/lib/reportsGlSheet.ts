@@ -1,10 +1,10 @@
 // Isi sheet "GL" untuk workbook Financial Statement (halaman Reports).
 // Disalin dari workbook acuan PT_BIT_WS_Financial_Statement, sheet GL:
-//   - 18 kolom A-R (kolom manual rekonsiliasi acuan yang selalu kosong sudah dibuang; kolom Notes untuk catatan manual tetap ada), header di baris 3 (tinggi 34,15), data mulai baris 5 (tanpa baris kosong setelah judul seksi)
+//   - 19 kolom A-S (kolom manual rekonsiliasi acuan yang selalu kosong sudah dibuang; kolom Notes untuk catatan manual tetap ada), header di baris 3 (tinggi 34,15), data mulai baris 5 (tanpa baris kosong setelah judul seksi)
 //   - baris 1-2 = rumus bantu (cek selisih, total SUBTOTAL, contoh XLOOKUP/MONTH)
 //   - baris judul seksi di kolom A (mis. "BANK BCA - JOURNAL") tebal & berborder
-//   - kolom C = XLOOKUP nama akun dari sheet COA, E = MONTH(D), K = Debit - Kredit
-//   - kolom A-B terkunci di kiri (baris atas tidak dikunci), autofilter di header, kolom M sampai Q digrup (outline 1)
+//   - kolom C = XLOOKUP nama akun dari sheet COA, E = MONTH(D), K = Balance (saldo berjalan per akun dari data), L = D/C (Dr/Cr)
+//   - kolom A-B terkunci di kiri (baris atas tidak dikunci), autofilter di header, kolom N sampai R digrup (outline 1)
 //   - kolom yang dirujuk sheet lain (TB: GL!B, GL!E, GL!I, GL!J) tetap di posisi semula
 //
 // TAHAP 1: yang dibawa hanya struktur + 10 baris CONTOH (seksi pertama acuan).
@@ -12,28 +12,28 @@
 
 import type { Worksheet, Borders, Alignment } from 'exceljs';
 import { REPORT_FONT_NAME, REPORT_FONT_SIZE } from './reportsFormat';
-import { addStatusColumn } from './reportsStatus';
+import { addStatusColumn, STATUS_HEADER_EN } from './reportsStatus';
 
 type Cell = string | number | null | { formula: string };
 export type GlCell = Cell;
 
 // Urutan: identitas baris (No, COA, AKUN) -> kapan (Tanggal, MONTH) -> nomor jurnal -> uraian -> nominal -> klasifikasi -> detail tambahan.
-// Kolom B (COA), E (MONTH), I (Debit), J (Kredit) TIDAK boleh pindah: dirujuk rumus SUMIFS sheet TB.
+// Kolom B (COA), E (MONTH), I (Debit), J (Credit) TIDAK boleh pindah: dirujuk rumus SUMIFS sheet TB.
 export const GL_HEADERS = [
-  'No', 'COA', 'AKUN', 'Tanggal Transaksi', 'MONTH', 'Voucher Bantu', 'Keterangan', 'Supplier/Customer',
-  'Debit', 'Kredit', 'Balance', 'Category', 'Bank', 'Payment ID', 'Order ID',
-  'Refund', 'No Kamar/No Rekon', 'Notes',
+  'No', 'COA', 'Account Name', 'Transaction Date', 'MONTH', 'Ref No.', 'Description', 'Supplier/Customer',
+  'Debit', 'Credit', 'Balance', 'D/C', 'Category', 'Bank', 'Payment ID', 'Order ID',
+  'Refund', 'Room No./Recon No.', 'Notes',
 ] as const;
 
 // Lebar kolom disesuaikan isi tiap kolom (urutan sudah disusun ulang dari template acuan).
 const COL_WIDTHS = [
-  6.29, 14, 28.86, 12, 9.86, 19.71, 52.29, 28.57, 16, 16, 14.14, 15.43, 14, 31.14, 15.43,
+  6.29, 14, 28.86, 12, 9.86, 19.71, 52.29, 28.57, 16, 16, 18, 7, 15.43, 14, 31.14, 15.43,
   12, 17, 28,
 ];
-// Header yang rata kiri: Bank (M), No Kamar/No Rekon (Q), dan Notes (R). Lainnya tengah.
-const HEADER_LEFT = new Set([13, 17, 18]);
-// Kolom yang digrup (outline level 1): M sampai Q (kolom 13-17), yaitu detail tambahan yang sering kosong.
-const OUTLINE_COLS = new Set([13, 14, 15, 16, 17]);
+// Header yang rata kiri: Bank (N), Room No./Recon No. (R), dan Notes (S). Lainnya tengah.
+const HEADER_LEFT = new Set([14, 18, 19]);
+// Kolom yang digrup (outline level 1): N sampai R (kolom 14-18), yaitu detail tambahan yang sering kosong.
+const OUTLINE_COLS = new Set([14, 15, 16, 17, 18]);
 
 const NUM_ACCT = '_(* #,##0_);_(* \\(#,##0\\);_(* "-"??_);_(@_)';
 const NUM_2DP = '_-* #,##0.00_-;\\-* #,##0.00_-;_-* "-"??_-;_-@_-';
@@ -62,15 +62,15 @@ const SAMPLE: Cell[][] = [
   [1006, 6204, { formula: "_xlfn.XLOOKUP(B15,COA!A:A,COA!B:B)" }, "BCA", 1, "2026-01-07", "Rounding", "HERMINA HARYATI", 5, null, { formula: "I15-J15" }, "BCA/1/2026/1006", "20260107-1981000-HERMIN-7", "OPEX", "OPEX"],
 ];
 
-// Format per kolom data (A-O): [format angka, rata]
+// Format per kolom data (A-P): [format angka, rata]
 const DATA_FMT: Record<number, [string | undefined, Partial<Alignment>['horizontal']]> = {
   2: [undefined, 'center'], 3: [undefined, 'left'], 4: [DATE_FMT, 'center'], 5: [undefined, 'center'],
   6: [undefined, 'left'], 7: [undefined, 'left'], 8: [undefined, 'left'],
   9: [NUM_ACCT, 'right'], 10: [NUM_ACCT, 'right'], 11: [NUM_ACCT, 'right'],
-  12: [undefined, 'left'], 13: [undefined, 'left'], 14: [undefined, undefined], 15: [undefined, undefined],
+  12: [undefined, 'center'], 13: [undefined, 'left'], 14: [undefined, 'left'], 15: [undefined, undefined], 16: [undefined, undefined],
 };
 
-const BULAN_ID_UP = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
+const MONTH_EN_UP = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 
 /**
  * Judul seksi sheet GL mengikuti periode yang dipilih pengguna (bulan + tahun):
@@ -84,7 +84,7 @@ export function glSectionTitle(p: { year: number; endMonth: number; startDate?: 
   const sm = p.startDate ? Number(p.startDate.slice(5, 7)) : 1;
   const ey = p.endDate ? Number(p.endDate.slice(0, 4)) : p.year;
   const em = p.endDate ? Number(p.endDate.slice(5, 7)) : p.endMonth;
-  const bulan = (m: number) => BULAN_ID_UP[m - 1] ?? '';
+  const bulan = (m: number) => MONTH_EN_UP[m - 1] ?? '';
   let range: string;
   if (sy === ey && sm === em) range = `${bulan(sm)} ${sy}`;
   else if (sy === ey) range = `${bulan(sm)} - ${bulan(em)} ${sy}`;
@@ -92,7 +92,7 @@ export function glSectionTitle(p: { year: number; endMonth: number; startDate?: 
   return `GENERAL LEDGER - ${range}`;
 }
 
-/** `rows` = baris transaksi dari aplikasi (kolom A-O); default kosong (template hanya header). SAMPLE di atas hanya contoh acuan. */
+/** `rows` = baris transaksi dari aplikasi (kolom A-P); default kosong (template hanya header). SAMPLE di atas hanya contoh acuan. */
 export function fillGlSheet(
   ws: Worksheet, rows: Cell[][] = [], top = 0, statuses: string[] = [],
   /** Mode file 1 sheet (sheet COA tidak ikut): nama akun per baris ditulis sebagai teks, bukan XLOOKUP ke COA. */
@@ -135,8 +135,8 @@ export function fillGlSheet(
     c.font = FONT;
   }
 
-  // Kotak baris 2 (di atas header): garis pinggir hitam di semua kolom A sampai K (Balance).
-  for (let col = 1; col <= 11; col++) {
+  // Kotak baris 2 (di atas header): garis pinggir hitam di semua kolom A sampai L (D/C).
+  for (let col = 1; col <= 12; col++) {
     const c = ws.getCell(R2, col);
     c.border = BORDER;
     if (!c.font) c.font = FONT;
@@ -158,7 +158,7 @@ export function fillGlSheet(
   // ── Baris 4: judul seksi ─────────────────────────────────────────────────
   // Template kosong: tanpa judul seksi; baris 4 baru dipakai kalau ada data dari aplikasi.
   if (rows.length) {
-    // Sampai kolom Status Transaksi (S) juga, supaya baris judul seksi tidak bolong di pojok kanan.
+    // Sampai kolom Transaction Status (T) juga, supaya baris judul seksi tidak bolong di pojok kanan.
     for (let col = 1; col <= GL_HEADERS.length + 1; col++) {
       const c = ws.getCell(R4, col);
       c.border = BORDER;
@@ -168,7 +168,7 @@ export function fillGlSheet(
     sec.value = sectionTitle;
     sec.font = { ...FONT, bold: true };
     sec.alignment = { horizontal: 'left', vertical: 'middle' };
-    // Judul seksi digabung dari kolom A sampai ujung kanan (S, Status Transaksi) supaya baris paling atas tabel bersih.
+    // Judul seksi digabung dari kolom A sampai ujung kanan (T, Transaction Status) supaya baris paling atas tabel bersih.
     ws.mergeCells(R4, 1, R4, GL_HEADERS.length + 1);
   }
 
@@ -189,14 +189,14 @@ export function fillGlSheet(
     });
     // Rumus yang pola barisnya sama di seluruh sheet acuan.
     ws.getCell(r, 3).value = names ? (names[idx] ?? '') : { formula: `_xlfn.XLOOKUP(B${r},COA!A:A,COA!B:B)` };
-    ws.getCell(r, 11).value = { formula: `I${r}-J${r}` };
+    // Balance (K) + D/C (L) = saldo berjalan per akun dari data, ditulis sebagai nilai (bukan rumus) supaya tampil juga di Protected View / preview.
   });
 
   const lastRow = rows.length ? FIRST + rows.length - 1 : R3;
 
-  // Kolom P-R (Refund, No Kamar/No Rekon, Notes): tabel yang sama (garis & font); Refund/No Kamar terisi hanya bila tertulis di keterangan transaksi, Notes untuk catatan manual.
+  // Kolom Q-S (Refund, Room No./Recon No., Notes): tabel yang sama (garis & font); Refund/No Kamar terisi hanya bila tertulis di keterangan transaksi, Notes untuk catatan manual.
   for (let r = FIRST; r <= lastRow; r++) {
-    for (let col = 16; col <= GL_HEADERS.length; col++) {
+    for (let col = 17; col <= GL_HEADERS.length; col++) {
       const c = ws.getCell(r, col);
       c.border = BORDER;
       c.font = FONT;
@@ -209,7 +209,7 @@ export function fillGlSheet(
   ws.views = [{ state: 'frozen', xSplit: 2, ySplit: 0, topLeftCell: 'C1', activeCell: 'C4', showGridLines: false }];
   ws.autoFilter = `A${R3}:${ws.getColumn(GL_HEADERS.length).letter}${lastRow}`;
 
-  // Kolom S "Status Transaksi": status tiap baris jurnal di aplikasi (Draft / Pending / Approved / Posted).
-  addStatusColumn(ws, { col: GL_HEADERS.length + 1, headerRow: R3, firstDataRow: FIRST, values: statuses });
+  // Kolom T "Transaction Status": status tiap baris jurnal di aplikasi (Draft / Pending / Approved / Posted).
+  addStatusColumn(ws, { col: GL_HEADERS.length + 1, headerRow: R3, firstDataRow: FIRST, values: statuses, header: STATUS_HEADER_EN });
   ws.properties.tabColor = { argb: 'FF92D050' };
 }

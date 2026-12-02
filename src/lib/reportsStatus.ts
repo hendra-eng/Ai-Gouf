@@ -11,6 +11,7 @@ import { boxBorders, HEADER_FILL_ARGB, REPORT_FONT_NAME, REPORT_FONT_SIZE } from
 import type { TbAccount, TrialBalance } from './trialBalanceStore';
 
 export const STATUS_HEADER = 'Status Transaksi';
+export const STATUS_HEADER_EN = 'Transaction Status';
 export const STATUS_COL_WIDTH = 24;
 export const STATUS_POSTED = 'Posted';
 export const STATUS_NO_ACTIVITY = 'Tidak ada transaksi';
@@ -67,6 +68,8 @@ export interface StatusColumnOptions {
   firstDataRow?: number;
   /** Status per baris data, urut dari firstDataRow. Kosong = tabel hanya berisi header. */
   values?: string[];
+  /** Teks header kolom; default STATUS_HEADER ("Status Transaksi"). Sheet berbahasa Inggris (GL) memakai STATUS_HEADER_EN. */
+  header?: string;
 }
 
 /** Tambah kolom "Status Transaksi" (header + tabel bergaris) di sisi kanan tabel sheet. */
@@ -82,7 +85,7 @@ export function addStatusColumn(ws: Worksheet, o: StatusColumnOptions): void {
     c.font = { name: REPORT_FONT_NAME, size: REPORT_FONT_SIZE, bold: true, color: { argb: 'FFFFFFFF' } };
     c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: false };
   }
-  ws.getCell(headerRow, col).value = STATUS_HEADER;
+  ws.getCell(headerRow, col).value = o.header ?? STATUS_HEADER;
   if (endRow > headerRow) ws.mergeCells(headerRow, col, endRow, col);
   boxBorders(ws, headerRow, endRow, col, col);
 

@@ -1,20 +1,20 @@
 // Pengisi kolom tambahan sheet GL dari data transaksi yang SUDAH ADA di aplikasi (tanpa AI, tanpa menebak):
-//   M  Bank              nama akun, hanya untuk baris akun bank
-//   N  Payment ID        hanya bila tertulis eksplisit di keterangan ("Payment ID: ...", "Pay No ...")
-//   O  Order ID          hanya bila tertulis eksplisit ("Order ID: ...", "Order #...")
-//   P  Refund            "Refund" bila keterangan menyebut refund / pengembalian dana / retur penjualan
-//   Q  No Kamar/No Rekon hanya bila tertulis ("Kamar 205", "Room 12B")
+//   N  Bank              nama akun, hanya untuk baris akun bank
+//   O  Payment ID        hanya bila tertulis eksplisit di keterangan ("Payment ID: ...", "Pay No ...")
+//   P  Order ID          hanya bila tertulis eksplisit ("Order ID: ...", "Order #...")
+//   Q  Refund            "Refund" bila keterangan menyebut refund / pengembalian dana / retur penjualan
+//   R  Room No./Recon No. hanya bila tertulis ("Kamar 205", "Room 12B")
 // Kolom rekonsiliasi (rekon, selisih, Rekon Pendapatan, NOMINAL, LOOKUP, Check) sengaja TIDAK diisi: datanya dari luar
 // aplikasi (rekening koran / laporan PMS). Kolom reklass (AB-AD) butuh keputusan akuntan.
 // Semua sel hasil ekstraksi diberi latar biru muda (sama seperti Isi AI) supaya direview.
 
 export interface GlExtra { idx: number; col: number; value: string }
 
-export const GL_COL_BANK = 13;
-export const GL_COL_PAYMENT = 14;
-export const GL_COL_ORDER = 15;
-export const GL_COL_REFUND = 16;
-export const GL_COL_ROOM = 17;
+export const GL_COL_BANK = 14;
+export const GL_COL_PAYMENT = 15;
+export const GL_COL_ORDER = 16;
+export const GL_COL_REFUND = 17;
+export const GL_COL_ROOM = 18;
 
 // ID harus mengandung minimal 1 angka supaya kata biasa ("Payment for ...") tidak ikut terambil.
 const ID = String.raw`(?=[A-Z0-9\-\/_]*\d)([A-Z0-9][A-Z0-9\-\/_]{2,})`;

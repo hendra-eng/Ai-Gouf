@@ -113,34 +113,49 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
   const extras: GlExtra[] = []; // sel tambahan hasil ekstraksi (Bank, Payment ID, Order ID, Refund, No Kamar)
   let no = 1000;
   const shownCode = displayCodeFn(data.coa);
-  // Seluruh transaksi GL diurutkan dari tanggal paling awal (atas) ke paling akhir (bawah), lintas akun:
-  // tahun -> bulan -> tanggal (format YYYY-MM-DD), lalu nomor jurnal, lalu urutan asli (sort stabil).
-  const flat: { acc: (typeof data.gl.accounts)[number]; l: (typeof data.gl.accounts)[number]['lines'][number]; seq: number }[] = [];
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  // Saldo bertanda (debit - kredit) -> [angka absolut, "Dr" | "Cr"]. Saldo nol: tanpa Dr/Cr (sama seperti layar General Ledger).
+  const balanceCells = (bal: number): [number, string | null] =>
+    Math.abs(bal) < 0.005 ? [0, null] : [Math.abs(bal), bal > 0 ? 'Dr' : 'Cr'];
+
+  // Urutan baris = per akun (sama dengan layar), di dalam akun urut tanggal lalu nomor jurnal (sudah diurutkan backend),
+  // supaya Balance bisa dibaca sebagai saldo berjalan: saldo sebelumnya + Debit - Kredit = saldo baris ini.
+  // Rumus SUMIFS di sheet TB hanya melihat kolom B/E/I/J, jadi urutan baris tidak memengaruhi TB.
   for (const acc of data.gl.accounts) {
-    for (const l of acc.lines) {
-      // Jurnal penyesuaian tidak masuk GL: ditampilkan di sheet ADJ (kolom ADJ di TB), supaya tidak terhitung dua kali.
-      if (l.is_adjustment) continue;
-      flat.push({ acc, l, seq: flat.length });
+    const code = asCode(shownCode(acc.account_code));
+    let run = acc.opening_balance || 0;
+
+    // Baris Opening Balance supaya saldo baris pertama bisa ditelusuri. Bulan (E) sengaja kosong: tidak ikut SUMIFS TB.
+    if (Math.abs(run) >= 0.005) {
+      no += 1;
+      const [bal, dc] = balanceCells(run);
+      rows.push([no, code, null, null, null, '', 'Opening Balance', '', null, null, bal, dc, 'Opening Balance', null, null, null]);
+      statuses.push('');
+      names.push(acc.account_name);
     }
-  }
-  flat.sort((a, b) =>
-    (a.l.date < b.l.date ? -1 : a.l.date > b.l.date ? 1 : 0)
-    || String(a.l.number ?? '').localeCompare(String(b.l.number ?? ''), undefined, { numeric: true })
-    || a.seq - b.seq);
-  for (const { acc, l } of flat) {
-    no += 1;
-    // Pihak: nilai asli sistem -> nama yang tertulis di uraian rekening koran -> hasil AI/pola data. Sisipan "[Auto rule: ...]" tidak ikut ke Excel.
-    const ket = bersihkanKeterangan(l.description);
-    const dariUraian = (l.party ?? '').trim() ? null : pihakDariUraian(l.description);
-    const party = dariUraian ? { value: dariUraian, auto: true } : partyForLine(ai, l.party, l.description); // l.description asli: tanda tangan teks harus sama dengan yang dipakai pengumpul AI
-    if (party.auto) autoParty.push(rows.length);
-    extras.push(...extrasForLine(rows.length, acc.account_name, l.description));
-    rows.push([
-      no, asCode(shownCode(acc.account_code)), null, l.date, Number(l.date.slice(5, 7)), l.number, ket, party.value,
-      l.debit, l.credit, null, l.source, null, null, null,
-    ]);
-    statuses.push(statusLabel(l.status));
-    names.push(acc.account_name);
+
+    for (const l of acc.lines) {
+      // Akun laba rugi yang melewati pergantian tahun: saldo mulai lagi dari 0 (sama dengan backend).
+      if (l.year_reset) run = 0;
+      // Jurnal penyesuaian tidak masuk GL: ditampilkan di sheet ADJ (kolom ADJ di TB), supaya tidak terhitung dua kali.
+      // Karena itu saldo di sheet ini juga tidak memuat penyesuaian (saldo layar memuatnya).
+      if (l.is_adjustment) continue;
+      no += 1;
+      run = round2(run + (l.debit || 0) - (l.credit || 0));
+      const [bal, dc] = balanceCells(run);
+      // Pihak: nilai asli sistem -> nama yang tertulis di uraian rekening koran -> hasil AI/pola data. Sisipan "[Auto rule: ...]" tidak ikut ke Excel.
+      const ket = bersihkanKeterangan(l.description);
+      const dariUraian = (l.party ?? '').trim() ? null : pihakDariUraian(l.description);
+      const party = dariUraian ? { value: dariUraian, auto: true } : partyForLine(ai, l.party, l.description); // l.description asli: tanda tangan teks harus sama dengan yang dipakai pengumpul AI
+      if (party.auto) autoParty.push(rows.length);
+      extras.push(...extrasForLine(rows.length, acc.account_name, l.description));
+      rows.push([
+        no, code, null, l.date, Number(l.date.slice(5, 7)), l.number, ket, party.value,
+        l.debit, l.credit, bal, dc, l.source, null, null, null,
+      ]);
+      statuses.push(statusLabel(l.status));
+      names.push(acc.account_name);
+    }
   }
   return { rows, statuses, autoParty, extras, names };
 }
