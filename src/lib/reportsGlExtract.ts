@@ -8,7 +8,8 @@
 // aplikasi (rekening koran / laporan PMS). Kolom reklass (AB-AD) butuh keputusan akuntan.
 // Semua sel hasil ekstraksi diberi latar biru muda (sama seperti Isi AI) supaya direview.
 
-export interface GlExtra { idx: number; col: number; value: string }
+/** `sys` = nilai dari data sistem (pasti, tidak perlu ditandai review); tanpa `sys` = hasil ekstraksi teks. */
+export interface GlExtra { idx: number; col: number; value: string; sys?: boolean }
 
 export const GL_COL_BANK = 14;
 export const GL_COL_PAYMENT = 15;

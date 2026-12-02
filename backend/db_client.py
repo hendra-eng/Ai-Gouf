@@ -6,6 +6,7 @@ Client database untuk menyimpan hasil analisis per client.
 """
 
 import os
+import re
 import uuid
 from datetime import datetime, date
 from decimal import Decimal
@@ -8370,12 +8371,33 @@ def _baris_gl_kas_bank(session, management_client_id: str, sampai_tanggal: Optio
     ).all():
         baris_per_tx.setdefault(l.transaction_id, []).append(l)
 
+    # Kolom tambahan GL (Payment ID / Order ID / Refund / Recon No.): murni dari data sistem, tanpa tebakan.
+    id_sales = {l.sales_invoice_id for ls in baris_per_tx.values() for l in ls if l.sales_invoice_id}
+    id_beli = {l.purchase_transaction_id for ls in baris_per_tx.values() for l in ls if l.purchase_transaction_id}
+    id_mutasi = {t.mutation_id for t in transaksi if t.mutation_id}
+    no_sales = dict(session.query(SalesInvoice.id, SalesInvoice.invoice_no).filter(SalesInvoice.id.in_(id_sales)).all()) if id_sales else {}
+    no_beli = {r[0]: (r[1] or r[2]) for r in session.query(PurchaseTransaction.id, PurchaseTransaction.invoice_number, PurchaseTransaction.purchase_no).filter(PurchaseTransaction.id.in_(id_beli)).all()} if id_beli else {}
+    asal_mutasi = {r[0]: f"{r[1]}#{r[2]}" for r in session.query(BankCashMutation.id, BankCashStatement.file_name, BankCashMutation.line_no).join(
+        BankCashStatement, BankCashStatement.id == BankCashMutation.statement_id).filter(BankCashMutation.id.in_(id_mutasi)).all()} if id_mutasi else {}
+
     hasil: List[Dict[str, Any]] = []
     for tx in transaksi:
         jurnal = baris_jurnal_kas_bank(tx, baris_per_tx.get(tx.id, []))
+        no_invoice = []
+        for l in baris_per_tx.get(tx.id, []):
+            n = no_sales.get(l.sales_invoice_id) if l.sales_invoice_id else (no_beli.get(l.purchase_transaction_id) if l.purchase_transaction_id else None)
+            if n and n not in no_invoice:
+                no_invoice.append(str(n))
+        ref_tx = (tx.reference or "").strip()
+        tambahan = {
+            "payment_id": ref_tx if ref_tx and ref_tx != tx.tx_number else "",
+            "order_id": ", ".join(no_invoice),
+            "refund": "Refund" if re.search(r"refund|pengembalian\s+dana|retur", f"{tx.category or ''}", re.I) else "",
+            "recon_no": asal_mutasi.get(tx.mutation_id, "") if tx.mutation_id else "",
+        }
         dasar = {
             "sumber": "cash_bank", "jurnal_id": f"cash_bank:{tx.id}", "nomor": tx.tx_number,
-            "tanggal": tx.tx_date, "pihak": tx.counterparty, "segmen": {}, "status": tx.status,
+            "tanggal": tx.tx_date, "pihak": tx.counterparty, "segmen": {}, "status": tx.status, "tambahan": tambahan,
         }
         for b in jurnal:
             hasil.append({**dasar, "keterangan": b["description"] or tx.category or tx.tx_number,
@@ -8591,6 +8613,7 @@ def ambil_baris_jurnal_posted_transaksi(
                 "pihak": tx.vendor_name,
                 "segmen": {},
                 "status": tx.status,
+                "tambahan": {"order_id": (tx.po_number or "").strip()},
             }
             per_akun: Dict[str, List[Any]] = {}
             for line in baris_per_tx.get(tx.id, []):

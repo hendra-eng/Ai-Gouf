@@ -28,7 +28,7 @@ export const GL_HEADERS = [
 // Lebar kolom disesuaikan isi tiap kolom (urutan sudah disusun ulang dari template acuan).
 const COL_WIDTHS = [
   6.29, 14, 28.86, 12, 9.86, 19.71, 52.29, 28.57, 16, 16, 18, 7, 15.43, 14, 31.14, 15.43,
-  12, 17, 28,
+  12, 30, 28,
 ];
 // Header yang rata kiri: Bank (N), Room No./Recon No. (R), dan Notes (S). Lainnya tengah.
 const HEADER_LEFT = new Set([14, 18, 19]);
@@ -106,11 +106,17 @@ export function fillGlSheet(
   const R3 = 3 + top;
   const R4 = 4 + top;
   const FIRST = FIRST_DATA_ROW + top;
+  const lastRow = rows.length ? FIRST + rows.length - 1 : R3;
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  // Total Debit / Credit seluruh baris data (dipakai sebagai hasil tersimpan rumus, supaya angka tampil juga di Protected View / preview).
+  const sumCol = (idx: number) => r2(rows.reduce((t, r) => t + (Number(r[idx]) || 0), 0));
+  const totalDebit = sumCol(8);
+  const totalCredit = sumCol(9);
   ws.columns = COL_WIDTHS.map((width, i) => ({ width, outlineLevel: OUTLINE_COLS.has(i + 1) ? 1 : 0 }));
 
   // ── Baris 1-2: rumus bantu ───────────────────────────────────────────────
   const j1 = ws.getCell(`J${R1}`);
-  j1.value = { formula: `J${R2}-I${R2}` };
+  j1.value = { formula: `J${R2}-I${R2}`, result: r2(totalCredit - totalDebit) };
   j1.numFmt = NUM_ACCT;
   j1.font = FONT;
 
@@ -129,7 +135,8 @@ export function fillGlSheet(
 
   for (const colLetter of ['I', 'J']) {
     const c = ws.getCell(`${colLetter}${R2}`);
-    c.value = { formula: `SUBTOTAL(9,${colLetter}${FIRST}:${colLetter}1048576)` };
+    // Rentang berakhir di baris data terakhir (bukan sampai dasar sheet) supaya baris Grand Total di bawah data tidak ikut terhitung.
+    c.value = { formula: `SUBTOTAL(9,${colLetter}${FIRST}:${colLetter}${rows.length ? lastRow : 1048576})`, result: colLetter === 'I' ? totalDebit : totalCredit };
     c.numFmt = NUM_ACCT;
     c.border = BORDER;
     c.font = FONT;
@@ -192,7 +199,6 @@ export function fillGlSheet(
     // Balance (K) + D/C (L) = saldo berjalan per akun dari data, ditulis sebagai nilai (bukan rumus) supaya tampil juga di Protected View / preview.
   });
 
-  const lastRow = rows.length ? FIRST + rows.length - 1 : R3;
 
   // Kolom Q-S (Refund, Room No./Recon No., Notes): tabel yang sama (garis & font); Refund/No Kamar terisi hanya bila tertulis di keterangan transaksi, Notes untuk catatan manual.
   for (let r = FIRST; r <= lastRow; r++) {
@@ -201,6 +207,45 @@ export function fillGlSheet(
       c.border = BORDER;
       c.font = FONT;
     }
+  }
+
+  // ── Total keseluruhan di bawah data ──────────────────────────────────────
+  // Dua baris, satu baris kosong di bawah tabel (di luar rentang autofilter, jadi tidak ikut terfilter/terurut):
+  //   GRAND TOTAL  = SUBTOTAL(9, ...) -> mengikuti filter (mis. filter Bank = Bank BNI -> total bank itu saja).
+  //   Difference   = SUM Debit - SUM Credit seluruh baris (tidak terpengaruh filter) + status Balanced / Not balanced.
+  // Kolom B/E di baris ini kosong, jadi tidak tertangkap SUMIFS sheet TB.
+  if (rows.length) {
+    const T1 = lastRow + 2;
+    const T2 = lastRow + 3;
+    const diff = r2(totalDebit - totalCredit);
+    const fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2EFDA' } } as const;
+    for (const r of [T1, T2]) {
+      for (let col = 1; col <= 12; col++) {
+        const c = ws.getCell(r, col);
+        c.border = BORDER;
+        c.fill = fill;
+        c.font = { ...FONT, bold: true };
+      }
+    }
+    const label = (r: number, text: string) => {
+      const c = ws.getCell(r, 7);
+      c.value = text;
+      c.alignment = { horizontal: 'right' };
+    };
+    label(T1, 'GRAND TOTAL');
+    label(T2, 'Difference (Debit - Credit, all rows)');
+    const money = (r: number, col: number, v: { formula: string; result: number }) => {
+      const c = ws.getCell(r, col);
+      c.value = v;
+      c.numFmt = NUM_ACCT;
+      c.alignment = { horizontal: 'right' };
+    };
+    money(T1, 9, { formula: `SUBTOTAL(9,I${FIRST}:I${lastRow})`, result: totalDebit });
+    money(T1, 10, { formula: `SUBTOTAL(9,J${FIRST}:J${lastRow})`, result: totalCredit });
+    money(T2, 9, { formula: `SUM(I${FIRST}:I${lastRow})-SUM(J${FIRST}:J${lastRow})`, result: diff });
+    const status = ws.getCell(T2, 10);
+    status.value = { formula: `IF(ABS(I${T2})<0.005,"Balanced","Not balanced")`, result: Math.abs(diff) < 0.005 ? 'Balanced' : 'Not balanced' };
+    status.alignment = { horizontal: 'center' };
   }
 
   // ── Tampilan ─────────────────────────────────────────────────────────────

@@ -15,7 +15,7 @@ import type { GlCell } from './reportsGlSheet';
 import type { AdjCell } from './reportsAdjSheet';
 import { accountStatus, statusLabel, tbAccountIndex } from './reportsStatus';
 import { partyForLine, type ReportsAiResult } from './reportsAiFill';
-import { extrasForLine, pihakDariUraian, bersihkanKeterangan, type GlExtra } from './reportsGlExtract';
+import { extrasForLine, pihakDariUraian, bersihkanKeterangan, GL_COL_BANK, GL_COL_PAYMENT, GL_COL_ORDER, GL_COL_REFUND, GL_COL_ROOM, type GlExtra } from './reportsGlExtract';
 
 export interface ReportsSourceData {
   coa: CoaAccount[];
@@ -118,6 +118,19 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
   const balanceCells = (bal: number): [number, string | null] =>
     Math.abs(bal) < 0.005 ? [0, null] : [Math.abs(bal), bal > 0 ? 'Dr' : 'Cr'];
 
+  // Bank per nomor jurnal: baris lawan (biaya, piutang, utang pajak, dst) ikut diberi bank dari baris bank di jurnal yang sama,
+  // supaya filter Bank di Excel menampilkan satu jurnal utuh. Jurnal yang memuat lebih dari satu bank = ambigu (null) -> baris lawan dibiarkan kosong.
+  const bankByJournal = new Map<string, string | null>();
+  for (const acc of data.gl.accounts) {
+    const bank = extrasForLine(0, acc.account_name, '').find(x => x.col === GL_COL_BANK)?.value;
+    if (!bank) continue;
+    for (const l of acc.lines) {
+      if (l.is_adjustment || !l.number) continue;
+      const prev = bankByJournal.get(l.number);
+      bankByJournal.set(l.number, prev === undefined || prev === bank ? bank : null);
+    }
+  }
+
   // Urutan baris = per akun (sama dengan layar), di dalam akun urut tanggal lalu nomor jurnal (sudah diurutkan backend),
   // supaya Balance bisa dibaca sebagai saldo berjalan: saldo sebelumnya + Debit - Kredit = saldo baris ini.
   // Rumus SUMIFS di sheet TB hanya melihat kolom B/E/I/J, jadi urutan baris tidak memengaruhi TB.
@@ -129,6 +142,8 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
     if (Math.abs(run) >= 0.005) {
       no += 1;
       const [bal, dc] = balanceCells(run);
+      // Kolom Bank ikut diisi (akun bank) supaya filter Bank di Excel tidak membuang baris saldo awal.
+      extras.push(...extrasForLine(rows.length, acc.account_name, ''));
       rows.push([no, code, null, null, null, '', 'Opening Balance', '', null, null, bal, dc, 'Opening Balance', null, null, null]);
       statuses.push('');
       names.push(acc.account_name);
@@ -148,7 +163,23 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
       const dariUraian = (l.party ?? '').trim() ? null : pihakDariUraian(l.description);
       const party = dariUraian ? { value: dariUraian, auto: true } : partyForLine(ai, l.party, l.description); // l.description asli: tanda tangan teks harus sama dengan yang dipakai pengumpul AI
       if (party.auto) autoParty.push(rows.length);
-      extras.push(...extrasForLine(rows.length, acc.account_name, l.description));
+      const ex = extrasForLine(rows.length, acc.account_name, l.description);
+      if (!ex.some(x => x.col === GL_COL_BANK)) {
+        const jb = bankByJournal.get(l.number);
+        if (jb) ex.push({ idx: rows.length, col: GL_COL_BANK, value: jb });
+      }
+      // Data sistem (Cash & Bank / Purchase): menimpa hasil ekstraksi teks pada kolom yang sama.
+      const sys: [number, string | undefined][] = [
+        [GL_COL_PAYMENT, l.payment_id], [GL_COL_ORDER, l.order_id], [GL_COL_REFUND, l.refund], [GL_COL_ROOM, l.recon_no],
+      ];
+      for (const [col, v] of sys) {
+        const val = (v ?? '').trim();
+        if (!val) continue;
+        const at = ex.findIndex(x => x.col === col);
+        if (at >= 0) ex.splice(at, 1);
+        ex.push({ idx: rows.length, col, value: val, sys: true });
+      }
+      extras.push(...ex);
       rows.push([
         no, code, null, l.date, Number(l.date.slice(5, 7)), l.number, ket, party.value,
         l.debit, l.credit, bal, dc, l.source, null, null, null,

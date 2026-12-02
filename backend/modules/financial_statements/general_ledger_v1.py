@@ -192,6 +192,11 @@ def susun_general_ledger(
             "is_adjustment": bool(b.get("is_adjustment")),
             "description": b.get("keterangan") or "",
             "party": b.get("pihak") or "",
+            # Kolom tambahan Excel GL dari data sistem (Payment ID, Order ID, Refund, Recon No.); kosong kalau tak ada.
+            "payment_id": (b.get("tambahan") or {}).get("payment_id") or "",
+            "order_id": (b.get("tambahan") or {}).get("order_id") or "",
+            "refund": (b.get("tambahan") or {}).get("refund") or "",
+            "recon_no": (b.get("tambahan") or {}).get("recon_no") or "",
             # Segment tambahan (dimensi) -- dipakai kolom ekstra di export Excel/CSV.
             # JE -> cost_center; Sales -> branch & project; Other -> semua 4; Fixed Assets -> branch & department.
             # Purchase, Cash & Bank, Inventory belum punya dimensi (kosong).

@@ -21,6 +21,11 @@ export interface GlLine {
   is_adjustment?: boolean;
   description: string;
   party: string;
+  /** Kolom tambahan Excel GL dari data sistem (kosong kalau tidak ada). */
+  payment_id?: string;
+  order_id?: string;
+  refund?: string;
+  recon_no?: string;
   /** Segment tambahan -- hanya tampil di export Excel/CSV. */
   cost_center?: string;
   branch?: string;

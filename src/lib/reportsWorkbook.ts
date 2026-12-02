@@ -177,7 +177,7 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
       for (const x of d?.extras ?? []) {
         const r = GL_FIRST_DATA_ROW + T + x.idx;
         ws.getCell(r, x.col).value = x.value;
-        markAiCell(ws, r, x.col);
+        if (!x.sys) markAiCell(ws, r, x.col); // data sistem tidak perlu direview; hasil ekstraksi teks tetap biru muda
       }
       if (ctx.aiFilled && d?.autoParty.length) ctx.aiFilled.GL = d.autoParty.length;
     } },
