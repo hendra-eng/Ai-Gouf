@@ -243,19 +243,7 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
       // Baris akun + saldo awal + rumus ke GL/ADJ (hanya kalau data aplikasi tersedia; template kosong = header saja).
       const tbRows = fillTbSheet(ws, ctx.data?.tb, T, displayCodeFn(ctx.data?.coa), ctx.standalone ? buildTbStandalone(ctx.data) : undefined);
       ctx.tbLayout = tbRows;
-      // Kolom Notes (kolom ke-78): dugaan penyebab akun yang janggal dari Isi AI, selalu berawalan "Dugaan AI:" dan berlatar kuning.
-      let tbNotes = 0;
-      for (const ref of tbRows.refs) {
-        const note = ref.kind === 'account' ? ctx.ai?.catatan.get(ref.code) : undefined;
-        if (!note) continue;
-        const cell = ws.getCell(ref.row, NOTES_COL);
-        if (cell.value !== null && cell.value !== undefined && cell.value !== '') continue; // jangan timpa isi yang sudah ada
-        cell.value = note;
-        cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: false };
-        markAiCell(ws, ref.row, NOTES_COL);
-        tbNotes += 1;
-      }
-      if (ctx.aiFilled && tbNotes) ctx.aiFilled.TB = tbNotes;
+      // Kolom Notes (kolom ke-78) sengaja DIKOSONGKAN di semua baris: diisi manual oleh tim accounting (tanpa AI / data otomatis).
       if ((ws.getColumn(NOTES_COL).width ?? 0) < 40) ws.getColumn(NOTES_COL).width = 40;
       // Kolom "Status Transaksi" di kanan Notes (header 2 baris, tidak digabung): status per akun dari Trial Balance.
       addStatusColumn(ws, {

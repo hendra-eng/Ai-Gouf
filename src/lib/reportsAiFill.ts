@@ -229,15 +229,13 @@ export async function runReportsAiFill(data: ReportsSourceData, opt: RunAiFillOp
   const started = Date.now();
 
   const party = collectParty(data);
-  const catatan = collectCatatan(data);
   const catatanPnl = collectCatatanPnl(data);
   for (const [k, v] of party.resolved) result.party.set(k, v);
 
   const jobs: Array<{ task: AiTask; label: string; items: unknown[]; apply: (hasil: Record<string, string>) => void }> = [
     { task: 'party', label: 'Supplier/Customer', items: party.candidates,
       apply: h => { for (const [k, v] of Object.entries(h)) if (v) result.party.set(k, v); } },
-    { task: 'catatan', label: 'TB notes', items: catatan,
-      apply: h => { for (const [k, v] of Object.entries(h)) if (v) result.catatan.set(k, v); } },
+    // Notes TB tidak lagi diisi AI (kolom Notes dikosongkan; diisi manual oleh accounting), jadi task 'catatan' tidak dijalankan.
     { task: 'catatan_pnl', label: 'PNL CF notes', items: catatanPnl,
       apply: h => { for (const [k, v] of Object.entries(h)) if (v) result.catatanPnl.set(k, v); } },
   ];

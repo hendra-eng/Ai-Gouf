@@ -396,6 +396,29 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
         cell.value = { formula: `${colLetter(d)}${sumRow}-${colLetter(k)}${sumRow}` };
         cell.numFmt = NUM_ACCT;
       }
+      // Kolom Debet / Kredit / ADJ biasanya tersembunyi (grup di-collapse), jadi cek yang sama juga ditulis di kolom yang tampil:
+      //   Balance             = total debet (dan selisih) dari GL saja, sebelum penyesuaian.
+      //   Balance after ADJ   = total debet (dan selisih) GL + ADJ, sesudah penyesuaian.
+      // Baris TOTAL DEBET / KREDIT berisi total debet (nilainya sama dengan total kredit bila seimbang); SELISIH harus 0.
+      const dL = colLetter(cDebit(m));
+      const kL = colLetter(cKredit(m));
+      const adL = colLetter(cAdjD(m));
+      const akL = colLetter(cAdjK(m));
+      const put = (row: number, col: number, formula: string) => {
+        const cell = ws.getCell(row, col);
+        cell.value = { formula };
+        cell.numFmt = NUM_ACCT;
+      };
+      put(sumRow, cBal(m), `${dL}${sumRow}`);
+      put(diffRow, cBal(m), `${dL}${sumRow}-${kL}${sumRow}`);
+      put(sumRow, cAfter(m), `${dL}${sumRow}+${adL}${sumRow}`);
+      put(diffRow, cAfter(m), `(${dL}${sumRow}+${adL}${sumRow})-(${kL}${sumRow}+${akL}${sumRow})`);
+    }
+    // Kolom YTD = jumlah Balance after ADJ Jan s.d. Des.
+    for (const row of [sumRow, diffRow]) {
+      const cell = ws.getCell(row, TB_COL_YTD);
+      cell.value = { formula: MONTHS.map(m => `${colLetter(cAfter(m))}${row}`).join('+') };
+      cell.numFmt = NUM_ACCT;
     }
   });
 
@@ -426,7 +449,11 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
     values.set(profitRowNo, [0, 0, ...monthly, monthly.reduce((a, b) => a + b, 0)]);
   }
   const statuses: string[] = [];
-  for (let row = first; row <= lastRow; row++) statuses.push(statusAt.get(row) ?? '');
+  // Kolom Status Transaksi sheet TB: akun tanpa transaksi cukup ditulis "-" (bukan "Tidak ada transaksi").
+  for (let row = first; row <= lastRow; row++) {
+    const st = statusAt.get(row) ?? '';
+    statuses.push(st === STATUS_NO_ACTIVITY ? '-' : st);
+  }
   return { firstDataRow: first, lastRow, statuses, refs, profitRow: profitRowNo, values: standalone ? values : undefined };
 }
 
