@@ -8610,7 +8610,7 @@ def ambil_baris_jurnal_posted_transaksi(
                 "pihak": inv.customer_name,
                 "segmen": {"branch": inv.cabang, "project": inv.project_name},
                 "status": inv.posting_status,
-                "tambahan": {"payment_id": ", ".join(pelunasan_sales.get(inv.id, []))},
+                "tambahan": {"payment_id": ", ".join(pelunasan_sales.get(inv.id, [])), "order_id": inv.invoice_no or ""},
             }
             for kunci, debit, kredit in (("piutang", gross, 0.0), ("pendapatan", 0.0, dpp), ("ppn", 0.0, ppn)):
                 if debit or kredit:

@@ -34,11 +34,11 @@ const first = (re: RegExp, text: string): string | null => {
 // Payment ID untuk baris Cash & Bank yang nomor referensi banknya kosong (mis. Mandiri): kode yang TERTULIS di uraian,
 // disalin apa adanya (tanpa AI, tanpa menebak): kode berawalan 3 huruf + angka panjang ("UBP602123998028000008")
 // atau angka 16-22 digit. Bukan nomor referensi resmi bank, jadi sel diberi latar kuning untuk direview.
-const KODE_URAIAN_RE = /\b(UBP[A-Z0-9]{12,30}|[A-Z]{3}\d{15,22}|\d{16,22})\b/;
+const KODE_URAIAN_RE = /\b(UBP[A-Z0-9]{12,30}|\d{8}[A-Z]{4}ID[A-Z]{2}[A-Z0-9]{3,}|[A-Z]{3}\d{15,22}|\d{16,22})\b/;
 
 /** Kode transaksi yang tertulis di uraian (null = tidak ada). */
 export function kodeDariUraian(uraian: string | null | undefined): string | null {
-  const m = KODE_URAIAN_RE.exec(uraian ?? '');
+  const m = KODE_URAIAN_RE.exec(bersihkanKeterangan(uraian));
   return m ? m[1] : null;
 }
 
@@ -69,7 +69,8 @@ const PIHAK_BNI_RE = /PEMINDAHAN\s+(?:DARI|KE)\s+\d+\s+(?:(?:Bpk|Ibu|Sdr|Sdri|Tn
 
 /** Nama pihak yang tertulis eksplisit di uraian (null = tidak ada, tidak menebak). */
 export function pihakDariUraian(uraian: string | null | undefined): string | null {
-  const m = PIHAK_RE.exec(uraian ?? '') ?? PIHAK_BNI_RE.exec(uraian ?? '');
+  const teks = bersihkanKeterangan(uraian);
+  const m = PIHAK_RE.exec(teks) ?? PIHAK_BNI_RE.exec(teks);
   if (!m) return null;
   const nama = m[1].replace(/\s+/g, ' ').replace(/^[ .,&-]+|[ .,&-]+$/g, '');
   return nama.length >= 3 ? nama.slice(0, 255) : null;

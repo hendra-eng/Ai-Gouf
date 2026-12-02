@@ -144,6 +144,19 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
     }
   }
 
+  // Payment ID per nomor jurnal Cash & Bank: kode di uraian baris bank dipakai juga oleh baris lawan (biaya, pajak, dst) di jurnal yang sama.
+  // Hanya bila jurnal itu tidak punya Payment ID dari sistem dan memuat tepat SATU kode.
+  const kodeByJournal = new Map<string, string | null>();
+  for (const acc of data.gl.accounts) {
+    for (const l of acc.lines) {
+      if (l.is_adjustment || !l.number || l.source !== 'Cash & Bank' || (l.payment_id ?? '').trim()) continue;
+      const kode = kodeDariUraian(l.description);
+      if (!kode) continue;
+      const prev = kodeByJournal.get(l.number);
+      kodeByJournal.set(l.number, prev === undefined || prev === kode ? kode : null);
+    }
+  }
+
   // Urutan baris = per akun (sama dengan layar), di dalam akun urut tanggal lalu nomor jurnal (sudah diurutkan backend),
   // supaya Balance bisa dibaca sebagai saldo berjalan: saldo sebelumnya + Debit - Kredit = saldo baris ini.
   // Rumus SUMIFS di sheet TB hanya melihat kolom B/E/I/J, jadi urutan baris tidak memengaruhi TB.
@@ -198,7 +211,7 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
       }
       // Baris Cash & Bank tanpa Payment ID (referensi bank kosong, mis. Mandiri): pakai kode yang tertulis di uraian (tanpa `sys` = kuning, direview).
       if (l.source === 'Cash & Bank' && !ex.some(x => x.col === GL_COL_PAYMENT)) {
-        const kode = kodeDariUraian(l.description);
+        const kode = kodeDariUraian(l.description) ?? kodeByJournal.get(l.number) ?? null;
         if (kode) ex.push({ idx: rows.length, col: GL_COL_PAYMENT, value: kode });
       }
       extras.push(...ex);
