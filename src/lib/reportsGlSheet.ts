@@ -27,7 +27,7 @@ export const GL_HEADERS = [
 
 // Lebar kolom disesuaikan isi tiap kolom (urutan sudah disusun ulang dari template acuan).
 const COL_WIDTHS = [
-  6.29, 14, 28.86, 12, 9.86, 19.71, 52.29, 28.57, 16, 16, 18, 7, 15.43, 14, 31.14, 15.43,
+  6.29, 14, 28.86, 12, 9.86, 19.71, 52.29, 28.57, 16, 16, 18, 7, 15.43, 14, 31.14, 36,
   12, 30, 28,
 ];
 // Header yang rata kiri: Bank (N), Room No./Recon No. (R), dan Notes (S). Lainnya tengah.

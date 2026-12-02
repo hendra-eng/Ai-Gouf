@@ -963,6 +963,7 @@ def coba(content: bytes, filename: str, kandidat_template: List[Dict[str, Any]])
     records = [{
         "date": r["date"], "description": r["description"] or "", "debit": _f(r["debit"]) or 0.0, "credit": _f(r["credit"]) or 0.0,
         "balance": _f(r["balance_after"]), "page": r["page_no"], "notes": [], "_pasti": True,
+        "reference": (r.get("reference") or None),  # No. referensi bank (Mandiri: Reference No., BNI: Journal No.) -> mutasi -> Payment ID di GL
     } for r in h["rows"]]
     opening = _f(h["opening_balance"])
     validasi = bsp.validasi_dan_confidence(records, opening)

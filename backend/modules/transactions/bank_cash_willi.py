@@ -2221,7 +2221,7 @@ def _buat_tx_dari_mutasi(session, kid: str, m: Any, baris_in: List[BarisIn], use
         category=(kategori or "").strip() or (KATEGORI_INVOICE[arah] if jenis == "invoice" else "Other"),
         counterparty=(pihak or "").strip() or pihak_inv or pihak_dari_uraian(m.description),
         description=(deskripsi or "").strip() or m.description,
-        reference=None, source="bank_feed", mutation_id=m.id, status="draft",
+        reference=((getattr(m, "reference", None) or "").strip() or None), source="bank_feed", mutation_id=m.id, status="draft",
         currency=mata_uang_transaksi(session, baris),
         created_by=user.get("id"), created_by_name=_nama(user),
     )

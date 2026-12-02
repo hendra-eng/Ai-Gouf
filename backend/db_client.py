@@ -1707,6 +1707,7 @@ class BankCashMutation(Base):
     confidence = Column(String(10), nullable=True)
     confidence_notes = Column(JSONB, nullable=True)
     page_no = Column(Integer, nullable=True)
+    reference = Column(String(255), nullable=True)              # No. referensi dari rekening koran (bila terbaca) -> Payment ID di GL
     # [migration 53] true = baris pernah dibatalkan/dihapus/dibalik oleh user -> aturan otomatis tidak menyentuhnya lagi.
     auto_rule_skip = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
@@ -8352,6 +8353,24 @@ def _syarat_status_gl(kolom, posted_values: tuple, termasuk_belum_posted: bool):
     return func.lower(kolom).in_(posted_values)
 
 
+def _no_pelunasan(session, kolom_fk, ids) -> Dict[str, List[str]]:
+    """invoice/bill id -> nomor transaksi Cash & Bank (CR-/CP-) yang melunasinya (tanpa yang dihapus/ditolak/void)."""
+    if not ids:
+        return {}
+    peta: Dict[str, List[str]] = {}
+    rows = session.query(kolom_fk, BankCashTransaction.tx_number).join(
+        BankCashTransaction, BankCashTransaction.id == BankCashTransactionLine.transaction_id
+    ).filter(
+        kolom_fk.in_(list(ids)),
+        BankCashTransaction.deleted_at.is_(None),
+        ~func.lower(BankCashTransaction.status).in_(_STATUS_DIKECUALIKAN_GL),
+    ).order_by(BankCashTransaction.tx_date, BankCashTransaction.tx_number).all()
+    for fk, no in rows:
+        if no not in peta.setdefault(fk, []):
+            peta[fk].append(no)
+    return peta
+
+
 def _baris_gl_kas_bank(session, management_client_id: str, sampai_tanggal: Optional[date], termasuk_belum_posted: bool = False) -> List[Dict[str, Any]]:
     """Transaksi Cash & Bank posted/reversed -> baris GL. Reversed = jurnal
     asal (tx_date) + jurnal pembalik RV-<no> (reversal_date, sisi dibalik)."""
@@ -8377,8 +8396,10 @@ def _baris_gl_kas_bank(session, management_client_id: str, sampai_tanggal: Optio
     id_mutasi = {t.mutation_id for t in transaksi if t.mutation_id}
     no_sales = dict(session.query(SalesInvoice.id, SalesInvoice.invoice_no).filter(SalesInvoice.id.in_(id_sales)).all()) if id_sales else {}
     no_beli = {r[0]: (r[1] or r[2]) for r in session.query(PurchaseTransaction.id, PurchaseTransaction.invoice_number, PurchaseTransaction.purchase_no).filter(PurchaseTransaction.id.in_(id_beli)).all()} if id_beli else {}
-    asal_mutasi = {r[0]: f"{r[1]}#{r[2]}" for r in session.query(BankCashMutation.id, BankCashStatement.file_name, BankCashMutation.line_no).join(
+    info_mutasi = {r[0]: (f"{r[1]}#{r[2]}", (r[3] or "").strip()) for r in session.query(
+        BankCashMutation.id, BankCashStatement.file_name, BankCashMutation.line_no, BankCashMutation.reference).join(
         BankCashStatement, BankCashStatement.id == BankCashMutation.statement_id).filter(BankCashMutation.id.in_(id_mutasi)).all()} if id_mutasi else {}
+    asal_mutasi = {k: v[0] for k, v in info_mutasi.items()}
 
     hasil: List[Dict[str, Any]] = []
     for tx in transaksi:
@@ -8390,7 +8411,8 @@ def _baris_gl_kas_bank(session, management_client_id: str, sampai_tanggal: Optio
                 no_invoice.append(str(n))
         ref_tx = (tx.reference or "").strip()
         tambahan = {
-            "payment_id": ref_tx if ref_tx and ref_tx != tx.tx_number else "",
+            # Payment ID: referensi di transaksi; kalau kosong, nomor referensi bank dari mutasi rekening koran.
+            "payment_id": (ref_tx if ref_tx and ref_tx != tx.tx_number else "") or (info_mutasi.get(tx.mutation_id, ("", ""))[1] if tx.mutation_id else ""),
             "order_id": ", ".join(no_invoice),
             "refund": "Refund" if re.search(r"refund|pengembalian\s+dana|retur", f"{tx.category or ''}", re.I) else "",
             "recon_no": asal_mutasi.get(tx.mutation_id, "") if tx.mutation_id else "",
@@ -8555,7 +8577,9 @@ def ambil_baris_jurnal_posted_transaksi(
         )
         if sampai_tanggal:
             q = q.filter(SalesInvoice.invoice_date <= sampai_tanggal)
-        for inv, mapping in q.order_by(SalesInvoice.invoice_date).all():
+        baris_sales = q.order_by(SalesInvoice.invoice_date).all()
+        pelunasan_sales = _no_pelunasan(session, BankCashTransactionLine.sales_invoice_id, {inv.id for inv, _ in baris_sales})
+        for inv, mapping in baris_sales:
             gross = _angka_gl(inv.gross_amount)
             dpp = _angka_gl(inv.dpp) or round(gross / 1.11)
             ppn = _angka_gl(inv.ppn) or (gross - dpp)
@@ -8580,6 +8604,7 @@ def ambil_baris_jurnal_posted_transaksi(
                 "pihak": inv.customer_name,
                 "segmen": {"branch": inv.cabang, "project": inv.project_name},
                 "status": inv.posting_status,
+                "tambahan": {"payment_id": ", ".join(pelunasan_sales.get(inv.id, []))},
             }
             for kunci, debit, kredit in (("piutang", gross, 0.0), ("pendapatan", 0.0, dpp), ("ppn", 0.0, ppn)):
                 if debit or kredit:
@@ -8603,6 +8628,7 @@ def ambil_baris_jurnal_posted_transaksi(
                 PurchaseTransactionLine.deleted_at.is_(None),
             ).order_by(PurchaseTransactionLine.line_no).all():
                 baris_per_tx.setdefault(line.transaction_id, []).append(line)
+        pelunasan_beli = _no_pelunasan(session, BankCashTransactionLine.purchase_transaction_id, {t.id for t in transaksi})
         for tx in transaksi:
             dasar = {
                 "sumber": "purchase",
@@ -8613,7 +8639,7 @@ def ambil_baris_jurnal_posted_transaksi(
                 "pihak": tx.vendor_name,
                 "segmen": {},
                 "status": tx.status,
-                "tambahan": {"order_id": (tx.po_number or "").strip()},
+                "tambahan": {"order_id": (tx.po_number or "").strip(), "payment_id": ", ".join(pelunasan_beli.get(tx.id, []))},
             }
             per_akun: Dict[str, List[Any]] = {}
             for line in baris_per_tx.get(tx.id, []):

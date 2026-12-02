@@ -113,6 +113,7 @@ DDL: List[str] = [
         confidence VARCHAR(10),
         confidence_notes JSONB NOT NULL DEFAULT '[]'::jsonb,
         page_no INTEGER,
+        reference VARCHAR(255),
         reviewed_at TIMESTAMPTZ, reviewed_by UUID, reviewed_by_name VARCHAR(255),
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         deleted_at TIMESTAMPTZ, deleted_by UUID
@@ -977,12 +978,13 @@ def _upload_sync(cid: str, content: bytes, filename: str, bank_coa_id: Optional[
         )
         s.execute(
             text(f"""INSERT INTO {T_MUT} (client_id, statement_id, bank_coa_id, line_no, mutation_date, description, debit, credit,
-                     balance_after, status, row_hash, confidence, confidence_notes, page_no)
-                     VALUES (:c, :s, :b, :ln, :d, :ds, :db, :kr, :ba, 'unmatched', :h, :cf, CAST(:cn AS jsonb), :pg)"""),
+                     balance_after, status, row_hash, confidence, confidence_notes, page_no, reference)
+                     VALUES (:c, :s, :b, :ln, :d, :ds, :db, :kr, :ba, 'unmatched', :h, :cf, CAST(:cn AS jsonb), :pg, :rf)"""),
             [
                 {"c": cid, "s": sid, "b": akun["id"], "ln": i, "d": r["date"], "ds": (r["description"] or "")[:2000], "db": r["debit"],
                  "kr": r["credit"], "ba": r["balance"], "h": r["row_hash"], "cf": r["confidence"],
-                 "cn": json.dumps(r["notes"], ensure_ascii=False), "pg": r["page"]}
+                 "cn": json.dumps(r["notes"], ensure_ascii=False), "pg": r["page"],
+                 "rf": ((r.get("reference") or "").strip()[:255] or None)}
                 for i, r in enumerate(baru, start=1)
             ],
         )
