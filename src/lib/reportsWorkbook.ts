@@ -10,6 +10,8 @@
 import type { Worksheet } from 'exceljs';
 import { fillCoaSheet, markMissingCategory, FIRST_DATA_ROW as COA_FIRST_DATA_ROW } from './reportsCoaSheet';
 import { fillGlSheet, glSectionTitle, FIRST_DATA_ROW as GL_FIRST_DATA_ROW } from './reportsGlSheet';
+import { styleGlSheet } from './reportsGlStyle';
+import { styleReportSheet, type ReportStyleOptions } from './reportsSheetStyle';
 import { fillAdjSheet } from './reportsAdjSheet';
 import { fetchReportsSourceData, coaSheetRows, glSheetRows, adjSheetRows, displayCodeFn, type ReportsSourceData } from './reportsData';
 import { addStatusColumn } from './reportsStatus';
@@ -161,8 +163,8 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
   { name: 'GL', source: 'General Ledger', headerRows: [3 + T], lastCol: 19,
     title: {
       title: 'GENERAL LEDGER',
-      description: 'Journal transaction details per account and per bank for the reporting period, including date, description, related party, debit, credit, and running balance per account (D/C: Dr = debit balance, Cr = credit balance). This sheet is the data source for the Trial Balance (TB).',
-      period: 'range', firstCol: 1, lastCol: 11, lang: 'en',
+      description: 'Buku Besar (General Ledger): rincian transaksi jurnal per akun dan per bank pada periode laporan, berisi tanggal, nomor referensi, keterangan, pihak terkait (supplier/customer), debit, kredit, dan saldo berjalan per akun (D/C: Dr = saldo debit, Cr = saldo kredit). Baris Opening Balance (jika ada) adalah saldo awal akun sebelum periode. Sheet ini menjadi sumber data Trial Balance (TB). Data diambil dari Journal Preview (semua status, tidak hanya Posted); kolom Transaction Status menunjukkan status tiap transaksi di aplikasi. Sel berwarna kuning diisi otomatis dari teks transaksi atau AI, mohon diperiksa. Jurnal penyesuaian tidak termasuk di sini, tetapi ada di sheet ADJ.',
+      period: 'range', firstCol: 1, lastCol: 11,
     },
     fill: (ws, ctx) => {
       const d = ctx.data ? glSheetRows(ctx.data, ctx.ai) : null;
@@ -366,6 +368,18 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
     } },
 ];
 
+// Gaya sheet selain GL (mengikuti tampilan GL, lihat reportsSheetStyle.ts). Hanya tampilan; isi & rumus tidak berubah.
+const SHEET_STYLE: Record<string, Omit<ReportStyleOptions, 'headerRows' | 'titleRows' | 'titleFirstCol' | 'titleLastCol'>> = {
+  COA: { footerName: 'Chart of Accounts', lastCol: 6, codeCol: 1, centerCols: [1, 5, 6], leftCols: [2, 3, 4] },
+  ADJ: {
+    footerName: 'Adjustment', lastCol: 17, codeCol: 2, centerCols: [1, 2, 5, 12, 13, 14, 15, 16, 17], leftCols: [3, 4, 7, 8],
+    dateCols: [6], wrapCols: [3, 7, 8], sectionRow: 4 + T, summaryRows: true,
+  },
+  TB: { footerName: 'Trial Balance', lastCol: 83, codeCol: 1, centerCols: [78, 79, 83], leftCols: [2, 80], printTitleCols: 'A:B', wide: true },
+  BS: { footerName: 'Balance Sheet', lastCol: 20, codeCol: 2, centerCols: [19, 20], leftCols: [1, 3], printTitleCols: 'B:C' },
+  'PNL CF': { footerName: 'Profit & Loss + Cash Flow', lastCol: 23, codeCol: 5, centerCols: [22, 23], leftCols: [3, 4, 6, 24], printTitleCols: 'E:F', showCols: [23, 24] },
+};
+
 // Catatan di blok judul tiap sheet: sumber data & arti kolom Status Transaksi.
 const STATUS_NOTE = ' Data diambil dari Journal Preview (semua status, tidak hanya Posted); kolom Status Transaksi menunjukkan status transaksinya di aplikasi.';
 const STATUS_NOTE_EN = ' Data is taken from Journal Preview (all statuses, not only Posted); the Transaction Status column shows the status of each transaction in the app.';
@@ -388,8 +402,12 @@ export async function buildReportsWorkbook(ctx: ReportsWorkbookContext, onlyShee
     if (def.fill) await def.fill(ws, ctx);
     polishHeaderRows(ws, def.headerRows, def.lastCol);
     unfreezeTopRows(ws); // tidak ada baris atas yang terkunci, seperti GL
-    writeTitleBlock(ws, ctx, { ...def.title, description: def.title.description + (def.title.lang === 'en' ? STATUS_NOTE_EN : STATUS_NOTE) }); // nama PT, judul, periode, dan deskripsi (bahasa Indonesia) di atas sheet
+    writeTitleBlock(ws, ctx, { ...def.title, description: def.name === 'GL' ? def.title.description : def.title.description + (def.title.lang === 'en' ? STATUS_NOTE_EN : STATUS_NOTE) }); // nama PT, judul, periode, dan deskripsi (bahasa Indonesia) di atas sheet
     normalizeFonts(ws, TITLE_BLOCK_ROWS); // satu jenis & ukuran font di semua sheet (blok judul tetap pakai ukurannya sendiri)
+    // Sheet GL: tampilan mengikuti warna brand aplikasi (hanya gaya; isi & rumus tidak berubah). Harus setelah normalizeFonts.
+    const style = SHEET_STYLE[def.name];
+    if (style) styleReportSheet(ws, { ...style, headerRows: def.headerRows, titleRows: TITLE_BLOCK_ROWS, titleFirstCol: def.title.firstCol, titleLastCol: def.title.lastCol });
+    if (def.name === 'GL') styleGlSheet(ws, { headerRow: def.headerRows[0], firstDataRow: GL_FIRST_DATA_ROW + TITLE_BLOCK_ROWS, lastCol: def.lastCol, statusCol: def.lastCol + 1, titleRows: TITLE_BLOCK_ROWS });
   }
   return wb;
 }
