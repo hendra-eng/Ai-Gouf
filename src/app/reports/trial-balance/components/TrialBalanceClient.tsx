@@ -357,13 +357,18 @@ export default function TrialBalanceClient() {
   const { user } = useAuth();
 
   const [periods, setPeriods] = useState<TbPeriods | null>(null);
-  const [year, setYear] = useState<number>(new Date().getFullYear());
-  const [endMonth, setEndMonth] = useState<string>('auto');
+  // Filter tanggal (sama seperti General Ledger). Trial Balance dihitung per bulan dalam satu tahun,
+  // jadi tanggal dibulatkan ke bulan penuh; endAuto = "bulan terakhir yang punya data".
+  const [startDate, setStartDate] = useState<string>(`${new Date().getFullYear()}-01-01`);
+  const [endDate, setEndDate] = useState<string>('');
+  const [endAuto, setEndAuto] = useState(true);
   const [period, setPeriod] = useState<TbPeriodId>('latest');
-  const [startMonth, setStartMonth] = useState<string>('1');
   const [viewFrom, setViewFrom] = useState<number>(1); // bulan awal yang sedang tampil (hasil Apply Filter terakhir)
   const [include, setInclude] = useState<TbInclude>('non_zero');
   const [statusFilter, setStatusFilter] = useState<TbStatusFilter>('all');
+  const year = Number(startDate.slice(0, 4)) || new Date().getFullYear();
+  const startMonth = Number(startDate.slice(5, 7)) || 1;
+  const endMonth = endAuto ? 'auto' : String(Number(endDate.slice(5, 7)) || 12);
 
   const [data, setData] = useState<TrialBalance | null>(null);
   const [loading, setLoading] = useState(false);
@@ -389,6 +394,7 @@ export default function TrialBalanceClient() {
         endMonth: q.endMonth === 'auto' ? undefined : Number(q.endMonth),
       }, ctrl.signal);
       setData(tb);
+      if (q.endMonth === 'auto') setEndDate(monthRange(q.year, tb.periode.end_month).end);
       setViewFrom(q.from ?? 1);
       setSearch('');
     } catch (e) {
@@ -415,10 +421,10 @@ export default function TrialBalanceClient() {
         const dariReports = readReportPeriodParams(window.location.search);
         const y = dariReports ? dariReports.year : p.default_year;
         const em = dariReports ? String(dariReports.month) : 'auto';
-        setYear(y);
-        setEndMonth(em);
+        setStartDate(`${y}-01-01`);
+        setEndAuto(!dariReports);
+        setEndDate(dariReports ? monthRange(y, dariReports.month).end : '');
         setPeriod(dariReports ? 'custom' : 'latest');
-        setStartMonth('1');
         runQuery({ year: y, endMonth: em, include, statusFilter, from: 1 });
       })
       .catch(e => { if ((e as Error).name !== 'AbortError') setError(e instanceof Error ? e.message : 'Failed to load periods'); });
@@ -435,40 +441,36 @@ export default function TrialBalanceClient() {
     return () => document.removeEventListener('mousedown', close);
   }, [downloadOpen]);
 
-  const yearOptions = useMemo(() => {
-    const ys = periods?.years.map(y => y.year) ?? [];
-    if (!ys.includes(year)) ys.unshift(year);
-    return ys.map(y => ({ id: String(y), label: String(y) }));
-  }, [periods, year]);
-
-  const monthOptions = useMemo(() => [
-    { id: 'auto', label: 'Latest month with data' },
-    ...MONTH_NAMES.map((m, i) => ({ id: String(i + 1), label: `Up to ${m}` })),
-  ], []);
-
-  const fromOptions = useMemo(() => MONTH_NAMES.map((m, i) => ({ id: String(i + 1), label: m })), []);
-
   const changePeriod = (p: TbPeriodId) => {
     setPeriod(p);
     if (p === 'latest') {
-      setYear(periods?.default_year ?? new Date().getFullYear());
-      setStartMonth('1');
-      setEndMonth('auto');
+      const y = periods?.default_year ?? new Date().getFullYear();
+      setStartDate(`${y}-01-01`);
+      setEndAuto(true);
+      setEndDate('');
       return;
     }
     const r = periodRange(p);
-    if (r) { setYear(r.year); setStartMonth(String(r.from)); setEndMonth(String(r.to)); }
+    if (r) {
+      setStartDate(monthRange(r.year, r.from).start);
+      setEndDate(monthRange(r.year, r.to).end);
+      setEndAuto(false);
+    }
   };
 
   const validation = !activeClientId
     ? 'Select a company first.'
-    : endMonth !== 'auto' && Number(startMonth) > Number(endMonth)
-      ? 'The start month must not be after the end month.'
-      : null;
-  const apply = () => { if (!validation) runQuery({ year, endMonth, include, statusFilter, from: Number(startMonth) }); };
+    : !startDate || (!endAuto && !endDate)
+      ? 'Start date and end date are required.'
+      : !endAuto && startDate > endDate
+        ? 'Start date must be on or before end date.'
+        : !endAuto && endDate.slice(0, 4) !== startDate.slice(0, 4)
+          ? 'Start and end date must be in the same year — the trial balance is calculated per year.'
+          : null;
+  const apply = () => { if (!validation) runQuery({ year, endMonth, include, statusFilter, from: startMonth }); };
   const reset = () => {
     const y = periods?.default_year ?? new Date().getFullYear();
-    setYear(y); setEndMonth('auto'); setStartMonth('1'); setPeriod('latest'); setInclude('non_zero'); setStatusFilter('all');
+    setStartDate(`${y}-01-01`); setEndAuto(true); setEndDate(''); setPeriod('latest'); setInclude('non_zero'); setStatusFilter('all');
     runQuery({ year: y, endMonth: 'auto', include: 'non_zero', statusFilter: 'all', from: 1 });
   };
 
@@ -544,22 +546,18 @@ export default function TrialBalanceClient() {
       <form onSubmit={e => { e.preventDefault(); apply(); }} className="relative space-y-4 rounded-[10px] border border-neutral-300 bg-white p-5 pt-6 shadow-sm">
         <span className="absolute inset-x-0 top-0 h-0.5 rounded-t-[10px] bg-neutral-800" />
         <KpiSectionLabel><Filter size={14} className="text-neutral-700" /> Filters</KpiSectionLabel>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[13rem_7rem_7rem_12rem_16rem_minmax(0,1fr)] gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[12rem_11rem_11rem_16rem_minmax(0,1fr)] gap-4">
           <label className="block">
             <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">Period</span>
             <NeutralSelect value={period} onChange={changePeriod} options={TB_PERIODS} />
           </label>
           <label className="block">
-            <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">Year</span>
-            <NeutralSelect value={String(year)} onChange={v => { setYear(Number(v)); setPeriod('custom'); }} options={yearOptions} />
+            <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">Start Date</span>
+            <input type="date" value={startDate} max={endDate || undefined} onChange={e => { setStartDate(e.target.value); setPeriod('custom'); }} className={inputClass} required />
           </label>
           <label className="block">
-            <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">From</span>
-            <NeutralSelect value={startMonth} onChange={v => { setStartMonth(v); setPeriod('custom'); }} options={fromOptions} />
-          </label>
-          <label className="block">
-            <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">Until</span>
-            <NeutralSelect value={endMonth} onChange={v => { setEndMonth(v); setPeriod('custom'); }} options={monthOptions} />
+            <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">End Date</span>
+            <input type="date" value={endDate} min={startDate || undefined} onChange={e => { setEndDate(e.target.value); setEndAuto(false); setPeriod('custom'); }} className={inputClass} required={!endAuto} />
           </label>
           <label className="block">
             <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">Include Account</span>
@@ -572,7 +570,7 @@ export default function TrialBalanceClient() {
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
           <p className={`text-xs font-medium ${validation && hydrated ? 'text-amber-700' : 'text-neutral-500'}`}>
-            {hydrated && validation ? validation : 'Transactions in Journal Preview (draft, pending, approved, posted) go straight into the trial balance, same as the General Ledger. Rejected and voided are excluded.'}
+            {hydrated && validation ? validation : 'Transactions in Journal Preview (draft, pending, approved, posted) go straight into the trial balance, same as the General Ledger. Rejected and voided are excluded. The trial balance is monthly, so the dates are rounded to whole months.'}
           </p>
           <div className="flex items-center gap-2">
             <button type="button" onClick={reset} className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">
