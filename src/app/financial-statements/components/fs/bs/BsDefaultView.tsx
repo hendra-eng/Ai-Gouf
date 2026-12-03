@@ -127,7 +127,7 @@ export default function BsDefaultView({ clientId, companyName, printedBy }: View
             <div className="space-y-5">
               <VarianceSummary m={m} prevLbl={prevLbl} lyLbl={lyLbl} curLbl={monthLabel(asOf)} />
               <AssetsTrend m={m} dates={dates} lyLbl={lyLbl} />
-              <KeyInsights m={m} />
+              <KeyInsights m={m} since={isRange ? 'the opening balance' : 'last month'} />
             </div>
           </div>
         </div>
@@ -445,7 +445,7 @@ function AssetsTrend({ m, dates, lyLbl }: { m: Merged; dates: string[]; lyLbl: s
   );
 }
 
-function KeyInsights({ m }: { m: Merged }) {
+function KeyInsights({ m, since }: { m: Merged; since: string }) {
   const items: { color: string; text: string }[] = [];
   const dA = m.assets[CUR] - m.assets[PREV];
   const pA = pctChange(m.assets[CUR], m.assets[PREV]);
@@ -453,10 +453,10 @@ function KeyInsights({ m }: { m: Merged }) {
   if (Math.abs(dA) >= 0.5) {
     items.push({
       color: dA >= 0 ? 'bg-blue-600' : 'bg-red-600',
-      text: `Total assets ${dA >= 0 ? 'increased' : 'decreased'} by ${pA === null ? '' : `${Math.abs(pA).toFixed(1)}% `}(IDR ${fmtCompact(Math.abs(dA), 1)}) from last month${movers.length ? `, mainly due to ${movers.map(x => x.label.toLowerCase()).join(' and ')}` : ''}.`,
+      text: `Total assets ${dA >= 0 ? 'increased' : 'decreased'} by ${pA === null ? '' : `${Math.abs(pA).toFixed(1)}% `}(IDR ${fmtCompact(Math.abs(dA), 1)}) from ${since}${movers.length ? `, mainly due to ${movers.map(x => x.label.toLowerCase()).join(' and ')}` : ''}.`,
     });
   } else {
-    items.push({ color: 'bg-neutral-400', text: 'Total assets are unchanged from last month.' });
+    items.push({ color: 'bg-neutral-400', text: `Total assets are unchanged from ${since}.` });
   }
   const wc = m.workingCapital;
   const pW = pctChange(wc[CUR], wc[PREV]);

@@ -93,11 +93,21 @@ def geser_tahun(d: date, n: int = -1) -> date:
     return date(t, d.month, min(d.day, calendar.monthrange(t, d.month)[1]))
 
 
-def _klien(management_client_id: Optional[str]) -> str:
+def _klien(management_client_id: Optional[str], user: Dict[str, Any]) -> str:
+    """Validasi management_client_id DAN pastikan `user` berhak atas klien itu.
+
+    `user` WAJIB (tanpa default) supaya endpoint baru tidak bisa lupa cek akses.
+    Cek akses dilakukan SEBELUM cek keberadaan klien: user tanpa akses selalu
+    mendapat 403, jadi UUID klien yang ada vs tidak ada tidak bisa dibedakan.
+    tahap_5 & super_admin lolos ke semua klien (aturan ada di
+    dbc.user_has_client_access, sama seperti middleware /api/client/{id}/...).
+    """
     try:
         kid = str(uuid.UUID(str(management_client_id)))
     except (ValueError, TypeError):
         raise GagalValidasi("management_client_id wajib diisi & harus UUID valid.", "INVALID_MANAGEMENT_CLIENT_ID")
+    if not user or not dbc.user_has_client_access(user.get("id"), kid, user.get("role")):
+        raise GagalValidasi("User tidak memiliki akses ke client ini.", "FORBIDDEN", 403)
     if dbc.get_management_client_by_id(kid) is None:
         raise GagalValidasi("Client tidak ditemukan.", "NOT_FOUND", 404)
     return kid
@@ -189,9 +199,9 @@ def _info_periode(jenis, dari, sampai, pembanding) -> Dict[str, Any]:
 
 
 def _buku(kid: str) -> mapped.Buku:
-    # Semua jurnal posted (tanpa batas tanggal): periode pembanding/YTD bisa
-    # butuh tanggal mana pun, dan ukuran data per klien masih kecil.
-    return fs_store.buat_buku(kid)
+    # Semua jurnal (tanpa batas tanggal): periode pembanding/YTD bisa butuh tanggal mana pun.
+    # Dibangun ulang hanya kalau ada penulisan ke DB / cache kedaluwarsa (fs_cache.py).
+    return fs_store.buat_buku(kid, pakai_cache=True)
 
 
 def _meta_klien(kid: str, buku: mapped.Buku) -> Dict[str, Any]:
@@ -235,7 +245,7 @@ def balance_sheet(
     _u: Dict[str, Any] = Depends(get_current_user_v1),
 ):
     try:
-        kid = _klien(management_client_id)
+        kid = _klien(management_client_id, _u)
         per = as_of or date.today()
         if compare in ("none", ""):
             pemb = None
@@ -252,13 +262,13 @@ def balance_sheet(
         else:
             raise GagalValidasi("compare tidak valid.", "INVALID_COMPARE")
         buku = _buku(kid)
+        data = mapped.susun_neraca(buku, per, pemb, show_zero)
+        data["client"] = _meta_klien(kid, buku)
     except GagalValidasi as e:
         return _respon_gagal(e)
     except Exception as e:  # noqa: BLE001
         logger.exception("Gagal menyusun balance sheet: %s", e)
         return gagal(message="Gagal membaca data transaksi.", errors={"code": "DB_ERROR"}, status_code=500)
-    data = mapped.susun_neraca(buku, per, pemb, show_zero)
-    data["client"] = _meta_klien(kid, buku)
     return sukses(data=data)
 
 
@@ -276,7 +286,7 @@ def balance_sheet_series(
     per tanggal. Buku dibangun SEKALI, jadi jauh lebih murah daripada FE
     memanggil /balance-sheet berulang untuk 12-24 titik."""
     try:
-        kid = _klien(management_client_id)
+        kid = _klien(management_client_id, _u)
         tanggal = []
         for s in dates.split(","):
             s = s.strip()
@@ -292,18 +302,19 @@ def balance_sheet_series(
         if len(tanggal) > MAKS_TANGGAL_SERI:
             raise GagalValidasi(f"Maksimal {MAKS_TANGGAL_SERI} tanggal per permintaan.", "TOO_MANY_DATES")
         buku = _buku(kid)
+        snapshots = []
+        warnings = []
+        for t in tanggal:
+            snap = mapped.susun_neraca(buku, t, None, show_zero)
+            warnings = snap.pop("warnings")
+            snapshots.append(snap)
+        meta = _meta_klien(kid, buku)
     except GagalValidasi as e:
         return _respon_gagal(e)
     except Exception as e:  # noqa: BLE001
         logger.exception("Gagal menyusun seri balance sheet: %s", e)
         return gagal(message="Gagal membaca data transaksi.", errors={"code": "DB_ERROR"}, status_code=500)
-    snapshots = []
-    warnings = []
-    for t in tanggal:
-        snap = mapped.susun_neraca(buku, t, None, show_zero)
-        warnings = snap.pop("warnings")
-        snapshots.append(snap)
-    return sukses(data={"snapshots": snapshots, "warnings": warnings, "client": _meta_klien(kid, buku)})
+    return sukses(data={"snapshots": snapshots, "warnings": warnings, "client": meta})
 
 
 @router.get("/profit-loss", summary="Profit & Loss dari GL + mapping COA")
@@ -316,7 +327,7 @@ def profit_loss(
     _u: Dict[str, Any] = Depends(get_current_user_v1),
 ):
     try:
-        kid = _klien(management_client_id)
+        kid = _klien(management_client_id, _u)
         segmen = None
         if segment_type and segment_value:
             if segment_type not in dict(SEGMEN):
@@ -346,7 +357,7 @@ def profit_loss_series(
     """Satu laporan laba rugi (bentuk sama dengan /profit-loss tanpa pembanding)
     per periode. Buku dibangun SEKALI untuk semua periode."""
     try:
-        kid = _klien(management_client_id)
+        kid = _klien(management_client_id, _u)
         segmen = None
         if segment_type and segment_value:
             if segment_type not in dict(SEGMEN):
@@ -397,7 +408,7 @@ def changes_in_equity(
     _u: Dict[str, Any] = Depends(get_current_user_v1),
 ):
     try:
-        kid = _klien(management_client_id)
+        kid = _klien(management_client_id, _u)
         buku = _buku(kid)
         dari, sampai, jenis, _ = _periode_dari_query(buku, *p.args)
     except GagalValidasi as e:
@@ -418,7 +429,7 @@ def cash_flow(
     _u: Dict[str, Any] = Depends(get_current_user_v1),
 ):
     try:
-        kid = _klien(management_client_id)
+        kid = _klien(management_client_id, _u)
         buku = _buku(kid)
         dari, sampai, jenis, pemb = _periode_dari_query(buku, *p.args)
     except GagalValidasi as e:
@@ -467,7 +478,7 @@ def cash_flow_series(
     dengan /cash-flow tanpa daftar akun), metode langsung (`direct`) dan total
     pendapatan (untuk tampilan % of revenue). Buku dibangun SEKALI."""
     try:
-        kid = _klien(management_client_id)
+        kid = _klien(management_client_id, _u)
         rentang = _rentang_dari_query(periods)
         buku = _buku(kid)
     except GagalValidasi as e:
@@ -499,7 +510,7 @@ def cash_flow_series(
 @router.get("/segments", summary="Dimensi segment yang tersedia di transaksi posted klien")
 def segments(management_client_id: str = Query(...), _u: Dict[str, Any] = Depends(get_current_user_v1)):
     try:
-        kid = _klien(management_client_id)
+        kid = _klien(management_client_id, _u)
         buku = _buku(kid)
     except GagalValidasi as e:
         return _respon_gagal(e)
@@ -540,7 +551,7 @@ def notes(
     current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
     try:
-        kid = _klien(management_client_id)
+        kid = _klien(management_client_id, current_user)
         data = _susun_calk(kid, current_user, p)
     except GagalValidasi as e:
         return _respon_gagal(e)
@@ -567,7 +578,7 @@ def notes_export_docx(
 ):
     from .calk_docx import buat_docx_calk
     try:
-        kid = _klien(management_client_id)
+        kid = _klien(management_client_id, current_user)
         data = _susun_calk(kid, current_user, p)
     except GagalValidasi as e:
         return _respon_gagal(e)
@@ -606,7 +617,7 @@ class KontenNoteRequest(BaseModel):
 @router.put("/notes/{note_id}/content", summary="Narasi & status note untuk 1 periode (Tahap 3+)")
 def simpan_konten_note(note_id: str, body: KontenNoteRequest, current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_EDIT_NARASI))):
     try:
-        kid = _klien(body.management_client_id)
+        kid = _klien(body.management_client_id, current_user)
         note = _note_milik(kid, note_id)
     except GagalValidasi as e:
         return _respon_gagal(e)
@@ -624,7 +635,7 @@ class UbahNoteRequest(BaseModel):
 @router.put("/notes/{note_id}", summary="Ubah pengaturan note klien (Tahap 3+)")
 def ubah_note(note_id: str, body: UbahNoteRequest, current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_EDIT_NARASI))):
     try:
-        kid = _klien(body.management_client_id)
+        kid = _klien(body.management_client_id, current_user)
         note = _note_milik(kid, note_id)
     except GagalValidasi as e:
         return _respon_gagal(e)
@@ -647,7 +658,7 @@ class TambahNoteRequest(BaseModel):
 @router.post("/notes", summary="Tambah note custom klien (Tahap 3+)")
 def tambah_note(body: TambahNoteRequest, current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_EDIT_NARASI))):
     try:
-        kid = _klien(body.management_client_id)
+        kid = _klien(body.management_client_id, current_user)
     except GagalValidasi as e:
         return _respon_gagal(e)
     if body.statement not in _STATEMENT:
@@ -666,7 +677,7 @@ def tambah_note(body: TambahNoteRequest, current_user: Dict[str, Any] = Depends(
 @router.delete("/notes/{note_id}", summary="Hapus note custom (Tahap 3+); note template cukup dinonaktifkan")
 def hapus_note(note_id: str, management_client_id: str = Query(...), current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_EDIT_NARASI))):
     try:
-        kid = _klien(management_client_id)
+        kid = _klien(management_client_id, current_user)
         note = _note_milik(kid, note_id)
     except GagalValidasi as e:
         return _respon_gagal(e)
@@ -688,7 +699,7 @@ class OverrideRequest(BaseModel):
 @router.post("/notes/{note_id}/overrides", summary="Override angka sistem di tabel note (Tahap 4+, wajib alasan)")
 def pasang_override(note_id: str, body: OverrideRequest, current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_OVERRIDE))):
     try:
-        kid = _klien(body.management_client_id)
+        kid = _klien(body.management_client_id, current_user)
         note = _note_milik(kid, note_id)
     except GagalValidasi as e:
         return _respon_gagal(e)
@@ -703,7 +714,7 @@ def pasang_override(note_id: str, body: OverrideRequest, current_user: Dict[str,
 def hapus_override(note_id: str, override_id: str, management_client_id: str = Query(...), reason: Optional[str] = Query(None, max_length=2000),
                    current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_OVERRIDE))):
     try:
-        kid = _klien(management_client_id)
+        kid = _klien(management_client_id, current_user)
         note = _note_milik(kid, note_id)
         oid = _uuid_atau_gagal(override_id, "override_id")
     except GagalValidasi as e:
@@ -716,7 +727,7 @@ def hapus_override(note_id: str, override_id: str, management_client_id: str = Q
 @router.get("/notes/{note_id}/audit", summary="Audit trail 1 note")
 def audit_note(note_id: str, management_client_id: str = Query(...), _u: Dict[str, Any] = Depends(get_current_user_v1)):
     try:
-        kid = _klien(management_client_id)
+        kid = _klien(management_client_id, _u)
         note = _note_milik(kid, note_id)
     except GagalValidasi as e:
         return _respon_gagal(e)

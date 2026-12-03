@@ -37,6 +37,7 @@ auth, bukan sistem akun paralel.
 
 from __future__ import annotations
 
+import os
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -87,6 +88,70 @@ class LoginRequest(BaseModel):
 # ============================================================
 # MIDDLEWARE -- gerbang autentikasi JWT untuk SELURUH grup /api/v1/**
 # ============================================================
+
+def _fitur_klien_aktif() -> bool:
+    return os.getenv("AKSES_KLIEN_V1_PARAM", "true").strip().lower() not in ("0", "false", "off", "no")
+
+
+def _superuser(user: Dict[str, Any]) -> bool:
+    return (user or {}).get("role") in ("tahap_5", "super_admin")
+
+
+def _klien_ditolak(user: Dict[str, Any], pasti: Optional[str], ambigu: Optional[str]) -> bool:
+    """True kalau user TIDAK boleh. `pasti` = id yang jelas klien (management_client_id / path /client/<uuid>).
+    `ambigu` = parameter `client_id`: di sebagian modul isinya id klien, di modul lain id USER, jadi baru
+    diperiksa kalau nilainya memang id klien yang ada di DB."""
+    if _superuser(user):
+        return False
+    kid = pasti
+    if not kid and ambigu and dbc.get_management_client_by_id(ambigu, termasuk_nonaktif=True) is not None:
+        kid = ambigu
+    return bool(kid) and not dbc.user_has_client_access(user.get("id"), kid, user.get("role"))
+
+
+def _mirip_uuid(s: str) -> bool:
+    return len(s) == 36 and s.count("-") == 4
+
+
+def klien_id_dari_request(request: Request) -> Optional[str]:
+    """Id yang PASTI klien di request /api/v1/**: query management_client_id, atau segmen path setelah
+    'client' yang berbentuk UUID. None = tidak ada / fitur dimatikan (env AKSES_KLIEN_V1_PARAM=false)."""
+    if not _fitur_klien_aktif():
+        return None
+    v = (request.query_params.get("management_client_id") or "").strip()
+    if v:
+        return v
+    parts = [p for p in request.url.path.split("/") if p]
+    for i, p in enumerate(parts[:-1]):
+        if p == "client" and _mirip_uuid(parts[i + 1]):
+            return parts[i + 1]
+    return None
+
+
+def client_id_ambigu(request: Request) -> Optional[str]:
+    v = (request.query_params.get("client_id") or "").strip()
+    return v if v and _fitur_klien_aktif() else None
+
+
+async def cek_akses_klien_body(request: Request):
+    """Dependency global (main.py): id klien yang hanya ada di body JSON (POST/PUT/PATCH/DELETE /api/v1/**)
+    juga wajib lolos user_has_client_access. Hanya body JSON objek, kunci tingkat atas."""
+    if request.method not in ("POST", "PUT", "PATCH", "DELETE") or not request.url.path.startswith("/api/v1/"):
+        return
+    user = getattr(request.state, "user", None)
+    if user is None or not _fitur_klien_aktif() or "application/json" not in request.headers.get("content-type", ""):
+        return
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        return
+    if not isinstance(body, dict):
+        return
+    pasti = str(body.get("management_client_id") or "").strip() or None
+    ambigu = str(body.get("client_id") or "").strip() or None
+    if _klien_ditolak(user, pasti, ambigu):
+        raise HTTPException(status_code=403, detail="User tidak memiliki akses ke klien ini.")
+
 
 async def jwt_v1_middleware(request: Request, call_next):
     """
@@ -153,6 +218,16 @@ async def jwt_v1_middleware(request: Request, call_next):
         # Ditaruh di request.state supaya endpoint (mis. /me) tidak perlu
         # decode ulang token -- lihat get_current_user_v1() di bawah.
         request.state.user = user
+
+        # Isolasi klien terpusat untuk semua /api/v1/**: endpoint yang menerima id klien lewat query
+        # (management_client_id / client_id) atau path /client/<uuid> wajib lolos user_has_client_access.
+        # (Id klien yang hanya ada di body JSON tidak terjangkau di sini -- lihat catatan di CATATAN.txt.)
+        if _klien_ditolak(user, klien_id_dari_request(request), client_id_ambigu(request)):
+            return gagal(
+                message="User tidak memiliki akses ke klien ini.",
+                errors={"code": "FORBIDDEN"},
+                status_code=403,
+            )
 
     return await call_next(request)
 

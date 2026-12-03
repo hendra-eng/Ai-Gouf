@@ -62,12 +62,22 @@ def _uuid(nilai: Optional[str]) -> Optional[str]:
 
 def _filter_pemilik(client_id: Optional[str], management_client_id: Optional[str], current_user: Dict[str, Any]):
     """Return ({client_id, management_client_id}, None) atau (None, response gagal).
-    Tanpa management_client_id -> default ke user yang login."""
+    Tanpa management_client_id -> default ke user yang login. management_client_id WAJIB lolos
+    dbc.user_has_client_access, kalau tidak -> 403 FORBIDDEN."""
     filter_: Dict[str, Optional[str]] = {"client_id": None, "management_client_id": None}
     if management_client_id:
         filter_["management_client_id"] = _uuid(management_client_id)
         if filter_["management_client_id"] is None:
             return None, gagal(message="management_client_id tidak valid.", errors={"code": "INVALID_MANAGEMENT_CLIENT_ID"}, status_code=400)
+        # Cek akses per klien (sama dengan statements_v1._klien & middleware /api/client/{id}/...). Tanpa ini user login
+        # mana pun bisa membaca Trial Balance / General Ledger / Adjustment klien lain dengan mengganti UUID.
+        # Berlaku juga untuk isi_ai_v1 dan saldo_rk_v1 yang memakai fungsi ini.
+        if not dbc.user_has_client_access((current_user or {}).get("id"), filter_["management_client_id"], (current_user or {}).get("role")):
+            return None, gagal(message="User tidak memiliki akses ke client ini.", errors={"code": "FORBIDDEN"}, status_code=403)
+    if client_id and (current_user or {}).get("role") not in ("tahap_5", "super_admin") \
+            and str(client_id).lower() != str((current_user or {}).get("id") or "").lower():
+        # client_id = id USER pemilik data; user biasa tidak boleh membaca data user lain.
+        return None, gagal(message="User tidak memiliki akses ke data user lain.", errors={"code": "FORBIDDEN"}, status_code=403)
     if client_id or not management_client_id:
         filter_["client_id"] = _uuid(client_id or current_user.get("id"))
         if filter_["client_id"] is None:

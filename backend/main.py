@@ -233,6 +233,7 @@ app = FastAPI(
             "description": "Halaman Reports: daftar laporan tercatat & jadwal laporan berkala (report_registry, report_schedule, schema 7_Management).",
         },
     ],
+    dependencies=[Depends(auth_v1.cek_akses_klien_body)],  # cek akses klien untuk id klien di body JSON /api/v1/**
 )
 
 app.add_middleware(

@@ -153,7 +153,7 @@ export function topMovers(m: Merged, sectionKeys: string[], from: number, to: nu
  * mengikuti urutan `dates` persis, jadi index kolom = index tanggal.
  */
 export function useBsSeries(clientId: string | null, dates: string[], enabled = true) {
-  const key = dates.join(',');
+  const key = `${clientId ?? ''}|${dates.join(',')}`;
   const [state, setState] = useState<{ key: string; data: BalanceSheetSeries | null; merged: Merged | null; error: string | null }>({ key: '', data: null, merged: null, error: null });
   const [loading, setLoading] = useState(false);
 
@@ -173,5 +173,7 @@ export function useBsSeries(clientId: string | null, dates: string[], enabled = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId, key, enabled]);
 
-  return { ...state, loading };
+  // Selama fetch untuk key baru (tanggal / klien berubah), jangan tampilkan data atau error milik key lama.
+  const fresh = state.key === key;
+  return { key: state.key, data: fresh ? state.data : null, merged: fresh ? state.merged : null, error: fresh ? state.error : null, loading };
 }

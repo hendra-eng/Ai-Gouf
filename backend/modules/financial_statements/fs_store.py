@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import func
 
 import db_client as dbc
-from . import mapped
+from . import fs_cache, mapped
 from .sumber_jurnal import termasuk_belum_posted
 
 KOLOM_MAPPING = ("fs_section", "fs_line", "equity_component", "cash_flow_category", "cash_flow_line", "note_key")
@@ -63,13 +63,27 @@ def peta_akun_klien(client_id: str) -> Dict[str, Dict[str, Any]]:
     return mapped.susun_peta_akun(coa, mapping_klien(client_id), daftar_aturan())
 
 
-def buat_buku(client_id: str, sampai: Optional[date] = None) -> mapped.Buku:
-    """Buku besar klien s.d. `sampai` + peta akun COA ter-mapping. Sumber jurnal: lihat sumber_jurnal.py
-    (default = semua status Journal Preview, sama dengan General Ledger)."""
+def _bangun_buku(client_id: str, sampai: Optional[date], belum_posted: bool) -> mapped.Buku:
     baris = dbc.ambil_baris_jurnal_posted_transaksi(
-        management_client_id=client_id, sampai_tanggal=sampai, termasuk_belum_posted=termasuk_belum_posted(),
+        management_client_id=client_id, sampai_tanggal=sampai, termasuk_belum_posted=belum_posted,
     )
     return mapped.Buku(baris, peta_akun_klien(client_id))
+
+
+def buat_buku(client_id: str, sampai: Optional[date] = None, pakai_cache: bool = False) -> mapped.Buku:
+    """Buku besar klien s.d. `sampai` + peta akun COA ter-mapping. Sumber jurnal: lihat sumber_jurnal.py
+    (default = semua status Journal Preview, sama dengan General Ledger).
+
+    pakai_cache=True (laporan baca-saja: Balance Sheet, P&L, dst.): hasil dipakai ulang selama tidak ada
+    penulisan ke database dari proses ini dan umurnya di bawah FS_CACHE_DETIK (lihat fs_cache.py). Default
+    False supaya pemanggil yang menulis berdasarkan buku ini (mis. Year-End Closing) selalu membaca data segar.
+    Objek Buku hanya-baca setelah dibangun, jadi aman dipakai bersama antar-request."""
+    belum_posted = termasuk_belum_posted()
+    if not pakai_cache:
+        return _bangun_buku(client_id, sampai, belum_posted)
+    return fs_cache.ambil_atau_bangun(
+        (str(client_id), sampai, belum_posted), lambda: _bangun_buku(client_id, sampai, belum_posted), dbc.generasi_data,
+    )
 
 
 def coa_milik_klien(client_id: str, coa_id: str) -> Optional[Dict[str, Any]]:

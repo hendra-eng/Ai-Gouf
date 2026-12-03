@@ -408,7 +408,10 @@ async function downloadWorkbookFile(ctx: ReportsWorkbookContext, onlySheet?: str
   // Semua sheet membaca Journal Preview (semua status), bukan hanya posted.
   const data = await fetchReportsSourceData(ctx);
   let ai: ReportsAiResult | undefined;
-  if (REPORTS_AI_ENABLED && ctx.managementClientId) {
+  // Hasil Isi AI hanya dipakai sheet GL (nama Supplier/Customer) dan PNL CF (catatan selisih). Download 1 sheet lain
+  // (BS, TB, ADJ, COA) tidak memakainya, jadi panggilan AI (lambat + memakai kuota harian/bulanan) dilewati.
+  const butuhAi = !onlySheet || onlySheet === 'GL' || onlySheet === 'PNL CF';
+  if (butuhAi && REPORTS_AI_ENABLED && ctx.managementClientId) {
     try {
       ai = await runReportsAiFill(data, { managementClientId: ctx.managementClientId, onProgress: ctx.onProgress });
     } catch {

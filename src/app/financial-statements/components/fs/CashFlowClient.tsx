@@ -43,7 +43,7 @@ export default function CashFlowClient() {
   return (
     <FsShell
       title="Cash Flow Statement"
-      subtitle={<>{cur.subtitle} · built from posted General Ledger and the client COA mapping</>}
+      subtitle={<>{cur.subtitle} · built from the General Ledger (unposted journals included) and the client COA mapping</>}
       actions={
         <BsDropdown
           align="right"

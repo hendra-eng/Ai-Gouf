@@ -296,7 +296,8 @@ def _kandidat(session, kid: str) -> Dict[str, Dict[str, Any]]:
         _ar_customer.client_id == kid, _ar_customer.deleted_at.is_(None)).all() if c.npwp} if _ar_customer is not None else {}
     for inv in session.query(SI).filter(SI.management_client_id == kid, func.lower(SI.posting_status) == "posted", SI.deleted_at.is_(None)).all():
         gross, ppn, pph = _d(inv.gross_amount), _d(inv.ppn), _d(inv.pph)
-        dpp = _d(inv.dpp) or _bulat(gross / Decimal("1.11"))
+        # Tanpa DPP: pakai pemecahan yang sama dengan GL (tidak menebak PPN 11% bila DPP & PPN kosong).
+        dpp = _d(inv.dpp) or _bulat(_d(dbc.pecah_dpp_ppn_sales(float(gross), 0.0, float(ppn))[0]))
         npwp = inv.customer_npwp or npwp_cust.get((inv.customer_name or "").strip().upper())
         dasar = dict(entry_date=inv.invoice_date, source_module="sales", source_id=inv.id, source_document=inv.invoice_no,
                      journal_no=inv.invoice_no, party_name=inv.customer_name, party_type="customer", party_npwp=npwp, dpp=dpp)

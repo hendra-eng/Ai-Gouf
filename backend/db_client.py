@@ -78,6 +78,47 @@ from sqlalchemy import event as _sa_event
 WADAH_KUNCI_PERIODE: "contextvars.ContextVar[Optional[Dict[str, Any]]]" = contextvars.ContextVar("wadah_kunci_periode", default=None)
 
 
+# ------------------------------------------------------------
+# Generasi data (dipakai cache laporan FS: modules/financial_statements/fs_cache.py).
+# Naik setiap kali proses ini meng-COMMIT penulisan (INSERT/UPDATE/DELETE/DDL), lewat ORM, bulk query, maupun
+# SQL mentah, karena yang dipantau adalah statement di level engine. Penulisan dari proses lain (script impor,
+# worker lain) tidak terlihat di sini; itu dibatasi oleh TTL cache (FS_CACHE_DETIK).
+# ------------------------------------------------------------
+import re as _re_gen
+import threading as _threading_gen
+
+_GENERASI_DATA = 0
+_KUNCI_GENERASI = _threading_gen.Lock()
+_POLA_TULIS = _re_gen.compile(r"^\s*(?:/\*.*?\*/\s*)*(?:insert|update|delete|truncate|copy|merge|alter|drop|create|with|call|do)\b", _re_gen.I | _re_gen.S)
+
+
+def generasi_data() -> int:
+    return _GENERASI_DATA
+
+
+def tandai_data_berubah() -> None:
+    global _GENERASI_DATA
+    with _KUNCI_GENERASI:
+        _GENERASI_DATA += 1
+
+
+@_sa_event.listens_for(engine, "before_cursor_execute")
+def _deteksi_penulisan(conn, cursor, statement, parameters, context, executemany):
+    if _POLA_TULIS.match(statement or ""):
+        conn.info["fs_tulis_belum_commit"] = True
+
+
+@_sa_event.listens_for(engine, "commit")
+def _generasi_saat_commit(conn):
+    if conn.info.pop("fs_tulis_belum_commit", False):
+        tandai_data_berubah()
+
+
+@_sa_event.listens_for(engine, "rollback")
+def _lupakan_penulisan_batal(conn):
+    conn.info.pop("fs_tulis_belum_commit", None)
+
+
 @_sa_event.listens_for(engine, "handle_error")
 def _catat_periode_terkunci(ctx):
     wadah = WADAH_KUNCI_PERIODE.get()
@@ -8324,6 +8365,34 @@ def _angka_gl(v: Any) -> float:
     return float(v) if v is not None else 0.0
 
 
+# Perilaku lama: invoice Sales tanpa DPP & tanpa PPN dianggap sudah termasuk PPN 11%
+# (gross / 1.11). Itu menciptakan utang PPN palsu untuk invoice non-PPN (ekspor,
+# bebas PPN, jasa non-JKP, dll), jadi sekarang MATI secara default. Set env
+# FS_ASUMSI_PPN_11_BILA_KOSONG=true hanya kalau data lama memang bergantung padanya.
+def _asumsi_ppn_11_bila_kosong() -> bool:
+    return os.getenv("FS_ASUMSI_PPN_11_BILA_KOSONG", "false").strip().lower() in ("1", "true", "yes", "on")
+
+
+def pecah_dpp_ppn_sales(gross: float, dpp: float, ppn: float) -> tuple:
+    """Pecah total invoice Sales menjadi (dpp, ppn) untuk jurnal GL.
+
+    Hanya memakai angka yang tersimpan di invoice -- tidak menebak tarif:
+      - dpp > 0            : dpp apa adanya; ppn tersimpan, kalau kosong = gross - dpp.
+      - dpp = 0, ppn > 0   : dpp = gross - ppn (turunan dari PPN yang tercatat).
+      - dpp = 0, ppn = 0   : tidak ada bukti PPN -> seluruh gross = pendapatan (dpp),
+                             ppn = 0. (Perilaku lama gross/1.11 hanya jika flag env aktif.)
+    Jurnal tetap seimbang: piutang(gross) = pendapatan(dpp) + ppn.
+    """
+    if dpp:
+        return dpp, (ppn or (gross - dpp))
+    if ppn:
+        return gross - ppn, ppn
+    if gross and _asumsi_ppn_11_bila_kosong():
+        dpp_tebakan = round(gross / 1.11)
+        return dpp_tebakan, gross - dpp_tebakan
+    return gross, 0.0
+
+
 def baris_jurnal_kas_bank(tx: "BankCashTransaction", lines: List["BankCashTransactionLine"]) -> List[Dict[str, Any]]:
     """Baris jurnal 1 transaksi Cash & Bank: akun kas/bank (receipt = debit,
     payment = kredit) diikuti baris lawan apa adanya. Dipakai GL/FS & preview."""
@@ -8587,8 +8656,7 @@ def ambil_baris_jurnal_posted_transaksi(
         pelunasan_sales = _no_pelunasan(session, BankCashTransactionLine.sales_invoice_id, {inv.id for inv, _ in baris_sales})
         for inv, mapping in baris_sales:
             gross = _angka_gl(inv.gross_amount)
-            dpp = _angka_gl(inv.dpp) or round(gross / 1.11)
-            ppn = _angka_gl(inv.ppn) or (gross - dpp)
+            dpp, ppn = pecah_dpp_ppn_sales(gross, _angka_gl(inv.dpp), _angka_gl(inv.ppn))
             akun = {
                 "piutang": (mapping.piutang_account_code, mapping.piutang_account_name) if mapping else None,
                 "pendapatan": (mapping.pendapatan_account_code, mapping.pendapatan_account_name) if mapping else None,

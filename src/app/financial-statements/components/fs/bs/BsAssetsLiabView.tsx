@@ -113,7 +113,7 @@ function Body({ m, cmpLbl, asOf }: { m: Merged; cmpLbl: string; asOf: string }) 
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                     <span className="text-xs font-semibold text-neutral-500">IDR</span>
-                    <span className="text-lg font-bold text-neutral-900">{fmtCompact(m.assets[CUR])}</span>
+                    <span className="text-lg font-bold text-neutral-900">{fmtCompact(compTotal)}</span>
                   </div>
                 </div>
                 <ul className="mt-3 space-y-1.5">
@@ -125,6 +125,9 @@ function Body({ m, cmpLbl, asOf }: { m: Merged; cmpLbl: string; asOf: string }) 
                     </li>
                   ))}
                 </ul>
+                {Math.abs(compTotal - m.assets[CUR]) > 0.5 && (
+                  <p className="mt-2 text-xs text-neutral-500">Shows positive balances only. Total Assets: IDR {fmtAmount(m.assets[CUR])}.</p>
+                )}
               </>
             )}
           </Panel>

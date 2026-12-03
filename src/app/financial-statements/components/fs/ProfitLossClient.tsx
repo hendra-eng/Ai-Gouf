@@ -60,7 +60,7 @@ export default function ProfitLossClient() {
   return (
     <FsShell
       title={cur.title}
-      subtitle={<>{cur.subtitle} · built from posted General Ledger and the client COA mapping</>}
+      subtitle={<>{cur.subtitle} · built from the General Ledger (unposted journals included) and the client COA mapping</>}
       actions={
         <BsDropdown icon={LayoutGrid} align="right" value={view} onChange={v => choose(v as View)} options={VIEWS.map(v => ({ value: v.id, label: v.label }))} />
       }
