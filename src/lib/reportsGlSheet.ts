@@ -99,6 +99,8 @@ export function fillGlSheet(
   names?: string[],
   /** Teks judul seksi (baris 4); default mengikuti glSectionTitle dari pemanggil. */
   sectionTitle = 'GENERAL LEDGER',
+  /** Indeks baris (di `rows`) yang disembunyikan karena di luar periode: tidak ikut total yang tampil. */
+  hidden: number[] = [],
 ): void {
   // `top` = jumlah baris judul di atas sheet; semua baris template digeser sebesar ini.
   const R1 = 1 + top;
@@ -112,11 +114,16 @@ export function fillGlSheet(
   const sumCol = (idx: number) => r2(rows.reduce((t, r) => t + (Number(r[idx]) || 0), 0));
   const totalDebit = sumCol(8);
   const totalCredit = sumCol(9);
+  // Total yang tampil = hanya baris yang terlihat (SUBTOTAL 109 mengabaikan baris tersembunyi dan baris terfilter).
+  const hiddenSet = new Set(hidden);
+  const sumVisible = (idx: number) => r2(rows.reduce((t, r, i) => (hiddenSet.has(i) ? t : t + (Number(r[idx]) || 0)), 0));
+  const visDebit = sumVisible(8);
+  const visCredit = sumVisible(9);
   ws.columns = COL_WIDTHS.map((width, i) => ({ width, outlineLevel: OUTLINE_COLS.has(i + 1) ? 1 : 0 }));
 
   // ── Baris 1-2: rumus bantu ───────────────────────────────────────────────
   const j1 = ws.getCell(`J${R1}`);
-  j1.value = { formula: `J${R2}-I${R2}`, result: r2(totalCredit - totalDebit) };
+  j1.value = { formula: `J${R2}-I${R2}`, result: r2(visCredit - visDebit) };
   j1.numFmt = NUM_ACCT;
   j1.font = FONT;
 
@@ -136,7 +143,7 @@ export function fillGlSheet(
   for (const colLetter of ['I', 'J']) {
     const c = ws.getCell(`${colLetter}${R2}`);
     // Rentang berakhir di baris data terakhir (bukan sampai dasar sheet) supaya baris Grand Total di bawah data tidak ikut terhitung.
-    c.value = { formula: `SUBTOTAL(9,${colLetter}${FIRST}:${colLetter}${rows.length ? lastRow : 1048576})`, result: colLetter === 'I' ? totalDebit : totalCredit };
+    c.value = { formula: `SUBTOTAL(109,${colLetter}${FIRST}:${colLetter}${rows.length ? lastRow : 1048576})`, result: colLetter === 'I' ? visDebit : visCredit };
     c.numFmt = NUM_ACCT;
     c.border = BORDER;
     c.font = FONT;
@@ -240,8 +247,8 @@ export function fillGlSheet(
       c.numFmt = NUM_ACCT;
       c.alignment = { horizontal: 'right' };
     };
-    money(T1, 9, { formula: `SUBTOTAL(9,I${FIRST}:I${lastRow})`, result: totalDebit });
-    money(T1, 10, { formula: `SUBTOTAL(9,J${FIRST}:J${lastRow})`, result: totalCredit });
+    money(T1, 9, { formula: `SUBTOTAL(109,I${FIRST}:I${lastRow})`, result: visDebit });
+    money(T1, 10, { formula: `SUBTOTAL(109,J${FIRST}:J${lastRow})`, result: visCredit });
     money(T2, 9, { formula: `SUM(I${FIRST}:I${lastRow})-SUM(J${FIRST}:J${lastRow})`, result: diff });
     const status = ws.getCell(T2, 10);
     status.value = { formula: `IF(ABS(I${T2})<0.005,"Balanced","Not balanced")`, result: Math.abs(diff) < 0.005 ? 'Balanced' : 'Not balanced' };

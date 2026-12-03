@@ -7,14 +7,15 @@ import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import Link from 'next/link';
 import {
   PieChart, BarChart3, ShoppingCart, Package, Building2, CreditCard, FileText, Settings,
-  ArrowUpDown, BookOpen, Scale, Star, ArrowRight, Download, Calendar, ChevronDown,
+  ArrowUpDown, BookOpen, Scale, Star, ArrowRight, Download,
   Users, Clock, Landmark, Receipt, Percent, Boxes, Factory, Wallet, ListChecks, SlidersHorizontal,
 } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import { useActivePeriod } from '@/lib/activePeriod';
-import { fetchTrialBalancePeriods, type TbPeriods } from '@/lib/trialBalanceStore';
+import { fetchTrialBalancePeriods } from '@/lib/trialBalanceStore';
 import { downloadReportsWorkbook } from '@/lib/reportsWorkbook';
 import { withReportPeriod } from '@/lib/reportPeriodQuery';
+import { inputClass, NeutralSelect, PERIODS, rangeFor, type PeriodId } from '@/app/reports/general-ledger/components/GeneralLedgerClient';
 
 // Tema elegant monokrom (neutral-*) disamakan dengan halaman Sales.
 // Katalog report per modul (desain: dataset/picture/report 1.jpeg).
@@ -100,10 +101,13 @@ const TONE: Record<Tone, { tile: string; icon: string; art: string; artSoft: str
 
 // Periode report = Tahun + "Sampai bulan" (kumulatif sejak 1 Januari) -- sama dengan
 // Trial Balance & Adjustment (year + end_month). Daftar tahun diambil dari data klien.
-const FIRST_YEAR = 2015;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const pad2 = (n: number) => String(n).padStart(2, '0');
+/** Tanggal terakhir bulan `month` (1-12) tahun `year`, yyyy-mm-dd. */
+const isoLastDay = (year: number, month: number) => `${year}-${pad2(month)}-${pad2(new Date(year, month, 0).getDate())}`;
 
-function periodLabelOf(year: number, endMonth: number): string {
+function periodLabelOf(year: number, endMonth: number, startMonth = 1): string {
+  if (startMonth > 1) return startMonth === endMonth ? `${MONTHS[endMonth - 1]} ${year}` : `${MONTHS[startMonth - 1]} – ${MONTHS[endMonth - 1]} ${year}`;
   return `${endMonth === 1 ? 'Jan' : `Jan – ${MONTHS[endMonth - 1]}`} ${year}`;
 }
 
@@ -292,9 +296,10 @@ export default function ReportsCatalog() {
   const { period: activePeriod } = useActivePeriod();
 
   const [activeTab, setActiveTab] = useState<TabId>('overview');
-  const [year, setYear] = useState<number>(() => new Date().getFullYear());
-  const [endMonth, setEndMonth] = useState<number>(() => new Date().getMonth() + 1);
-  const [yearInfo, setYearInfo] = useState<TbPeriods['years']>([]);
+  // Periode = Start Date s.d. End Date (sama seperti filter General Ledger). Workbook dihitung per bulan penuh, per tahun buku = tahun End Date.
+  const [periodId, setPeriodId] = useState<PeriodId>('custom');
+  const [startDate, setStartDate] = useState<string>(() => `${new Date().getFullYear()}-01-01`);
+  const [endDate, setEndDate] = useState<string>(() => isoLastDay(new Date().getFullYear(), new Date().getMonth() + 1));
   const [favorites, setFavorites] = useState<string[]>([]);
   const [showFavorites, setShowFavorites] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -313,27 +318,39 @@ export default function ReportsCatalog() {
     fetchTrialBalancePeriods(activeClientId, 'all', ctrl.signal)
       .then(p => {
         const list = [...p.years].sort((a, b) => b.year - a.year);
-        setYearInfo(list);
         const wantYear = Number(activePeriod.end.slice(0, 4));
         const wantMonth = Number(activePeriod.end.slice(5, 7));
         const hit = list.find(y => y.year === wantYear);
-        if (hit && wantMonth >= 1 && wantMonth <= 12) { setYear(hit.year); setEndMonth(wantMonth); return; }
+        if (hit && wantMonth >= 1 && wantMonth <= 12) { setRangeYm(hit.year, 1, wantMonth); return; }
         const d = list.find(y => y.year === p.default_year) ?? list[0];
-        if (d) { setYear(d.year); setEndMonth(d.last_month || 12); }
+        if (d) setRangeYm(d.year, 1, d.last_month || 12);
       })
-      .catch(() => { if (!ctrl.signal.aborted) setYearInfo([]); });
+      .catch(() => { /* tetap pakai periode awal */ });
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, activeClientId]);
 
-  // Tahun: dari tahun berjalan mundur sampai 2015 (tahun yang ada datanya / terpilih di luar rentang tetap ikut).
-  const yearTop = Math.max(new Date().getFullYear(), year, ...yearInfo.map(y => y.year));
-  const yearBottom = Math.min(FIRST_YEAR, year, ...yearInfo.map(y => y.year));
-  const yearOptions = Array.from({ length: yearTop - yearBottom + 1 }, (_, i) => yearTop - i);
-  const period = periodLabelOf(year, endMonth);
-  const onYearChange = (y: number) => {
-    setYear(y);
-    setEndMonth(yearInfo.find(x => x.year === y)?.last_month || 12);
+  // Periode dipilih seperti di General Ledger (Period + Start Date + End Date). Isi workbook dihitung per BULAN PENUH
+  // pada tahun buku = tahun End Date; Start Date di tahun sebelumnya dipotong ke 1 Januari (sama seperti halaman Balance Sheet).
+  const year = Number(endDate.slice(0, 4)) || new Date().getFullYear();
+  const endMonth = Number(endDate.slice(5, 7)) || 12;
+  const startsBeforeYear = !!startDate && Number(startDate.slice(0, 4)) < year;
+  const startMonth = !startDate || startsBeforeYear ? 1 : Number(startDate.slice(5, 7)) || 1;
+  const period = periodLabelOf(year, endMonth, startMonth);
+  const rangeIso = { start: `${year}-${pad2(startMonth)}-01`, end: isoLastDay(year, endMonth) };
+  const rangeError = !startDate || !endDate ? 'Select a start date and an end date.' : startDate > endDate ? 'Start date must be on or before end date.' : null;
+  const rangeHint = rangeError
+    ?? `The workbook covers whole months: ${period} (${rangeIso.start} – ${rangeIso.end}). Every sheet shows only these months; earlier months are still used for opening balances.${startsBeforeYear ? ` Start date is before ${year}, so it starts on 1 Jan ${year}.` : ''}`;
+
+  const setRangeYm = (y: number, fromMonth: number, toMonth: number) => {
+    setStartDate(`${y}-${pad2(fromMonth)}-01`);
+    setEndDate(isoLastDay(y, toMonth));
+    setPeriodId('custom');
+  };
+  const changePeriod = (p: PeriodId) => {
+    setPeriodId(p);
+    const r = rangeFor(p);
+    if (r) { setStartDate(r.start); setEndDate(r.end); }
   };
 
   const toggleFavorite = (id: string) => {
@@ -354,7 +371,7 @@ export default function ReportsCatalog() {
     ?? 'No company selected';
 
   const handleDownloadExcel = async () => {
-    if (downloading) return;
+    if (downloading || rangeError) return;
     setDownloading(true);
     setDownloadError(null);
     setDownloadNotice(null);
@@ -362,6 +379,8 @@ export default function ReportsCatalog() {
     try {
       const notice = await downloadReportsWorkbook({
         companyName, periodLabel: period, year, endMonth, managementClientId: activeClientId ?? null,
+        // Periode mulai setelah Januari: tampilkan hanya bulan terpilih di semua sheet (data sebelumnya tetap dihitung untuk saldo awal).
+        ...(startMonth > 1 ? { startMonth, titleStartDate: rangeIso.start, titleEndDate: rangeIso.end } : {}),
         onProgress: p => setAiProgress({ done: p.done, total: p.total }),
       });
       setDownloadNotice(notice);
@@ -373,8 +392,8 @@ export default function ReportsCatalog() {
     }
   };
 
-  const selectClass = 'w-full appearance-none rounded-lg border-2 border-neutral-300 bg-white pl-9 pr-8 py-1.5 text-xs text-neutral-900 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300';
-  const selectPlainClass = selectClass.replace('pl-9', 'pl-3');
+  const labelCls = 'block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5';
+  const companyOptions = clients.length > 0 ? clients.map(c => ({ id: c.id, label: c.companyName })) : [{ id: '', label: companyName }];
 
   return (
     <div className={`mx-auto max-w-screen-2xl space-y-4 px-6 py-5 lg:px-8 xl:px-10 fade-in ${salesFont.className}`}>
@@ -408,44 +427,29 @@ export default function ReportsCatalog() {
           </p>
         </div>
         <div className="p-5 flex flex-col lg:flex-row lg:items-end gap-4">
-        <div className="flex flex-col sm:flex-row gap-4 flex-1">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4 flex-1">
           <label className="block sm:w-[22rem]">
-            <span className="block text-xs font-medium text-neutral-500 mb-1">Company</span>
-            <div className="relative">
-              <Building2 size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none" />
-              <select
-                value={activeClientId ?? ''}
-                onChange={e => {
-                  const c = clients.find(x => x.id === e.target.value);
-                  setActiveClient(c ? c.id : null, c?.companyName ?? null);
-                }}
-                className={selectClass}
-                aria-label="Company"
-              >
-                {clients.length === 0 && <option value="">{companyName}</option>}
-                {clients.map(c => <option key={c.id} value={c.id}>{c.companyName}</option>)}
-              </select>
-              <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none" />
-            </div>
+            <span className={labelCls}>Company</span>
+            <NeutralSelect
+              value={activeClientId ?? ''}
+              onChange={id => {
+                const c = clients.find(x => x.id === id);
+                setActiveClient(c ? c.id : null, c?.companyName ?? null);
+              }}
+              options={companyOptions}
+            />
           </label>
-          <label className="block sm:w-32">
-            <span className="block text-xs font-medium text-neutral-500 mb-1">Year</span>
-            <div className="relative">
-              <Calendar size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none" />
-              <select value={year} onChange={e => onYearChange(Number(e.target.value))} className={selectClass} aria-label="Year">
-                {yearOptions.map(y => <option key={y} value={y}>{y}</option>)}
-              </select>
-              <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none" />
-            </div>
+          <label className="block sm:w-48">
+            <span className={labelCls}>Period</span>
+            <NeutralSelect value={periodId} onChange={changePeriod} options={PERIODS} />
           </label>
-          <label className="block sm:w-40">
-            <span className="block text-xs font-medium text-neutral-500 mb-1">Through month</span>
-            <div className="relative">
-              <select value={endMonth} onChange={e => setEndMonth(Number(e.target.value))} className={selectPlainClass} aria-label="Through month">
-                {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-              </select>
-              <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none" />
-            </div>
+          <label className="block sm:w-44">
+            <span className={labelCls}>Start Date</span>
+            <input type="date" value={startDate} max={endDate || undefined} onChange={e => { setStartDate(e.target.value); setPeriodId('custom'); }} className={inputClass} required />
+          </label>
+          <label className="block sm:w-44">
+            <span className={labelCls}>End Date</span>
+            <input type="date" value={endDate} min={startDate || undefined} onChange={e => { setEndDate(e.target.value); setPeriodId('custom'); }} className={inputClass} required />
           </label>
         </div>
 
@@ -453,7 +457,7 @@ export default function ReportsCatalog() {
           <button
             type="button"
             onClick={handleDownloadExcel}
-            disabled={downloading}
+            disabled={downloading || !!rangeError}
             className={btnPrimary}
           >
             <Download size={14} /> {downloading ? (aiProgress && aiProgress.total > 0 ? `AI filling ${aiProgress.done} / ${aiProgress.total}…` : 'Preparing…') : 'Financial Statement'}
@@ -473,6 +477,7 @@ export default function ReportsCatalog() {
           </button>
         </div>
         </div>
+        <p className={`px-5 pb-4 -mt-1 text-xs font-medium ${rangeError ? 'text-amber-700' : 'text-neutral-500'}`}>{rangeHint}</p>
       </div>
 
       {downloadError && (
@@ -492,7 +497,7 @@ export default function ReportsCatalog() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {visibleReports.map(r => (
-            <ReportCard key={r.id} report={r} href={r.href ? withReportPeriod(r.href, year, endMonth) : null} favorite={favorites.includes(r.id)} onToggleFavorite={() => toggleFavorite(r.id)} />
+            <ReportCard key={r.id} report={r} href={r.href ? withReportPeriod(r.href, year, endMonth, rangeError ? undefined : { start: startDate, end: endDate }) : null} favorite={favorites.includes(r.id)} onToggleFavorite={() => toggleFavorite(r.id)} />
           ))}
         </div>
       )}

@@ -10,7 +10,7 @@ import { fetchClientCoa, type CoaAccount } from './coaStore';
 import { fetchGeneralLedger, type GeneralLedger } from './generalLedgerStore';
 import { fetchTrialBalance, type TrialBalance } from './trialBalanceStore';
 import { fetchAdjustment, type AdjustmentReport } from './adjustmentStore';
-import type { CoaRow } from './reportsCoaSheet';
+import type { CoaRow, CoaSummary } from './reportsCoaSheet';
 import type { GlCell } from './reportsGlSheet';
 import type { AdjCell } from './reportsAdjSheet';
 import { accountStatus, statusLabel, tbAccountIndex } from './reportsStatus';
@@ -86,7 +86,7 @@ export interface MissingCategory {
  * membacanya dari COA yang sama, jadi sheet COA dan laporan harus konsisten. Akun aktif yang Category-nya kosong dikembalikan
  * di `missingCategory` supaya diberi penanda dan diisi di Chart of Accounts.
  */
-export function coaSheetRows(data: ReportsSourceData): { rows: CoaRow[]; statuses: string[]; missingCategory: MissingCategory[] } {
+export function coaSheetRows(data: ReportsSourceData): { rows: CoaRow[]; statuses: string[]; missingCategory: MissingCategory[]; summary: CoaSummary } {
   const tb = tbAccountIndex(data.tb);
   const rows: CoaRow[] = [];
   const statuses: string[] = [];
@@ -101,15 +101,32 @@ export function coaSheetRows(data: ReportsSourceData): { rows: CoaRow[]; statuse
     rows.push([asCode(shown), a.account_name, a.account_classification, category, true, false]);
     statuses.push(accountStatus(tb.get(shown) ?? tb.get(a.acc_no)));
   }
-  return { rows, statuses, missingCategory };
+  // Ringkasan untuk blok di kanan sheet COA (jumlah akun, aktif, Category kosong, Account No ganda).
+  const codeCount = new Map<string, number>();
+  for (const r of rows) if (r) codeCount.set(String(r[0]), (codeCount.get(String(r[0])) ?? 0) + 1);
+  const active = data.coa.filter(a => a.is_active).length;
+  const summary: CoaSummary = {
+    total: rows.length,
+    active,
+    inactive: rows.length - active,
+    missingCategory: missingCategory.length,
+    missingCategoryFs: missingCategory.filter(m => m.impactsFs).length,
+    duplicateCodes: [...codeCount.values()].filter(n => n > 1).length,
+  };
+  return { rows, statuses, missingCategory, summary };
 }
 
 /** Baris sheet GL (kolom A-O) + status tiap baris jurnal (nilai asli dari backend). */
-export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { rows: GlCell[][]; statuses: string[]; autoParty: number[]; extras: GlExtra[]; names: string[] } {
+export function glSheetRows(
+  data: ReportsSourceData, ai?: ReportsAiResult,
+  /** Bulan awal periode (1-12). > 1: baris sebelum bulan itu tetap ada (dipakai rumus SUMIFS sheet TB) tapi disembunyikan, dan Opening Balance = saldo sebelum bulan itu. */
+  fromMonth = 1,
+): { rows: GlCell[][]; statuses: string[]; autoParty: number[]; extras: GlExtra[]; names: string[]; hidden: number[] } {
   const rows: GlCell[][] = [];
   const statuses: string[] = [];
   const names: string[] = []; // nama akun per baris (dipakai file 1 sheet GL, yang tidak punya sheet COA untuk XLOOKUP)
   const autoParty: number[] = []; // indeks baris yang kolom Supplier/Customer-nya diisi otomatis
+  const hidden: number[] = []; // indeks baris sebelum bulan awal periode (disembunyikan di Excel)
   const extras: GlExtra[] = []; // sel tambahan hasil ekstraksi (Bank, Payment ID, Order ID, Refund, No Kamar)
   let no = 1000;
   const shownCode = displayCodeFn(data.coa);
@@ -164,10 +181,21 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
     const code = asCode(shownCode(acc.account_code));
     let run = acc.opening_balance || 0;
 
+    // Periode mulai setelah Januari: Opening Balance yang tampil = saldo tepat sebelum bulan awal (baris bulan sebelumnya disembunyikan).
+    let shownOpen = run;
+    if (fromMonth > 1) {
+      for (const l of acc.lines) {
+        if (Number(l.date.slice(5, 7)) >= fromMonth) break; // baris sudah urut tanggal
+        if (l.year_reset) shownOpen = 0;
+        if (l.is_adjustment) continue;
+        shownOpen = round2(shownOpen + (l.debit || 0) - (l.credit || 0));
+      }
+    }
+
     // Baris Opening Balance supaya saldo baris pertama bisa ditelusuri. Bulan (E) sengaja kosong: tidak ikut SUMIFS TB.
-    if (Math.abs(run) >= 0.005) {
+    if (Math.abs(shownOpen) >= 0.005) {
       no += 1;
-      const [bal, dc] = balanceCells(run);
+      const [bal, dc] = balanceCells(shownOpen);
       // Kolom Bank ikut diisi (akun bank) supaya filter Bank di Excel tidak membuang baris saldo awal.
       extras.push(...extrasForLine(rows.length, acc.account_name, ''));
       rows.push([no, code, null, null, null, '', 'Opening Balance', '', null, null, bal, dc, 'Opening Balance', null, null, null]);
@@ -215,6 +243,7 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
         if (kode) ex.push({ idx: rows.length, col: GL_COL_PAYMENT, value: kode });
       }
       extras.push(...ex);
+      if (Number(l.date.slice(5, 7)) < fromMonth) hidden.push(rows.length);
       rows.push([
         no, code, null, l.date, Number(l.date.slice(5, 7)), l.number, ket, party.value,
         l.debit, l.credit, bal, dc, l.source, null, null, null,
@@ -223,26 +252,28 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
       names.push(acc.account_name);
     }
   }
-  return { rows, statuses, autoParty, extras, names };
+  return { rows, statuses, autoParty, extras, names, hidden };
 }
 
-/** Baris sheet ADJ (kolom A-P) + status tiap jurnal penyesuaian (nilai asli dari backend). Satu baris per baris jurnal. */
-export function adjSheetRows(data: ReportsSourceData): { rows: AdjCell[][]; statuses: string[]; names: string[] } {
+/** Baris sheet ADJ (kolom A-O) + status tiap jurnal penyesuaian (nilai asli dari backend). Satu baris per baris jurnal. */
+export function adjSheetRows(data: ReportsSourceData, fromMonth = 1): { rows: AdjCell[][]; statuses: string[]; names: string[]; hidden: number[] } {
   const rows: AdjCell[][] = [];
   const statuses: string[] = [];
   const names: string[] = []; // nama akun per baris (dipakai file 1 sheet ADJ, tanpa sheet COA)
+  const hidden: number[] = []; // baris sebelum bulan awal periode: tetap ada untuk rumus TB, disembunyikan di Excel
   let no = 0;
   const shownCode = displayCodeFn(data.coa);
   for (const e of data.adj.entries) {
     for (const l of e.lines) {
       no += 1;
+      if (Number(e.date.slice(5, 7)) < fromMonth) hidden.push(rows.length);
       rows.push([
         no, asCode(shownCode(l.account_code)), null, '', Number(e.date.slice(5, 7)), e.date, l.description || e.description, '',
-        l.debit, l.kredit, null, e.number, '', '', 'Adjustment', '',
+        l.debit, l.kredit, null, e.number, '', '', 'Adjustment',
       ]);
       statuses.push(statusLabel(e.status));
       names.push(l.account_name);
     }
   }
-  return { rows, statuses, names };
+  return { rows, statuses, names, hidden };
 }

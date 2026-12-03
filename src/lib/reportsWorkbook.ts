@@ -1,18 +1,17 @@
 // Download "Financial Statement" workbook dari halaman Reports (src/app/reports).
 //
-// TAHAP 1 (sekarang): SEMUA 6 sheet sudah terisi template dari workbook acuan:
-// COA (reportsCoaSheet.ts), GL (reportsGlSheet.ts), ADJ/TB/BS/PNL CF
-// (reportsSheetSpec.ts + reportsSheets/*.json). GL & ADJ hanya struktur + contoh baris;
-// data transaksi diisi nanti dari aplikasi. Urutan & nama sheet mengikuti workbook
-// acuan (PT_BIT_WS_Financial_Statement). Isi tiap sheet diisi bertahap nanti:
-// tambahkan fungsi pengisi di REPORT_SHEETS (properti `fill`).
+// Semua 6 sheet terisi data asli dari aplikasi: COA (reportsCoaSheet.ts), GL (reportsGlSheet.ts),
+// ADJ (reportsAdjSheet.ts), TB (reportsTbSheet.ts), BS dan PNL CF (reportsStatementSheets.ts).
+// Template dasar ADJ/TB/BS/PNL CF dari reportsSheetSpec.ts + reportsSheets/*.json. Urutan & nama sheet mengikuti
+// workbook acuan (PT_BIT_WS_Financial_Statement); urutan penting karena BS dan PNL CF membaca layout TB (ctx.tbLayout).
 
 import type { Worksheet } from 'exceljs';
-import { fillCoaSheet, markMissingCategory, FIRST_DATA_ROW as COA_FIRST_DATA_ROW } from './reportsCoaSheet';
+import type { CoaSummary } from './reportsCoaSheet';
+import { fillCoaSheet, markMissingCategory, writeCoaSummary, FIRST_DATA_ROW as COA_FIRST_DATA_ROW } from './reportsCoaSheet';
 import { fillGlSheet, glSectionTitle, FIRST_DATA_ROW as GL_FIRST_DATA_ROW } from './reportsGlSheet';
 import { styleGlSheet } from './reportsGlStyle';
 import { styleReportSheet, type ReportStyleOptions } from './reportsSheetStyle';
-import { fillAdjSheet } from './reportsAdjSheet';
+import { fillAdjSheet, styleAdjTotalRows } from './reportsAdjSheet';
 import { fetchReportsSourceData, coaSheetRows, glSheetRows, adjSheetRows, displayCodeFn, type ReportsSourceData } from './reportsData';
 import { addStatusColumn } from './reportsStatus';
 import { describeAiResult, markAiCell, REPORTS_AI_ENABLED, runReportsAiFill, type AiProgress, type ReportsAiResult } from './reportsAiFill';
@@ -69,6 +68,8 @@ export interface ReportsWorkbookContext {
   onProgress?: (p: AiProgress) => void;
   /** Peta baris sheet TB, diisi oleh sheet TB dan dipakai BS & PNL CF (urutan sheet: TB lebih dulu). */
   tbLayout?: TbSheetResult;
+  /** Ringkasan COA (jumlah akun, Category kosong, dst); diisi sheet COA, ditulis ke blok "Ringkasan COA" setelah penataan gaya. */
+  coaSummary?: CoaSummary;
   /** true = workbook hanya berisi 1 sheet (mis. TB): angka yang di workbook penuh dirujuk ke sheet lain ditulis sebagai nilai. */
   standalone?: boolean;
 }
@@ -159,6 +160,7 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
     fill: (ws, ctx) => {
       const d = ctx.data ? coaSheetRows(ctx.data) : null;
       fillCoaSheet(ws, d?.rows ?? [], T, d?.statuses ?? []);
+      if (d) ctx.coaSummary = d.summary; // ditulis setelah gaya umum sheet (lihat buildReportsWorkbook)
       // Category kosong tidak diisi AI (Neraca dan Arus Kas memakainya): hanya diberi penanda kuning dan catatan sel.
       for (const m of d?.missingCategory ?? []) markMissingCategory(ws, COA_FIRST_DATA_ROW + T + m.idx, m.impactsFs);
       if (ctx.aiFilled && d?.missingCategory.length) {
@@ -173,12 +175,15 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
       period: 'range', firstCol: 1, lastCol: 11,
     },
     fill: (ws, ctx) => {
-      const d = ctx.data ? glSheetRows(ctx.data, ctx.ai) : null;
+      // Periode mulai setelah Januari (workbook penuh): baris bulan sebelumnya tetap ada supaya rumus TB benar, tapi disembunyikan.
+      const d = ctx.data ? glSheetRows(ctx.data, ctx.ai, ctx.standalone ? 1 : (ctx.startMonth ?? 1)) : null;
       // File 1 sheet (sheet COA tidak ikut): nama akun ditulis sebagai teks, bukan XLOOKUP ke COA.
       fillGlSheet(
         ws, d?.rows ?? [], T, d?.statuses ?? [], ctx.standalone ? (d?.names ?? []) : undefined,
-        glSectionTitle({ year: ctx.year, endMonth: ctx.endMonth, startDate: ctx.startDate, endDate: ctx.endDate }),
+        glSectionTitle({ year: ctx.year, endMonth: ctx.endMonth, startDate: ctx.startDate ?? ctx.titleStartDate, endDate: ctx.endDate ?? ctx.titleEndDate }),
+        d?.hidden ?? [],
       );
+      for (const i of d?.hidden ?? []) ws.getRow(GL_FIRST_DATA_ROW + T + i).hidden = true;
       // Supplier/Customer hasil AI atau pola data (kolom H) diberi latar kuning.
       for (const idx of d?.autoParty ?? []) markAiCell(ws, GL_FIRST_DATA_ROW + T + idx, 8);
       // Bank, Payment ID, Order ID, Refund, No Kamar: hanya yang tertulis eksplisit di data transaksi (reportsGlExtract.ts).
@@ -189,7 +194,7 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
       }
       if (ctx.aiFilled && d?.autoParty.length) ctx.aiFilled.GL = d.autoParty.length;
     } },
-  { name: 'ADJ', source: 'Adjustment', headerRows: [3 + T], lastCol: 16,
+  { name: 'ADJ', source: 'Adjustment', headerRows: [3 + T], lastCol: 15,
     title: {
       title: 'JURNAL PENYESUAIAN (ADJUSTMENT)',
       description: 'Jurnal penyesuaian (adjusting entry, misalnya penyesuaian pajak) yang ditambahkan ke Neraca Saldo. Jurnal ini hanya muncul di sheet ini, tidak di GL. Setiap jurnal memuat akun, tanggal, keterangan, serta nilai debit dan kredit.',
@@ -198,15 +203,18 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
     fill: async (ws, ctx) => {
       // Judul lama (A2 "ADJUSTMENT 2026") diganti blok judul baru; sisanya (ringkasan baris 2) ikut bergeser.
       // File 1 sheet: sel bantu C2 (XLOOKUP ke COA) juga dibuang karena sheet COA tidak ikut.
-      await fromSpec(() => import('./reportsSheets/adj.json'), s => shiftSpecRows(dropSpecCells(dropRowsBelow(s, 3), ctx.standalone ? [[2, 1], [2, 3]] : [[2, 1]]), T))!(ws, ctx);
+      // Kolom P "Check Weda" (selalu kosong) dibuang: sel dan lebar kolomnya tidak dibawa; kolom Status Transaksi jadi kolom P.
+      const dropCheckWeda = (sp: SheetSpec): SheetSpec => ({ ...sp, cells: sp.cells.filter(([, c]) => c <= 15), cols: sp.cols.filter(([c]) => c <= 15) });
+      await fromSpec(() => import('./reportsSheets/adj.json'), s => shiftSpecRows(dropSpecCells(dropRowsBelow(dropCheckWeda(s), 3), ctx.standalone ? [[2, 1], [2, 3]] : [[2, 1]]), T))!(ws, ctx);
       // Baris ringkasan di atas header: kotak hitam penuh hanya sampai kolom Balance (K), seperti GL.
       boxBorders(ws, 2 + T, 2 + T, 1, 11);
-      // Header (A3:P3): bergaris hitam penuh, termasuk kolom Check Weda. Baris data dikosongkan.
-      boxBorders(ws, 3 + T, 3 + T, 1, 16);
+      // Header (A3:O3): bergaris hitam penuh. Baris data dikosongkan.
+      boxBorders(ws, 3 + T, 3 + T, 1, 15);
       // Baris jurnal penyesuaian (semua status) + kolom Q "Status Transaksi" (status asli per jurnal).
       // Baris ini TIDAK ada di sheet GL (dibuang di glSheetRows), jadi kolom ADJ di TB tidak menghitung dua kali.
-      const d = ctx.data ? adjSheetRows(ctx.data) : null;
-      fillAdjSheet(ws, d?.rows ?? [], T, d?.statuses ?? [], ctx.standalone ? (d?.names ?? []) : undefined);
+      const d = ctx.data ? adjSheetRows(ctx.data, ctx.standalone ? 1 : (ctx.startMonth ?? 1)) : null;
+      fillAdjSheet(ws, d?.rows ?? [], T, d?.statuses ?? [], ctx.standalone ? (d?.names ?? []) : undefined, d?.hidden ?? []);
+      for (const i of d?.hidden ?? []) ws.getRow(5 + T + i).hidden = true; // baris bulan sebelum periode (masih dihitung TB)
     } },
   { name: 'TB', source: 'Trial Balance', headerRows: [5 + T, 6 + T], lastCol: 77,
     title: {
@@ -343,7 +351,7 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
 const SHEET_STYLE: Record<string, Omit<ReportStyleOptions, 'headerRows' | 'titleRows' | 'titleFirstCol' | 'titleLastCol'>> = {
   COA: { footerName: 'Chart of Accounts', lastCol: 6, codeCol: 1, centerCols: [1, 5, 6], leftCols: [2, 3, 4] },
   ADJ: {
-    footerName: 'Adjustment', lastCol: 17, codeCol: 2, centerCols: [1, 2, 5, 12, 13, 14, 15, 16, 17], leftCols: [3, 4, 7, 8],
+    footerName: 'Adjustment', lastCol: 16, codeCol: 2, centerCols: [1, 2, 5, 12, 13, 14, 15, 16], leftCols: [3, 4, 7, 8],
     dateCols: [6], wrapCols: [3, 7, 8], sectionRow: 4 + T, summaryRows: true,
   },
   TB: { footerName: 'Trial Balance', lastCol: 79, codeCol: 1, centerCols: [79], leftCols: [2, 78], printTitleCols: 'A:B', wide: true, gridBorders: true, filterRow: true },
@@ -398,6 +406,33 @@ function hideTbMonthsBefore(ws: Worksheet, from: number): void {
   }
 }
 
+/**
+ * Semua sheet: header tabel tepat di bawah garis hijau blok judul (baris 5), seperti sheet COA (1 baris jarak tipis, lalu header).
+ * Baris bantu antara garis dan header (rumus total GL/ADJ, nomor bulan TB, dst) tetap ada supaya rumus tidak berubah,
+ * tetapi disembunyikan (di Excel: pilih baris di sekitarnya > klik kanan > Unhide).
+ */
+function alignHeaderBelowTitleLine(ws: Worksheet, firstHeaderRow: number): void {
+  const spacer = TITLE_BLOCK_ROWS + 1; // baris 6 = jarak tipis di bawah garis
+  if (firstHeaderRow < spacer + 1) return;
+  const spacerRow = ws.getRow(spacer);
+  spacerRow.height = 8;
+  if (firstHeaderRow === spacer + 1) return; // sudah pas (COA)
+  // Isi baris jarak (bila ada sisa isi dari template) dibuat tak terlihat; baris di antaranya disembunyikan.
+  spacerRow.eachCell({ includeEmpty: true }, c => { c.numFmt = ';;;'; c.border = {}; c.fill = { type: 'pattern', pattern: 'none' }; });
+  for (let r = spacer + 1; r < firstHeaderRow; r++) ws.getRow(r).hidden = true;
+}
+
+/** Sheet panjang yang header tabelnya dikunci saat di-scroll (kolom kiri yang sudah terkunci, mis. No & COA di GL, tetap). */
+const FREEZE_HEADER_SHEETS = new Set(['COA', 'ADJ']); // GL sengaja tidak dikunci (blok judul + header terlalu makan layar)
+
+/** Kunci semua baris dari atas sampai baris header (blok judul + header ikut diam saat tabel digulir). Dipanggil paling akhir. */
+function freezeThroughHeader(ws: Worksheet, headerRow: number): void {
+  const v = ws.views?.[0];
+  const x = v && v.state === 'frozen' ? (v.xSplit ?? 0) : 0;
+  const topLeft = `${colLetter(x + 1)}${headerRow + 1}`;
+  ws.views = [{ state: 'frozen', xSplit: x, ySplit: headerRow, topLeftCell: topLeft, activeCell: topLeft, showGridLines: false }];
+}
+
 export async function buildReportsWorkbook(ctx: ReportsWorkbookContext, onlySheet?: string) {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
@@ -411,14 +446,16 @@ export async function buildReportsWorkbook(ctx: ReportsWorkbookContext, onlyShee
     const ws = wb.addWorksheet(def.name);
     if (def.fill) await def.fill(ws, ctx);
     polishHeaderRows(ws, def.headerRows, def.lastCol, { wrap: !!SHEET_STYLE[def.name]?.filterRow });
-    unfreezeTopRows(ws); // tidak ada baris atas yang terkunci, seperti GL
+    unfreezeTopRows(ws); // dilepas dulu; header COA/ADJ dikunci lagi di akhir (freezeThroughHeader)
     // TB per bulan awal tertentu: teks periode di judul ikut ("Periode 1 Juni 2026 - 31 Agustus 2026"); data tetap diambil sejak 1 Januari.
     const tbFrom = def.name === 'TB' && ctx.startMonth && ctx.startMonth > 1 ? Math.min(ctx.startMonth, ctx.endMonth) : 1;
     if (tbFrom > 1) hideTbMonthsBefore(ws, tbFrom);
     // BS per periode filter (Balance Sheet page): kolom bulan di luar rentang disembunyikan, judul memakai rentang tanggal persis.
     const bsRange = (def.name === 'BS' || def.name === 'PNL CF') && !!ctx.startMonth && !!ctx.titleStartDate && !!ctx.titleEndDate;
     if (bsRange) hideStatementMonthsOutside(ws, def.name as 'BS' | 'PNL CF', Math.min(ctx.startMonth!, ctx.endMonth), ctx.endMonth, def.headerRows[0]);
-    const titleCtx = bsRange
+    // Workbook penuh dengan periode kustom: judul GL / ADJ / TB ikut rentang yang dipilih.
+    const wbRange = !onlySheet && !!ctx.titleStartDate && !!ctx.titleEndDate;
+    const titleCtx = bsRange || wbRange
       ? { ...ctx, startDate: ctx.titleStartDate, endDate: ctx.titleEndDate }
       : tbFrom > 1 ? { ...ctx, startDate: `${ctx.year}-${String(tbFrom).padStart(2, '0')}-01` } : ctx;
     writeTitleBlock(ws, titleCtx, { ...def.title, ...(bsRange ? { period: 'range' as const } : {}), description: def.name === 'GL' ? def.title.description : def.title.description + (def.title.lang === 'en' ? STATUS_NOTE_EN : STATUS_NOTE) }); // nama PT, judul, periode, dan deskripsi (bahasa Indonesia) di atas sheet
@@ -427,6 +464,10 @@ export async function buildReportsWorkbook(ctx: ReportsWorkbookContext, onlyShee
     const style = SHEET_STYLE[def.name];
     if (style) styleReportSheet(ws, { ...style, headerRows: def.headerRows, titleRows: TITLE_BLOCK_ROWS, titleFirstCol: def.title.firstCol, titleLastCol: def.title.lastCol });
     if (def.name === 'GL') styleGlSheet(ws, { headerRow: def.headerRows[0], firstDataRow: GL_FIRST_DATA_ROW + TITLE_BLOCK_ROWS, lastCol: def.lastCol, statusCol: def.lastCol + 1, titleRows: TITLE_BLOCK_ROWS });
+    if (def.name === 'ADJ') styleAdjTotalRows(ws); // GRAND TOTAL di bawah tabel ADJ (setelah gaya umum)
+    if (def.name === 'COA' && ctx.coaSummary) writeCoaSummary(ws, ctx.coaSummary, TITLE_BLOCK_ROWS, ctx.coaSummary.total); // ringkasan di kanan tabel (setelah gaya umum)
+    alignHeaderBelowTitleLine(ws, def.headerRows[0]); // baris bantu sudah selesai ditata
+    if (FREEZE_HEADER_SHEETS.has(def.name)) freezeThroughHeader(ws, def.headerRows[0]); // harus paling akhir: gaya lain menimpa ws.views
   }
   return wb;
 }
@@ -470,7 +511,9 @@ async function downloadWorkbookFile(ctx: ReportsWorkbookContext, onlySheet?: str
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${onlySheet ? onlySheet.replace(/\s+/g, '_') : 'Financial_Statement'}_${namaFileAman(ctx.companyName)}_${ctx.year}${String(ctx.endMonth).padStart(2, '0')}.xlsx`;
+  const mm = (n: number) => String(n).padStart(2, '0');
+  const periodPart = !onlySheet && ctx.startMonth && ctx.startMonth > 1 ? `${ctx.year}${mm(ctx.startMonth)}-${mm(ctx.endMonth)}` : `${ctx.year}${mm(ctx.endMonth)}`;
+  a.download = `${onlySheet ? onlySheet.replace(/\s+/g, '_') : 'Financial_Statement'}_${namaFileAman(ctx.companyName)}_${periodPart}.xlsx`;
   document.body.appendChild(a);
   a.click();
   a.remove();
