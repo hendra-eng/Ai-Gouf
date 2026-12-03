@@ -69,3 +69,5 @@ backend/.gemini_tts_status.json
 backend/data/wa_files/
 
 .env.local
+
+.env.local
