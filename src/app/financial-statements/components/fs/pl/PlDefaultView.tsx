@@ -5,18 +5,20 @@ import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis } from 'rechar
 import { BarChart3, Database, FileText, Lightbulb, PieChart } from 'lucide-react';
 import { WarningsPanel } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
-import { fmtAmount, fmtDate, todayIso } from '../fsFormat';
+import { fmtAmount, todayIso } from '../fsFormat';
+import { BsFilterCard, useBsPeriod } from '../bs/BsPeriodFilter';
 import { fmtCompact, pctChange } from '../bs/bsData';
-import { BsDropdown, BsToolbar, ChartTooltip, Delta, Panel, filterLabelCls, inputCls, thCls, thRowCls } from '../bs/BsMono';
-import { margin, monthName, monthPeriod, plMovers, usePlSeries, ym, type PlMerged, type ViewProps } from './plData';
-import { Bridge, KpiDelta, NumberedInsights, Num, PctCell, PL_BLUE, PlKpiRow, PlKpiTile, PlTable, profitSteps, ratioPct, type CellCtx } from './PlUi';
+import { BsDropdown, BsToolbar, ChartTooltip, Delta, Panel, thCls, thRowCls } from '../bs/BsMono';
+import { comparePeriods, margin, monthName, monthPeriod, periodLabel, plMovers, usePlSeries, ym, type PlMerged, type ViewProps } from './plData';
+import { Bridge, KpiDelta, NumberedInsights, Num, PctCell, PL_BLUE, PlKpiRow, PlKpiTile, PlTable, SegmentFilter, profitSteps, ratioPct, type CellCtx } from './PlUi';
 import { fmtLongDate, plTemplateReport, todayLong } from '../statementTemplate';
 
-// (a) Profit & Loss default -- 1 bulan vs bulan lalu & bulan yang sama tahun
-// lalu, ringkasan varians + bridge laba bersih, trend pendapatan 12 bulan & insight.
+// (a) Profit & Loss default -- periode yang dipilih (Start Date .. End Date, filter yang sama
+// seperti Balance Sheet / General Ledger) vs periode sebelumnya yang sama panjang & rentang
+// yang sama tahun lalu, ringkasan varians + bridge laba bersih, trend pendapatan 12 bulan & insight.
 
 const CUR = 0, PREV = 1, LY = 2;
-const TREND_START = 3; // index 3..13 = 11 bulan sebelumnya, lalu CUR
+const TREND_START = 3; // index 3..14 = 12 bulan kalender yang berakhir di bulan End Date
 
 type Metric = 'net_profit' | 'operating_profit' | 'gross_profit' | 'revenue';
 const METRICS: { id: Metric; label: string }[] = [
@@ -26,42 +28,44 @@ const METRICS: { id: Metric; label: string }[] = [
   { id: 'revenue', label: 'Revenue' },
 ];
 
-export default function PlDefaultView({ clientId, segment, printedBy, filters }: ViewProps) {
-  const [month, setMonth] = useState(todayIso().slice(0, 7));
-  const [y, mo] = ym(month);
-  const periods = useMemo(() => [
-    monthPeriod(y, mo), monthPeriod(y, mo - 1), monthPeriod(y - 1, mo),
-    ...Array.from({ length: 11 }, (_, i) => monthPeriod(y, mo - 11 + i)),
-  ], [y, mo]);
-  const { data, merged: m, loading, error } = usePlSeries(clientId, periods, segment);
+export default function PlDefaultView({ clientId, segment, printedBy, onSegmentChange }: ViewProps) {
+  // Filter periode sama seperti Balance Sheet / General Ledger (Period / Start Date / End Date + Apply Filter).
+  const period = useBsPeriod(todayIso());
+  const { from, to } = period;
+  const rangeValid = period.valid;
+  const periods = useMemo(() => {
+    const cur = { start: from, end: to };
+    const { prev, ly } = comparePeriods(cur);
+    const [y, mo] = ym(to);
+    return [cur, prev, ly, ...Array.from({ length: 12 }, (_, i) => monthPeriod(y, mo - 11 + i))];
+  }, [from, to]);
+  const { data, merged: m, loading, error } = usePlSeries(clientId, periods, segment, rangeValid);
   const company = data?.client.company_name ?? '';
 
-  const lbl = (i: number) => { const [yy, mm] = ym(periods[i].start); return monthName(yy, mm); };
+  const lbl = (i: number) => periodLabel(periods[i]);
   const curEnd = periods[CUR].end;
 
   return (
     <div className="space-y-5">
-      <BsToolbar
-        filters={
-          <>
-            <label className={filterLabelCls}>
-              Month
-              <input type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} className={`${inputCls} w-44`} />
-            </label>
-            {filters}
-            <span className="text-xs font-medium text-neutral-500">For the month ended {fmtDate(curEnd)}</span>
-          </>
-        }
+      <BsFilterCard
+        p={period}
         loading={loading}
-        exportReady={!!m}
-        templateSheet={{ sheet: 'PNL CF', asOf: `${month}-01` }}
+        hint="Profit & loss covers the whole period from Start Date to End Date, compared with the previous period of the same length and with the same dates last year. Unposted journals are included."
+        extra={<SegmentFilter key={clientId} variant="card" clientId={clientId} value={segment} onChange={s => onSegmentChange?.(s)} />}
+      />
+      <BsToolbar
+        filters={<></>}
+        loading={loading}
+        exportReady={!!m && rangeValid}
+        templateSheet={{ sheet: 'PNL CF', asOf: to, from }}
         buildExport={() => plTemplateReport(m!, [CUR], ['Amount (IDR)'], {
-          title: 'Profit and Loss Statement', fileBase: `Profit-Loss-${month}`, companyName: company,
-          subtitle: `For the Month Ended ${fmtLongDate(curEnd)}`, printedBy,
+          title: 'Profit and Loss Statement', fileBase: `Profit-Loss-${from}_to_${to}`, companyName: company,
+          subtitle: `For the period ${fmtLongDate(from)} – ${fmtLongDate(to)}`, printedBy,
           meta: [['Report Date', todayLong()], ['Currency', 'Indonesian Rupiah (IDR)'], ['Period', `${fmtLongDate(periods[CUR].start)} – ${fmtLongDate(curEnd)}`], ...(segment ? [[segment.type, segment.value] as [string, string]] : [])],
         })}
       />
 
+      {!rangeValid && <ErrorBlock message="The start date must be on or before the end date." />}
       {error && <ErrorBlock message={error} />}
       {loading && !m && <LoadingBlock />}
       {m && (
@@ -93,8 +97,8 @@ export default function PlDefaultView({ clientId, segment, printedBy, filters }:
                 <tr className={thRowCls}>
                   <th className={`${thCls} text-left`} />
                   {[
-                    [fmtDate(periods[CUR].end), 'Amount (IDR)'], [fmtDate(periods[PREV].end), 'Amount (IDR)'], ['Change', '(IDR)'], ['Change %', ''],
-                    [fmtDate(periods[LY].end), 'Amount (IDR)'], ['YoY Change', '(IDR)'], ['YoY %', ''],
+                    [lbl(CUR), 'Amount (IDR)'], [lbl(PREV), 'Amount (IDR)'], ['Change', '(IDR)'], ['Change %', ''],
+                    [lbl(LY), 'Amount (IDR)'], ['YoY Change', '(IDR)'], ['YoY %', ''],
                   ].map(([a, b], i) => (
                     <th key={i} className={`${thCls} text-right align-middle`}>
                       <span className="inline-flex items-baseline justify-end gap-1.5 whitespace-nowrap">
@@ -177,8 +181,8 @@ function VarianceSummary({ m, prevLbl, lyLbl, curLbl }: { m: PlMerged; prevLbl: 
 }
 
 function RevenueTrend({ m, periods, lyLbl }: { m: PlMerged; periods: { start: string }[]; lyLbl: string }) {
-  const idx = [...Array.from({ length: 11 }, (_, i) => TREND_START + i), CUR];
-  const data = idx.map(i => { const [yy, mm] = ym(periods[i].start); return { name: monthName(yy, mm), value: m.revenue[i], last: i === CUR }; });
+  const idx = Array.from({ length: 12 }, (_, i) => TREND_START + i);
+  const data = idx.map(i => { const [yy, mm] = ym(periods[i].start); return { name: monthName(yy, mm), value: m.revenue[i], last: i === TREND_START + 11 }; });
   return (
     <Panel title="Revenue Trend" icon={BarChart3}>
       <div className="flex items-baseline gap-2 flex-wrap">
@@ -215,10 +219,10 @@ function insights(m: PlMerged, prevLbl: string, lyLbl: string): string[] {
   const dR = rev[CUR] - rev[PREV];
   const top = plMovers(m, ['revenue'], PREV, CUR, 1)[0];
   out.push(Math.abs(dR) >= 0.5
-    ? `Revenue ${dR >= 0 ? 'increased' : 'decreased'} by ${pct(rev[CUR], rev[PREV])}(IDR ${fmtCompact(Math.abs(dR), 1)}) month-over-month${top ? `, led by ${top.label}` : ''}.`
-    : `Revenue is flat month-over-month at IDR ${fmtCompact(rev[CUR])}.`);
+    ? `Revenue ${dR >= 0 ? 'increased' : 'decreased'} by ${pct(rev[CUR], rev[PREV])}(IDR ${fmtCompact(Math.abs(dR), 1)}) versus the previous period${top ? `, led by ${top.label}` : ''}.`
+    : `Revenue is flat versus the previous period at IDR ${fmtCompact(rev[CUR])}.`);
   const dY = np[CUR] - np[LY];
   const gm = Math.abs(rev[CUR]) < 0.005 ? null : (m.grossProfit[CUR] / rev[CUR]) * 100;
-  out.push(`Compared to ${lyLbl}, net profit is ${dY >= 0 ? 'higher' : 'lower'} by ${pct(np[CUR], np[LY])}(IDR ${fmtCompact(Math.abs(dY), 1)})${gm !== null ? `; gross margin this month is ${gm.toFixed(1)}%` : ''}.`);
+  out.push(`Compared to ${lyLbl}, net profit is ${dY >= 0 ? 'higher' : 'lower'} by ${pct(np[CUR], np[LY])}(IDR ${fmtCompact(Math.abs(dY), 1)})${gm !== null ? `; gross margin for this period is ${gm.toFixed(1)}%` : ''}.`);
   return out;
 }

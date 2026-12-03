@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { fetchProfitLossSeries, type PlReport, type ProfitLossSeries } from '@/lib/fsStore';
-import { iso, monthEnd, parts, type MAccount, type MLine, type MSection } from '../bs/bsData';
+import { iso, monthEnd, parts, shiftYear, type MAccount, type MLine, type MSection } from '../bs/bsData';
+import { fmtDate } from '../fsFormat';
 
 // Data bersama 4 tampilan Profit & Loss (default / trend / comparison /
 // gross vs net profit). Semua tampilan memakai 1 panggilan
@@ -20,6 +21,8 @@ export interface ViewProps {
   printedBy?: string;
   /** Filter bersama (segment) yang ditaruh di toolbar tiap tampilan. */
   filters?: ReactNode;
+  /** Dipakai tampilan yang menaruh Segment di kartu Filters (Default). */
+  onSegmentChange?: (s: Segment | null) => void;
 }
 
 // ── Periode ──────────────────────────────────────────────────────────
@@ -31,6 +34,46 @@ export const monthPeriod = (y: number, m: number): Period => {
 };
 export const quarterPeriod = (y: number, q: number): Period => ({ start: iso(y, q * 3 - 2, 1), end: monthEnd(y, q * 3) });
 export const yearPeriod = (y: number): Period => ({ start: iso(y, 1, 1), end: iso(y, 12, 31) });
+
+// ── Periode bebas (Start Date .. End Date) ───────────────────────────
+
+const toDate = (s: string) => { const [y, m, d] = parts(s); return new Date(y, m - 1, d); };
+const fromDate = (t: Date) => iso(t.getFullYear(), t.getMonth() + 1, t.getDate());
+const addDays = (s: string, n: number) => { const [y, m, d] = parts(s); return fromDate(new Date(y, m - 1, d + n)); };
+const daysBetween = (a: string, b: string) => Math.round((toDate(b).getTime() - toDate(a).getTime()) / 86400000);
+
+/** Tepat 1 atau lebih bulan kalender penuh (tanggal 1 s.d. akhir bulan). */
+const isWholeMonths = (p: Period) => p.start.endsWith('-01') && p.end === monthEnd(...(parts(p.end).slice(0, 2) as [number, number]));
+
+/**
+ * Periode yang dibandingkan untuk rentang `cur` (Start Date .. End Date):
+ *  - prev = periode sebelumnya yang sama panjang, berakhir sehari sebelum Start Date
+ *    (bulan kalender penuh digeser per bulan, selain itu per hari);
+ *  - ly   = rentang yang sama setahun sebelumnya.
+ */
+export function comparePeriods(cur: Period): { prev: Period; ly: Period } {
+  const [sy, sm] = parts(cur.start);
+  const [ey, em] = parts(cur.end);
+  const prevEnd = addDays(cur.start, -1);
+  if (isWholeMonths(cur)) {
+    const span = (ey - sy) * 12 + (em - sm) + 1;
+    return {
+      prev: { start: monthPeriod(sy, sm - span).start, end: prevEnd },
+      ly: { start: iso(sy - 1, sm, 1), end: monthEnd(ey - 1, em) },
+    };
+  }
+  const len = daysBetween(cur.start, cur.end) + 1;
+  return {
+    prev: { start: addDays(cur.start, -len), end: prevEnd },
+    ly: { start: shiftYear(cur.start), end: shiftYear(cur.end) },
+  };
+}
+
+/** Label periode: "Aug 2026" untuk 1 bulan kalender penuh, selain itu "01 Jan 2026 – 03 Dec 2026". */
+export function periodLabel(p: Period): string {
+  if (isWholeMonths(p) && p.start.slice(0, 7) === p.end.slice(0, 7)) { const [y, m] = parts(p.start); return monthName(y, m); }
+  return `${fmtDate(p.start)} – ${fmtDate(p.end)}`;
+}
 
 /** "2026-08" -> [2026, 8] */
 export const ym = (s: string): [number, number] => { const [y, m] = s.split('-').map(Number); return [y, m]; };

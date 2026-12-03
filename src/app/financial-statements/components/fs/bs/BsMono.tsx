@@ -123,7 +123,7 @@ export function BsToolbar({ filters, loading, exportReady, buildExport, template
   exportReady: boolean;
   buildExport: () => PrintReport;
   /** Excel = 1 sheet dari workbook Financial Statement (mis. { sheet: 'BS', asOf }); periode = tahun s.d. bulan dari asOf (yyyy-mm-dd). */
-  templateSheet?: { sheet: string; asOf: string };
+  templateSheet?: { sheet: string; asOf: string; /** Start Date filter (yyyy-mm-dd). Diisi = Excel BS hanya memuat bulan dalam rentang from..asOf, seperti TB/GL. */ from?: string };
 }) {
   const { clients, activeClientId } = useActiveClient();
   const excelOverride = templateSheet
@@ -131,6 +131,18 @@ export function BsToolbar({ filters, loading, exportReady, buildExport, template
         const y = Number(templateSheet.asOf.slice(0, 4));
         const m = Number(templateSheet.asOf.slice(5, 7));
         const name = clients.find(c => c.id === activeClientId)?.companyName ?? '';
+        const from = templateSheet.from;
+        if (from) {
+          // Excel mengikuti periode yang sedang tampil: Start Date s.d. End Date (as of). Sheet BS per tahun buku (= tahun End Date),
+          // jadi Start Date di tahun sebelumnya dipotong ke 1 Januari.
+          const startDate = from < `${y}-01-01` ? `${y}-01-01` : from;
+          const startMonth = Number(startDate.slice(5, 7));
+          await downloadReportsSheet({
+            companyName: name, periodLabel: `${startDate} – ${templateSheet.asOf}`, year: y, endMonth: m,
+            startMonth, titleStartDate: startDate, titleEndDate: templateSheet.asOf, managementClientId: activeClientId ?? null,
+          }, templateSheet.sheet);
+          return;
+        }
         const label = `${m === 1 ? 'Jan' : `Jan – ${MON_LABEL[m - 1]}`} ${y}`;
         await downloadReportsSheet({ companyName: name, periodLabel: label, year: y, endMonth: m, managementClientId: activeClientId ?? null }, templateSheet.sheet);
       }

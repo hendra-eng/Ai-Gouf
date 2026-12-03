@@ -51,6 +51,13 @@ export interface ReportsWorkbookContext {
   endDate?: string;
   /** Opsional (1-12): bulan pertama yang ditampilkan di sheet TB. Kolom bulan sebelumnya disembunyikan (saldo tetap dihitung sejak 1 Januari). Kosong = 1. */
   startMonth?: number;
+  /**
+   * Opsional (YYYY-MM-DD), khusus sheet BS dan PNL CF: rentang persis dari filter halaman Balance Sheet / Profit & Loss, HANYA untuk teks periode di judul.
+   * Sengaja bukan startDate/endDate: dua field itu ikut mempersempit pengambilan GL, padahal BS dan PNL CF dihitung dari TB sejak 1 Januari.
+   * Bersama startMonth, kolom bulan di luar rentang disembunyikan (lihat hideStatementMonthsOutside).
+   */
+  titleStartDate?: string;
+  titleEndDate?: string;
   managementClientId: string | null;
   /** Data asli (COA, GL, TB; semua status jurnal). Kosong = template tanpa isi. Diisi oleh downloadReportsWorkbook. */
   data?: ReportsSourceData;
@@ -353,6 +360,37 @@ function namaFileAman(s: string): string {
 }
 
 /** Sembunyikan blok kolom bulan 1..(from-1) di sheet TB (6 kolom per bulan mulai kolom E). Rumus tidak berubah, hanya tampilan. */
+/**
+ * Sheet BS dan PNL CF: 15 kolom nilai berurutan = Dec(y-2), Dec(y-1), Jan..Des, YTD (BS mulai kolom D, PNL CF kolom G).
+ * Tampilkan hanya yang sesuai periode filter halaman:
+ *  - BS (posisi per tanggal): kolom saldo awal (akhir bulan sebelum bulan mulai; Dec tahun lalu bila mulai Januari)
+ *    + bulan `from`..`to`; saldo awal diberi awalan "Opening" di header.
+ *  - PNL CF (arus periode): bulan `from`..`to`; dua kolom saldo awal di kiri tetap tampil.
+ * YTD disembunyikan kalau periode tidak mulai Januari (YTD = sejak 1 Januari, jadi menyesatkan). Rumus tidak berubah, hanya tampilan.
+ */
+const STATEMENT_FIRST_VALUE_COL: Record<string, number> = { BS: 4, 'PNL CF': 7 };
+
+function hideStatementMonthsOutside(ws: Worksheet, sheet: 'BS' | 'PNL CF', from: number, to: number, headerRow: number): void {
+  const base = STATEMENT_FIRST_VALUE_COL[sheet];
+  const decPrev = base + 1;
+  const monthCol = (m: number) => decPrev + m; // Jan = base+2 ... Des = base+13
+  const ytdCol = base + 14;
+  const bs = sheet === 'BS';
+  if (bs) {
+    ws.getColumn(base).hidden = true; // Dec tahun sebelum tahun lalu
+    if (from > 1) ws.getColumn(decPrev).hidden = true; // saldo awal = akhir bulan sebelumnya, bukan Dec tahun lalu
+  }
+  for (let m = 1; m <= 12; m++) {
+    const keepAsOpening = bs && m === from - 1;
+    if (m > to || (m < from && !keepAsOpening)) ws.getColumn(monthCol(m)).hidden = true;
+  }
+  if (from > 1) ws.getColumn(ytdCol).hidden = true;
+  if (bs) {
+    const cell = ws.getCell(headerRow, from > 1 ? monthCol(from - 1) : decPrev);
+    cell.value = `Opening ${String(cell.value ?? '')}`;
+  }
+}
+
 function hideTbMonthsBefore(ws: Worksheet, from: number): void {
   for (let m = 1; m < from; m++) {
     const start = 5 + 6 * (m - 1);
@@ -377,7 +415,13 @@ export async function buildReportsWorkbook(ctx: ReportsWorkbookContext, onlyShee
     // TB per bulan awal tertentu: teks periode di judul ikut ("Periode 1 Juni 2026 - 31 Agustus 2026"); data tetap diambil sejak 1 Januari.
     const tbFrom = def.name === 'TB' && ctx.startMonth && ctx.startMonth > 1 ? Math.min(ctx.startMonth, ctx.endMonth) : 1;
     if (tbFrom > 1) hideTbMonthsBefore(ws, tbFrom);
-    writeTitleBlock(ws, tbFrom > 1 ? { ...ctx, startDate: `${ctx.year}-${String(tbFrom).padStart(2, '0')}-01` } : ctx, { ...def.title, description: def.name === 'GL' ? def.title.description : def.title.description + (def.title.lang === 'en' ? STATUS_NOTE_EN : STATUS_NOTE) }); // nama PT, judul, periode, dan deskripsi (bahasa Indonesia) di atas sheet
+    // BS per periode filter (Balance Sheet page): kolom bulan di luar rentang disembunyikan, judul memakai rentang tanggal persis.
+    const bsRange = (def.name === 'BS' || def.name === 'PNL CF') && !!ctx.startMonth && !!ctx.titleStartDate && !!ctx.titleEndDate;
+    if (bsRange) hideStatementMonthsOutside(ws, def.name as 'BS' | 'PNL CF', Math.min(ctx.startMonth!, ctx.endMonth), ctx.endMonth, def.headerRows[0]);
+    const titleCtx = bsRange
+      ? { ...ctx, startDate: ctx.titleStartDate, endDate: ctx.titleEndDate }
+      : tbFrom > 1 ? { ...ctx, startDate: `${ctx.year}-${String(tbFrom).padStart(2, '0')}-01` } : ctx;
+    writeTitleBlock(ws, titleCtx, { ...def.title, ...(bsRange ? { period: 'range' as const } : {}), description: def.name === 'GL' ? def.title.description : def.title.description + (def.title.lang === 'en' ? STATUS_NOTE_EN : STATUS_NOTE) }); // nama PT, judul, periode, dan deskripsi (bahasa Indonesia) di atas sheet
     normalizeFonts(ws, TITLE_BLOCK_ROWS); // satu jenis & ukuran font di semua sheet (blok judul tetap pakai ukurannya sendiri)
     // Sheet GL: tampilan mengikuti warna brand aplikasi (hanya gaya; isi & rumus tidak berubah). Harus setelah normalizeFonts.
     const style = SHEET_STYLE[def.name];

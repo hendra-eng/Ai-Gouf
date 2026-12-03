@@ -70,10 +70,10 @@ export function useBsPeriod(today: string) {
   };
 }
 
-const inputClass = 'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 shadow-sm transition-colors focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300';
-const labelCls = 'block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5';
+export const inputClass = 'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 shadow-sm transition-colors focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300';
+export const labelCls = 'block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5';
 
-function NeutralSelect<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { id: T; label: string }[] }) {
+export function NeutralSelect<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { id: T; label: string }[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -110,13 +110,20 @@ function NeutralSelect<T extends string>({ value, onChange, options }: { value: 
   );
 }
 
-export function BsFilterCard({ p, loading }: { p: ReturnType<typeof useBsPeriod>; loading?: boolean }) {
+export function BsFilterCard({ p, loading, extra, hint }: {
+  p: ReturnType<typeof useBsPeriod>;
+  loading?: boolean;
+  /** Kolom filter tambahan di kanan End Date (mis. Segment di Profit & Loss). */
+  extra?: React.ReactNode;
+  /** Mengganti teks keterangan di bawah filter. */
+  hint?: string;
+}) {
   return (
     <form onSubmit={e => { e.preventDefault(); p.apply(); }}
       className="relative space-y-4 rounded-[10px] border border-neutral-300 bg-white p-5 pt-6 shadow-sm print:hidden">
       <span className="absolute inset-x-0 top-0 h-0.5 rounded-t-[10px] bg-neutral-800" />
       <KpiSectionLabel><Filter size={14} className="text-neutral-700" /> Filters</KpiSectionLabel>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[12rem_11rem_11rem] gap-4">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${extra ? 'xl:grid-cols-[12rem_11rem_11rem_auto]' : 'xl:grid-cols-[12rem_11rem_11rem]'}`}>
         <label className="block">
           <span className={labelCls}>Period</span>
           <NeutralSelect value={p.period} onChange={p.choosePeriod} options={PERIODS} />
@@ -129,10 +136,11 @@ export function BsFilterCard({ p, loading }: { p: ReturnType<typeof useBsPeriod>
           <span className={labelCls}>End Date</span>
           <input type="date" value={p.endDate} min={p.startDate || undefined} onChange={e => p.editEnd(e.target.value)} className={inputClass} required />
         </label>
+        {extra}
       </div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
         <p className={`text-xs font-medium ${p.validation ? 'text-amber-700' : 'text-neutral-500'}`}>
-          {p.validation ?? 'The balance sheet is a position at a date: Start Date gives the opening balance (the day before), End Date gives the closing position. Unposted journals are included.'}
+          {p.validation ?? hint ?? 'The balance sheet is a position at a date: Start Date gives the opening balance (the day before), End Date gives the closing position. Unposted journals are included.'}
         </p>
         <div className="flex items-center gap-2">
           <button type="button" onClick={p.reset} className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">

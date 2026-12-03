@@ -64,7 +64,7 @@ export default function BsDefaultView({ clientId, companyName, printedBy }: View
         filters={<></>}
         loading={loading}
         exportReady={!!m && rangeValid}
-        templateSheet={{ sheet: 'BS', asOf }}
+        templateSheet={{ sheet: 'BS', asOf, from }}
         buildExport={() => bsTemplateReport(m!, [CUR, PREV], [fmtDate(to), `Opening ${fmtDate(opening)}`], {
           title: 'Statement of Financial Position (Balance Sheet)', fileBase: `Balance-Sheet-${from}_to_${to}`, companyName: company ?? '',
           subtitle: `For the period ${fmtLongDate(from)} – ${fmtLongDate(to)}`, printedBy,

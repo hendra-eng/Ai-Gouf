@@ -21,7 +21,7 @@ import type { Segment } from './pl/plData';
 type View = 'default' | 'trend' | 'comparison' | 'gross_net';
 
 const VIEWS: { id: View; label: string; title: string; subtitle: string }[] = [
-  { id: 'default', label: 'Profit & Loss (Default)', title: 'Profit & Loss', subtitle: 'Monthly result vs last month & same month last year' },
+  { id: 'default', label: 'Profit & Loss (Default)', title: 'Profit & Loss', subtitle: 'Result for the selected period vs the previous period & the same dates last year' },
   { id: 'trend', label: 'Profit & Loss Trend', title: 'Profit & Loss Trend', subtitle: 'Monthly performance across the year' },
   { id: 'comparison', label: 'Profit & Loss Comparison', title: 'Profit & Loss Comparison', subtitle: 'Quarterly view per fiscal year' },
   { id: 'gross_net', label: 'Gross Profit vs Net Profit', title: 'Profit & Loss', subtitle: 'Income statement — from revenue to gross profit to net profit' },
@@ -55,6 +55,7 @@ export default function ProfitLossClient() {
     segment,
     printedBy: user?.nama || user?.username,
     filters: <SegmentFilter key={clientId} clientId={clientId} value={segment} onChange={setSegment} />,
+    onSegmentChange: setSegment,
   };
 
   return (
