@@ -373,7 +373,7 @@ function namaFileAman(s: string): string {
  * Tampilkan hanya yang sesuai periode filter halaman:
  *  - BS (posisi per tanggal): kolom saldo awal (akhir bulan sebelum bulan mulai; Dec tahun lalu bila mulai Januari)
  *    + bulan `from`..`to`; saldo awal diberi awalan "Opening" di header.
- *  - PNL CF (arus periode): bulan `from`..`to`; dua kolom saldo awal di kiri tetap tampil.
+ *  - PNL CF (arus periode): bulan `from`..`to`; kolom Desember tahun-tahun lalu disembunyikan.
  * YTD disembunyikan kalau periode tidak mulai Januari (YTD = sejak 1 Januari, jadi menyesatkan). Rumus tidak berubah, hanya tampilan.
  */
 const STATEMENT_FIRST_VALUE_COL: Record<string, number> = { BS: 4, 'PNL CF': 7 };
@@ -387,6 +387,10 @@ function hideStatementMonthsOutside(ws: Worksheet, sheet: 'BS' | 'PNL CF', from:
   if (bs) {
     ws.getColumn(base).hidden = true; // Dec tahun sebelum tahun lalu
     if (from > 1) ws.getColumn(decPrev).hidden = true; // saldo awal = akhir bulan sebelumnya, bukan Dec tahun lalu
+  } else {
+    // PNL CF: dua kolom Desember (saldo awal tahun-tahun lalu) bukan bagian periode yang dipilih, jadi ikut disembunyikan (rumus tetap menghitungnya).
+    ws.getColumn(base).hidden = true;
+    ws.getColumn(decPrev).hidden = true;
   }
   for (let m = 1; m <= 12; m++) {
     const keepAsOpening = bs && m === from - 1;

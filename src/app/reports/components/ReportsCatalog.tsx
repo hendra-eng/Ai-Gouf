@@ -427,8 +427,8 @@ export default function ReportsCatalog() {
           </p>
         </div>
         <div className="p-5 flex flex-col lg:flex-row lg:items-end gap-4">
-        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4 flex-1">
-          <label className="block sm:w-[22rem]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-4 flex-1 min-w-0">
+          <label className="block min-w-0">
             <span className={labelCls}>Company</span>
             <NeutralSelect
               value={activeClientId ?? ''}
@@ -439,15 +439,15 @@ export default function ReportsCatalog() {
               options={companyOptions}
             />
           </label>
-          <label className="block sm:w-48">
+          <label className="block min-w-0">
             <span className={labelCls}>Period</span>
             <NeutralSelect value={periodId} onChange={changePeriod} options={PERIODS} />
           </label>
-          <label className="block sm:w-44">
+          <label className="block min-w-0">
             <span className={labelCls}>Start Date</span>
             <input type="date" value={startDate} max={endDate || undefined} onChange={e => { setStartDate(e.target.value); setPeriodId('custom'); }} className={inputClass} required />
           </label>
-          <label className="block sm:w-44">
+          <label className="block min-w-0">
             <span className={labelCls}>End Date</span>
             <input type="date" value={endDate} min={startDate || undefined} onChange={e => { setEndDate(e.target.value); setPeriodId('custom'); }} className={inputClass} required />
           </label>
