@@ -55,43 +55,18 @@ from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 import db_client as dbc
-from ..auth import core as auth
 from ..auth.v1 import get_current_user_v1
+from ..management.clients_v1 import _require_level_v1  # satu definisi bersama (sebelumnya disalin di file ini)
 from ..api_response import gagal, sukses
 from ..logging_config import get_module_logger
 
 logger = get_module_logger("transactions_journal_entry_v1")
 
 router = APIRouter(prefix="/api/v1/transactions/journal-entries", tags=["transactions-journal-entry-v1"])
-
-
-def _require_level_v1(min_tahap: int):
-    """Versi `auth.require_level()` yang kompatibel dengan alur cookie httpOnly.
-
-    Sama persis alasannya dengan `_require_level_v1` di
-    modules/transactions/sales_v1.py -- `auth.require_level()` bergantung
-    ke `auth.get_current_user`, yang tidak membaca cookie httpOnly
-    "gouf_session" (cuma header Authorization), jadi `current_user["id"]`
-    yang dipakai sebagai created_by/updated_by di endpoint ini dibangun
-    dari `get_current_user_v1` (baca `request.state.user`, diisi
-    `jwt_v1_middleware` yang SUDAH mendukung fallback cookie itu)."""
-
-    def _dependency(current_user: Dict[str, Any] = Depends(get_current_user_v1)) -> Dict[str, Any]:
-        if auth.role_level(current_user.get("role")) < min_tahap:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=(
-                    f"Fitur ini khusus untuk Tahap {min_tahap} ke atas. "
-                    f"Akun kamu: {auth.role_label(current_user.get('role'))}."
-                ),
-            )
-        return current_user
-
-    return _dependency
 
 
 # ============================================================

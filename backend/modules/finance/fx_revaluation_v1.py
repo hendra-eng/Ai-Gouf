@@ -58,6 +58,7 @@ from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
 from ..transactions import bank_cash_willi as bc
 from . import fx_bank_v1 as fb
+from .fx_bank_v1 import _baris_dict  # satu definisi bersama (sebelumnya disalin di file ini)
 from . import receivables_payables_v1 as rp
 
 logger = get_module_logger("finance_fx_revaluation_v1")
@@ -241,10 +242,6 @@ def _susun_baris_jurnal(session, kid: str, hit: Dict[str, Any]) -> List[Dict[str
     if d != k:      # tidak boleh terjadi (dijamin konstruksi); jaga-jaga sebelum menulis ke GL
         raise _Gagal(f"Revaluation journal is not balanced (debit {d} vs credit {k}).", kode="UNBALANCED_ENTRY", status_code=500)
     return baris
-
-
-def _baris_dict(baris: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    return [{**b, "debit": bc._f(b["debit"]), "credit": bc._f(b["credit"])} for b in baris]
 
 
 def _bersih(x: Dict[str, Any]) -> Dict[str, Any]:

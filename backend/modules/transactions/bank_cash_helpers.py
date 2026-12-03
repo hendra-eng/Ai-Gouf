@@ -1,4 +1,8 @@
-"""Fungsi bantu yang diambil otomatis dari bank_cash_v1 versi Willi."""
+"""Helper bersama Cash & Bank (error _Gagal, _jalankan/_respon, akun kas, penomoran, dll).
+
+SATU-SATUNYA sumber helper ini: bank_cash_willi.py meng-import dari sini (tidak lagi menyalin),
+dan modul lain memakainya lewat `bc`.
+"""
 from __future__ import annotations
 import math
 from datetime import date, datetime

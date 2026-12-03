@@ -87,18 +87,14 @@ from starlette.middleware.base import BaseHTTPMiddleware
 import akuntansi_ai as ak
 import db_client as dbc
 from modules import (
-    accounting_export, accounting_core, ai_analysis, auth,
+    accounting_export, accounting_core, auth,
     cross_matching,
-    deteksi_kesalahan_pembelian as dkp, history,
+    history,
     kertas_kerja,  # [BARU] Generator Kertas Kerja Laporan Keuangan dari PDF rekening koran
     ai_file_reader,  # [BARU] Kirim file (teks/gambar/PDF) langsung ke Claude API, tanpa parsing manual
     cache_cleanup,  # [BARU -- POIN 1] Pembersihan terjadwal cache ekstraksi PDF & Office (TTL + LRU)
     excel_export_worker,  # [BARU -- POINT 2] Generate Excel hasil proses lewat ProcessPoolExecutor
 )
-from modules.kertas_kerja_router import router as kertas_kerja_router  # [BARU] Endpoint Kertas Kerja Laporan Keuangan
-from modules.tax_router import router as tax_router
-from modules.tax_case_router import router as tax_case_router
-from modules import tax_scheduler
 from modules.chat_zafeb import router as chat_zafeb_router  # [BARU] /api/chat/stream -- balasan AI untuk bubble Zafeb AI
 from modules.percakapan_zafeb import router as percakapan_zafeb_router  # [BARU] /api/percakapan -- riwayat obrolan bubble Zake
 from modules.auth import v1 as auth_v1  # [BARU] Fitur Auth REST API standar: /api/v1/auth/...
@@ -113,7 +109,6 @@ from modules.finance import receivables_payables_v1 as finance_receivables_payab
 from modules.finance import receivables_ar_v1 as finance_receivables_ar_v1  # [BARU] AR: customers, Create Invoice, Collections + log statement AR/AP
 from modules.management import opening_balance_import_v1 as management_opening_balance_import_v1  # [BARU] import saldo awal AR/AP/COA
 from modules.management import year_end_closing_v1 as management_year_end_closing_v1  # [BARU] /api/v1/management/year-end-closing/...
-# [DITAHAN SEMENTARA] from modules.finance import bank_reconciliation_v1 as finance_bank_reconciliation_v1  # [BARU] /api/v1/finance/bank-reconciliation/suggest|match|auto-match|unmatch|payments|journal-preview  -- tunggu pemegang database memastikan trigger fn_bcp_apply/fn_bcp_validate ada
 from modules.management import exchange_rates_v1 as management_exchange_rates_v1  # [BARU] master kurs: /api/v1/management/exchange-rates/... (migration 56)
 from modules.finance import fx_bank_v1 as finance_fx_bank_v1  # [BARU] rekening bank valas + transfer antar mata uang: /api/v1/finance/fx-bank/... (migration 59)
 from modules.finance import fx_revaluation_v1 as finance_fx_revaluation_v1  # [BARU] revaluasi AR/AP valas: /api/v1/finance/fx-revaluation/... (migration 58)
@@ -132,7 +127,6 @@ from modules.transactions import purchase_v1 as transactions_purchase_v1  # [BAR
 from modules.transactions import purchase_import_v1 as transactions_purchase_import_v1  # [BARU] upload file + ekstraksi otomatis pakai Purchase Import Template
 from modules.transactions import purchase_bill_v1 as transactions_purchase_bill_v1  # [BARU] Create Bill manual: /api/v1/transactions/purchase/bills/...
 from modules.transactions import bank_cash_willi as transactions_bank_cash_v1  # [BARU] Cash & Bank: /api/v1/transactions/bank-cash/...
-# [DITAHAN] from modules.finance import payables_v1 as finance_payables_v1  # [BARU] Accounts Payable dari Purchase posted: /api/v1/finance/payables/...  -- AP memakai receivables_payables_v1.router_ap (versi Willi)
 from modules.financial_statements import v1 as financial_statements_v1  # [BARU] Laporan keuangan dari transaksi posted: /api/v1/financial-statements/...
 from modules.financial_statements import general_ledger_v1 as reports_general_ledger_v1  # [BARU] Reports > General Ledger: /api/v1/reports/general-ledger
 from modules.financial_statements import trial_balance_v1 as reports_trial_balance_v1  # [BARU] Reports > Trial Balance: /api/v1/reports/trial-balance
@@ -406,11 +400,8 @@ async def _respon_periode_terkunci_tertelan(request: Request, call_next):
     finally:
         dbc.WADAH_KUNCI_PERIODE.reset(token)
 
-app.include_router(tax_router, prefix="/tax", tags=["tax-research"])
-app.include_router(tax_case_router, prefix="/tax/cases", tags=["tax-case-law"])
 app.include_router(chat_zafeb_router)  # [BARU] /api/chat/stream
 app.include_router(percakapan_zafeb_router)  # [BARU] /api/percakapan -- simpan & buka kembali obrolan Zake
-app.include_router(kertas_kerja_router, prefix="/kertas-kerja", tags=["kertas-kerja"])  # [BARU]
 app.include_router(auth_v1.router)  # [BARU] /api/v1/auth/register|login|me -- prefix sudah di router-nya sendiri
 app.include_router(management_documents_v1.router)  # [BARU] /api/v1/management/documents/... -- prefix sudah di router-nya sendiri
 app.include_router(management_reports_v1.router)  # [BARU] /api/v1/management/reports/... -- prefix sudah di router-nya sendiri
@@ -424,7 +415,6 @@ app.include_router(finance_receivables_payables_v1.router_ap)  # [BARU] /api/v1/
 app.include_router(finance_receivables_ar_v1.router_ar)  # [BARU] /api/v1/finance/receivables/customers|invoice-form|invoice-entries|collections
 app.include_router(finance_receivables_ar_v1.statement_router_ar)  # [BARU] /api/v1/finance/receivables/statements
 app.include_router(finance_receivables_ar_v1.statement_router_ap)  # [BARU] /api/v1/finance/payables/statements
-# [DITAHAN SEMENTARA] app.include_router(finance_bank_reconciliation_v1.router)  # [BARU] prefix sudah di router-nya sendiri  -- tunggu pemegang database memastikan trigger fn_bcp_apply/fn_bcp_validate ada
 app.include_router(management_exchange_rates_v1.router)  # [BARU] /api/v1/management/exchange-rates/... -- master kurs, tarik kurs otomatis
 app.include_router(finance_fx_bank_v1.router)  # [BARU] /api/v1/finance/fx-bank/... -- rekening valas, transfer antar mata uang
 app.include_router(finance_fx_revaluation_v1.router)  # [BARU] /api/v1/finance/fx-revaluation/... -- revaluasi akhir periode AR/AP valas + jurnal pembalik otomatis
@@ -445,7 +435,6 @@ app.include_router(transactions_purchase_v1.router)  # [BARU] /api/v1/transactio
 app.include_router(transactions_purchase_import_v1.router)  # [BARU] /api/v1/transactions/purchase/import/upload
 app.include_router(transactions_purchase_bill_v1.router)  # [BARU] /api/v1/transactions/purchase/bills/... -- Create Bill manual
 app.include_router(transactions_bank_cash_v1.router)  # [BARU] /api/v1/transactions/bank-cash/... -- Source Data, Bank Mapping, mutasi
-# [DITAHAN] app.include_router(finance_payables_v1.router)  # [BARU] /api/v1/finance/payables/... -- Accounts Payable (bill Purchase posted)  -- bentrok jalur dengan router_ap Willi
 app.include_router(financial_statements_v1.router)  # [BARU] /api/v1/financial-statements/... -- prefix sudah di router-nya sendiri
 app.include_router(reports_general_ledger_v1.router)  # [BARU] /api/v1/reports/general-ledger -- prefix sudah di router-nya sendiri
 app.include_router(reports_trial_balance_v1.router)  # [BARU] /api/v1/reports/trial-balance -- prefix sudah di router-nya sendiri
@@ -492,28 +481,6 @@ def _startup_scheduler_cache():
 def _shutdown_scheduler_cache():
     try:
         _scheduler.shutdown(wait=False)
-    except Exception:
-        pass
-
-
-# [BARU] Scheduler tugas latar belakang fitur riset pajak (mis. cek
-# ulang peraturan berstatus belum diverifikasi) -- lihat
-# modules/tax_scheduler.py. Sebelumnya modul ini sudah ditulis lengkap
-# tapi belum pernah dipanggil dari main.py sama sekali, jadi job-nya
-# tidak pernah jalan. Dipisah dari _scheduler (reminder SPT) di atas
-# karena memang dua scheduler APScheduler yang berbeda tujuan.
-@app.on_event("startup")
-def _startup_tax_scheduler():
-    try:
-        tax_scheduler.start_scheduler()
-    except Exception as e:  # noqa: BLE001
-        print(f"[PERINGATAN] Gagal menyalakan tax scheduler: {e}")
-
-
-@app.on_event("shutdown")
-def _shutdown_tax_scheduler():
-    try:
-        tax_scheduler.stop_scheduler()
     except Exception:
         pass
 
@@ -891,29 +858,6 @@ def api_rekonsiliasi_lintas_dokumen(
     hasil = cross_matching.jalankan_rekonsiliasi_lintas_dokumen(
         client_id, dbc, npwp_perusahaan=npwp_perusahaan,
     )
-    return _bersihkan_untuk_json(hasil)
-
-
-class DeteksiKesalahanPembelianRequest(BaseModel):
-    checks: List[str] = []  # kosong = jalankan semua 7 pengecekan
-
-
-@app.post("/api/client/{client_id}/deteksi-kesalahan-pembelian")
-def api_deteksi_kesalahan_pembelian(
-    client_id: str,
-    req: DeteksiKesalahanPembelianRequest,
-    user: dict = Depends(auth.require_level(3)),  # Supervisor ke atas
-):
-    """[BARU] "Deteksi & pencegahan kesalahan" untuk data Pembelian
-    (PO/Invoice) -- lihat modules/deteksi_kesalahan_pembelian.py. 7
-    pengecekan rule-based (bukan AI generatif), user pilih salah satu/
-    beberapa/semua lewat `checks` (kosong = semua):
-      po_invoice, pph23_jasa, harga_tidak_wajar, supplier_baru,
-      validasi_tanggal, rekap_supplier, cross_check_ap_aging.
-    Hasil "PERLU_DICEK"/"PERLU REVIEW"/"SELISIH" tetap wajib direview
-    manusia -- endpoint ini mempercepat proses cari, bukan menggantikan
-    keputusan akuntan."""
-    hasil = dkp.jalankan_deteksi_kesalahan_pembelian(client_id, dbc, checks=req.checks)
     return _bersihkan_untuk_json(hasil)
 
 

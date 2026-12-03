@@ -140,3 +140,20 @@ def test_ubd_tiga_file_hanya_bulannya(sub, nama_asli, nama_upload, harap):
     # tanpa periode di nama -> ditolak
     with pytest.raises(ValueError):
         si._saring_periode_nama_file(mentah, template["mapping_rules"], "UBD_SALES.xlsx")
+
+
+def test_mode_jika_ada_nama_tanpa_periode_ambil_semua():
+    hasil = _baris(D(2026, 1, 5), D(2026, 8, 5))
+    out, info = si._saring_periode_nama_file(hasil, {"filter_periode_nama_file": "jika_ada"}, "SELLING JULI.xlsx")
+    assert out is hasil and info is None
+
+
+def test_mode_jika_ada_nama_dengan_periode_tetap_menyaring():
+    hasil = _baris(D(2026, 1, 5), D(2026, 8, 5))
+    out, info = si._saring_periode_nama_file(hasil, {"filter_periode_nama_file": "jika_ada"}, "UBD_SALES_202608.xlsx")
+    assert [r["tanggal"] for r in out] == [D(2026, 8, 5)] and info["label"] == "Agustus 2026"
+
+
+def test_mode_ketat_nama_tanpa_periode_tetap_galat():
+    with pytest.raises(ValueError):
+        si._saring_periode_nama_file(_baris(D(2026, 8, 5)), {"filter_periode_nama_file": True}, "SELLING JULI.xlsx")

@@ -2181,13 +2181,6 @@ FORMAT_EXCEL_REGISTER_BLOK = "monthly_block_invoice_register"
 
 
 
-def _cari_sheet_nama(nama_sheet: List[str], target: str) -> Optional[str]:
-    kunci = _norm_label(target)
-    return next((n for n in nama_sheet if _norm_label(n) == kunci), None)
-
-
-
-
 def _cocokkan_template_excel_register_blok(content: bytes, kandidat: List[Dict[str, Any]]) -> Optional[Tuple[Dict[str, Any], "_ExcelBulananSumber"]]:
     """Cocok kalau sheet bernama template.sheet_name ada di workbook DAN baris header-nya
     (header_row_index, mulai mapping_rules.kolom_awal) cocok:
@@ -2206,7 +2199,7 @@ def _cocokkan_template_excel_register_blok(content: bytes, kandidat: List[Dict[s
     try:
         for template in kandidat:
             recipe = template.get("mapping_rules") or {}
-            nama = _cari_sheet_nama(list(wb.sheetnames), template.get("sheet_name") or "")
+            nama = _cari_sheet_multi(list(wb.sheetnames), template.get("sheet_name") or "")
             if nama is None:
                 continue
             kolom_awal = recipe.get("kolom_awal", 1)
@@ -2346,7 +2339,7 @@ def _cocokkan_template_excel_multi_sheet(content: bytes, kandidat: List[Dict[str
     try:
         for template in kandidat:
             for spec in (template.get("mapping_rules") or {}).get("sheets", []):
-                nama = _cari_sheet_nama(list(wb.sheetnames), spec.get("sheet_name", ""))
+                nama = _cari_sheet_multi(list(wb.sheetnames), spec.get("sheet_name", ""))
                 if nama is None:
                     continue
                 ws = wb[nama]
@@ -2390,7 +2383,7 @@ def _parse_multi_sheet_line_items(sumber: "_ExcelBulananSumber", template: Dict[
         for spec in recipe.get("sheets", []):
             if spec.get("abaikan"):
                 continue
-            nama = _cari_sheet_nama(list(wb.sheetnames), spec.get("sheet_name", ""))
+            nama = _cari_sheet_multi(list(wb.sheetnames), spec.get("sheet_name", ""))
             if nama is None:
                 continue  # file bulan ini memang tidak memuat sheet ini
             ws = wb[nama]

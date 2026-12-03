@@ -39,13 +39,13 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 
 import db_client as dbc
-from ..auth import core as auth
 from ..auth.v1 import get_current_user_v1
+from ..management.clients_v1 import _require_level_v1  # satu definisi bersama (sebelumnya disalin di file ini)
 from ..api_response import gagal, sukses
 from ..logging_config import get_module_logger
 
@@ -57,18 +57,6 @@ TARIF_PAJAK = {"ppn_11": Decimal("0.11"), "ppn_12": Decimal("0.12"), "non_ppn": 
 STATUS_BISA_DIEDIT = ("draft", "pending_review", "rejected", "exception")
 _BULAN_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 _DUA = Decimal("0.01")
-
-
-def _require_level_v1(min_tahap: int):
-    def _dependency(current_user: Dict[str, Any] = Depends(get_current_user_v1)) -> Dict[str, Any]:
-        if auth.role_level(current_user.get("role")) < min_tahap:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Fitur ini khusus untuk Tahap {min_tahap} ke atas. Akun kamu: {auth.role_label(current_user.get('role'))}.",
-            )
-        return current_user
-
-    return _dependency
 
 
 # ============================================================

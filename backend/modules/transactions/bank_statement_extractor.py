@@ -2,7 +2,7 @@
 modules/transactions/bank_statement_extractor.py
 ================================================
 Ekstraksi rekening koran (PDF / Excel / CSV) untuk Bank Feed Cash & Bank --
-murni fungsi (tanpa DB), dipakai modules/transactions/bank_cash_v1.py.
+murni fungsi (tanpa DB), dipakai modules/transactions/bank_cash_willi.py.
 
 Mengikuti skills/pdf-reading/SKILL.md:
 
@@ -397,7 +397,7 @@ _BANK = [
 
 
 def deteksi_nama_bank(teks: str) -> Optional[str]:
-    """Untuk label template & mapping bank -> akun COA (lihat bank_cash_v1._cari_mapping_bank).
+    """Untuk label template & mapping bank -> akun COA (lihat bank_cash_willi._cari_mapping_bank).
     Logika ekstraksi TIDAK bergantung nama bank."""
     t = (teks or "").upper()
     for nama, pola in _BANK:

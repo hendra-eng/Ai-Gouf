@@ -40,12 +40,12 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 import db_client as dbc
-from ..auth import core as auth
 from ..auth.v1 import get_current_user_v1
+from ..management.clients_v1 import _require_level_v1  # satu definisi bersama (sebelumnya disalin di file ini)
 from ..api_response import gagal, sukses
 from ..logging_config import get_module_logger
 
@@ -56,24 +56,6 @@ router = APIRouter(prefix="/api/v1/finance/bank-cash/exceptions", tags=["bank-ca
 ExceptionStatus = Literal["Open", "In Review", "Resolved"]
 ExceptionPriority = Literal["High", "Medium", "Low"]
 ExceptionSource = Literal["Reconciliation", "Classification"]
-
-
-def _require_level_v1(min_tahap: int):
-    """Sama persis dengan _require_level_v1 di modules/transactions/sales_v1.py
-    (kompatibel dengan alur cookie httpOnly -- lihat catatan di sana)."""
-
-    def _dependency(current_user: Dict[str, Any] = Depends(get_current_user_v1)) -> Dict[str, Any]:
-        if auth.role_level(current_user.get("role")) < min_tahap:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=(
-                    f"Fitur ini khusus untuk Tahap {min_tahap} ke atas. "
-                    f"Akun kamu: {auth.role_label(current_user.get('role'))}."
-                ),
-            )
-        return current_user
-
-    return _dependency
 
 
 # ============================================================

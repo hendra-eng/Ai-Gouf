@@ -28,7 +28,7 @@ Record Receipt / Record Payment = transaksi Cash & Bank source 'ar' / 'ap'
 (migrations/37-add_ar_ap_settlement_columns.py menambah payment_method,
 reference_date, currency). Validasi baris, jurnal, pelunasan invoice, kunci
 periode, dan GL/FS (sumber "cash_bank") memakai jalur yang sama dengan
-modules/transactions/bank_cash_v1.py:
+modules/transactions/bank_cash_willi.py:
     Save Draft  -> status draft (Supervisor+)
     Submit      -> Manager+: langsung posted; Supervisor: approved (menunggu
                    Post oleh Manager di sini atau di Cash & Bank Journal Preview)

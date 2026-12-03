@@ -85,6 +85,7 @@ from .sales_import_v1 import (  # algoritma baca-file & signature SAMA PERSIS, t
     _detect_file_type,
     _hash_baris,
     _norm_label,
+    _norm_teks,
     _parse_angka,
     _parse_tanggal,
     _label_periode,
@@ -179,10 +180,6 @@ def _pangkas_kosong_ujung(row: List[str]) -> List[str]:
     while hasil and not (hasil[-1] or "").strip():
         hasil.pop()
     return hasil
-
-
-def _norm_teks(s: str) -> str:
-    return " ".join((s or "").strip().lower().split())
 
 
 def _alokasi(jumlah: float, basis: List[float]) -> List[float]:

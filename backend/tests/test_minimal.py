@@ -2,13 +2,12 @@
 tests/test_minimal.py
 
 Smoke test PALING DASAR -- bukan menguji logika bisnis (itu tugas
-test_*.py lain yang lebih spesifik, mis. test_tax_rag.py,
-test_tax_case_router.py, dst), tapi memastikan hal paling mendasar tidak
+test_*.py lain yang lebih spesifik, mis. test_percakapan_zafeb.py, dst), tapi memastikan hal paling mendasar tidak
 rusak:
 
-  1. Modul inti fitur riset pajak bisa di-import tanpa error.
+  1. Versi Python memadai.
   2. main.py bisa di-assemble jadi objek FastAPI `app`.
-  3. Router-router penting (tax_router, tax_case_router) benar-benar
+  3. Router-router penting (auth, chat) benar-benar
      terdaftar ke app (bukan cuma ada file-nya tapi lupa di-include).
   4. Endpoint /api/health merespons dengan status 200.
 
@@ -40,23 +39,6 @@ import pytest
 #    di-skip), beda dengan test main.py di bawah.
 # ---------------------------------------------------------------------------
 
-MODUL_INTI_RISET_PAJAK = [
-    "modules.schemas",
-    "modules.storage",
-    "modules.tax_chunker",
-    "modules.embedding",
-    "modules.vector_store",
-    "modules.tax_status_tracker",
-    "modules.tax_qa_log",
-    "modules.tax_history",
-    "modules.audit_activity",
-    "modules.tax_rag",
-    "modules.tax_router",
-    "modules.tax_case_ingestion",
-    "modules.tax_ingestion",
-]
-
-
 def test_python_version_minimal():
     """Kode di banyak modul (mis. modules/tax_rag.py: `list[SearchResult]`
     sebagai type hint langsung, tanpa `from __future__ import annotations`
@@ -68,15 +50,6 @@ def test_python_version_minimal():
         f"Butuh Python 3.9+, environment ini pakai {sys.version_info.major}."
         f"{sys.version_info.minor}"
     )
-
-
-@pytest.mark.parametrize("nama_modul", MODUL_INTI_RISET_PAJAK)
-def test_modul_inti_bisa_diimpor(nama_modul):
-    """Tiap modul inti riset pajak harus bisa di-import sendiri-sendiri --
-    diparametrisasi per modul (bukan satu test besar) supaya kalau ada
-    YANG gagal, laporan pytest langsung menunjuk modul mana persisnya,
-    bukan cuma 'ada sesuatu yang gagal di suatu tempat'."""
-    importlib.import_module(nama_modul)
 
 
 # ---------------------------------------------------------------------------
@@ -157,21 +130,15 @@ def _semua_paths(routes):
     return hasil
 
 
-def test_router_tax_terdaftar_di_app():
-    """[Terkait Tahap 4] Pastikan modules/tax_router.py &
-    modules/tax_case_router.py benar-benar ter-include ke app (bukan
-    cuma ada file router-nya tapi lupa dipasang lewat
-    app.include_router() di main.py) -- termasuk endpoint BARU dari
-    perbaikan sebelumnya (no.4 filter, no.5 /tax/activity)."""
+def test_router_penting_terdaftar_di_app():
+    """Pastikan router-router inti benar-benar ter-include ke app."""
     main = _import_main_app_atau_skip()
     paths = _semua_paths(main.app.routes)
 
     endpoint_wajib_ada = [
-        "/tax/ask",
-        "/tax/qa-log",
-        "/tax/activity",
-        "/tax/cases/predict",
-        "/tax/cases/risk-score",
+        "/api/health",
+        "/api/v1/auth/login",
+        "/api/chat/stream",
     ]
     hilang = [p for p in endpoint_wajib_ada if p not in paths]
     assert not hilang, f"Endpoint berikut tidak terdaftar di app: {hilang}"

@@ -213,27 +213,19 @@ def _catat_audit(
     keterangan: str = "",
 ) -> None:
     """
-    Catat jejak pemanggilan Claude ke audit trail.
-
-    [TODO] Sambungkan ke modules/audit_activity.py sesuai signature fungsi
-    yang sudah ada di sana. Dibungkus try/except supaya kegagalan audit
-    TIDAK menggagalkan request AI utama. Sengaja TIDAK menyimpan isi
-    prompt/jawaban mentah di sini -- cukup metadata (modul, client_id,
-    aksi, status) supaya audit log sendiri tidak ikut menyimpan data
-    sensitif client.
+    Catat jejak pemanggilan Claude (hanya metadata: modul, client_id,
+    aksi, status) ke log aplikasi. Sengaja TIDAK menyimpan isi
+    prompt/jawaban mentah supaya log tidak ikut menyimpan data sensitif
+    client. Kegagalan mencatat TIDAK boleh menggagalkan request AI utama.
     """
     try:
-        from .audit_activity import catat_aktivitas  # sesuaikan nama fungsi asli
-
-        catat_aktivitas(
-            modul=modul_pemanggil,
-            client_id=client_id,
-            aksi=f"panggil_claude:{aksi}",
-            status="sukses" if berhasil else "gagal",
-            keterangan=keterangan,
+        logger.info(
+            f"[audit-claude] modul={modul_pemanggil} client_id={client_id} "
+            f"aksi={aksi} status={'sukses' if berhasil else 'gagal'}"
+            + (f" ket={keterangan[:200]}" if keterangan else "")
         )
-    except Exception as e:  # pragma: no cover - audit tidak boleh gagalkan flow utama
-        logger.warning(f"⚠️ Gagal mencatat audit trail panggilan Claude: {e}")
+    except Exception:  # pragma: no cover
+        pass
 
 
 def _panggil_groq_terstruktur(

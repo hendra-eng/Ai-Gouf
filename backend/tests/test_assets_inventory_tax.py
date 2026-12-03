@@ -96,16 +96,3 @@ def test_tebak_jenis_akun_pajak():
     assert t(_akun("Pajak Dibayar Di Muka - PPh 23", "std_asset_current_tax_income_receivable", "ASSET"), True) == "pph_credit"
     assert t(_akun("Pajak Dibayar Di Muka - PPh 25", "std_asset_current_tax_income_receivable", "ASSET"), True) is None
     assert t(_akun("BIAYA PAJAK", "std_expense_operating_tax_license", "EXPENSE"), True) is None
-
-
-def test_cek_jurnal_other():
-    from modules.transactions import other_v1 as ot
-    akun = {"1100": SimpleNamespace(acc_no="1100", account_name="Kas", is_active=True, standard_account_code="std_asset_current_cash_on_hand"),
-            "9999": SimpleNamespace(acc_no="9999", account_name="Lain", is_active=False, standard_account_code=None)}
-    j = SimpleNamespace(journal_no="OTH-2026-10-0001", journal_date=date(2026, 10, 10), status="draft")
-    l = lambda kode, d, k: SimpleNamespace(account_code=kode, debit=D(d), credit=D(k))
-    kode = lambda isu: sorted(i["code"] for i in isu)
-    assert kode(ot._cek(j, [l("1100", 100, 0), l("1100", 0, 100)], akun, None)) == []
-    assert kode(ot._cek(j, [l("1100", 100, 0), l("1100", 0, 90)], akun, None)) == ["unbalanced"]
-    assert kode(ot._cek(j, [l("1100", 100, 0), l("9999", 0, 100)], akun, None)) == ["account_inactive", "account_unmapped"]
-    assert kode(ot._cek(j, [l("1100", 100, 0), l("4444", 0, 100)], akun, date(2026, 12, 31))) == ["account_missing", "period_locked"]

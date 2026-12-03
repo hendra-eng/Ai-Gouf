@@ -1,6 +1,6 @@
 """
-modules/transactions/bank_cash_v1.py
-====================================
+modules/transactions/bank_cash_willi.py
+=======================================
 Fitur Transactions > Cash & Bank: /api/v1/transactions/bank-cash/...
 (menggantikan modules/finance/bank_reconciliation_v1.py milik
 playground-hendra yang bergantung pada tabel yang tidak pernah ada di DB ini).
@@ -74,16 +74,17 @@ from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
 from ..management.clients_v1 import _require_level_v1
 from . import bank_statement_extractor as bx
+from .bank_cash_helpers import (  # helper bersama: SATU sumber, tidak lagi disalin di file ini
+    COA, LEVEL_INPUT, LEVEL_POST, NOL, SEN, TL, TX, KlienRequest, _Gagal, _akun, _akun_dict, _akun_kas, _dec, _f,
+    _jalankan, _jenis_kas, _kunci_klien, _nama, _nomor_baru, _respon, _respon_gagal, _sekarang, _tulis_baris,
+    _wajib_klien,
+)
 from .pihak_uraian import pihak_dari_uraian
 
 logger = get_module_logger("transactions_bank_cash_v1")
 
 router = APIRouter(prefix="/api/v1/transactions/bank-cash", tags=["transactions-bank-cash-v1"])
 
-LEVEL_INPUT = 3       # Supervisor ke atas: upload, cocokkan, buat/ubah draft, approve
-LEVEL_POST = 4        # Manager ke atas: post & reverse
-SEN = Decimal("0.01")
-NOL = Decimal("0")
 TOLERANSI = Decimal("0.50")
 # Adjustment selisih kecil saat mutasi bank dicocokkan ke invoice (migration 51).
 ADJ_LIMIT_DEFAULT = Decimal("100")       # batas selisih PER MATCH (bukan per invoice), rupiah
@@ -107,9 +108,6 @@ ST = dbc.BankCashStatement
 MU = dbc.BankCashMutation
 TPL = dbc.BankCashImportTemplate
 MAP = dbc.BankCashBankMapping
-TX = dbc.BankCashTransaction
-TL = dbc.BankCashTransactionLine
-COA = dbc.ManagementClientCoa
 SET = dbc.BankCashSetting
 RULE = dbc.BankCashAutoRule   # migration 52: aturan otomatis mutasi tanpa invoice
 MAP_AKUN = dbc.ManagementSettingAccountMapping
@@ -117,16 +115,6 @@ SI = dbc.SalesInvoice
 PT = dbc.PurchaseTransaction
 EX = dbc.FinanceTransactionBankCashException   # catatan penanganan tab Exceptions (kunci: bank_mutation_ref = id mutasi)
 
-# Jenis akun kas/bank dari standard_account_code COA klien.
-_JENIS_KAS = {
-    "std_asset_current_cash_bank": "bank",
-    "std_asset_current_cash_on_hand": "cash_on_hand",
-    "std_asset_current_cash_petty": "petty_cash",
-    "std_asset_current_cash_transit": "transit",
-}
-SUB_AKUN_KAS = "CASH & CASH EQUIVALENTS"
-_KATA_BANK = ("bank", "bca", "bri", "bni", "mandiri", "permata", "ocbc", "cimb", "btn", "bjb", "danamon",
-              "uob", "niaga", "bpd", "maybank", "panin", "mega", "wise", "escrow", "rekening")
 
 # Kata umum yang tidak dianggap bukti nama pihak saat mencocokkan mutasi ke invoice.
 _KATA_ABAIKAN = {
@@ -140,79 +128,8 @@ KATEGORI_TRANSFER = "Transfer between accounts"   # [BARU] transfer antar akun b
 
 
 # ============================================================
-# ERROR & UTIL
+# UTIL  (error _Gagal, _jalankan/_respon, akun kas, dll. -> lihat bank_cash_helpers.py)
 # ============================================================
-
-class _Gagal(Exception):
-    def __init__(self, message: str, kode: str = "VALIDATION_ERROR", status_code: int = 400, data: Any = None):
-        super().__init__(message)
-        self.message, self.kode, self.status_code, self.data = message, kode, status_code, data
-
-
-def _respon_gagal(e: _Gagal):
-    errors: Dict[str, Any] = {"code": e.kode}
-    if e.data is not None:
-        errors["detail"] = e.data
-    return gagal(message=e.message, errors=errors, status_code=e.status_code)
-
-
-def _jalankan(fn):
-    """Jalankan fn(session) dalam 1 transaksi DB. Error kunci periode -> 409."""
-    session = dbc.SessionLocal()
-    try:
-        hasil = fn(session)
-        session.commit()
-        return hasil
-    except _Gagal:
-        session.rollback()
-        raise
-    except Exception as e:
-        session.rollback()
-        pesan = dbc.pesan_periode_terkunci(e)
-        if pesan:
-            raise _Gagal(pesan, kode="PERIOD_LOCKED", status_code=409)
-        logger.exception("Gagal memproses Cash & Bank")
-        raise
-    finally:
-        session.close()
-
-
-def _respon(fn, pesan: str = "OK"):
-    try:
-        return sukses(data=_jalankan(fn), message=pesan)
-    except _Gagal as e:
-        return _respon_gagal(e)
-
-
-def _dec(v: Any) -> Decimal:
-    if v is None:
-        return NOL
-    if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
-        return NOL
-    return Decimal(str(v)).quantize(SEN)
-
-
-def _f(v: Any) -> float:
-    return round(float(v or 0), 2) + 0.0
-
-
-def _nama(user: Dict[str, Any]) -> str:
-    return user.get("nama") or user.get("username") or ""
-
-
-def _sekarang() -> datetime:
-    return datetime.now().astimezone()
-
-
-def _wajib_klien(client_id: str) -> None:
-    if dbc.get_management_client_by_id(client_id) is None:
-        raise _Gagal("Client not found.", kode="NOT_FOUND", status_code=404)
-
-
-def _kunci_klien(session, client_id: str) -> None:
-    """Serialkan aksi tulis per klien (penomoran & pelunasan invoice tidak balapan)."""
-    session.execute(text("select pg_advisory_xact_lock(hashtext(:k))"), {"k": f"bank-cash:{client_id}"})
-
 
 def _norm(s: Optional[str]) -> str:
     return re.sub(r"[^a-z0-9]", "", (s or "").lower())
@@ -244,48 +161,6 @@ def _parse_tanggal(v: Any) -> Optional[date]:
         except ValueError:
             continue
     return None
-
-
-# ============================================================
-# AKUN (COA)
-# ============================================================
-
-def _jenis_kas(akun: Any) -> Optional[str]:
-    """bank / cash_on_hand / petty_cash / transit untuk akun Kas & Setara Kas; None untuk akun lain."""
-    kode = (akun.standard_account_code or "").strip().lower()
-    if kode in _JENIS_KAS:
-        return _JENIS_KAS[kode]
-    if (akun.account_sub or "").strip().upper() != SUB_AKUN_KAS:
-        return None
-    nama = (akun.account_name or "").lower()
-    if "transit" in nama or "perjalanan" in nama or "clearing" in nama:
-        return "transit"
-    if "kecil" in nama or "petty" in nama:
-        return "petty_cash"
-    return "bank" if any(k in nama for k in _KATA_BANK) else "cash_on_hand"
-
-
-def _akun_dict(a: Any) -> Dict[str, Any]:
-    return {
-        "id": a.id, "code": a.acc_no, "name": a.account_name, "classification": a.account_classification,
-        "sub": a.account_sub, "cash_type": _jenis_kas(a), "is_active": bool(a.is_active),
-    }
-
-
-def _akun(session, client_id: str, coa_id: Optional[str]) -> Any:
-    if not coa_id:
-        raise _Gagal("Account is required.")
-    a = session.get(COA, str(coa_id))
-    if a is None or a.deleted_at is not None or str(a.client_id) != client_id:
-        raise _Gagal("Account not found in this client's chart of accounts.", kode="NOT_FOUND", status_code=404)
-    return a
-
-
-def _akun_kas(session, client_id: str, coa_id: Optional[str]) -> Any:
-    a = _akun(session, client_id, coa_id)
-    if _jenis_kas(a) is None:
-        raise _Gagal(f"Account {a.acc_no} {a.account_name} is not a cash or bank account.")
-    return a
 
 
 # ============================================================
@@ -977,22 +852,6 @@ def _ringkas_adjustment(baris: List[Any]) -> Optional[Dict[str, Any]]:
                 "account_code": b.account_code, "account_name": b.account_name, "note": b.description,
             }
     return None
-
-
-def _tulis_baris(session, tx: Any, baris: List[Dict[str, Any]]) -> None:
-    session.query(TL).filter(TL.transaction_id == tx.id).delete(synchronize_session=False)
-    for no, b in enumerate(baris, 1):
-        session.add(TL(transaction_id=tx.id, line_no=no, **b))
-    session.flush()
-
-
-def _nomor_baru(session, client_id: str, arah: str, tanggal: date) -> str:
-    awalan = f"{'CR' if arah == 'receipt' else 'CP'}-{tanggal:%y%m}-"
-    terakhir = session.query(func.max(TX.tx_number)).filter(
-        TX.client_id == client_id, TX.tx_number.like(f"{awalan}%")
-    ).scalar()
-    urut = int(terakhir.rsplit("-", 1)[1]) + 1 if terakhir and terakhir.rsplit("-", 1)[1].isdigit() else 1
-    return f"{awalan}{urut:04d}"
 
 
 # ============================================================
@@ -2279,10 +2138,6 @@ def cocokkan_akun(mutation_id: UUID, payload: CocokkanAkunRequest,
                                   pihak=payload.counterparty, deskripsi=payload.description)
         return _tx_dict(session, tx, mutasi=m)
     return _respon(aksi, "Mutation recorded. The transaction is saved as draft.")
-
-
-class KlienRequest(BaseModel):
-    client_id: UUID
 
 
 class AutoMatchRequest(KlienRequest):
