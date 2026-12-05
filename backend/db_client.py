@@ -819,6 +819,10 @@ class JournalEntryDraft(Base):
     # [BARU] Penanda jurnal penyesuaian (adjusting entry) -- dibaca Reports > Adjustment.
     # source_type = ASAL jurnal, is_adjustment = JENIS jurnal. Lihat migrations/63-*.py.
     is_adjustment = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    # [migration 64] Kategori adjustment (Accrual / Depreciation / Prepaid / Deferred / Reclass / Tax / Other) dan
+    # nomor JE asal kalau jurnal ini adalah jurnal pembalik (reversal) otomatis.
+    adjustment_category = Column(String(30), nullable=True)
+    reversal_of = Column(String(100), nullable=True)
     posted_at = Column(DateTime(timezone=True), nullable=True)
     posted_by = Column(PG_UUID(as_uuid=False), ForeignKey("management_users.id_user"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
@@ -6649,7 +6653,7 @@ CRUD_FIELDS_JE_DRAFT = [
     "description", "source_type", "source_reference", "source_record_id",
     "total_debit", "total_credit", "currency", "status", "created_by_name",
     "reviewed_by_name", "approved_by_name", "notes", "journal_entry_id",
-    "posted_at", "posted_by", "is_adjustment",
+    "posted_at", "posted_by", "is_adjustment", "adjustment_category", "reversal_of",
 ]
 
 def create_je_draft(data: Dict[str, Any], created_by: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -7306,7 +7310,7 @@ def update_je_draft_with_lines(
         if (d.status or "").lower() not in JE_STATUS_BISA_EDIT:
             return {"ok": False, "reason": f"Status '{d.status}' cannot be edited.", "data": None}
 
-        bolehkan = {"entry_date", "posting_date", "period_label", "description", "source_reference", "notes", "currency", "je_number", "is_adjustment"}
+        bolehkan = {"entry_date", "posting_date", "period_label", "description", "source_reference", "notes", "currency", "je_number", "is_adjustment", "adjustment_category"}
         for k, v in draft_data.items():
             if k in bolehkan:
                 setattr(d, k, v)
@@ -7629,6 +7633,34 @@ def update_purchase_transaction(transaction_id: str, data: Dict[str, Any], updat
 
 def soft_delete_purchase_transaction(transaction_id: str, deleted_by: Optional[str] = None) -> bool:
     return _purchase_crud_soft_delete(PurchaseTransaction, transaction_id, deleted_by)
+
+
+PURCHASE_STATUS_BISA_HAPUS = ("draft", "pending_review", "exception", "rejected")
+
+
+def soft_delete_purchase_transaction_checked(transaction_id: str, deleted_by: Optional[str] = None) -> Dict[str, Any]:
+    """Soft-delete transaksi pembelian HANYA kalau statusnya belum approved/posted.
+    Mengembalikan {"ok": bool, "reason": "NOT_FOUND" | "INVALID_STATUS" | None, "status": str | None}."""
+    session = SessionLocal()
+    try:
+        obj = session.query(PurchaseTransaction).filter(
+            PurchaseTransaction.id == transaction_id, PurchaseTransaction.deleted_at.is_(None)
+        ).first()
+        if not obj:
+            return {"ok": False, "reason": "NOT_FOUND", "status": None}
+        status = (obj.status or "").lower()
+        if status not in PURCHASE_STATUS_BISA_HAPUS:
+            return {"ok": False, "reason": "INVALID_STATUS", "status": obj.status}
+        obj.deleted_at = datetime.now()
+        obj.deleted_by = deleted_by
+        session.commit()
+        return {"ok": True, "reason": None, "status": obj.status}
+    except Exception as e:
+        session.rollback()
+        print(f"Error soft-delete checked purchase transaction: {e}")
+        return {"ok": False, "reason": "DB_ERROR", "status": None}
+    finally:
+        session.close()
 
 
 # --- 3) financial_transaction_purchase_transaction_lines ---

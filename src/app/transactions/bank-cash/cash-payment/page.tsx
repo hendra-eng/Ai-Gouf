@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, Search, Info, ArrowUpRight, Landmark, FileText, Calculator, AlertTriangle, Trophy, Layers } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, Info, ArrowUpRight, Landmark, FileText, Calculator, AlertTriangle, Trophy, Layers, Download, RotateCcw } from 'lucide-react';
 import { formatIDR } from '../lib/formatMoney';
+import { downloadCsv } from '@/app/transactions/purchase/purchaseExport';
 import { useLanguage } from '@/lib/language';
 import { formatTanggalSingkat } from '@/lib/salesStore';
 import CashBankTabs from '../components/CashBankTabs';
@@ -75,6 +76,14 @@ export default function CashPaymentPage() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageSafe = Math.min(page, totalPages);
   const paged = filtered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
+
+  const exportCsv = () => {
+    const label: Record<string, string> = { paid: 'Paid', partially_paid: 'Partially Paid', unpaid: 'Unpaid', overdue: 'Overdue' };
+    downloadCsv(`cash-payment-${new Date().toISOString().slice(0, 10)}.csv`, [
+      ['Date', 'Purchase ID', 'Invoice No.', 'Vendor', 'Description', 'Type', 'Due Date', 'Total', 'Paid', 'Outstanding', 'In Process', 'Status'],
+      ...filtered.map(r => [r.date, r.purchaseId, r.invoiceNumber, r.vendor, r.description, r.category, r.dueDate, r.total, r.paid, r.outstanding, r.dalamProses, label[r.paymentStatus] || r.paymentStatus]),
+    ]);
+  };
 
   const kpiLabel = (txt: string) => (
     <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-700">
@@ -198,6 +207,10 @@ export default function CashPaymentPage() {
               { value: 'paid', label: t('Paid') },
             ]}
           />
+          {(statusFilter !== 'all' || search) && (
+            <button onClick={() => { setStatusFilter('all'); setSearch(''); setPage(1); }} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"><RotateCcw size={13} /> {t('Reset')}</button>
+          )}
+          <button onClick={exportCsv} disabled={filtered.length === 0} title={t('Export the filtered bills to CSV')} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"><Download size={13} /> {t('Export CSV')}</button>
           <div className="relative ml-auto w-full sm:w-[400px]">
             <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
             <input

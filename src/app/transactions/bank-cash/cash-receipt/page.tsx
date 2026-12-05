@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, Search, Info, ArrowDownLeft, Landmark, FileText, Calculator, AlertTriangle, Trophy, Layers } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, Info, ArrowDownLeft, Landmark, FileText, Calculator, AlertTriangle, Trophy, Layers, Download, RotateCcw } from 'lucide-react';
 import { formatIDR } from '../lib/formatMoney';
+import { downloadCsv } from '@/app/transactions/purchase/purchaseExport';
 import { useLanguage } from '@/lib/language';
 import { formatTanggalSingkat } from '@/lib/salesStore';
 import CashBankTabs from '../components/CashBankTabs';
@@ -64,7 +65,8 @@ export default function CashReceiptPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter(r => {
-      if (statusFilter !== 'all' && r.receiptStatus !== statusFilter) return false;
+      if (statusFilter === 'overdue') { if (!r.isOverdue) return false; }
+      else if (statusFilter !== 'all' && r.receiptStatus !== statusFilter) return false;
       if (!q) return true;
       return [r.invoiceNo, r.customer, r.description].some(v => (v || '').toLowerCase().includes(q));
     });
@@ -73,6 +75,14 @@ export default function CashReceiptPage() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageSafe = Math.min(page, totalPages);
   const paged = filtered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
+
+  const exportCsv = () => {
+    const label: Record<string, string> = { paid: 'Paid', partial: 'Partially Paid', unpaid: 'Unpaid' };
+    downloadCsv(`cash-receipt-${new Date().toISOString().slice(0, 10)}.csv`, [
+      ['Date', 'Invoice No.', 'Customer', 'Description', 'Type', 'Due Date', 'Total', 'Received', 'Outstanding', 'In Process', 'Status'],
+      ...filtered.map(r => [r.date, r.invoiceNo, r.customer, r.description, r.category, r.dueDate, r.total, r.received, r.outstanding, r.dalamProses, r.isOverdue ? 'Overdue' : label[r.receiptStatus] || r.receiptStatus]),
+    ]);
+  };
 
   const kpiLabel = (txt: string) => (
     <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-700">
@@ -192,8 +202,13 @@ export default function CashReceiptPage() {
               { value: 'unpaid', label: t('Unpaid') },
               { value: 'partial', label: t('Partially Paid') },
               { value: 'paid', label: t('Paid') },
+              { value: 'overdue', label: t('Overdue') },
             ]}
           />
+          {(statusFilter !== 'all' || search) && (
+            <button onClick={() => { setStatusFilter('all'); setSearch(''); setPage(1); }} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"><RotateCcw size={13} /> {t('Reset')}</button>
+          )}
+          <button onClick={exportCsv} disabled={filtered.length === 0} title={t('Export the filtered invoices to CSV')} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"><Download size={13} /> {t('Export CSV')}</button>
           <div className="relative ml-auto w-full sm:w-[400px]">
             <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
             <input

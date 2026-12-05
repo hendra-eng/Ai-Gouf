@@ -7,7 +7,7 @@ import {
   XMarkIcon, ArrowUpTrayIcon, DocumentArrowDownIcon, CheckCircleIcon,
   ExclamationTriangleIcon, XCircleIcon,
 } from '@heroicons/react/24/outline';
-import { createJeDraftWithLines, uploadJeSourceFile, type JeDraftLineInput } from '@/lib/journalEntryStore';
+import { ADJ_CATEGORIES, createJeDraftWithLines, uploadJeSourceFile, type JeDraftLineInput } from '@/lib/journalEntryStore';
 import { useActiveClient } from '@/lib/activeClient';
 import { accNoDariKode } from '@/lib/accountCode';
 
@@ -46,6 +46,8 @@ interface ParsedGroup {
   entry_date: string;
   description: string;
   source_type: string;
+  is_adjustment: boolean;
+  adjustment_category: string;
   lines: ParsedLine[];
   totalDebit: number;
   totalCredit: number;
@@ -69,7 +71,21 @@ export const HEADER_ALIASES: Record<string, string[]> = {
   debit: ['debit', 'dr'],
   credit: ['credit', 'kredit', 'cr'],
   cost_center: ['costcenter', 'cost center'],
+  // Opsional: kolom penanda jurnal penyesuaian (isi: Y/Yes/Ya/1/TRUE/ADJ/Adjustment).
+  is_adjustment: ['isadjustment', 'is adjustment', 'adjustment', 'adjusting', 'adjusting entry', 'adj', 'type', 'tipe', 'jenis', 'jenisjurnal'],
+  // Opsional: kategori adjustment (Accrual / Depreciation / Prepaid / Deferred / Reclass / Tax / Other). Kategori terisi = otomatis dianggap adjustment.
+  adjustment_category: ['adjustmentcategory', 'adjustment category', 'adjcategory', 'adj category', 'kategoriadjustment', 'kategori adjustment'],
 };
+
+export function normalisasiKategoriAdj(v: unknown): string {
+  const x = String(v ?? '').trim().toLowerCase();
+  return ADJ_CATEGORIES.find(c => c.toLowerCase() === x) ?? '';
+}
+
+export function parseAdjFlag(v: unknown): boolean {
+  const x = String(v ?? '').trim().toLowerCase();
+  return ['y', 'yes', 'ya', 'true', '1', 'adj', 'adjustment', 'adjusting', 'penyesuaian', 'jurnal penyesuaian'].includes(x);
+}
 
 function normalisasiHeader(h: string): string {
   return h.trim().toLowerCase().replace(/[_\s]+/g, '');
@@ -112,9 +128,17 @@ function parseFileToGroups(rows: Record<string, unknown>[]): { groups: ParsedGro
         entry_date: entryDate,
         description: headerMap.description ? String(row[headerMap.description] ?? '').trim() : '',
         source_type: headerMap.source_type ? String(row[headerMap.source_type] ?? '').trim() || 'Manual' : 'Manual',
+        is_adjustment: false,
+        adjustment_category: '',
         lines: [], totalDebit: 0, totalCredit: 0, balanced: false, errors: [],
       };
       groupsByJe.set(jeNumber, group);
+    }
+    // Satu baris saja yang bertanda sudah cukup: seluruh JE (semua barisnya) dianggap adjustment.
+    if (headerMap.is_adjustment && parseAdjFlag(row[headerMap.is_adjustment])) group.is_adjustment = true;
+    if (headerMap.adjustment_category) {
+      const kat = normalisasiKategoriAdj(row[headerMap.adjustment_category]);
+      if (kat) { group.adjustment_category = kat; group.is_adjustment = true; }
     }
     group.lines.push({
       account_code: String(row[headerMap.account_code] ?? '').trim(),
@@ -312,6 +336,8 @@ export default function ImportJournalModal({
           })(),
           description: g.description || undefined,
           source_type: g.source_type,
+          is_adjustment: g.is_adjustment,
+          adjustment_category: g.is_adjustment && g.adjustment_category ? g.adjustment_category : null,
           currency: 'IDR',
           status: 'draft',
           created_by_name: createdByName,
@@ -373,7 +399,7 @@ export default function ImportJournalModal({
               <DocumentArrowDownIcon className="w-3.5 h-3.5" /> Download template CSV
             </button>
             <p className="text-xs text-muted-foreground">
-              Each row = 1 journal line. Rows with the same JE Number are automatically grouped into 1 multi-line journal entry. Required columns: JE Number, Date, Account Code, Debit/Credit.
+              Each row = 1 journal line. Rows with the same JE Number are automatically grouped into 1 multi-line journal entry. Required columns: JE Number, Date, Account Code, Debit/Credit. Optional columns: "Is Adjustment" (Y/N) marks the journal as an adjusting entry; "Adjustment Category" (Accrual, Depreciation, Prepaid, Deferred, Reclass, Tax, Other) sets its category.
             </p>
           </div>
         )}

@@ -1,21 +1,26 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   Search, ArrowUpDown, Eye, X,
-  Clock, CheckCircle, Send, AlertTriangle, ShieldCheck,
+  Clock, CheckCircle, Send, AlertTriangle, ShieldCheck, MoreHorizontal, Trash2, Pencil,
 } from 'lucide-react';
 import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs';
 import JeKpiTile, { type KpiTone } from '@/app/transactions/journal-entry/components/JeKpiTile';
 import JeFilterSelect from '@/app/transactions/journal-entry/components/JeFilterSelect';
 import JeTablePagination from '@/app/transactions/journal-entry/components/JeTablePagination';
+import JeAdjBadge, { JeAdjToggle, JE_TYPE_OPTIONS, matchesJeType } from '@/app/transactions/journal-entry/components/JeAdjBadge';
 import { buildJeListReport, buildJeDetailReport, type JePrintRow } from '@/app/transactions/journal-entry/components/jePrintReports';
+import NewJournalEntryModal from '@/app/transactions/journal-entry/components/NewJournalEntryModal';
 import PrintMenu from '@/components/shared/PrintMenu';
 import { printReport, type PrintFormat } from '@/lib/printExport';
 import { useAuth } from '@/lib/auth';
 import { useActiveClient } from '@/lib/activeClient';
-import { useJeDrafts, useJeDraftLines, listJeDraftLines, mapJeDraftToUi, mapJeDraftLineToUi, type JeUiEntry, type JeUiStatus } from '@/lib/journalEntryStore';
+import {
+  useJeDrafts, useJeDraftLines, listJeDraftLines, mapJeDraftToUi, mapJeDraftLineToUi, runJeDraftAction,
+  JE_ACTION_FROM, JE_ACTION_LEVEL, jeRoleLevel, canEditJe, type JeUiLine, type JeUiEntry, type JeUiStatus, type JeStatusAction,
+} from '@/lib/journalEntryStore';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 
 type JEStatus = JeUiStatus;
@@ -70,6 +75,9 @@ export default function JournalEntryTransactionPage() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [sourceFilter, setSourceFilter] = useState('All');
   const [periodFilter, setPeriodFilter] = useState('All');
+  const [typeFilter, setTypeFilter] = useState('All');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [sortField, setSortField] = useState('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc'); // default: tanggal terawal -> terakhir (Jan -> Des, tgl 1 -> 31), sama dengan Sales/Purchase Transaction
 
@@ -101,6 +109,9 @@ export default function JournalEntryTransactionPage() {
     if (statusFilter !== 'All') data = data.filter(r => r.status === statusFilter);
     if (sourceFilter !== 'All') data = data.filter(r => r.sourceType === sourceFilter);
     if (periodFilter !== 'All') data = data.filter(r => r.period === periodFilter);
+    if (typeFilter !== 'All') data = data.filter(r => matchesJeType(r, typeFilter));
+    if (dateFrom) data = data.filter(r => (r.date || '').slice(0, 10) >= dateFrom);
+    if (dateTo) data = data.filter(r => (r.date || '').slice(0, 10) <= dateTo);
     const byNo = (a: { jeNumber: string }, b: { jeNumber: string }) =>
       a.jeNumber.localeCompare(b.jeNumber, undefined, { numeric: true });
     data.sort((a, b) => {
@@ -122,11 +133,19 @@ export default function JournalEntryTransactionPage() {
       return byNo(a, b);
     });
     return data;
-  }, [journalEntries, search, statusFilter, sourceFilter, periodFilter, sortField, sortDir]);
+  }, [journalEntries, search, statusFilter, sourceFilter, periodFilter, typeFilter, dateFrom, dateTo, sortField, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageSafe = Math.min(currentPage, totalPages);
   const paginated = filtered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
+  const checkedRows = journalEntries.filter(r => checkedIds.has(r.id));
+  const allOnPageChecked = paginated.length > 0 && paginated.every(r => checkedIds.has(r.id));
+  const toggleChecked = (id: string) => setCheckedIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggleAllOnPage = () => setCheckedIds(prev => {
+    const n = new Set(prev);
+    if (allOnPageChecked) paginated.forEach(r => n.delete(r.id)); else paginated.forEach(r => n.add(r.id));
+    return n;
+  });
 
   const handleSort = (field: string) => {
     if (sortField === field) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
@@ -134,8 +153,67 @@ export default function JournalEntryTransactionPage() {
     setCurrentPage(1);
   };
 
+  // ── Pilih baris + aksi (Approve / Post / Delete), sama dengan Sales Transaction ──
+  // Syarat lengkap (role, jurnal seimbang, akun ada di COA, dst) tetap diputuskan backend: JE yang tidak lolos
+  // dikembalikan sebagai "skipped" beserta alasannya.
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState<JeStatusAction | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!openMenuId) return;
+    const tutup = () => setOpenMenuId(null);
+    document.addEventListener('click', tutup);
+    return () => document.removeEventListener('click', tutup);
+  }, [openMenuId]);
+
+  const roleLevel = jeRoleLevel(user?.role);
+  const bolehAksi = (aksi: JeStatusAction, status: JeUiStatus) => roleLevel >= JE_ACTION_LEVEL[aksi] && JE_ACTION_FROM[aksi].includes(status);
+
+  // Edit jurnal (draft / pending / exception / rejected, Supervisor ke atas): buka form lengkap dengan baris terisi.
+  const [editing, setEditing] = useState<{ entry: JeUiEntry; lines: JeUiLine[] } | null>(null);
+  const bolehEdit = (status: JeUiStatus) => canEditJe(status, roleLevel);
+  const bukaEdit = async (row: JeUiEntry) => {
+    if (!bolehEdit(row.status)) return;
+    try {
+      const lines = [...(await listJeDraftLines(row.id))].sort((a, b) => a.line_no - b.line_no).map(mapJeDraftLineToUi);
+      if (lines.length === 0) { toast.error('This journal has no lines to edit.'); return; }
+      setEditing({ entry: row, lines });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to load journal lines');
+    }
+  };
+  // Setelah modal ditutup, sinkronkan panel detail dengan data terbaru dari store.
+  useEffect(() => {
+    setSelectedRow(prev => (prev ? journalEntries.find(j => j.id === prev.id) ?? prev : prev));
+  }, [journalEntries]);
+
+  const jalankanAksi = async (aksi: Extract<JeStatusAction, 'approve' | 'post' | 'bulk-delete'>, rows: JeUiEntry[]) => {
+    const target = rows.filter(r => bolehAksi(aksi, r.status));
+    if (target.length === 0 || bulkBusy) return;
+    const kata = aksi === 'approve' ? 'Approve' : aksi === 'post' ? 'Post to the general ledger' : 'Delete';
+    if (!window.confirm(`${kata} ${target.length} journal ${target.length === 1 ? 'entry' : 'entries'}?`)) return;
+    setBulkBusy(aksi);
+    const toastId = toast.loading(aksi === 'approve' ? 'Approving…' : aksi === 'post' ? 'Posting…' : 'Deleting…');
+    try {
+      const res = await runJeDraftAction(aksi, target.map(r => r.id));
+      toast.dismiss(toastId);
+      if (res.done.length) toast.success(`${res.done.length} journal ${res.done.length === 1 ? 'entry' : 'entries'} ${aksi === 'approve' ? 'approved' : aksi === 'post' ? 'posted' : 'deleted'}`);
+      if (res.skipped.length) {
+        const ringkas = res.skipped.slice(0, 3).map(f => `${f.je_number ?? f.id}: ${f.reason}`).join('\n') + (res.skipped.length > 3 ? `\n…and ${res.skipped.length - 3} more` : '');
+        toast.error(`${res.skipped.length} could not be processed`, { description: ringkas, duration: 12000 });
+      }
+      setCheckedIds(new Set());
+      if (aksi === 'bulk-delete') setSelectedRow(prev => (prev && target.some(r => r.id === prev.id) ? null : prev));
+    } catch (err) {
+      toast.dismiss(toastId);
+      toast.error(err instanceof Error ? err.message : 'Action failed');
+    } finally {
+      setBulkBusy(null);
+    }
+  };
+
   const resetFilters = () => {
-    setSearch(''); setStatusFilter('All'); setSourceFilter('All'); setPeriodFilter('All');
+    setSearch(''); setStatusFilter('All'); setSourceFilter('All'); setPeriodFilter('All'); setTypeFilter('All'); setDateFrom(''); setDateTo(''); setCheckedIds(new Set());
     setCurrentPage(1);
   };
 
@@ -244,6 +322,16 @@ export default function JournalEntryTransactionPage() {
                   onChange={v => { setPeriodFilter(v); setCurrentPage(1); }}
                   options={[{ value: 'All', label: 'All Periods' }, ...periods.map(p => ({ value: p, label: p }))]}
                 />
+                <JeFilterSelect
+                  value={typeFilter}
+                  onChange={v => { setTypeFilter(v); setCurrentPage(1); }}
+                  options={JE_TYPE_OPTIONS}
+                />
+                <div className="flex items-center gap-1 text-xs text-neutral-500">
+                  <input type="date" value={dateFrom} max={dateTo || undefined} onChange={ev => { setDateFrom(ev.target.value); setCurrentPage(1); }} aria-label="From date" className="rounded-lg border border-neutral-300 bg-card px-2 py-1.5 text-xs text-neutral-900 focus:border-neutral-700 focus:outline-none" />
+                  <span>–</span>
+                  <input type="date" value={dateTo} min={dateFrom || undefined} onChange={ev => { setDateTo(ev.target.value); setCurrentPage(1); }} aria-label="To date" className="rounded-lg border border-neutral-300 bg-card px-2 py-1.5 text-xs text-neutral-900 focus:border-neutral-700 focus:outline-none" />
+                </div>
                 <div className="relative ml-auto w-full sm:w-[400px]">
                   <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
                   <input
@@ -256,10 +344,36 @@ export default function JournalEntryTransactionPage() {
                 </div>
               </div>
             </div>
+            {checkedRows.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-y border-neutral-300 bg-neutral-50 px-3 py-2 text-xs">
+                <span className="font-semibold text-neutral-800">{checkedRows.length} selected</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button onClick={() => setCheckedIds(new Set())} disabled={bulkBusy !== null} className="rounded-lg border border-neutral-300 bg-white px-3 py-1.5 font-semibold text-neutral-800 shadow-sm hover:border-neutral-700 disabled:opacity-50">Clear</button>
+                  {checkedRows.some(r => bolehAksi('approve', r.status)) && (
+                    <button onClick={() => jalankanAksi('approve', checkedRows)} disabled={bulkBusy !== null} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 font-semibold text-neutral-800 shadow-sm hover:border-neutral-700 disabled:opacity-50">
+                      <CheckCircle size={13} /> {bulkBusy === 'approve' ? 'Approving…' : `Approve selected (${checkedRows.filter(r => bolehAksi('approve', r.status)).length})`}
+                    </button>
+                  )}
+                  {checkedRows.some(r => bolehAksi('post', r.status)) && (
+                    <button onClick={() => jalankanAksi('post', checkedRows)} disabled={bulkBusy !== null} className="inline-flex items-center gap-1.5 rounded-lg border border-blue-600 bg-blue-600 px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
+                      <Send size={13} /> {bulkBusy === 'post' ? 'Posting…' : `Post selected (${checkedRows.filter(r => bolehAksi('post', r.status)).length})`}
+                    </button>
+                  )}
+                  {checkedRows.some(r => bolehAksi('bulk-delete', r.status)) && (
+                    <button onClick={() => jalankanAksi('bulk-delete', checkedRows)} disabled={bulkBusy !== null} className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 font-semibold text-red-700 shadow-sm hover:bg-red-50 disabled:opacity-50">
+                      <Trash2 size={13} /> {bulkBusy === 'bulk-delete' ? 'Deleting…' : `Delete (${checkedRows.filter(r => bolehAksi('bulk-delete', r.status)).length})`}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="overflow-x-auto scrollbar-thin">
               <table className="w-full min-w-[1100px] select-text border-separate border-spacing-0">
                 <thead>
                   <tr className="bg-neutral-300">
+                    <th className="w-8 py-2 px-2 border-t border-b border-neutral-800">
+                      <input type="checkbox" checked={allOnPageChecked} onChange={toggleAllOnPage} aria-label="Select all on page" className="block rounded border-neutral-400 accent-neutral-800" />
+                    </th>
                     {TABLE_COLUMNS.map(col => (
                       <th
                         key={col.field}
@@ -280,10 +394,10 @@ export default function JournalEntryTransactionPage() {
                 </thead>
                 <tbody>
                   {loading && (
-                    <tr><td colSpan={10} className="py-8 text-center text-xs text-neutral-500">Loading journal entries…</td></tr>
+                    <tr><td colSpan={11} className="py-8 text-center text-xs text-neutral-500">Loading journal entries…</td></tr>
                   )}
                   {!loading && paginated.length === 0 && (
-                    <tr><td colSpan={10} className="py-8 text-center text-xs text-neutral-500">No journal entries match your filters.</td></tr>
+                    <tr><td colSpan={11} className="py-8 text-center text-xs text-neutral-500">No journal entries match your filters.</td></tr>
                   )}
                   {!loading && paginated.map(row => (
                     <tr
@@ -291,8 +405,11 @@ export default function JournalEntryTransactionPage() {
                       onClick={() => openDetail(row)}
                       className={`cursor-pointer [&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200 text-xs ${selectedRow?.id === row.id ? '[&>td]:bg-neutral-100' : ''}`}
                     >
+                      <td className="py-2 px-2" onClick={ev => ev.stopPropagation()}>
+                        <input type="checkbox" checked={checkedIds.has(row.id)} onChange={() => toggleChecked(row.id)} aria-label={`Select ${row.jeNumber}`} className="block rounded border-neutral-400 accent-neutral-800" />
+                      </td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-500">{row.date}</td>
-                      <td className="py-2 px-2 whitespace-nowrap text-blue-700 font-medium">{row.jeNumber}</td>
+                      <td className="py-2 px-2 whitespace-nowrap text-blue-700 font-medium">{row.jeNumber}<JeAdjBadge show={row.isAdjustment} category={row.adjustmentCategory} reversalOf={row.reversalOf} className="ml-1.5 align-middle" /></td>
                       <td className="py-2 px-2 max-w-[200px] truncate text-neutral-500" title={row.description}>{row.description}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-500">{row.sourceType}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-right">{fmt(row.totalDebit)}</td>
@@ -302,17 +419,34 @@ export default function JournalEntryTransactionPage() {
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-500">{row.period}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-500">{row.createdBy}</td>
-                      <td className="py-2 px-2" onClick={ev => ev.stopPropagation()}>
-                        <button onClick={() => openDetail(row)} aria-label="View" className="p-1 hover:bg-muted rounded">
-                          <Eye size={13} className="text-neutral-500" />
+                      <td className="py-2 px-2 relative" onClick={ev => ev.stopPropagation()}>
+                        <button onClick={() => setOpenMenuId(prev => (prev === row.id ? null : row.id))} aria-label="Actions" className="p-1 hover:bg-neutral-300 rounded">
+                          <MoreHorizontal size={14} className="text-neutral-600" />
                         </button>
+                        {openMenuId === row.id && (
+                          <div className="absolute right-2 top-8 z-20 w-36 rounded-lg border border-neutral-300 bg-white py-1 shadow-lg">
+                            <button onClick={() => { setOpenMenuId(null); openDetail(row); }} className="flex w-full items-center gap-2 px-2 py-1.5 text-xs text-neutral-900 hover:bg-neutral-100"><Eye size={12} /> View</button>
+                            {bolehEdit(row.status) && (
+                              <button onClick={() => { setOpenMenuId(null); bukaEdit(row); }} className="flex w-full items-center gap-2 px-2 py-1.5 text-xs text-neutral-800 hover:bg-neutral-100"><Pencil size={12} /> Edit</button>
+                            )}
+                            {bolehAksi('approve', row.status) && (
+                              <button onClick={() => { setOpenMenuId(null); jalankanAksi('approve', [row]); }} className="flex w-full items-center gap-2 px-2 py-1.5 text-xs text-neutral-800 hover:bg-neutral-100"><CheckCircle size={12} /> Approve</button>
+                            )}
+                            {bolehAksi('post', row.status) && (
+                              <button onClick={() => { setOpenMenuId(null); jalankanAksi('post', [row]); }} className="flex w-full items-center gap-2 px-2 py-1.5 text-xs text-neutral-800 hover:bg-neutral-100"><Send size={12} /> Post</button>
+                            )}
+                            {bolehAksi('bulk-delete', row.status) && (
+                              <button onClick={() => { setOpenMenuId(null); jalankanAksi('bulk-delete', [row]); }} className="flex w-full items-center gap-2 px-2 py-1.5 text-xs text-red-600 hover:bg-red-50"><Trash2 size={12} /> Delete</button>
+                            )}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}
                   {/* Baris kosong pengisi: tinggi tabel selalu = "Rows per page", supaya footer tidak bergeser (sama dengan Purchase). */}
                   {Array.from({ length: Math.max(0, pageSize - (!loading && paginated.length > 0 ? paginated.length : 1)) }).map((_, i) => (
                     <tr key={`pad-${i}`} aria-hidden="true" className="invisible text-xs">
-                      <td colSpan={10} className="py-2 px-2 whitespace-nowrap">
+                      <td colSpan={11} className="py-2 px-2 whitespace-nowrap">
                         <span className="inline-flex items-center rounded-full border border-transparent px-2 py-0.5 text-[11px] font-medium">&nbsp;</span>
                       </td>
                     </tr>
@@ -335,6 +469,7 @@ export default function JournalEntryTransactionPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-bold text-neutral-900">{selectedRow.jeNumber}</span>
+                  <JeAdjBadge show={selectedRow.isAdjustment} category={selectedRow.adjustmentCategory} reversalOf={selectedRow.reversalOf} />
                   <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${statusColors[selectedRow.status]}`}>{statusLabels[selectedRow.status]}</span>
                 </div>
                 <button onClick={() => setSelectedRow(null)} aria-label="Close" className="p-1 hover:bg-muted rounded"><X size={14} /></button>
@@ -385,6 +520,7 @@ export default function JournalEntryTransactionPage() {
                       <p className="text-xs text-neutral-700">{selectedRow.notes}</p>
                     </div>
                   )}
+                  <JeAdjToggle entry={selectedRow} onChanged={(v, cat) => setSelectedRow(prev => (prev ? { ...prev, isAdjustment: v, adjustmentCategory: v ? cat : '' } : prev))} />
                 </div>
               )}
 
@@ -409,12 +545,24 @@ export default function JournalEntryTransactionPage() {
                 </div>
               )}
 
+              {bolehEdit(selectedRow.status) && (
+                <button onClick={() => bukaEdit(selectedRow)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white py-1.5 text-xs font-semibold text-neutral-800 hover:border-neutral-700 hover:bg-neutral-50"><Pencil size={12} /> Edit journal</button>
+              )}
               <PrintMenu onPrint={printDetail} label="Print" align="left" className="pt-2 border-t border-border" />
             </div>
           )}
         </div>
       </div>
 
+      {editing && clientId && (
+        <NewJournalEntryModal
+          key={editing.entry.id}
+          clientId={clientId}
+          createdByName={printedBy || ''}
+          editing={editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }

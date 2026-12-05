@@ -6,7 +6,7 @@ import PurchaseTabs from '@/app/transactions/purchase/components/PurchaseTabs';
 import { runPurchaseStatusAction } from '@/app/transactions/purchase/components/purchaseStatusActions';
 import type { PurchaseStatus, PaymentStatus } from '@/data/purchaseData';
 import { buildPurchaseListReport, buildPurchaseDetailReport } from '@/app/transactions/purchase/components/purchasePrintReports';
-import { Search, ShoppingBag, Clock, CheckCircle, FileCheck, AlertTriangle, CircleDollarSign, MoreHorizontal, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, X, FileText, Eye, Edit, Calendar } from 'lucide-react';
+import { Search, ShoppingBag, Clock, CheckCircle, FileCheck, AlertTriangle, CircleDollarSign, MoreHorizontal, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, X, FileText, Eye, Edit, Calendar, Trash2, Send } from 'lucide-react';
 import { formatTanggalSingkat } from '@/lib/salesStore';
 import FilterSelect from '@/app/transactions/purchase/components/FilterSelect';
 import PrintMenu from '@/components/shared/PrintMenu';
@@ -14,7 +14,9 @@ import { printReport, type PrintFormat } from '@/lib/printExport';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { useAuth } from '@/lib/auth';
 import { useActiveClient } from '@/lib/activeClient';
-import { usePurchaseTransactions, usePurchaseTransactionLines, mapTransactionToUi, mapTransactionLineToUi } from '@/lib/purchaseStore';
+import { toast } from 'sonner';
+import { jeRoleLevel } from '@/lib/journalEntryStore';
+import { deletePurchaseTransaction, usePurchaseTransactions, usePurchaseTransactionLines, mapTransactionToUi, mapTransactionLineToUi } from '@/lib/purchaseStore';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 
 // Status yang masih bisa diubah lewat form Create Bill (sama dengan purchase_bill_v1.STATUS_BISA_DIUBAH).
@@ -195,7 +197,7 @@ export default function PurchaseTransactionPage() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [selectedRow, setSelectedRow] = useState<typeof purchaseTransactions[0] | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [bulkBusy, setBulkBusy] = useState<'approve' | 'post' | null>(null);
+  const [bulkBusy, setBulkBusy] = useState<'approve' | 'post' | 'delete' | null>(null);
 
   // Baris item/jasa dimuat lazy, cuma untuk transaksi yang sedang dibuka
   // di detail panel (bukan seluruh daftar) -- pola sama seperti
@@ -276,11 +278,40 @@ export default function PurchaseTransactionPage() {
   const bisaApprove = selectedRows.filter(t => ['draft', 'pending_review', 'exception'].includes(t.status)).length;
   const bisaPost = selectedRows.filter(t => ['approved', 'pending_posting'].includes(t.status)).length;
 
-  const runBulk = async (action: 'approve' | 'post') => {
+  // Hak akses sama dengan backend: Approve & Delete = Supervisor ke atas, Post = Manager ke atas (backend tetap penentu akhir).
+  const roleLevel = jeRoleLevel(user?.role);
+  const STATUS_APPROVE = ['draft', 'pending_review', 'exception'];
+  const STATUS_POST = ['approved', 'pending_posting'];
+  const STATUS_DELETE = ['draft', 'pending_review', 'exception', 'rejected'];
+  const bolehApprove = (s: string) => roleLevel >= 3 && STATUS_APPROVE.includes(s);
+  const bolehPost = (s: string) => roleLevel >= 4 && STATUS_POST.includes(s);
+  const bolehDelete = (s: string) => roleLevel >= 3 && STATUS_DELETE.includes(s);
+  const bisaDelete = selectedRows.filter(t => bolehDelete(t.status)).length;
+
+  const runBulk = async (action: 'approve' | 'post', ids: string[] = [...selectedIds]) => {
+    if (bulkBusy) return;
     setBulkBusy(action);
-    const n = await runPurchaseStatusAction(action, [...selectedIds]);
+    const n = await runPurchaseStatusAction(action, ids);
     setBulkBusy(null);
-    if (n > 0) setSelectedIds(new Set());
+    if (n > 0) setSelectedIds(prev => { const next = new Set(prev); ids.forEach(i => next.delete(i)); return next; });
+  };
+
+  // Hapus (soft-delete) -- hanya yang belum approved/posted; ada konfirmasi dan hasil per transaksi.
+  const runDelete = async (rows: typeof purchaseTransactions) => {
+    const target = rows.filter(r => bolehDelete(r.status));
+    if (target.length === 0 || bulkBusy) return;
+    if (!window.confirm(`Delete ${target.length} bill${target.length === 1 ? '' : 's'}? This cannot be undone from the app.`)) return;
+    setBulkBusy('delete');
+    const gagal: string[] = [];
+    let ok = 0;
+    for (const r of target) {
+      try { await deletePurchaseTransaction(r.id); ok++; } catch (err) { gagal.push(`${r.purchaseId || r.id}: ${err instanceof Error ? err.message : 'failed'}`); }
+    }
+    setBulkBusy(null);
+    if (ok) toast.success(`${ok} bill${ok === 1 ? '' : 's'} deleted`);
+    if (gagal.length) toast.error(`${gagal.length} could not be deleted`, { description: gagal.slice(0, 3).join('\n'), duration: 12000 });
+    setSelectedIds(prev => { const next = new Set(prev); target.forEach(r => next.delete(r.id)); return next; });
+    setSelectedRow(prev => (prev && target.some(r => r.id === prev.id) ? null : prev));
   };
 
   const toggleSelect = (id: string) => {
@@ -483,6 +514,16 @@ export default function PurchaseTransactionPage() {
                   >
                     {bulkBusy === 'post' ? 'Posting…' : `Post (${bisaPost})`}
                   </button>
+                  {bisaDelete > 0 && (
+                    <button
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40"
+                      disabled={bulkBusy !== null}
+                      title="Draft / pending review / exception / rejected only"
+                      onClick={() => runDelete(selectedRows)}
+                    >
+                      <Trash2 size={13} /> {bulkBusy === 'delete' ? 'Deleting…' : `Delete (${bisaDelete})`}
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -582,6 +623,15 @@ export default function PurchaseTransactionPage() {
                                 >
                                   <Edit size={12} /> Edit
                                 </Link>
+                              )}
+                              {bolehApprove(row.status) && (
+                                <button onClick={() => { setMenuRowId(null); runBulk('approve', [row.id]); }} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-900 hover:bg-neutral-100 rounded-md"><CheckCircle size={12} /> Approve</button>
+                              )}
+                              {bolehPost(row.status) && (
+                                <button onClick={() => { setMenuRowId(null); runBulk('post', [row.id]); }} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-900 hover:bg-neutral-100 rounded-md"><Send size={12} /> Post</button>
+                              )}
+                              {bolehDelete(row.status) && (
+                                <button onClick={() => { setMenuRowId(null); runDelete([row]); }} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-red-600 hover:bg-red-50 rounded-md"><Trash2 size={12} /> Delete</button>
                               )}
                             </div>
                           </>

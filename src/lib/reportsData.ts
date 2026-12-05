@@ -142,7 +142,7 @@ export function glSheetRows(
     const bank = extrasForLine(0, acc.account_name, '').find(x => x.col === GL_COL_BANK)?.value;
     if (!bank) continue;
     for (const l of acc.lines) {
-      if (l.is_adjustment || !l.number) continue;
+      if (!l.number) continue;
       const prev = bankByJournal.get(l.number);
       bankByJournal.set(l.number, prev === undefined || prev === bank ? bank : null);
     }
@@ -153,7 +153,7 @@ export function glSheetRows(
   const partyByJournal = new Map<string, string | null>();
   for (const acc of data.gl.accounts) {
     for (const l of acc.lines) {
-      if (l.is_adjustment || !l.number || l.source !== 'Cash & Bank') continue;
+      if (!l.number || l.source !== 'Cash & Bank') continue;
       const nama = ((l.party ?? '').trim() || pihakDariUraian(l.description) || partyForLine(ai, l.party, l.description).value || '').trim();
       if (!nama) continue;
       const prev = partyByJournal.get(l.number);
@@ -166,7 +166,7 @@ export function glSheetRows(
   const kodeByJournal = new Map<string, string | null>();
   for (const acc of data.gl.accounts) {
     for (const l of acc.lines) {
-      if (l.is_adjustment || !l.number || l.source !== 'Cash & Bank' || (l.payment_id ?? '').trim()) continue;
+      if (!l.number || l.source !== 'Cash & Bank' || (l.payment_id ?? '').trim()) continue;
       const kode = kodeDariUraian(l.description);
       if (!kode) continue;
       const prev = kodeByJournal.get(l.number);
@@ -187,7 +187,6 @@ export function glSheetRows(
       for (const l of acc.lines) {
         if (Number(l.date.slice(5, 7)) >= fromMonth) break; // baris sudah urut tanggal
         if (l.year_reset) shownOpen = 0;
-        if (l.is_adjustment) continue;
         shownOpen = round2(shownOpen + (l.debit || 0) - (l.credit || 0));
       }
     }
@@ -206,9 +205,7 @@ export function glSheetRows(
     for (const l of acc.lines) {
       // Akun laba rugi yang melewati pergantian tahun: saldo mulai lagi dari 0 (sama dengan backend).
       if (l.year_reset) run = 0;
-      // Jurnal penyesuaian tidak masuk GL: ditampilkan di sheet ADJ (kolom ADJ di TB), supaya tidak terhitung dua kali.
-      // Karena itu saldo di sheet ini juga tidak memuat penyesuaian (saldo layar memuatnya).
-      if (l.is_adjustment) continue;
+      // Jurnal penyesuaian (is_adjustment) = Journal Entry biasa: ikut di GL seperti transaksi lain (tidak ada sheet / kolom ADJ lagi).
       no += 1;
       run = round2(run + (l.debit || 0) - (l.credit || 0));
       const [bal, dc] = balanceCells(run);

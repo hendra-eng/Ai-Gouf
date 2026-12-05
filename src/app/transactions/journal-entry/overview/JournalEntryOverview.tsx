@@ -14,7 +14,7 @@ import {
 import { formatIDR } from '@/app/transactions/lib/groupAnalytics';
 import InteractiveDonutChart, { type DonutLivePreview } from '@/components/shared/InteractiveDonutChart';
 import { useAuth } from '@/lib/auth';
-import { useJeDrafts, useJeActivityLogs } from '@/lib/journalEntryStore';
+import { useJeDrafts, useJeActivityLogs, ADJ_CATEGORIES } from '@/lib/journalEntryStore';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import SalesLoading from '@/app/transactions/sales/components/SalesLoading';
 import JeTrendCard from './JeTrendCard';
@@ -257,6 +257,24 @@ export default function JournalEntryOverview() {
   }, [drafts]);
   const notPosted = stats.total - stats.posted;
 
+  // ── Ringkasan adjustment (cek sebelum closing): jurnal bertanda is_adjustment ──
+  const adj = useMemo(() => {
+    const list = drafts.filter((d) => d.is_adjustment);
+    const aktif = list.filter((d) => d.status !== 'rejected');
+    const posted = aktif.filter((d) => d.status === 'posted').length;
+    const totalDebit = aktif.reduce((sum, d) => sum + d.total_debit, 0);
+    const reversals = aktif.filter((d) => !!d.reversal_of);
+    const reversalsOpen = reversals.filter((d) => d.status !== 'posted').length;
+    const perKategori = new Map<string, number>();
+    aktif.forEach((d) => {
+      const k = d.adjustment_category || 'Uncategorized';
+      perKategori.set(k, (perKategori.get(k) ?? 0) + 1);
+    });
+    const urutan = [...ADJ_CATEGORIES, 'Uncategorized'];
+    const kategori = urutan.filter((k) => perKategori.has(k)).map((k) => ({ name: k, count: perKategori.get(k) as number }));
+    return { count: aktif.length, posted, notPosted: aktif.length - posted, totalDebit, reversals: reversals.length, reversalsOpen, kategori };
+  }, [drafts]);
+
   // ── Distribusi status (donut) ──
   const statusItems = useMemo(() => {
     const map = new Map<string, number>();
@@ -384,6 +402,42 @@ export default function JournalEntryOverview() {
             pct={pctOf(stats.totalCredit, Math.max(stats.totalDebit, stats.totalCredit))} pctLabel="of the larger side"
           />
         </div>
+      </div>
+
+      <div>
+        <SectionLabel>Adjustments</SectionLabel>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <OverviewKpiTile
+            label="Adjusting Entries" value={fmtInt(adj.count)} icon={Layers}
+            sub={adj.count > 0 ? `${fmtInt(adj.posted)} posted` : undefined}
+            pct={pctOf(adj.count, stats.total)} pctLabel="of total entries"
+          />
+          <OverviewKpiTile
+            label="Adjustments Not Posted" value={fmtInt(adj.notPosted)} icon={Clock}
+            sub={adj.notPosted > 0 ? 'Post before closing' : adj.count > 0 ? 'All posted' : undefined}
+            pct={pctOf(adj.notPosted, adj.count)} pctLabel="of adjustments"
+          />
+          <OverviewKpiTile
+            label="Adjustment Total (Debit)" value={formatIDR(adj.totalDebit)} icon={Scale}
+            sub="Excludes rejected"
+            pct={pctOf(adj.totalDebit, stats.totalDebit)} pctLabel="of all debits"
+          />
+          <OverviewKpiTile
+            label="Reversals" value={fmtInt(adj.reversals)} icon={TrendingDown}
+            sub={adj.reversalsOpen > 0 ? `${fmtInt(adj.reversalsOpen)} not posted yet` : adj.reversals > 0 ? 'All posted' : undefined}
+            pct={pctOf(adj.reversals, adj.count)} pctLabel="of adjustments"
+          />
+        </div>
+        {adj.kategori.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-neutral-600">By category</span>
+            {adj.kategori.map((k) => (
+              <span key={k.name} className="inline-flex items-center gap-1.5 rounded-md border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-900">
+                {k.name} <span className="text-violet-600">{fmtInt(k.count)}</span>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Charts */}

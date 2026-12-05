@@ -3,7 +3,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Link2, X, Zap, EyeOff, Database, FileText, Info, Scale, Wand2, Search, Sparkles, ChevronDown } from 'lucide-react';
+import { Link2, X, Zap, EyeOff, Database, FileText, Info, Scale, Wand2, Search, Sparkles, ChevronDown, Download } from 'lucide-react';
+import { downloadCsv } from '@/app/transactions/purchase/purchaseExport';
 import CashBankTabs from '../components/CashBankTabs';
 import NonInvoiceForm from '../components/NonInvoiceForm';
 import BookMatchPanel from '../components/BookMatchPanel';
@@ -403,6 +404,34 @@ export default function ReconciliationPage() {
       .sort((x, y) => String(x.date).localeCompare(String(y.date)) || ((x.credit || x.debit) - (y.credit || y.debit))),
     [mutasiAkun],
   );
+
+  // Riwayat: pencarian + ekspor CSV (teks "Matched With" sama persis dengan yang tampil di tabel).
+  const [cariRiwayat, setCariRiwayat] = useState('');
+  const lawanTeks = (m: (typeof matchedMutations)[number]) => {
+    const p = pembayaran[m.id];
+    if (!p) return m.transaction ? `${m.transaction.category || 'Transfer'}${m.transaction.counterparty ? ` · ${m.transaction.counterparty}` : ''}` : '—';
+    return p.nonInvoice ? `No invoice · ${p.party || '—'}` : `${p.invoices.join(', ') || '—'}${p.party ? ` · ${p.party}` : ''}`;
+  };
+  const riwayatTersaring = useMemo(() => {
+    const q = cariRiwayat.trim().toLowerCase();
+    if (!q) return matchedMutations;
+    return matchedMutations.filter((m) =>
+      [m.date, m.description, lawanTeks(m), String(m.credit || m.debit), pembayaran[m.id]?.journalNo ?? m.transaction?.tx_number ?? '']
+        .some((v) => String(v ?? '').toLowerCase().includes(q)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchedMutations, cariRiwayat, pembayaran]);
+  const exportRiwayat = () => downloadCsv(`reconciled-history-${new Date().toISOString().slice(0, 10)}.csv`, [
+    ['Date', 'Source Data Line', 'Matched With', 'In', 'Out', 'Adjustment', 'Adjustment Category', 'Journal', 'Status'],
+    ...riwayatTersaring.map((m) => {
+      const p = pembayaran[m.id];
+      return [
+        m.date, m.description, lawanTeks(m), m.credit || '', m.debit || '',
+        p?.adjustment ? p.adjustment.amount : '', p?.adjustment?.category_label ?? '',
+        p?.journalNo ?? m.transaction?.tx_number ?? '',
+        m.transaction ? TX_STATUS_LABEL[m.transaction.status as TxStatus] : 'Reconciled',
+      ];
+    }),
+  ]);
 
   const mutasiTerpilih = useMemo(
     () => unmatchedMutations.find((m) => m.id === selectedMutation) || null,
@@ -1242,7 +1271,16 @@ export default function ReconciliationPage() {
         <div className="card overflow-hidden">
           <div className="border-b border-border px-0 py-3">
             <h3 className="text-2xl font-semibold tracking-tight text-neutral-900">Reconciled History</h3>
-            <p className="mt-0.5 text-sm text-neutral-500">{matchedMutations.length} matched Source Data lines</p>
+            <p className="mt-0.5 text-sm text-neutral-500">{cariRiwayat.trim() ? `${riwayatTersaring.length} of ${matchedMutations.length}` : matchedMutations.length} matched Source Data lines</p>
+            {matchedMutations.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <div className="relative w-full sm:w-[360px]">
+                  <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
+                  <input value={cariRiwayat} onChange={(e) => setCariRiwayat(e.target.value)} placeholder="Search date, description, invoice, journal or amount…" className="w-full rounded-lg border border-neutral-300 bg-card py-1.5 pl-9 pr-3 text-xs text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300" />
+                </div>
+                <button onClick={exportRiwayat} disabled={riwayatTersaring.length === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"><Download size={13} /> Export CSV</button>
+              </div>
+            )}
           </div>
           {matchedMutations.length === 0 ? (
             <p className="py-10 text-center text-xs text-neutral-500">No matched lines yet.</p>
@@ -1257,7 +1295,10 @@ export default function ReconciliationPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {matchedMutations.map((m) => {
+                  {riwayatTersaring.length === 0 && (
+                    <tr><td colSpan={8} className="py-8 text-center text-xs text-neutral-500">No lines match your search.</td></tr>
+                  )}
+                  {riwayatTersaring.map((m) => {
                     const p = pembayaran[m.id];
                     const terposting = m.transaction?.status === 'posted';
                     const isBusy = busy.has(m.id);

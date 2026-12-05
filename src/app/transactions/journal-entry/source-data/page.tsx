@@ -24,7 +24,7 @@ const formatIDR = (n: number) => 'Rp ' + (n || 0).toLocaleString('id-ID');
 // Label field sistem untuk bagian "Generic Column Mapping" di modal Mapping Rules.
 const JE_FIELD_LABELS: Record<string, string> = {
   je_number: 'JE Number', entry_date: 'Date', description: 'Description', source_type: 'Source Type',
-  account_code: 'Account Code', account_name: 'Account Name', debit: 'Debit', credit: 'Credit', cost_center: 'Cost Center',
+  account_code: 'Account Code', account_name: 'Account Name', debit: 'Debit', credit: 'Credit', cost_center: 'Cost Center', is_adjustment: 'Is Adjustment (optional)', adjustment_category: 'Adjustment Category (optional)',
 };
 const JE_MAPPING_COLUMNS = Object.entries(HEADER_ALIASES).map(([key, accepted]) => ({
   field: JE_FIELD_LABELS[key] || key, accepted, required: JE_REQUIRED_COLUMNS.includes(key),

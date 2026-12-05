@@ -180,6 +180,10 @@ export interface BackendJeDraft {
   source_type: string;
   /** Jurnal penyesuaian (adjusting entry) -- tampil di Reports > Adjustment. */
   is_adjustment?: boolean;
+  /** Kategori adjustment (lihat ADJ_CATEGORIES); null = tanpa kategori. */
+  adjustment_category?: string | null;
+  /** Nomor JE asal kalau jurnal ini adalah jurnal pembalik (reversal). */
+  reversal_of?: string | null;
   source_reference: string | null;
   source_record_id: string | null;
   total_debit: number;
@@ -244,6 +248,8 @@ export interface JeDraftWithLinesInput {
   source_type?: string;
   /** true = jurnal penyesuaian (adjusting entry), tampil di Reports > Adjustment. */
   is_adjustment?: boolean;
+  adjustment_category?: string | null;
+  reversal_of?: string | null;
   source_reference?: string;
   source_record_id?: string | null;
   currency?: string;
@@ -560,6 +566,8 @@ export interface JeDraftFullUpdateInput {
   description?: string;
   source_reference?: string;
   notes?: string | null;
+  is_adjustment?: boolean;
+  adjustment_category?: string | null;
   lines?: JeDraftLineInput[];
 }
 
@@ -732,6 +740,12 @@ export interface JeUiEntry {
   /** Tanggal posting ke buku besar (BackendJeDraft.posted_at, 'YYYY-MM-DD'); kosong kalau belum diposting. */
   postedAt?: string;
   notes?: string;
+  /** Jurnal penyesuaian (adjusting entry) -- Journal Entry biasa yang ditandai; ikut GL / TB / laporan seperti jurnal lain. */
+  isAdjustment: boolean;
+  /** Kategori adjustment; '' = tanpa kategori. */
+  adjustmentCategory: string;
+  /** Nomor JE asal kalau ini jurnal pembalik (reversal); '' = bukan. */
+  reversalOf: string;
 }
 
 export function mapJeDraftToUi(d: BackendJeDraft): JeUiEntry {
@@ -755,8 +769,25 @@ export function mapJeDraftToUi(d: BackendJeDraft): JeUiEntry {
     lastUpdated: (d.edited_at || d.created_at || '').slice(0, 10),
     postedAt: d.posted_at ? d.posted_at.slice(0, 10) : undefined,
     notes: d.notes || undefined,
+    isAdjustment: !!d.is_adjustment,
+    adjustmentCategory: d.adjustment_category || '',
+    reversalOf: d.reversal_of || '',
   };
 }
+
+/** Tandai (true) atau lepas (false) jurnal sebagai adjusting entry. Hanya klasifikasi -- angka jurnal tidak berubah; Supervisor ke atas. */
+export async function setJeAdjustment(id: string, isAdjustment: boolean): Promise<BackendJeDraft> {
+  // Dilepas dari adjustment -> kategori ikut dikosongkan (kategori hanya berarti untuk adjustment).
+  return updateJeDraft(id, isAdjustment ? { is_adjustment: true } : { is_adjustment: false, adjustment_category: null });
+}
+
+/** Ubah kategori adjustment satu jurnal ('' = hapus kategori). Hanya klasifikasi; Supervisor ke atas. */
+export async function setJeAdjustmentCategory(id: string, category: string): Promise<BackendJeDraft> {
+  return updateJeDraft(id, { adjustment_category: category || null });
+}
+
+/** Kategori adjustment (disamakan dengan istilah akuntansi yang umum dipakai). */
+export const ADJ_CATEGORIES = ['Accrual', 'Depreciation', 'Prepaid', 'Deferred', 'Reclass', 'Tax', 'Other'] as const;
 
 export function mapJeDraftLineToUi(l: BackendJeDraftLine): JeUiLine {
   return {
@@ -794,6 +825,10 @@ export const JE_ACTION_FROM: Record<JeStatusAction, JeUiStatus[]> = {
   reopen: ['rejected'],
   'bulk-delete': ['draft', 'pending', 'exception', 'rejected'],
 };
+
+/** Status yang boleh diedit (SAMA dengan db_client.JE_STATUS_BISA_EDIT); level minimal = Supervisor. */
+export const JE_EDIT_FROM: JeUiStatus[] = ['draft', 'pending', 'exception', 'rejected'];
+export const canEditJe = (status: JeUiStatus, roleLevel: number) => roleLevel >= JE_LEVEL_APPROVE && JE_EDIT_FROM.includes(status);
 
 export const JE_ACTION_LEVEL: Record<JeStatusAction, number> = {
   approve: JE_LEVEL_APPROVE,

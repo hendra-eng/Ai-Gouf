@@ -9,6 +9,7 @@ import {
 import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import JePostedKpiTile from '@/app/transactions/journal-entry/components/JePostedKpiTile';
+import JeAdjBadge, { JeAdjToggle, JE_TYPE_OPTIONS, matchesJeType } from '@/app/transactions/journal-entry/components/JeAdjBadge';
 import JePostedPanel, { jeIconBadge } from '@/app/transactions/journal-entry/components/JePostedPanel';
 import { buildJeListReport, buildJeDetailReport, type JePrintRow } from '@/app/transactions/journal-entry/components/jePrintReports';
 import { printReport, type PrintFormat } from '@/lib/printExport';
@@ -187,6 +188,7 @@ export default function JournalEntryPostedPage() {
   const [search, setSearch] = useState('');
   const [periodFilter, setPeriodFilter] = useState('all');
   const [sourceFilter, setSourceFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('All');
   const [dateStart, setDateStart] = useState('');
   const [dateEnd, setDateEnd] = useState('');
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -213,6 +215,7 @@ export default function JournalEntryPostedPage() {
       if (q && !(r.jeNumber.toLowerCase().includes(q) || r.description.toLowerCase().includes(q) || r.sourceReference.toLowerCase().includes(q))) return false;
       if (periodFilter !== 'all' && r.period !== periodFilter) return false;
       if (sourceFilter !== 'all' && r.sourceType !== sourceFilter) return false;
+      if (!matchesJeType(r, typeFilter)) return false;
       const raw = r.postingDate || r.date;
       const d = raw ? new Date(raw) : null;
       if (start && d && d < start) return false;
@@ -227,7 +230,7 @@ export default function JournalEntryPostedPage() {
       return 0;
     });
     return data;
-  }, [postedEntries, search, periodFilter, sourceFilter, dateStart, dateEnd, sortField, sortDir]);
+  }, [postedEntries, search, periodFilter, sourceFilter, typeFilter, dateStart, dateEnd, sortField, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageSafe = Math.min(currentPage, totalPages);
@@ -258,7 +261,7 @@ export default function JournalEntryPostedPage() {
   };
 
   const resetFilters = () => {
-    setSearch(''); setPeriodFilter('all'); setSourceFilter('all');
+    setSearch(''); setPeriodFilter('all'); setSourceFilter('all'); setTypeFilter('all');
     setDateStart(''); setDateEnd('');
     setCurrentPage(1); setShowDatePicker(false);
   };
@@ -428,6 +431,11 @@ export default function JournalEntryPostedPage() {
                   onChange={v => { setSourceFilter(v); setCurrentPage(1); }}
                   options={[{ value: 'all', label: 'All Sources' }, ...sourceTypes.map(s => ({ value: s, label: s }))]}
                 />
+                <FilterSelect
+                  value={typeFilter}
+                  onChange={v => { setTypeFilter(v); setCurrentPage(1); }}
+                  options={JE_TYPE_OPTIONS}
+                />
                 <div className="relative ml-auto w-full sm:w-[400px]">
                   <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
                   <input
@@ -484,7 +492,7 @@ export default function JournalEntryPostedPage() {
                         <input type="checkbox" checked={selectedRows.has(row.id)} onChange={() => toggleRow(row.id)} className="rounded border-neutral-400 accent-neutral-800" />
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{fmtDate(row.postingDate)}</td>
-                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.jeNumber}</td>
+                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.jeNumber}<JeAdjBadge show={row.isAdjustment} category={row.adjustmentCategory} reversalOf={row.reversalOf} className="ml-1.5 align-middle" /></td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{fmtDate(row.date)}</td>
                       <td className="py-2 px-2 max-w-[200px] truncate text-neutral-600" title={row.description}>{row.description}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.sourceType}</td>
@@ -580,7 +588,7 @@ export default function JournalEntryPostedPage() {
                 <div className="mb-3 flex items-center gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-[11px] font-bold uppercase tracking-wider text-white">JE</div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-neutral-900">{selected.jeNumber}</p>
+                    <p className="truncate text-sm font-semibold text-neutral-900">{selected.jeNumber} <JeAdjBadge show={selected.isAdjustment} category={selected.adjustmentCategory} reversalOf={selected.reversalOf} className="ml-1 align-middle" /></p>
                     <p className="truncate text-xs font-medium text-neutral-500">{selected.description || selected.sourceType}</p>
                   </div>
                   <span className="ml-auto shrink-0"><PostedPill label="Posted" /></span>
@@ -632,6 +640,7 @@ export default function JournalEntryPostedPage() {
                     <Copy size={12} /> Copy JE No.
                   </button>
                 </div>
+                <div className="mt-2"><JeAdjToggle entry={selected} onChanged={() => refresh()} /></div>
                 <button onClick={() => printEntry(selected, selectedLines)} className={`${ACTION_BTN_PRIMARY} mt-2 w-full justify-center`}>
                   <Printer size={12} /> Print
                 </button>

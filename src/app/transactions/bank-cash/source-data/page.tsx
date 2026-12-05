@@ -17,8 +17,9 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
-  FileText, ShieldCheck, AlertTriangle, CheckCircle, Trash2, Pencil, EyeOff, Undo2,
+  FileText, ShieldCheck, AlertTriangle, CheckCircle, Trash2, Pencil, EyeOff, Undo2, Search, Download, RotateCcw,
 } from 'lucide-react';
+import { downloadCsv } from '@/app/transactions/purchase/purchaseExport';
 import BankMappings from '../components/BankMappings';
 import CashBankTabs from '../components/CashBankTabs';
 import ConfidenceBadge from '../components/ConfidenceBadge';
@@ -166,20 +167,59 @@ export default function BankFeedPage() {
   const [dikoreksi, setDikoreksi] = useState<BankFeedMutation | null>(null);
   const [pageSize, setPageSize] = useState(25);
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const akunList = useMemo(() => Array.from(new Set(mutations.map((m) => m.bankAccount))).sort(), [mutations]);
   const filtered = useMemo(
     () => mutations.filter((m) =>
       (statusFilter === 'all' || (statusFilter === 'review' ? perluReview(m) : m.status === statusFilter))
-      && (akunFilter === 'all' || m.bankAccount === akunFilter)),
-    [mutations, statusFilter, akunFilter],
+      && (akunFilter === 'all' || m.bankAccount === akunFilter)
+      && (!dateFrom || (m.date || '').slice(0, 10) >= dateFrom)
+      && (!dateTo || (m.date || '').slice(0, 10) <= dateTo)
+      && (!search.trim() || (m.description || '').toLowerCase().includes(search.trim().toLowerCase()))),
+    [mutations, statusFilter, akunFilter, dateFrom, dateTo, search],
   );
+  const filterAktif = statusFilter !== 'all' || akunFilter !== 'all' || !!dateFrom || !!dateTo || !!search.trim();
+  const resetFilter = () => { setStatusFilter('all'); setAkunFilter('all'); setDateFrom(''); setDateTo(''); setSearch(''); setPage(1); };
+  const exportCsv = () => downloadCsv(`bank-lines-${new Date().toISOString().slice(0, 10)}.csv`, [
+    ['Date', 'Description', 'Bank Account', 'In', 'Out', 'Balance', 'Status', 'Source File'],
+    ...filtered.map((m) => [m.date, m.description, m.bankAccount, m.credit, m.debit, m.balanceAfter ?? '', STATUS_LABEL[m.status], m.sourceFile]),
+  ]);
   const unmatchedCount = mutations.filter((m) => m.status === 'unmatched').length;
   const reviewCount = mutations.filter(perluReview).length;
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageSafe = Math.min(page, totalPages);
   const paginated = filtered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
+
+  // Pilih baris unmatched -> Ignore massal (baris matched/ignored tidak bisa dipilih).
+  const bisaDipilih = (m: BankFeedMutation) => m.status === 'unmatched';
+  const pilihanAktif = mutations.filter((m) => checked.has(m.id) && bisaDipilih(m));
+  const semuaHalamanTerpilih = paginated.filter(bisaDipilih).length > 0 && paginated.filter(bisaDipilih).every((m) => checked.has(m.id));
+  const toggleChecked = (id: string) => setChecked((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggleHalaman = () => setChecked((prev) => {
+    const n = new Set(prev);
+    const target = paginated.filter(bisaDipilih);
+    if (semuaHalamanTerpilih) target.forEach((m) => n.delete(m.id)); else target.forEach((m) => n.add(m.id));
+    return n;
+  });
+  const ignoreMassal = async () => {
+    if (pilihanAktif.length === 0 || bulkBusy) return;
+    if (!window.confirm(`Ignore ${pilihanAktif.length} unmatched line(s)? They can be restored later.`)) return;
+    setBulkBusy(true);
+    let ok = 0; const gagal: string[] = [];
+    for (const m of pilihanAktif) {
+      try { await ignoreMutation(m.id); ok++; } catch (e: any) { gagal.push(`${m.date} ${m.description?.slice(0, 30) ?? ''}: ${e?.message || 'failed'}`); }
+    }
+    setBulkBusy(false);
+    if (ok) toast.success(`${ok} line(s) ignored.`);
+    if (gagal.length) toast.error(`${gagal.length} line(s) could not be ignored`, { description: gagal.slice(0, 3).join('\n'), duration: 12000 });
+    setChecked(new Set());
+  };
 
   // KPI: dihitung dari file rekening koran (sama dengan KPI Source Data Sales/Purchase).
   const kpiTiles = useMemo(() => {
@@ -329,10 +369,35 @@ export default function BankFeedPage() {
           </div>
         }
       >
+        <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2.5">
+          <div className="relative w-full sm:w-[300px]">
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
+            <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search description…" className="w-full rounded-lg border border-neutral-300 bg-card py-1.5 pl-9 pr-3 text-xs text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300" />
+          </div>
+          <div className="flex items-center gap-1 text-xs text-neutral-500">
+            <input type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => { setDateFrom(e.target.value); setPage(1); }} aria-label="From date" className="rounded-lg border border-neutral-300 bg-card px-2 py-1.5 text-xs text-neutral-900 focus:border-neutral-700 focus:outline-none" />
+            <span>–</span>
+            <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => { setDateTo(e.target.value); setPage(1); }} aria-label="To date" className="rounded-lg border border-neutral-300 bg-card px-2 py-1.5 text-xs text-neutral-900 focus:border-neutral-700 focus:outline-none" />
+          </div>
+          {filterAktif && (
+            <button onClick={resetFilter} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm hover:border-neutral-700 hover:bg-neutral-50"><RotateCcw size={13} /> Reset</button>
+          )}
+          <button onClick={exportCsv} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"><Download size={13} /> Export CSV</button>
+          {pilihanAktif.length > 0 && (
+            <div className="ml-auto flex items-center gap-2 text-xs">
+              <span className="font-semibold text-neutral-800">{pilihanAktif.length} selected</span>
+              <button onClick={() => setChecked(new Set())} disabled={bulkBusy} className="rounded-lg px-2.5 py-1.5 font-semibold text-neutral-700 hover:bg-neutral-200">Clear</button>
+              <button onClick={ignoreMassal} disabled={bulkBusy} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 font-semibold text-neutral-800 shadow-sm hover:border-neutral-700 disabled:opacity-50"><EyeOff size={13} /> {bulkBusy ? 'Ignoring…' : `Ignore selected (${pilihanAktif.length})`}</button>
+            </div>
+          )}
+        </div>
         <div className="scrollbar-thin overflow-x-auto">
           <table className="w-full min-w-[900px] select-text border-separate border-spacing-0">
             <thead>
               <tr className="bg-neutral-300">
+                <th className={`${TH_CLS} w-8 text-left`}>
+                  <input type="checkbox" checked={semuaHalamanTerpilih} onChange={toggleHalaman} aria-label="Select all unmatched lines on this page" className="block rounded border-neutral-400 accent-neutral-800" />
+                </th>
                 {lineHeads.map((h, i) => (
                   <th key={`${h}-${i}`} className={`${TH_CLS} ${lineNumeric.includes(h) ? 'text-right' : 'text-left'}`}>{h}</th>
                 ))}
@@ -340,11 +405,11 @@ export default function BankFeedPage() {
             </thead>
             <tbody>
               {loading && mutations.length === 0 && (
-                <tr><td colSpan={lineHeads.length} className="px-2 py-10 text-center text-xs text-neutral-500">Loading Source Data lines...</td></tr>
+                <tr><td colSpan={lineHeads.length + 1} className="px-2 py-10 text-center text-xs text-neutral-500">Loading Source Data lines...</td></tr>
               )}
               {!(loading && mutations.length === 0) && filtered.length === 0 && (
                 <tr>
-                  <td colSpan={lineHeads.length} className="px-2 py-10 text-center text-xs text-neutral-500">
+                  <td colSpan={lineHeads.length + 1} className="px-2 py-10 text-center text-xs text-neutral-500">
                     {mutations.length === 0 ? 'No lines yet. Click Upload File at the top to import a bank statement.' : 'No lines match this filter.'}
                   </td>
                 </tr>
@@ -354,6 +419,9 @@ export default function BankFeedPage() {
                   key={m.id}
                   className={`${TR_CLS} transition-colors ${m.status === 'ignored' ? 'opacity-60' : ''} ${perluReview(m) ? '[&>td]:bg-red-50/60' : ''}`}
                 >
+                  <td className="px-2 py-2">
+                    {bisaDipilih(m) ? <input type="checkbox" checked={checked.has(m.id)} onChange={() => toggleChecked(m.id)} aria-label={`Select line ${m.date}`} className="block rounded border-neutral-400 accent-neutral-800" /> : null}
+                  </td>
                   <td className={`${TD_CLS} text-neutral-600`}>{m.date}</td>
                   <td className="max-w-[300px] px-2 py-2" title={[m.description, ...m.confidenceNotes].filter(Boolean).join('\n')}>
                     <span className="block truncate font-medium text-neutral-900">{m.description || '—'}</span>

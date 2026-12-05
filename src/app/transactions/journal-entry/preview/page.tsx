@@ -16,6 +16,7 @@ import { JE_PAGE_SIZE } from '@/app/transactions/journal-entry/components/JePagi
 import SalesLoading from '@/app/transactions/sales/components/SalesLoading';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { JeErrorBanner } from '@/app/transactions/journal-entry/components/JeNotice';
+import JeAdjBadge, { JeAdjToggle } from '@/app/transactions/journal-entry/components/JeAdjBadge';
 
 type JEStatus = JeUiStatus;
 
@@ -181,6 +182,7 @@ export default function JournalPreviewPage() {
   // Pencarian + filter status daftar kiri (gaya sama dengan daftar invoice di Sales Preview).
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [onlyAdj, setOnlyAdj] = useState(false); // chip "Adjusting": tampilkan jurnal adjustment saja
   const [selectorPage, setSelectorPage] = useState(1);
 
   const stats = useMemo(() => {
@@ -191,6 +193,7 @@ export default function JournalPreviewPage() {
       pending: count('pending'),
       approved: count('approved'),
       posted: count('posted'),
+      adjusting: journalEntries.filter(e => e.isAdjustment).length,
     };
   }, [journalEntries]);
 
@@ -206,13 +209,14 @@ export default function JournalPreviewPage() {
     const q = search.trim().toLowerCase();
     return journalEntries.filter(e => {
       if (statusFilter !== 'all' && e.status !== statusFilter) return false;
+      if (onlyAdj && !e.isAdjustment) return false;
       if (!q) return true;
       return (
         (e.jeNumber || '').toLowerCase().includes(q) ||
         (e.description || '').toLowerCase().includes(q)
       );
     });
-  }, [journalEntries, search, statusFilter]);
+  }, [journalEntries, search, statusFilter, onlyAdj]);
 
   const selectorTotalPages = Math.max(1, Math.ceil(filteredEntries.length / JE_PAGE_SIZE));
   const selectorPageSafe = Math.min(selectorPage, selectorTotalPages);
@@ -356,6 +360,14 @@ export default function JournalPreviewPage() {
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => { setOnlyAdj(v => !v); setSelectorPage(1); }}
+                aria-pressed={onlyAdj}
+                className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${onlyAdj ? 'border-violet-300 bg-violet-100 text-violet-900' : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400 hover:bg-neutral-50'}`}
+              >
+                {t('Adjusting')} <span className={onlyAdj ? 'text-violet-700' : 'text-neutral-600'}>{stats.adjusting}</span>
+              </button>
             </div>
           </div>
 
@@ -375,7 +387,7 @@ export default function JournalPreviewPage() {
                 >
                   <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[10px] font-semibold ${aktif ? 'bg-neutral-200 text-neutral-700' : 'bg-neutral-100 text-neutral-600'}`}>JE</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words text-xs font-semibold leading-snug text-blue-700">{e.jeNumber}</span>
+                    <span className="block break-words text-xs font-semibold leading-snug text-blue-700">{e.jeNumber}<JeAdjBadge show={e.isAdjustment} category={e.adjustmentCategory} reversalOf={e.reversalOf} className="ml-1.5 align-middle" /></span>
                     <span className="mt-0.5 block truncate text-[11px] font-semibold text-neutral-800">{e.description}</span>
                     <span className="mt-1.5 flex items-center justify-between gap-2">
                       <span className="text-[11px] font-medium text-neutral-700">{e.date || '—'}</span>
@@ -411,7 +423,7 @@ export default function JournalPreviewPage() {
               <div className="flex min-w-0 items-center gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-[11px] font-semibold text-neutral-600 ring-1 ring-neutral-200">JE</span>
                 <div className="min-w-0">
-                  <p className="break-words text-sm font-semibold text-blue-700">{je.jeNumber}</p>
+                  <p className="break-words text-sm font-semibold text-blue-700">{je.jeNumber} <JeAdjBadge show={je.isAdjustment} category={je.adjustmentCategory} reversalOf={je.reversalOf} className="ml-1 align-middle" /></p>
                   <p className="truncate text-xs font-semibold text-neutral-700">{je.description}</p>
                 </div>
               </div>
@@ -429,7 +441,9 @@ export default function JournalPreviewPage() {
                 { label: t('JE Number'), value: <span className="font-mono">{je.jeNumber}</span> },
                 { label: t('Source Type'), value: je.sourceType || '—' },
                 { label: t('Source Reference'), value: je.sourceReference || '—' },
+                { label: t('Type'), value: je.isAdjustment ? `${t('Adjusting entry')}${je.adjustmentCategory ? ` · ${je.adjustmentCategory}` : ''}` : t('Regular') },
               ]} />
+              <div className="mt-3"><JeAdjToggle entry={je} /></div>
             </StepCard>
             <StepCard step={2} icon={CalendarDays} title={t('Dates')}>
               <Rows rows={[
