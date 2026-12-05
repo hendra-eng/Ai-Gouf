@@ -889,7 +889,7 @@ export default function ReconciliationPage() {
               <div className="scrollbar-thin max-h-[520px] divide-y divide-neutral-400 overflow-y-auto">
                 {mutasiTampil.map((m) => {
                   const s = saran[m.id];
-                  const auto = s?.auto_match ? s.candidates[0] : null;
+                  const auto = s?.auto_match ? s.candidates[0] : (s?.candidates?.find((c) => (c.kind as string) === 'combo' && c.exact) ?? null);
                   const adjCand = !auto ? saranSelisih[m.id] ?? null : null;
                   const adjInfo = adjCand?.adjustment;
                   const adjKategori = kategoriSaran[m.id] ?? adjInfo?.suggested_category ?? 'bank_fee';
