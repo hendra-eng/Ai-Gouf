@@ -3,7 +3,8 @@
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { XMarkIcon, PlusIcon, TrashIcon, PrinterIcon } from '@heroicons/react/24/outline';
-import { createJeDraftWithLines, type JeDraftLineInput } from '@/lib/journalEntryStore';
+import { ADJ_CATEGORIES, createJeDraftWithLines, updateJeDraftFull, type JeDraftLineInput, type JeUiEntry, type JeUiLine } from '@/lib/journalEntryStore';
+import { ADJ_TEMPLATES, createReversalFor, firstDayNextMonth } from '@/lib/jeAdjustment';
 import { useActiveClient } from '@/lib/activeClient';
 import { useClientCoa, type CoaAccount } from '@/lib/coaStore';
 import { exportJournalEntryPdf } from './exportJournalEntryPdf';
@@ -55,23 +56,44 @@ export default function NewJournalEntryModal({
   clientId,
   createdByName,
   onClose,
+  editing,
 }: {
   clientId: string;
   createdByName: string;
   onClose: () => void;
+  /** Mode edit: isi form dari jurnal yang ada, simpan lewat PUT /drafts/{id}/full (hanya draft/pending/exception/rejected). */
+  editing?: { entry: JeUiEntry; lines: JeUiLine[] };
 }) {
+  const isEdit = !!editing;
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   const today = new Date().toISOString().slice(0, 10);
-  const [jeNumber, setJeNumber] = useState(nomorJeDefault());
-  const [entryDate, setEntryDate] = useState(today);
-  const [periodLabel, setPeriodLabel] = useState(periodeDariTanggal(today));
-  const [description, setDescription] = useState('');
-  const [sourceType, setSourceType] = useState('Manual');
-  const [isAdjustment, setIsAdjustment] = useState(false);
-  const [sourceReference, setSourceReference] = useState('');
-  const [notes, setNotes] = useState('');
-  const [lines, setLines] = useState<LineDraft[]>(() => Array.from({ length: DEFAULT_LINE_COUNT }, (_, i) => baris_kosong(i + 1)));
-  const [nextKey, setNextKey] = useState(DEFAULT_LINE_COUNT + 1);
+  const ed = editing?.entry;
+  const [jeNumber, setJeNumber] = useState(ed?.jeNumber ?? nomorJeDefault());
+  const [entryDate, setEntryDate] = useState((ed?.date || '').slice(0, 10) || today);
+  const [periodLabel, setPeriodLabel] = useState(ed?.period ?? periodeDariTanggal(today));
+  const [description, setDescription] = useState(ed?.description ?? '');
+  const [sourceType, setSourceType] = useState(ed?.sourceType || 'Manual');
+  const [isAdjustment, setIsAdjustment] = useState(ed?.isAdjustment ?? false);
+  const [adjCategory, setAdjCategory] = useState(ed?.adjustmentCategory ?? '');
+  const [autoReverse, setAutoReverse] = useState(false);
+  // Template adjustment: id template terpilih, jumlah (diisi ke baris debit & kredit template), dan sisi tiap baris template.
+  const [templateId, setTemplateId] = useState('');
+  const [templateAmount, setTemplateAmount] = useState('');
+  const [tplSides, setTplSides] = useState<Record<number, 'debit' | 'credit'>>({});
+  const [sourceReference, setSourceReference] = useState(ed?.sourceReference ?? '');
+  const [notes, setNotes] = useState(ed?.notes ?? '');
+  const [lines, setLines] = useState<LineDraft[]>(() => editing
+    ? editing.lines.map((l, i) => ({
+        key: i + 1,
+        account_code: l.accountCode,
+        account_name: l.accountName,
+        description: l.description,
+        debit: l.debit ? String(l.debit) : '',
+        credit: l.credit ? String(l.credit) : '',
+        cost_center: l.costCenter ?? '',
+      }))
+    : Array.from({ length: DEFAULT_LINE_COUNT }, (_, i) => baris_kosong(i + 1)));
+  const [nextKey, setNextKey] = useState((editing ? editing.lines.length : DEFAULT_LINE_COUNT) + 1);
   const [submitting, setSubmitting] = useState(false);
   const [printing, setPrinting] = useState(false);
 
@@ -103,6 +125,32 @@ export default function NewJournalEntryModal({
     setLines(prev => prev.map(l => (l.key === key ? { ...l, [field]: value } : l)));
   };
 
+  // Terapkan template adjustment: tandai sebagai adjustment, isi kategori, deskripsi, auto-reverse, dan 2 baris (akun dipilih manual).
+  const applyTemplate = (id: string) => {
+    setTemplateId(id);
+    setTemplateAmount('');
+    const tpl = ADJ_TEMPLATES.find(t => t.id === id);
+    if (!tpl) { setTplSides({}); return; }
+    setIsAdjustment(true);
+    setAdjCategory(tpl.category);
+    setAutoReverse(tpl.autoReverse);
+    setDescription(prev => prev.trim() ? prev : tpl.description);
+    const baru = tpl.lines.map((tl, i) => ({ ...baris_kosong(nextKey + i), description: tl.hint }));
+    setTplSides(Object.fromEntries(baru.map((l, i) => [l.key, tpl.lines[i].side])));
+    setLines(baru);
+    setNextKey(k => k + baru.length);
+  };
+
+  // Jumlah template: isi debit di baris sisi debit dan kredit di baris sisi kredit.
+  const setAmount = (v: string) => {
+    setTemplateAmount(v);
+    setLines(prev => prev.map(l => {
+      const side = tplSides[l.key];
+      if (!side) return l;
+      return side === 'debit' ? { ...l, debit: v, credit: '' } : { ...l, credit: v, debit: '' };
+    }));
+  };
+
   const addLine = () => {
     setLines(prev => [...prev, baris_kosong(nextKey)]);
     setNextKey(k => k + 1);
@@ -119,6 +167,7 @@ export default function NewJournalEntryModal({
       await exportJournalEntryPdf(
         {
           jeNumber, entryDate, period: periodLabel, sourceType, description, sourceReference, notes,
+          typeLabel: isAdjustment ? `Adjusting entry${adjCategory ? ` · ${adjCategory}` : ''}` : undefined,
           lines,
         },
         {
@@ -171,6 +220,22 @@ export default function NewJournalEntryModal({
 
     setSubmitting(true);
     try {
+      if (editing) {
+        const diubah = await updateJeDraftFull(editing.entry.id, {
+          je_number: jeNumber.trim(),
+          entry_date: entryDate,
+          period_label: periodLabel.trim(),
+          description: description.trim(),
+          source_reference: sourceReference.trim(),
+          notes: notes.trim() || null,
+          is_adjustment: isAdjustment,
+          adjustment_category: isAdjustment && adjCategory ? adjCategory : null,
+          lines: cleanedLines,
+        });
+        toast.success('Journal entry updated', { description: diubah.je_number });
+        onClose();
+        return;
+      }
       const dibuat = await createJeDraftWithLines({
         client_id: clientId,
         management_client_id: activeClientId,
@@ -180,6 +245,7 @@ export default function NewJournalEntryModal({
         description: description.trim() || undefined,
         source_type: sourceType,
         is_adjustment: isAdjustment,
+        adjustment_category: isAdjustment && adjCategory ? adjCategory : null,
         source_reference: sourceReference.trim() || undefined,
         currency: 'IDR',
         status: 'draft',
@@ -188,9 +254,22 @@ export default function NewJournalEntryModal({
         lines: cleanedLines,
       });
       toast.success('Journal entry created successfully', { description: dibuat.je_number });
+      // Auto-reverse: buat jurnal pembalik (draft) tanggal 1 bulan berikutnya. Kalau gagal, jurnal utama tetap tersimpan.
+      if (isAdjustment && autoReverse) {
+        try {
+          const rev = await createReversalFor(
+            { id: dibuat.id, jeNumber: dibuat.je_number, date: entryDate, description, adjustmentCategory: adjCategory, sourceReference: sourceReference.trim() },
+            { clientId, managementClientId: activeClientId, createdByName },
+            cleanedLines,
+          );
+          toast.success('Reversal journal created (draft)', { description: `${rev.jeNumber} · ${rev.date}` });
+        } catch (err) {
+          toast.error('Journal saved, but the reversal could not be created', { description: err instanceof Error ? err.message : undefined });
+        }
+      }
       onClose();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to create journal entry');
+      toast.error(err instanceof Error ? err.message : isEdit ? 'Failed to update journal entry' : 'Failed to create journal entry');
     } finally {
       setSubmitting(false);
     }
@@ -200,7 +279,7 @@ export default function NewJournalEntryModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="je-card bg-card w-full max-w-3xl max-h-[90vh] overflow-y-auto scrollbar-thin p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-foreground">New Journal Entry</h3>
+          <h3 className="text-base font-semibold text-foreground">{isEdit ? `Edit Journal Entry · ${editing!.entry.jeNumber}` : 'New Journal Entry'}</h3>
           <button onClick={onClose} className="p-1 hover:bg-muted rounded"><XMarkIcon className="w-4 h-4" /></button>
         </div>
 
@@ -219,7 +298,8 @@ export default function NewJournalEntryModal({
           </div>
           <div>
             <label className="text-[11px] text-muted-foreground">Source Type</label>
-            <select value={sourceType} onChange={e => setSourceType(e.target.value)} className="je-select w-full mt-0.5">
+            <select value={sourceType} onChange={e => setSourceType(e.target.value)} disabled={isEdit} title={isEdit ? 'Source type cannot be changed after the journal is created' : undefined} className="je-select w-full mt-0.5 disabled:opacity-60">
+              {isEdit && !SOURCE_TYPES.includes(sourceType) && <option value={sourceType}>{sourceType}</option>}
               {SOURCE_TYPES.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
@@ -231,14 +311,51 @@ export default function NewJournalEntryModal({
             <label className="text-[11px] text-muted-foreground">Source Reference (optional)</label>
             <input value={sourceReference} onChange={e => setSourceReference(e.target.value)} placeholder="mis. INV-2026-1847" className="je-input w-full mt-0.5" />
           </div>
-          <div className="col-span-2 md:col-span-4">
+          <div className="col-span-2 md:col-span-4 space-y-2">
             <label className="flex items-start gap-2 text-xs text-foreground cursor-pointer">
-              <input type="checkbox" checked={isAdjustment} onChange={e => setIsAdjustment(e.target.checked)} className="mt-0.5" />
+              <input type="checkbox" checked={isAdjustment} onChange={e => { setIsAdjustment(e.target.checked); if (!e.target.checked) { setAutoReverse(false); setAdjCategory(''); setTemplateId(''); } }} className="mt-0.5" />
               <span>
                 <span className="font-semibold">Adjusting entry</span>
-                <span className="block text-[11px] text-muted-foreground">Period-end adjustment (accruals, depreciation, reclass, etc.). It is posted like any journal and also listed in Reports › Adjustment.</span>
+                <span className="block text-[11px] text-muted-foreground">Period-end adjustment (accruals, depreciation, reclass, etc.). It is posted like any journal and flows into the GL, Trial Balance and financial statements.</span>
               </span>
             </label>
+            {isAdjustment && (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 rounded-lg border border-violet-200 bg-violet-50/50 p-3">
+                {!isEdit ? (
+                <div className="col-span-2">
+                  <label className="text-[11px] text-muted-foreground">Template (optional)</label>
+                  <select value={templateId} onChange={e => applyTemplate(e.target.value)} className="je-select w-full mt-0.5">
+                    <option value="">— Manual entry —</option>
+                    {ADJ_TEMPLATES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+                  </select>
+                </div>
+                ) : <div className="col-span-2" />}
+                <div>
+                  <label className="text-[11px] text-muted-foreground">Category</label>
+                  <select value={adjCategory} onChange={e => setAdjCategory(e.target.value)} className="je-select w-full mt-0.5">
+                    <option value="">— None —</option>
+                    {ADJ_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                {templateId ? (
+                  <div>
+                    <label className="text-[11px] text-muted-foreground">Amount</label>
+                    <input type="number" min="0" value={templateAmount} onChange={e => setAmount(e.target.value)} placeholder="0" className="je-input w-full mt-0.5 text-right" />
+                  </div>
+                ) : <div />}
+                {!isEdit && (
+                <label className="col-span-2 md:col-span-4 flex items-start gap-2 text-xs text-foreground cursor-pointer">
+                  <input type="checkbox" checked={autoReverse} onChange={e => setAutoReverse(e.target.checked)} className="mt-0.5" />
+                  <span>
+                    <span className="font-semibold">Auto-reverse next period</span>
+                    <span className="block text-[11px] text-muted-foreground">
+                      Also creates a reversing draft (debit/credit swapped) dated {firstDayNextMonth(entryDate)}. It must be approved and posted like any other journal.
+                    </span>
+                  </span>
+                </label>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -326,7 +443,7 @@ export default function NewJournalEntryModal({
             disabled={submitting}
             className="flex-1 py-2 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50"
           >
-            {submitting ? 'Saving…' : 'Save Journal Entry'}
+            {submitting ? 'Saving…' : isEdit ? 'Save Changes' : 'Save Journal Entry'}
           </button>
         </div>
       </div>

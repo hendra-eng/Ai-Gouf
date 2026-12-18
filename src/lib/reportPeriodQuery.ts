@@ -29,13 +29,16 @@ export function reportPeriodRange(year: number, month: number): { start: string;
   return { start: `${year}-01-01`, end: `${year}-${dua(month)}-${dua(lastDay)}` };
 }
 
-/** Tambahkan periode ke href report. Href lain (bukan 3 report di bawah) dibiarkan. */
-export function withReportPeriod(href: string, year: number, month: number): string {
+/**
+ * Tambahkan periode ke href report. Href lain (bukan 3 report di bawah) dibiarkan.
+ * `range` (opsional, yyyy-mm-dd): rentang persis dari halaman Reports untuk GL & Journal Report; kosong = 1 Januari s.d. akhir bulan.
+ */
+export function withReportPeriod(href: string, year: number, month: number, range?: { start: string; end: string }): string {
   if (href === '/reports/trial-balance' || href === '/reports/adjustment') {
     return `${href}?year=${year}&month=${month}`;
   }
   if (href === '/reports/general-ledger' || href === '/reports/journal-report') {
-    const { start, end } = reportPeriodRange(year, month);
+    const { start, end } = range ?? reportPeriodRange(year, month);
     return `${href}?start=${start}&end=${end}`;
   }
   return href;

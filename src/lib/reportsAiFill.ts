@@ -90,7 +90,7 @@ function collectParty(data: ReportsSourceData): { resolved: Map<string, string>;
   const unique = new Map<string, { teks: string; count: number }>();
   for (const acc of data.gl.accounts) {
     for (const l of acc.lines) {
-      if (l.is_adjustment || (l.party ?? '').trim()) continue;
+      if ((l.party ?? '').trim()) continue;
       const teks = (l.description ?? '').trim();
       if (teks.length < 4 || NON_PARTY_RE.test(teks)) continue;
       if (pihakDariUraian(teks)) continue; // nama sudah terbaca langsung dari uraian (reportsData.glSheetRows): tidak perlu token AI

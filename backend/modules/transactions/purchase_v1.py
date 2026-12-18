@@ -608,9 +608,16 @@ def hapus_transaction(
     transaction_id: str,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
-    berhasil = dbc.soft_delete_purchase_transaction(transaction_id, deleted_by=current_user.get("id"))
-    if not berhasil:
-        return gagal(message="Transaction not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+    hasil = dbc.soft_delete_purchase_transaction_checked(transaction_id, deleted_by=current_user.get("id"))
+    if not hasil["ok"]:
+        if hasil["reason"] == "NOT_FOUND":
+            return gagal(message="Transaction not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+        if hasil["reason"] == "INVALID_STATUS":
+            return gagal(
+                message=f"Status '{hasil['status']}' cannot be deleted. Only draft, pending review, exception or rejected bills can be deleted.",
+                errors={"code": "INVALID_STATUS"}, status_code=409,
+            )
+        return gagal(message="Failed to delete transaction (database error).", status_code=500)
     return sukses(message="Transaction deactivated successfully.")
 
 

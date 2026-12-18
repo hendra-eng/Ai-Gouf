@@ -118,6 +118,8 @@ class JeDraftCreateRequest(BaseModel):
     description: Optional[str] = None
     source_type: str = Field("Manual", max_length=20)
     is_adjustment: bool = Field(False, description="Jurnal penyesuaian (adjusting entry) -- tampil di Reports > Adjustment.")
+    adjustment_category: Optional[str] = Field(None, max_length=30, description="Kategori adjustment (Accrual / Depreciation / Prepaid / Deferred / Reclass / Tax / Other).")
+    reversal_of: Optional[str] = Field(None, max_length=100, description="Nomor JE asal kalau ini jurnal pembalik (reversal).")
     source_reference: Optional[str] = Field(None, max_length=100)
     source_record_id: Optional[str] = None
     total_debit: float = 0
@@ -155,6 +157,8 @@ class JeDraftUpdateRequest(BaseModel):
     journal_entry_id: Optional[UUID] = None
     posted_at: Optional[datetime] = None
     posted_by: Optional[str] = None
+    is_adjustment: Optional[bool] = Field(None, description="Tandai / lepas tanda jurnal penyesuaian (adjusting entry). Hanya klasifikasi: tidak mengubah angka jurnal.")
+    adjustment_category: Optional[str] = Field(None, max_length=30, description="Kategori adjustment (Accrual / Depreciation / Prepaid / Deferred / Reclass / Tax / Other). Kosong = tanpa kategori.")
 
 
 # ============================================================
@@ -184,6 +188,8 @@ class JeDraftWithLinesCreateRequest(BaseModel):
     description: Optional[str] = None
     source_type: str = Field("Manual", max_length=20)
     is_adjustment: bool = Field(False, description="Jurnal penyesuaian (adjusting entry) -- tampil di Reports > Adjustment.")
+    adjustment_category: Optional[str] = Field(None, max_length=30, description="Kategori adjustment (Accrual / Depreciation / Prepaid / Deferred / Reclass / Tax / Other).")
+    reversal_of: Optional[str] = Field(None, max_length=100, description="Nomor JE asal kalau ini jurnal pembalik (reversal).")
     source_reference: Optional[str] = Field(None, max_length=100)
     source_record_id: Optional[str] = None
     currency: str = Field("USD", max_length=10)
@@ -214,6 +220,7 @@ class JeDraftFullUpdateRequest(BaseModel):
     source_reference: Optional[str] = Field(None, max_length=100)
     notes: Optional[str] = None
     is_adjustment: bool = Field(False, description="Tandai/lepas tanda jurnal penyesuaian (hanya terkirim kalau diisi).")
+    adjustment_category: Optional[str] = Field(None, max_length=30, description="Kategori adjustment (Accrual / Depreciation / Prepaid / Deferred / Reclass / Tax / Other).")
     lines: Optional[List[JeDraftLineInput]] = Field(None, min_length=2)
 
 

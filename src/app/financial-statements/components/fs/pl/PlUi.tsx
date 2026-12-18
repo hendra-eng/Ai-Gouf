@@ -11,6 +11,7 @@ import { PL_LAYOUT, type PlMerged, type Segment } from './plData';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { Select, trCls } from '../bs/BsMono';
+import { NeutralSelect, labelCls } from '../bs/BsPeriodFilter';
 
 // Potongan UI bersama tampilan Profit & Loss: tabel laporan yang bisa
 // dibuka per seksi -> baris -> akun, waterfall bridge, filter segment.
@@ -285,7 +286,7 @@ export function NumberedInsights({ items }: { items: string[] }) {
 // ── Filter segment ───────────────────────────────────────────────────
 
 /** Pilih segment (branch / cost center / project ...) -- berlaku untuk semua tampilan. */
-export function SegmentFilter({ clientId, value, onChange }: { clientId: string; value: Segment | null; onChange: (s: Segment | null) => void }) {
+export function SegmentFilter({ clientId, value, onChange, variant = 'inline' }: { clientId: string; value: Segment | null; onChange: (s: Segment | null) => void; /** 'card' = gaya kolom di kartu Filters (label kapital + dropdown besar), seperti Period / Start Date / End Date. */ variant?: 'inline' | 'card' }) {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   const [types, setTypes] = useState<SegmentType[]>([]);
   const [type, setType] = useState(value?.type ?? '');
@@ -296,6 +297,21 @@ export function SegmentFilter({ clientId, value, onChange }: { clientId: string;
   }, [clientId]);
 
   const values = types.find(t => t.key === type)?.values ?? [];
+  if (variant === 'card') {
+    const typeOptions = [{ id: '', label: 'All segments' }, ...types.map(t => ({ id: t.key, label: `${t.label}${t.values.length === 0 ? ' (no data)' : ''}` }))];
+    const valueOptions = [{ id: '', label: 'Choose…' }, ...values.map(v => ({ id: v, label: v }))];
+    return (
+      <div className="block">
+        <span className={labelCls}>Segment</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-44"><NeutralSelect value={type} onChange={v => { setType(v); if (!v) onChange(null); }} options={typeOptions} /></div>
+          {type && (
+            <div className="w-48"><NeutralSelect value={value?.type === type ? value.value : ''} onChange={v => onChange(v ? { type, value: v } : null)} options={valueOptions} /></div>
+          )}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-2">
       <span className="text-xs font-medium text-neutral-600">Segment</span>

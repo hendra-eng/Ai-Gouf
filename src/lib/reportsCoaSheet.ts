@@ -257,3 +257,67 @@ export function fillCoaSheet(ws: Worksheet, rows: CoaRow[] = [], top = 0, status
     ],
   });
 }
+
+/** Ringkasan isi COA (dihitung dari data aplikasi); ditulis di kanan tabel oleh writeCoaSummary. */
+export interface CoaSummary {
+  total: number;
+  active: number;
+  inactive: number;
+  /** Akun aktif (bukan judul kelompok) yang Category-nya kosong. */
+  missingCategory: number;
+  /** Dari yang kosong: akun aset/liabilitas (bisa menggeser Neraca / Arus Kas). */
+  missingCategoryFs: number;
+  /** Jumlah Account No yang muncul lebih dari sekali. */
+  duplicateCodes: number;
+}
+
+/**
+ * Blok "Ringkasan COA" di kanan tabel (kolom H-I), mulai sejajar header. Dipanggil SETELAH gaya umum sheet.
+ * Kolom G dibiarkan kosong sebagai jarak. Header memakai warna header tabel COA.
+ */
+export function writeCoaSummary(ws: Worksheet, summary: CoaSummary, top = 0, rowCount = 0): void {
+  const HDR = 2 + top;
+  const FIRST = FIRST_DATA_ROW + top;
+  const LAST = Math.max(FIRST + rowCount - 1, HDR);
+  const thin = { style: 'thin', color: { argb: 'FF9CA3AF' } } as const;
+  const border = { left: thin, right: thin, top: thin, bottom: thin };
+  const hdrFill = ws.getCell(HDR, 1).fill;
+  ws.getColumn(7).width = 3;
+  ws.getColumn(8).width = 48;
+  ws.getColumn(9).width = 12;
+
+  const head = ws.getCell(HDR, 8);
+  head.value = 'Ringkasan COA';
+  ws.mergeCells(HDR, 8, HDR, 9);
+  for (const c of [8, 9]) {
+    const cell = ws.getCell(HDR, c);
+    cell.fill = hdrFill;
+    cell.font = { name: REPORT_FONT_NAME, size: REPORT_FONT_SIZE, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.border = border;
+  }
+
+  const items: [string, number | { formula: string; result: number }, boolean][] = [
+    ['Jumlah akun', { formula: `COUNTA(A${FIRST}:A${LAST})`, result: summary.total }, false],
+    ['Akun aktif', summary.active, false],
+    ['Akun nonaktif', summary.inactive, false],
+    ['Category kosong (akun aktif)', summary.missingCategory, summary.missingCategory > 0],
+    ['  - aset / liabilitas (memengaruhi Neraca & Arus Kas)', summary.missingCategoryFs, summary.missingCategoryFs > 0],
+    ['Account No ganda', summary.duplicateCodes, summary.duplicateCodes > 0],
+  ];
+  items.forEach(([label, value, warn], i) => {
+    const r = HDR + 1 + i;
+    const l = ws.getCell(r, 8);
+    const v = ws.getCell(r, 9);
+    l.value = label;
+    v.value = value as never;
+    l.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+    v.alignment = { horizontal: 'center', vertical: 'middle' };
+    v.numFmt = '#,##0';
+    for (const cell of [l, v]) {
+      cell.border = border;
+      cell.font = { name: REPORT_FONT_NAME, size: REPORT_FONT_SIZE, bold: cell === v };
+      if (warn) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: SEL_CATEGORY_KOSONG } };
+    }
+  });
+}

@@ -114,6 +114,12 @@ function makeWriter(ws: Worksheet, lay: Layout, tbValues?: Map<number, number[]>
       const row = next();
       ws.getCell(row, lay.labelCol).value = text;
       band(row, FILL_TOTAL);
+      // Kolom sebelum fromIndex tidak dihitung: ditulis 0 supaya tampil "-" (bukan sel kosong).
+      for (let i = 0; i < fromIndex; i++) {
+        const blankCell = ws.getCell(row, lay.firstValueCol + i);
+        blankCell.value = 0;
+        blankCell.numFmt = NUM_ACCT;
+      }
       for (let i = fromIndex; i < TB_SOURCE_COLS.length; i++) {
         const cell = ws.getCell(row, lay.firstValueCol + i);
         cell.value = { formula: build(colLetter(lay.firstValueCol + i)) };
@@ -125,6 +131,12 @@ function makeWriter(ws: Worksheet, lay: Layout, tbValues?: Map<number, number[]>
     line(text: string, build: (L: string) => string, fromIndex = 0): number {
       const row = next();
       ws.getCell(row, lay.labelCol).value = text;
+      // Kolom sebelum fromIndex tidak dihitung: ditulis 0 supaya tampil "-" (bukan sel kosong).
+      for (let i = 0; i < fromIndex; i++) {
+        const blankCell = ws.getCell(row, lay.firstValueCol + i);
+        blankCell.value = 0;
+        blankCell.numFmt = NUM_ACCT;
+      }
       for (let i = fromIndex; i < TB_SOURCE_COLS.length; i++) {
         const cell = ws.getCell(row, lay.firstValueCol + i);
         cell.value = { formula: build(colLetter(lay.firstValueCol + i)) };

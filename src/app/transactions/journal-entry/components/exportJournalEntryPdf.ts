@@ -29,6 +29,8 @@ export interface JournalEntryPdfData {
   description: string;
   sourceReference: string;
   notes: string;
+  /** Jenis jurnal, mis. "Adjusting entry · Accrual" (kosong = jurnal biasa, kolom Type tidak dicetak). */
+  typeLabel?: string;
   lines: JournalEntryPdfLine[];
 }
 
@@ -141,7 +143,14 @@ export async function exportJournalEntryPdf(data: JournalEntryPdfData, options: 
     drawField(doc, 'Description', data.description, colX(0), y, colW * 2 + gap),
     drawField(doc, 'Source Reference (optional)', data.sourceReference, colX(2), y, colW * 2 + gap),
   ];
-  y += Math.max(...row2) + 7;
+  y += Math.max(...row2) + (data.typeLabel ? 5 : 7);
+
+  if (data.typeLabel) {
+    const row3 = [
+      drawField(doc, 'Type', data.typeLabel, colX(0), y, colW * 2 + gap),
+    ];
+    y += Math.max(...row3) + 7;
+  }
 
   // ── Journal Lines ──
   doc.setFont('helvetica', 'bold');

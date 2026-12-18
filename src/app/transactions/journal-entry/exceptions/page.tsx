@@ -10,6 +10,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { useJeDrafts, useJeDraftLines, mapJeDraftToUi, mapJeDraftLineToUi, type JeUiEntry } from '@/lib/journalEntryStore';
 import { JeErrorBanner } from '@/app/transactions/journal-entry/components/JeNotice';
+import JeAdjBadge from '@/app/transactions/journal-entry/components/JeAdjBadge';
 import SalesLoading from '@/app/transactions/sales/components/SalesLoading';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 
@@ -308,7 +309,7 @@ export default function JournalEntryExceptionsPage() {
                     >
                       <td className="py-2 px-2"><Pill style={KIND_STYLE[kind]} label={kind} /></td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{entry.date}</td>
-                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{entry.jeNumber}</td>
+                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{entry.jeNumber}<JeAdjBadge show={entry.isAdjustment} category={entry.adjustmentCategory} reversalOf={entry.reversalOf} className="ml-1.5 align-middle" /></td>
                       <td className="py-2 px-2 max-w-[240px] truncate font-medium text-neutral-900" title={entry.description}>{entry.description}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{entry.sourceType}</td>
                       <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{entry.totalDebit.toLocaleString('id-ID')}</td>
@@ -392,7 +393,7 @@ export default function JournalEntryExceptionsPage() {
               </div>
               <div className="flex items-center justify-between">
                 <Pill style={KIND_STYLE[selected.kind]} label={selected.kind} />
-                <span className="text-xs text-neutral-500">{selected.entry.jeNumber}</span>
+                <span className="text-xs text-neutral-500">{selected.entry.jeNumber} <JeAdjBadge show={selected.entry.isAdjustment} category={selected.entry.adjustmentCategory} reversalOf={selected.entry.reversalOf} className="ml-1 align-middle" /></span>
               </div>
               <div>
                 <h4 className="text-sm font-semibold text-neutral-900">{selected.entry.description}</h4>
