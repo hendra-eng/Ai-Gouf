@@ -5,7 +5,7 @@
 // Tiap sel angka = rujukan langsung ke sel sheet TB (=TB!J14, dst.) pada baris akun yang sama; baris total berupa SUM.
 // Daftar akun mengikuti TB (yang berasal dari COA klien), sehingga susunan akun tiap PT otomatis menyesuaikan.
 //
-// Kolom nilai (15 kolom berurutan): saldo awal 2 tahun lalu, saldo awal tahun lalu, Jan..Des (Balance after ADJ TB), YTD.
+// Kolom nilai (15 kolom berurutan): saldo awal 2 tahun lalu, saldo awal tahun lalu, Jan..Des (Balance TB), YTD.
 //   BS     : D..R   (kode di B, nama di C, Check di S)
 //   PNL CF : G..U   (kode di E, nama di F, Check di V)
 // Status Transaksi tiap baris diturunkan dari status akun di TB (ditulis oleh addStatusColumn di reportsWorkbook).
@@ -20,7 +20,7 @@ const FILL_LABEL = 'FFE2EFDA';
 const FILL_TOTAL = 'FFF2F2F2';
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** Kolom sheet TB yang dirujuk untuk 15 kolom nilai: C, D, Balance after ADJ Jan..Des, YTD. */
+/** Kolom sheet TB yang dirujuk untuk 15 kolom nilai: C, D, Balance Jan..Des, YTD. */
 const TB_SOURCE_COLS = [3, 4, ...Array.from({ length: 12 }, (_, i) => tbColAfter(i + 1)), TB_COL_YTD];
 
 const asCode = (s: string): number | string => (/^\d+$/.test(s) ? Number(s) : s);

@@ -13,6 +13,7 @@ import { fetchAdjustment, type AdjustmentReport } from './adjustmentStore';
 import type { CoaRow } from './reportsCoaSheet';
 import type { GlCell } from './reportsGlSheet';
 import type { AdjCell } from './reportsAdjSheet';
+import type { JournalCell } from './reportsJournalSheet';
 import { accountStatus, statusLabel, tbAccountIndex } from './reportsStatus';
 import { partyForLine, type ReportsAiResult } from './reportsAiFill';
 import { extrasForLine, kodeDariUraian, pihakDariUraian, bersihkanKeterangan, GL_COL_BANK, GL_COL_PAYMENT, GL_COL_ORDER, GL_COL_REFUND, GL_COL_ROOM, type GlExtra } from './reportsGlExtract';
@@ -178,9 +179,7 @@ export function glSheetRows(data: ReportsSourceData, ai?: ReportsAiResult): { ro
     for (const l of acc.lines) {
       // Akun laba rugi yang melewati pergantian tahun: saldo mulai lagi dari 0 (sama dengan backend).
       if (l.year_reset) run = 0;
-      // Jurnal penyesuaian tidak masuk GL: ditampilkan di sheet ADJ (kolom ADJ di TB), supaya tidak terhitung dua kali.
-      // Karena itu saldo di sheet ini juga tidak memuat penyesuaian (saldo layar memuatnya).
-      if (l.is_adjustment) continue;
+      // Jurnal penyesuaian (adjusting entry) ikut di GL seperti Journal Entry biasa, jadi masuk ke TB, BS, dan PNL CF.
       no += 1;
       run = round2(run + (l.debit || 0) - (l.credit || 0));
       const [bal, dc] = balanceCells(run);
@@ -245,4 +244,41 @@ export function adjSheetRows(data: ReportsSourceData): { rows: AdjCell[][]; stat
     }
   }
   return { rows, statuses, names };
+}
+
+/**
+ * Baris sheet JR (Journal Report) + status tiap jurnal. Sumber = data General Ledger yang sama dengan halaman Journal Report:
+ * baris GL per akun dikelompokkan ulang per nomor jurnal (urut tanggal lalu nomor), lalu ditulis satu baris per baris jurnal.
+ */
+export function journalSheetRows(data: ReportsSourceData): { rows: JournalCell[][]; statuses: string[] } {
+  interface J { date: string; number: string; source: string; status?: string; isAdj: boolean; description: string; lines: { code: string; name: string; description: string; debit: number; credit: number }[] }
+  const map = new Map<string, J>();
+  let orphan = 0;
+  for (const a of data.gl.accounts) {
+    for (const l of a.lines) {
+      const key = l.number ? `${l.source}|${l.number}` : `__no_number_${orphan++}`; // tanpa nomor jurnal = jurnal sendiri
+      let j = map.get(key);
+      if (!j) {
+        j = { date: l.date, number: l.number ?? '', source: l.source, status: l.status, isAdj: !!l.is_adjustment, description: l.description || '', lines: [] };
+        map.set(key, j);
+      }
+      if (!j.description && l.description) j.description = l.description;
+      j.lines.push({ code: a.account_code, name: a.account_name, description: l.description || '', debit: l.debit || 0, credit: l.credit || 0 });
+    }
+  }
+  const shownCode = displayCodeFn(data.coa);
+  const rows: JournalCell[][] = [];
+  const statuses: string[] = [];
+  const journals = Array.from(map.values()).sort((x, y) => x.date.localeCompare(y.date) || x.number.localeCompare(y.number));
+  for (const j of journals) {
+    for (const l of j.lines) {
+      rows.push([
+        j.date, j.number || '-', j.source, j.isAdj ? 'Adjustment' : 'Journal',
+        shownCode(l.code), l.name, l.description || j.description,
+        l.debit || null, l.credit || null,
+      ] as JournalCell[]);
+      statuses.push(statusLabel(j.status));
+    }
+  }
+  return { rows, statuses };
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
 import {
@@ -10,6 +11,7 @@ import {
 import { createJeDraftWithLines, uploadJeSourceFile, type JeDraftLineInput } from '@/lib/journalEntryStore';
 import { useActiveClient } from '@/lib/activeClient';
 import { accNoDariKode } from '@/lib/accountCode';
+import { useClientCoa } from '@/lib/coaStore';
 
 // ============================================================
 // Import Journal (frontend) -- 2 jalur, dicoba berurutan tiap file:
@@ -86,7 +88,8 @@ function petakanHeader(headers: string[]): Record<string, string> {
   return map;
 }
 
-function parseFileToGroups(rows: Record<string, unknown>[]): { groups: ParsedGroup[]; missingColumns: string[] } {
+// coaCodes = kode (huruf kecil) semua akun AKTIF di COA company (acc_no + source_acc_no); null/kosong = cek dilewati.
+function parseFileToGroups(rows: Record<string, unknown>[], coaCodes: Set<string> | null = null): { groups: ParsedGroup[]; missingColumns: string[] } {
   if (rows.length === 0) return { groups: [], missingColumns: [] };
   const headerMap = petakanHeader(Object.keys(rows[0]));
   const missingColumns = JE_REQUIRED_COLUMNS.filter(f => !headerMap[f]);
@@ -133,6 +136,10 @@ function parseFileToGroups(rows: Record<string, unknown>[]): { groups: ParsedGro
     if (g.lines.length < 2) errors.push('Minimum 2 lines per journal entry.');
     if (g.lines.some(l => !l.account_code)) errors.push('There is a line without an Account Code.');
     if (g.lines.some(l => l.debit > 0 && l.credit > 0)) errors.push('There is a line with both Debit & Credit filled in.');
+    if (coaCodes && coaCodes.size > 0) {
+      const unknown = Array.from(new Set(g.lines.map(l => l.account_code).filter(c => c && !coaCodes.has(c.toLowerCase()))));
+      if (unknown.length > 0) errors.push(`Account code not in COA: ${unknown.join(', ')}.`);
+    }
     const balanced = Math.abs(totalDebit - totalCredit) < 0.01 && totalDebit > 0;
     if (!balanced) errors.push(`Not balanced (Debit ${fmt(totalDebit)} ≠ Credit ${fmt(totalCredit)}).`);
     return { ...g, totalDebit, totalCredit, balanced: balanced && errors.length === 0, errors };
@@ -177,6 +184,19 @@ export default function ImportJournalModal({
   const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { activeClientId } = useActiveClient();
+  const router = useRouter();
+  const { accounts: coaAccounts } = useClientCoa(activeClientId, { activeOnly: true });
+  // Akun file yang belum cocok dengan COA (dari backend, jalur template) -- ditampilkan di langkah hasil + toast.
+  const [coaWarning, setCoaWarning] = useState<{ count: number; rows: number; codes: string[] } | null>(null);
+
+  const keSourceData = () => router.push('/transactions/journal-entry/source-data');
+  const beritahuCoa = (count: number, rows: number, codes: string[]) => {
+    toast.warning(`${count} account code${count > 1 ? 's' : ''} not in the Chart of Accounts`, {
+      description: `${rows} journal entr${rows === 1 ? 'y' : 'ies'} cannot be created until matched${codes.length ? ` (${codes.slice(0, 3).join(', ')}${codes.length > 3 ? ', …' : ''})` : ''}.`,
+      duration: 20000,
+      action: { label: 'Match accounts', onClick: keSourceData },
+    });
+  };
 
   const parseLokal = async (file: File) => {
     try {
@@ -184,7 +204,9 @@ export default function ImportJournalModal({
       const workbook = XLSX.read(buffer, { type: 'array', cellDates: false });
       const firstSheet = workbook.SheetNames[0];
       const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(workbook.Sheets[firstSheet], { defval: '' });
-      const { groups: parsedGroups, missingColumns: missing } = parseFileToGroups(rows);
+      const coaCodes = new Set<string>();
+      coaAccounts.forEach(a => { coaCodes.add(a.acc_no.toLowerCase()); if (a.source_acc_no) coaCodes.add(a.source_acc_no.toLowerCase()); });
+      const { groups: parsedGroups, missingColumns: missing } = parseFileToGroups(rows, coaCodes);
       if (missing.length > 0) {
         setMissingColumns(missing);
         setGroups([]);
@@ -205,6 +227,7 @@ export default function ImportJournalModal({
 
   const handleFile = async (file: File) => {
     setFileName(file.name);
+    setCoaWarning(null);
 
     // Jalur 1: coba template backend dulu (kalau klien aktif sudah dipilih
     // di dropdown Switch Company) -- lihat catatan alur di kepala file.
@@ -214,6 +237,11 @@ export default function ImportJournalModal({
         const hasil = await uploadJeSourceFile(file, activeClientId);
         if (hasil.template_matched) {
           setResults(hasil.drafts);
+          if ((hasil.coa_unmatched_count ?? 0) > 0) {
+            const w = { count: hasil.coa_unmatched_count ?? 0, rows: hasil.coa_rows_affected ?? 0, codes: hasil.coa_unmatched_codes ?? [] };
+            setCoaWarning(w);
+            beritahuCoa(w.count, w.rows, w.codes);
+          }
           setResultMessage(
             `This file's column pattern is recognized (template) -- ${hasil.groups_detected} journal entries were extracted and added to Source Data. Open the file there and click Create Journal to create them.`,
           );
@@ -244,15 +272,24 @@ export default function ImportJournalModal({
       return;
     }
     setResultMessage(null);
+    setCoaWarning(null);
     setCheckingTemplate(true);
     setBatchProgress({ done: 0, total: files.length });
     const rows: BatchRow[] = [];
+    const coaKodeSemua = new Set<string>();
+    let coaBarisSemua = 0;
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       try {
         const hasil = await uploadJeSourceFile(file, activeClientId);
         if (hasil.template_matched) {
-          rows.push({ file_name: file.name, status: 'ok', message: `${hasil.groups_detected} journal entries extracted and added to Source Data.` });
+          const nCoa = hasil.coa_unmatched_count ?? 0;
+          (hasil.coa_unmatched_codes ?? []).forEach(c => coaKodeSemua.add(c));
+          coaBarisSemua += hasil.coa_rows_affected ?? 0;
+          rows.push({
+            file_name: file.name, status: 'ok',
+            message: `${hasil.groups_detected} journal entries extracted and added to Source Data.${nCoa > 0 ? ` ${nCoa} account code(s) not in the COA -- match them in Source Data.` : ''}`,
+          });
         } else {
           rows.push({ file_name: file.name, status: 'unrecognized', message: 'Column pattern not recognized. Upload this file on its own to map the columns manually.' });
         }
@@ -262,6 +299,11 @@ export default function ImportJournalModal({
       setBatchProgress({ done: i + 1, total: files.length });
     }
     setBatchRows(rows);
+    if (coaKodeSemua.size > 0) {
+      const w = { count: coaKodeSemua.size, rows: coaBarisSemua, codes: Array.from(coaKodeSemua) };
+      setCoaWarning(w);
+      beritahuCoa(w.count, w.rows, w.codes);
+    }
     const okCount = rows.filter(r => r.status === 'ok').length;
     setResultMessage(`${okCount} of ${rows.length} files extracted and added to Source Data. Open each file there and click Create Journal to create the entries.`);
     setBatchProgress(null);
@@ -439,6 +481,27 @@ export default function ImportJournalModal({
               <CheckCircleIcon className="w-5 h-5 flex-shrink-0" />
               {resultMessage || `${successCount} of ${results.length} journal entries imported successfully.`}
             </div>
+            {coaWarning && (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+                <ExclamationTriangleIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-700" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">
+                    {coaWarning.count} account code{coaWarning.count > 1 ? 's' : ''} not found in the Chart of Accounts
+                  </p>
+                  <p className="mt-0.5 text-amber-800">
+                    {coaWarning.rows} journal entr{coaWarning.rows === 1 ? 'y' : 'ies'} use{coaWarning.rows === 1 ? 's' : ''} {coaWarning.codes.slice(0, 5).join(', ')}{coaWarning.codes.length > 5 ? ', …' : ''}.
+                    Match them to COA accounts in Source Data before creating journals.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { onClose(); keSourceData(); }}
+                  className="shrink-0 rounded-lg border border-amber-700 bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-700"
+                >
+                  Match accounts
+                </button>
+              </div>
+            )}
             {batchRows.length > 0 ? (
               <div className="border border-border rounded-lg overflow-hidden max-h-[360px] overflow-y-auto scrollbar-thin">
                 <table className="w-full text-xs">

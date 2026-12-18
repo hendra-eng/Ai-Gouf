@@ -1,23 +1,22 @@
 // Isi sheet "TB" (Neraca Saldo) untuk workbook Financial Statement (halaman Reports).
 //
 // Sumber = Trial Balance backend (semua status Journal Preview) untuk DAFTAR AKUN, SALDO AWAL, dan STATUS per akun.
-// ANGKA tiap bulan TIDAK ditempel, tapi dihitung rumus Excel yang merujuk ke sheet GL dan ADJ (rantai GL -> TB -> BS/PNL CF):
+// ANGKA tiap bulan TIDAK ditempel, tapi dihitung rumus Excel yang merujuk ke sheet GL (rantai GL -> TB -> BS/PNL CF):
 //   Debet / Kredit bulan   = SUMIFS(GL!I / GL!J,  GL!B = akun, GL!E = bulan)
-//   ADJ debit / kredit     = SUMIFS(ADJ!I / ADJ!J, ADJ!B = akun, ADJ!E = bulan)
 //   Balance                = saldo sebelumnya +/- mutasi bulan itu
-//   Balance after ADJ      = Balance +/- ADJ
+// Jurnal penyesuaian (adjusting entry) adalah Journal Entry biasa, sudah ikut di GL, jadi tidak ada kolom/sheet ADJ.
 //
 // Aturan saldo (sama dengan backend trial_balance_core.py dan template acuan):
-//   - Akun NERACA (kelompok ASSET / LIABILITY / EQUITY): kumulatif; Jan = Saldo Awal + mutasi; bulan berikutnya = after ADJ bulan lalu + mutasi.
-//   - Akun LABA RUGI (kelompok lainnya): hanya mutasi bulan itu; YTD = jumlah after ADJ Jan s.d. Des.
+//   - Akun NERACA (kelompok ASSET / LIABILITY / EQUITY): kumulatif; Jan = Saldo Awal + mutasi; bulan berikutnya = Balance bulan lalu + mutasi.
+//   - Akun LABA RUGI (kelompok lainnya): hanya mutasi bulan itu; YTD = jumlah Balance Jan s.d. Des.
 //   - Saldo ditampilkan di sisi normal KELOMPOK (aset/beban = debit - kredit; liabilitas/ekuitas/pendapatan = kredit - debit),
 //     jadi akun kontra (mis. akumulasi penyusutan) otomatis bernilai negatif dan total kelompok cukup dijumlahkan.
 //   - "Current Year Profit / Loss" dihitung dari baris PROFIT (LOSS) di bawah (bukan dari GL), seperti baris 3300 di acuan.
 //   - Laba tahun lalu yang belum ditutup (carry_forward) jadi baris ekuitas sendiri.
 //
 // Tata letak kolom (1-based): A kode, B nama, C saldo awal tahun lalu (kosong), D saldo awal tahun terpilih,
-// lalu 12 blok bulan @6 kolom [Debet, Kredit, Balance, ADJ Debit, ADJ Kredit, Balance after ADJ] mulai kolom E,
-// BY = YTD, BZ = Notes. Kolom CA (Status Transaksi) ditambahkan oleh addStatusColumn.
+// lalu 12 blok bulan @3 kolom [Debet, Kredit, Balance] mulai kolom E,
+// AO = YTD, AP = Notes. Kolom AQ (Status Transaksi) ditambahkan oleh addStatusColumn.
 
 import type { Worksheet } from 'exceljs';
 import { boxBorders } from './reportsFormat';
@@ -35,16 +34,15 @@ const COL_CODE = 1;
 const COL_NAME = 2;
 const COL_BEGIN_PRIOR = 3;
 const COL_OPEN = 4;
-const blockStart = (m: number) => 5 + 6 * (m - 1); // m = 1..12
+const blockStart = (m: number) => 5 + 3 * (m - 1); // m = 1..12
 const cDebit = (m: number) => blockStart(m);
 const cKredit = (m: number) => blockStart(m) + 1;
 const cBal = (m: number) => blockStart(m) + 2;
-const cAdjD = (m: number) => blockStart(m) + 3;
-const cAdjK = (m: number) => blockStart(m) + 4;
-const cAfter = (m: number) => blockStart(m) + 5;
+/** Kolom saldo akhir bulan (sheet BS / PNL CF merujuk ke sini). Tanpa kolom ADJ, sama dengan Balance. */
+const cAfter = cBal;
 export const tbColAfter = cAfter;
-export const TB_COL_YTD = 77; // BY
-export const TB_COL_LAST = 78; // BZ = Notes (kolom kerja terakhir sebelum Status Transaksi)
+export const TB_COL_YTD = 41; // AO
+export const TB_COL_LAST = 42; // AP = Notes (kolom kerja terakhir sebelum Status Transaksi)
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
@@ -91,7 +89,7 @@ export interface TbSheetResult {
   profitRow: number;
   /**
    * Hanya mode sheet tunggal: nilai yang DIHITUNG di sini untuk tiap baris akun (nomor baris TB -> 15 angka:
-   * [kolom C, saldo awal, Balance after ADJ Jan..Des, YTD]). Dipakai sheet BS / PNL CF supaya angkanya berupa nilai,
+   * [kolom C, saldo awal, Balance Jan..Des, YTD]). Dipakai sheet BS / PNL CF supaya angkanya berupa nilai,
    * bukan rujukan =TB!... ke sheet TB yang tidak ada di file itu.
    */
   values?: Map<number, number[]>;
@@ -103,7 +101,6 @@ export function relabelTbHeaders(ws: Worksheet, headerRow: number, year: number)
   ws.getCell(headerRow, COL_OPEN).value = `BEGINNING BALANCE ${year}`;
   for (const m of MONTHS) {
     ws.getCell(headerRow, cBal(m)).value = `BALANCE ${BULAN_ID[m - 1]} ${year}`;
-    ws.getCell(headerRow, cAfter(m)).value = `BALANCE AFTER ADJUSTMENT ${BULAN_ID[m - 1]} ${year}`;
   }
   ws.getCell(headerRow, TB_COL_YTD).value = `YTD ${year}`;
 }
@@ -111,16 +108,14 @@ export function relabelTbHeaders(ws: Worksheet, headerRow: number, year: number)
 type Side = 'DEBIT' | 'CREDIT';
 
 /**
- * Mode SHEET TUNGGAL (download dari halaman Trial Balance): workbook hanya berisi sheet TB, jadi rumus SUMIFS ke GL / ADJ
- * dan XLOOKUP ke COA tidak punya sheet tujuan. Di mode ini angka Debet / Kredit / ADJ per akun per bulan ditulis sebagai
- * NILAI (hasil jumlah yang sama persis dengan rumus SUMIFS), sedangkan rumus di dalam sheet TB (Balance, After ADJ, YTD,
+ * Mode SHEET TUNGGAL (download dari halaman Trial Balance): workbook hanya berisi sheet TB, jadi rumus SUMIFS ke GL
+ * dan XLOOKUP ke COA tidak punya sheet tujuan. Di mode ini angka Debet / Kredit per akun per bulan ditulis sebagai
+ * NILAI (hasil jumlah yang sama persis dengan rumus SUMIFS), sedangkan rumus di dalam sheet TB (Balance, YTD,
  * total, Check) tetap rumus. Kunci peta = `${kode akun yang tampil}|${bulan 1-12}`.
  */
 export interface TbStandaloneValues {
   glDebit: Map<string, number>;
   glKredit: Map<string, number>;
-  adjDebit: Map<string, number>;
-  adjKredit: Map<string, number>;
 }
 
 /**
@@ -135,7 +130,7 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
   const writers: Array<() => void> = [];
   const refs: TbRowRef[] = [];
   const values = new Map<number, number[]>();
-  const pnlAfterSide = { DEBIT: Array<number>(12).fill(0), CREDIT: Array<number>(12).fill(0) }; // jumlah Balance after ADJ akun laba rugi per sisi
+  const pnlAfterSide = { DEBIT: Array<number>(12).fill(0), CREDIT: Array<number>(12).fill(0) }; // jumlah Balance akun laba rugi per sisi
   const statusAt = new Map<number, string>();
   let r = first + 1; // baris `first` = spacer kosong seperti acuan
 
@@ -163,8 +158,8 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
   };
   const blankRow = (): number => r++;
 
-  // Jumlah kolom D, balance, after ADJ, dan YTD dari baris `from` s.d. `to` (label/total di dalam rentang kosong di kolom ini).
-  const totalCols = [COL_OPEN, ...MONTHS.flatMap(m => [cBal(m), cAfter(m)]), TB_COL_YTD];
+  // Jumlah kolom D, balance, dan YTD dari baris `from` s.d. `to` (label/total di dalam rentang kosong di kolom ini).
+  const totalCols = [COL_OPEN, ...MONTHS.map(m => cBal(m)), TB_COL_YTD];
 
   const totalRow = (text: string, from: () => number, to: () => number): number => {
     const row = r++;
@@ -206,7 +201,7 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
         const k = `${valueKey}|${m}`;
         const mutasi = netv(standalone.glDebit.get(k) ?? 0, standalone.glKredit.get(k) ?? 0);
         const bal = neraca ? prev + mutasi : mutasi;
-        const after = bal + netv(standalone.adjDebit.get(k) ?? 0, standalone.adjKredit.get(k) ?? 0);
+        const after = bal;
         afters.push(after);
         prev = after;
         ytd += after;
@@ -224,24 +219,17 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
     for (const m of MONTHS) {
       const dL = colLetter(cDebit(m));
       const kL = colLetter(cKredit(m));
-      const adL = colLetter(cAdjD(m));
-      const akL = colLetter(cAdjK(m));
       if (standalone) {
         const k = `${valueKey}|${m}`;
         ws.getCell(row, cDebit(m)).value = standalone.glDebit.get(k) ?? 0;
         ws.getCell(row, cKredit(m)).value = standalone.glKredit.get(k) ?? 0;
-        ws.getCell(row, cAdjD(m)).value = standalone.adjDebit.get(k) ?? 0;
-        ws.getCell(row, cAdjK(m)).value = standalone.adjKredit.get(k) ?? 0;
       } else {
         ws.getCell(row, cDebit(m)).value = { formula: `SUMIFS(GL!$I:$I,GL!$B:$B,$A${row},GL!$E:$E,${dL}$${monthRow})` };
         ws.getCell(row, cKredit(m)).value = { formula: `SUMIFS(GL!$J:$J,GL!$B:$B,$A${row},GL!$E:$E,${kL}$${monthRow})` };
-        ws.getCell(row, cAdjD(m)).value = { formula: `SUMIFS(ADJ!$I:$I,ADJ!$E:$E,${adL}$${monthRow},ADJ!$B:$B,$A${row})` };
-        ws.getCell(row, cAdjK(m)).value = { formula: `SUMIFS(ADJ!$J:$J,ADJ!$E:$E,${akL}$${monthRow},ADJ!$B:$B,$A${row})` };
       }
       const prev = m === 1 ? `D${row}` : `${colLetter(cAfter(m - 1))}${row}`;
       const mutasi = net(dL, kL);
       ws.getCell(row, cBal(m)).value = { formula: neraca ? `${prev}+${mutasi}` : mutasi };
-      ws.getCell(row, cAfter(m)).value = { formula: `${colLetter(cBal(m))}${row}+${net(adL, akL)}` };
     }
     ws.getCell(row, TB_COL_YTD).value = {
       formula: neraca ? `${colLetter(cAfter(12))}${row}` : MONTHS.map(m => `${colLetter(cAfter(m))}${row}`).join('+'),
@@ -254,7 +242,7 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
   const pnlUnposted = tb.groups.filter(g => g.tipe === 'pnl').flatMap(g => g.accounts).reduce((n, a) => n + a.unposted_lines, 0);
   const profitStatus = pnlUnposted > 0 ? `Belum posted (${pnlUnposted} baris)` : tb.current_year_profit.months.some(v => v !== 0) ? STATUS_POSTED : STATUS_NO_ACTIVITY;
 
-  /** Baris "Current Year Profit / Loss": saldo = (after ADJ bulan lalu) + laba bulan itu dari baris PROFIT (LOSS). */
+  /** Baris "Current Year Profit / Loss": saldo = (Balance bulan lalu) + laba bulan itu dari baris PROFIT (LOSS). */
   const writeProfitEquity = (row: number, a: TbAccount | null) => {
     if (a) {
       ws.getCell(row, COL_CODE).value = asCode(shownCodeOf(a.account_code));
@@ -267,7 +255,6 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
     for (const m of MONTHS) {
       const prev = m === 1 ? `D${row}` : `${colLetter(cAfter(m - 1))}${row}`;
       ws.getCell(row, cBal(m)).value = { formula: `${prev}+${colLetter(cBal(m))}${profitRowNo}` };
-      ws.getCell(row, cAfter(m)).value = { formula: `${prev}+${colLetter(cAfter(m))}${profitRowNo}` };
     }
     ws.getCell(row, TB_COL_YTD).value = { formula: `${colLetter(cAfter(12))}${row}` };
     statusAt.set(row, profitStatus);
@@ -280,7 +267,6 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
     for (const m of MONTHS) {
       const prev = m === 1 ? `D${row}` : `${colLetter(cAfter(m - 1))}${row}`;
       ws.getCell(row, cBal(m)).value = { formula: prev };
-      ws.getCell(row, cAfter(m)).value = { formula: `${colLetter(cBal(m))}${row}` };
     }
     ws.getCell(row, TB_COL_YTD).value = { formula: `${colLetter(cAfter(12))}${row}` };
   };
@@ -357,14 +343,14 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
     blankRow();
   }
 
-  // PROFIT (LOSS) = (pendapatan) - (beban); kolom Balance, Balance after ADJ, dan YTD.
+  // PROFIT (LOSS) = (pendapatan) - (beban); kolom Balance dan YTD.
   profitRowNo = r++;
   const profitRow = profitRowNo;
   writers.push(() => {
     ws.getCell(profitRow, COL_CODE).value = 'PROFIT (LOSS)';
     styleBand(profitRow, FILL_TOTAL);
     setNumFmtRow(profitRow);
-    const cols = [...MONTHS.flatMap(m => [cBal(m), cAfter(m)]), TB_COL_YTD];
+    const cols = [...MONTHS.map(m => cBal(m)), TB_COL_YTD];
     const inc = pnlTotals.filter(t => t.side === 'CREDIT').map(t => t.row);
     const exp = pnlTotals.filter(t => t.side === 'DEBIT').map(t => t.row);
     for (const c of cols) {
@@ -376,7 +362,7 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
   });
   blankRow();
 
-  // Cek total debet = kredit (GL) dan ADJ per bulan, seperti baris bantu di acuan.
+  // Cek total debet = kredit (GL) per bulan, seperti baris bantu di acuan.
   const lastAccountRow = profitRow - 1;
   const sumRow = r++;
   const diffRow = r++;
@@ -385,25 +371,19 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
     ws.getCell(diffRow, COL_CODE).value = 'SELISIH DEBET - KREDIT';
     for (const row of [sumRow, diffRow]) styleBand(row, FILL_TOTAL);
     for (const m of MONTHS) {
-      for (const c of [cDebit(m), cKredit(m), cAdjD(m), cAdjK(m)]) {
+      for (const c of [cDebit(m), cKredit(m)]) {
         const L = colLetter(c);
         const cell = ws.getCell(sumRow, c);
         cell.value = { formula: `SUM(${L}${first}:${L}${lastAccountRow})` };
         cell.numFmt = NUM_ACCT;
       }
-      for (const [d, k] of [[cDebit(m), cKredit(m)], [cAdjD(m), cAdjK(m)]]) {
-        const cell = ws.getCell(diffRow, d);
-        cell.value = { formula: `${colLetter(d)}${sumRow}-${colLetter(k)}${sumRow}` };
-        cell.numFmt = NUM_ACCT;
-      }
-      // Kolom Debet / Kredit / ADJ biasanya tersembunyi (grup di-collapse), jadi cek yang sama juga ditulis di kolom yang tampil:
-      //   Balance             = total debet (dan selisih) dari GL saja, sebelum penyesuaian.
-      //   Balance after ADJ   = total debet (dan selisih) GL + ADJ, sesudah penyesuaian.
-      // Baris TOTAL DEBET / KREDIT berisi total debet (nilainya sama dengan total kredit bila seimbang); SELISIH harus 0.
       const dL = colLetter(cDebit(m));
       const kL = colLetter(cKredit(m));
-      const adL = colLetter(cAdjD(m));
-      const akL = colLetter(cAdjK(m));
+      const dCell = ws.getCell(diffRow, cDebit(m));
+      dCell.value = { formula: `${dL}${sumRow}-${kL}${sumRow}` };
+      dCell.numFmt = NUM_ACCT;
+      // Kolom Debet / Kredit biasanya tersembunyi (grup di-collapse), jadi cek yang sama juga ditulis di kolom Balance yang tampil.
+      // Baris TOTAL DEBET / KREDIT berisi total debet (nilainya sama dengan total kredit bila seimbang); SELISIH harus 0.
       const put = (row: number, col: number, formula: string) => {
         const cell = ws.getCell(row, col);
         cell.value = { formula };
@@ -411,10 +391,8 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
       };
       put(sumRow, cBal(m), `${dL}${sumRow}`);
       put(diffRow, cBal(m), `${dL}${sumRow}-${kL}${sumRow}`);
-      put(sumRow, cAfter(m), `${dL}${sumRow}+${adL}${sumRow}`);
-      put(diffRow, cAfter(m), `(${dL}${sumRow}+${adL}${sumRow})-(${kL}${sumRow}+${akL}${sumRow})`);
     }
-    // Kolom YTD = jumlah Balance after ADJ Jan s.d. Des.
+    // Kolom YTD = jumlah Balance Jan s.d. Des.
     for (const row of [sumRow, diffRow]) {
       const cell = ws.getCell(row, TB_COL_YTD);
       cell.value = { formula: MONTHS.map(m => `${colLetter(cAfter(m))}${row}`).join('+') };
@@ -444,7 +422,7 @@ export function fillTbSheet(ws: Worksheet, tb: TrialBalance | null | undefined, 
   }
 
   if (standalone && profitRowNo) {
-    // Baris PROFIT (LOSS): laba per bulan (Balance after ADJ) + YTD; dirujuk sheet PNL CF (baris SELISIH TERHADAP TB).
+    // Baris PROFIT (LOSS): laba per bulan (Balance) + YTD; dirujuk sheet PNL CF (baris SELISIH TERHADAP TB).
     const monthly = MONTHS.map(m => pnlAfterSide.CREDIT[m - 1] - pnlAfterSide.DEBIT[m - 1]);
     values.set(profitRowNo, [0, 0, ...monthly, monthly.reduce((a, b) => a + b, 0)]);
   }

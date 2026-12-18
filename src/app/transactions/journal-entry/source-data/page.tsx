@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import ExcelJS from 'exceljs';
 import { toast } from 'sonner';
 import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs';
@@ -9,8 +9,13 @@ import { Upload, Download, Settings, CheckCircle, Clock, AlertTriangle, FileText
 import { useActiveClient } from '@/lib/activeClient';
 import {
   useJeSourceFiles, useJeSourceRows, deleteJeSourceFile, promoteJeSourceFileToJournals, listJeImportTemplates,
+  getJeCoaCheck, applyJeCoaMapping, type JeCoaCheckResult,
+  getJeAssetCheck, type JeAssetCheckResult,
   type BackendJeSourceFile,
 } from '@/lib/journalEntryStore';
+import { COA_CHANGED_EVENT } from '@/lib/coaStore';
+import CoaMatchModal from '@/app/transactions/journal-entry/components/CoaMatchModal';
+import AssetMatchModal from '@/app/transactions/journal-entry/components/AssetMatchModal';
 import { formatTanggalWaktu, formatTanggalSingkat } from '@/lib/salesStore';
 import { HEADER_ALIASES, JE_REQUIRED_COLUMNS } from '@/app/transactions/journal-entry/components/ImportJournalModal';
 import MappingRulesModal from '@/app/transactions/components/MappingRulesModal';
@@ -159,6 +164,55 @@ export default function SourceDataPage() {
   const jumlahSudahJurnal = previewRows.filter(r => !!r.draft_id).length;
   const jumlahTidakValid = previewRows.filter(r => !r.is_valid).length;
   const semuaSudahJurnal = previewRows.length > 0 && jumlahSudahJurnal > 0 && previewRows.every(r => !!r.draft_id || !r.is_valid);
+  // Pencocokan akun file -> Chart of Accounts (tahap 1): dihitung live untuk file yang dipilih, dan dihitung ulang
+  // tiap data JE / COA berubah. Banner di panel File Preview muncul kalau ada akun yang belum cocok.
+  const [coaCheck, setCoaCheck] = useState<JeCoaCheckResult | null>(null);
+  const [showCoaMatch, setShowCoaMatch] = useState(false);
+  const coaSyncRef = useRef('');
+  const selectedFileKey = selectedFile?.id ?? null;
+  const jumlahCatatanCoaLama = previewRows.filter(r => !r.draft_id && !r.is_valid && (r.validation_notes ?? '').includes('Account code not in COA')).length;
+  const loadCoaCheck = useCallback(async () => {
+    if (!selectedFileKey) { setCoaCheck(null); return; }
+    try {
+      const hasil = await getJeCoaCheck(selectedFileKey);
+      setCoaCheck(hasil);
+      // Akun sudah ditambah di halaman COA -> baris yang masih bertanda "tidak ada di COA" disinkronkan otomatis.
+      const kunci = `${selectedFileKey}:${jumlahCatatanCoaLama}`;
+      if (hasil.unmatched.length === 0 && jumlahCatatanCoaLama > 0 && coaSyncRef.current !== kunci) {
+        coaSyncRef.current = kunci;
+        await applyJeCoaMapping(selectedFileKey, []);
+      }
+    } catch {
+      setCoaCheck(null);
+    }
+  }, [selectedFileKey, jumlahCatatanCoaLama]);
+  useEffect(() => { loadCoaCheck(); }, [loadCoaCheck, previewRows]);
+  useEffect(() => {
+    window.addEventListener(COA_CHANGED_EVENT, loadCoaCheck);
+    return () => window.removeEventListener(COA_CHANGED_EVENT, loadCoaCheck);
+  }, [loadCoaCheck]);
+  const coaBelumCocok = coaCheck && !coaCheck.coa_empty ? coaCheck.unmatched : [];
+
+  // Pencocokan baris file -> Fixed Assets (tahap 2): baris yang menyentuh akun aset tetap (akun aset / akumulasi dari kategori
+  // Fixed Assets) dan belum dihubungkan ke kartu aset. Entry yang masih punya baris belum cocok dilewati oleh Create Journal
+  // (backend; kecuali assetCheck.match_required === false).
+  const [assetCheck, setAssetCheck] = useState<JeAssetCheckResult | null>(null);
+  const [showAssetMatch, setShowAssetMatch] = useState(false);
+  const loadAssetCheck = useCallback(async () => {
+    if (!selectedFileKey) { setAssetCheck(null); return; }
+    try {
+      setAssetCheck(await getJeAssetCheck(selectedFileKey));
+    } catch {
+      setAssetCheck(null);
+    }
+  }, [selectedFileKey]);
+  useEffect(() => { loadAssetCheck(); }, [loadAssetCheck, previewRows]);
+  useEffect(() => {
+    window.addEventListener(COA_CHANGED_EVENT, loadAssetCheck);
+    return () => window.removeEventListener(COA_CHANGED_EVENT, loadAssetCheck);
+  }, [loadAssetCheck]);
+  const asetBelumCocok = assetCheck && assetCheck.has_asset_accounts ? assetCheck.total_items : 0;
+
   const handleCreateJournal = async () => {
     if (!selectedFile) return;
     setIsPromoting(true);
@@ -166,10 +220,16 @@ export default function SourceDataPage() {
       const hasil = await promoteJeSourceFileToJournals(selectedFile.id);
       if (hasil.journals_created > 0) {
         toast.success('Journals created', { description: `${hasil.journals_created} new journal entries -- check the JE Transaction tab.` });
-      } else {
+      } else if ((hasil.skipped_asset_unmatched ?? 0) === 0) {
         toast.info('No new journals', {
           description: `${hasil.skipped_already_promoted} already created, ${hasil.skipped_invalid} invalid, ${hasil.skipped_number_conflict} JE number conflicts.`,
         });
+      }
+      if ((hasil.skipped_asset_unmatched ?? 0) > 0) {
+        toast.warning(`${hasil.skipped_asset_unmatched} journal entr${hasil.skipped_asset_unmatched === 1 ? 'y was' : 'ies were'} not created`, {
+          description: 'They still have fixed asset lines to match. Click Match Assets, then Create Journal again.', duration: 15000,
+        });
+        loadAssetCheck();
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to create journals');
@@ -196,6 +256,7 @@ export default function SourceDataPage() {
     let totalAlready = 0;
     let totalInvalid = 0;
     let totalConflict = 0;
+    let totalAssetBlocked = 0;
     const failedFiles: string[] = [];
     setBulkProgress({ done: 0, total: targets.length });
     for (let i = 0; i < targets.length; i++) {
@@ -206,6 +267,7 @@ export default function SourceDataPage() {
         totalAlready += hasil.skipped_already_promoted ?? 0;
         totalInvalid += hasil.skipped_invalid ?? 0;
         totalConflict += hasil.skipped_number_conflict ?? 0;
+        totalAssetBlocked += hasil.skipped_asset_unmatched ?? 0;
       } catch (err) {
         failedFiles.push(`${f.file_name} (${err instanceof Error ? err.message : 'Failed to create journals'})`);
       }
@@ -217,9 +279,14 @@ export default function SourceDataPage() {
       toast.success('All journals created', {
         description: `${totalCreated} new journal entries from ${targets.length} files -- check the JE Transaction tab.`,
       });
-    } else if (failedFiles.length === 0) {
+    } else if (failedFiles.length === 0 && totalAssetBlocked === 0) {
       toast.info('No new journals', {
         description: `${totalAlready} already created, ${totalInvalid} invalid, ${totalConflict} JE number conflicts.`,
+      });
+    }
+    if (totalAssetBlocked > 0) {
+      toast.warning(`${totalAssetBlocked} journal entr${totalAssetBlocked === 1 ? 'y was' : 'ies were'} not created`, {
+        description: 'They still have fixed asset lines to match. Open the file in Source Data, click Match Assets, then create again.', duration: 15000,
       });
     }
     if (failedFiles.length > 0) {
@@ -313,6 +380,12 @@ export default function SourceDataPage() {
   return (
     <div className="fade-in">
       <JournalEntryTabs activeTab="source" tabActions={actionBar} />
+      {showCoaMatch && selectedFile && (
+        <CoaMatchModal file={selectedFile} onClose={() => setShowCoaMatch(false)} onChanged={() => { refresh(); loadCoaCheck(); }} />
+      )}
+      {showAssetMatch && selectedFile && (
+        <AssetMatchModal file={selectedFile} onClose={() => setShowAssetMatch(false)} onChanged={() => { refresh(); loadAssetCheck(); }} />
+      )}
       {showMapping && (
         <MappingRulesModal
           onClose={() => setShowMapping(false)}
@@ -506,6 +579,48 @@ export default function SourceDataPage() {
               </div>
             ) : (
               <p className="mb-3 text-xs text-neutral-500">No file selected.</p>
+            )}
+            {selectedFile && coaBelumCocok.length > 0 && (
+              <div className="mb-3 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3">
+                <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-700" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-amber-900">
+                    {coaBelumCocok.length} account code{coaBelumCocok.length > 1 ? 's' : ''} not matched to the Chart of Accounts
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-amber-800">
+                    {coaCheck?.rows_affected} journal entr{coaCheck?.rows_affected === 1 ? 'y' : 'ies'} use{coaCheck?.rows_affected === 1 ? 's' : ''} {coaBelumCocok.slice(0, 4).map(u => u.code).join(', ')}{coaBelumCocok.length > 4 ? ` and ${coaBelumCocok.length - 4} more` : ''}.
+                    They cannot be created as journals until the accounts are matched.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowCoaMatch(true)}
+                  className="shrink-0 rounded-lg border border-amber-700 bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-amber-700"
+                >
+                  Match Accounts
+                </button>
+              </div>
+            )}
+            {selectedFile && asetBelumCocok > 0 && (
+              <div className={`mb-3 flex items-start gap-2.5 rounded-xl border p-3 ${assetCheck?.match_required === false ? 'border-blue-300 bg-blue-50' : 'border-amber-300 bg-amber-50'}`}>
+                <Layers size={16} className={`mt-0.5 shrink-0 ${assetCheck?.match_required === false ? 'text-blue-700' : 'text-amber-700'}`} />
+                <div className="min-w-0 flex-1">
+                  <p className={`text-xs font-semibold ${assetCheck?.match_required === false ? 'text-blue-900' : 'text-amber-900'}`}>
+                    {asetBelumCocok} journal line{asetBelumCocok > 1 ? 's' : ''} touch fixed asset accounts
+                  </p>
+                  <p className={`mt-0.5 text-[11px] ${assetCheck?.match_required === false ? 'text-blue-800' : 'text-amber-800'}`}>
+                    {assetCheck?.rows_affected} journal entr{assetCheck?.rows_affected === 1 ? 'y' : 'ies'}.{(assetCheck?.warning_count ?? 0) > 0 ? ` ${assetCheck?.warning_count} may duplicate journals already posted by Fixed Assets.` : ''} Link them to asset cards so the journal and the asset register stay in sync.
+                    {assetCheck?.match_required === false
+                      ? ' This does not block Create Journal.'
+                      : ' These journal entries are skipped by Create Journal until every line is matched.'}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowAssetMatch(true)}
+                  className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors ${assetCheck?.match_required === false ? 'border-blue-700 bg-blue-600 hover:bg-blue-700' : 'border-amber-700 bg-amber-600 hover:bg-amber-700'}`}
+                >
+                  Match Assets
+                </button>
+              </div>
             )}
             {selectedFile && !loadingRows && previewRows.length === 0 && (
               <p className="py-6 text-center text-xs text-neutral-500">No data rows for this file yet.</p>

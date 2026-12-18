@@ -52,7 +52,7 @@ resource API terpisah.
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -487,6 +487,194 @@ def promote_source_file_to_journals(
             f"{hasil['journals_created']} journal entries created from {hasil['total_rows']} rows "
             f"({hasil['skipped_invalid']} invalid, {hasil['skipped_already_promoted']} already created, "
             f"{hasil['skipped_number_conflict']} number conflicts)."
+            + (f" {hasil['skipped_asset_unmatched']} journal entries were not created because they still have fixed asset lines to match (Source Data > Match Assets)." if hasil.get("skipped_asset_unmatched") else "")
+        ),
+    )
+
+
+class JeCoaMappingItem(BaseModel):
+    from_code: str = Field(..., min_length=1, max_length=100, description="Kode akun di file yang tidak dikenal.")
+    to_acc_no: str = Field(..., min_length=1, max_length=50, description="acc_no akun COA tujuan (harus aktif).")
+
+
+class JeCoaMapRequest(BaseModel):
+    mappings: List[JeCoaMappingItem] = Field(default_factory=list, description="Kosong = hanya cek ulang ke COA terbaru.")
+    remember: bool = Field(True, description="True = pemetaan yang diterima disimpan permanen (company) dan dipakai otomatis di file berikutnya.")
+
+
+@router.get(
+    "/source-files/{source_file_id}/coa-check",
+    summary="Akun di file upload yang belum cocok dengan Chart of Accounts company (dihitung live terhadap COA sekarang)",
+    responses={200: {"description": "OK."}, 401: {"description": "Unauthorized."}, 404: {"description": "Source file tidak ditemukan."}},
+)
+def cek_coa_source_file(
+    source_file_id: str,
+    _current_user: Dict[str, Any] = Depends(get_current_user_v1),
+):
+    data = dbc.je_coa_cek_file(source_file_id)
+    if data is None:
+        return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+    return sukses(data=data, message="OK")
+
+
+@router.post(
+    "/source-files/{source_file_id}/coa-map",
+    summary="Petakan kode akun file ke akun COA lalu validasi ulang baris file (khusus Supervisor ke atas)",
+    responses={200: {"description": "OK."}, 401: {"description": "Unauthorized."}, 403: {"description": "Forbidden."}, 404: {"description": "Source file tidak ditemukan."}},
+)
+def petakan_coa_source_file(
+    source_file_id: str,
+    payload: JeCoaMapRequest,
+    current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
+):
+    hasil = dbc.je_coa_terapkan_pemetaan(
+        source_file_id,
+        [m.model_dump() for m in payload.mappings],
+        updated_by=current_user.get("id"),
+        remember=payload.remember,
+    )
+    if hasil is None:
+        return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+    sisa = len(hasil["remaining_unmatched"])
+    return sukses(
+        data=hasil,
+        message=(
+            f"{hasil['rows_remapped']} journal entries updated; {hasil['rows_valid']} of {hasil['rows_total']} are now valid."
+            + (f" {hasil['saved_aliases']} mapping(s) saved for future files." if hasil.get("saved_aliases") else "")
+            + (f" {sisa} account code(s) still need matching." if sisa else "")
+        ),
+    )
+
+
+@router.get(
+    "/source-files/{source_file_id}/coa-aliases",
+    summary="Pemetaan kode akun -> COA yang tersimpan permanen untuk company file ini",
+    responses={200: {"description": "OK."}, 401: {"description": "Unauthorized."}, 404: {"description": "Source file tidak ditemukan."}},
+)
+def daftar_alias_coa_source_file(
+    source_file_id: str,
+    _current_user: Dict[str, Any] = Depends(get_current_user_v1),
+):
+    f = dbc.get_je_source_file_by_id(source_file_id)
+    if f is None:
+        return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+    return sukses(data=dbc.daftar_alias_coa(f.get("management_client_id")), message="OK")
+
+
+@router.delete(
+    "/source-files/{source_file_id}/coa-aliases/{alias_id}",
+    summary="Hapus 1 pemetaan permanen (khusus Supervisor ke atas). File yang sudah dipetakan tidak berubah.",
+    responses={200: {"description": "OK."}, 401: {"description": "Unauthorized."}, 403: {"description": "Forbidden."}, 404: {"description": "Tidak ditemukan."}},
+)
+def hapus_alias_coa_source_file(
+    source_file_id: str,
+    alias_id: str,
+    current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
+):
+    f = dbc.get_je_source_file_by_id(source_file_id)
+    if f is None:
+        return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+    if not dbc.hapus_alias_coa(f.get("management_client_id"), alias_id, deleted_by=current_user.get("id")):
+        return gagal(message="Saved mapping not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+    return sukses(data={"id": alias_id}, message="Saved mapping removed.")
+
+
+class JeAssetDecisionItem(BaseModel):
+    row_id: str = Field(..., min_length=1, max_length=64, description="ID baris staging (journal_entry_source_rows).")
+    line_index: int = Field(..., ge=0, description="Urutan baris debit/kredit di dalam jurnal (mulai 0).")
+    action: Literal["link", "create", "skip"] = Field(..., description="link = hubungkan ke aset; create = buat aset draft baru; skip = bukan aset tetap.")
+    asset_id: Optional[str] = Field(None, max_length=64, description="Wajib untuk action=link.")
+
+
+class JeAssetLinkRequest(BaseModel):
+    decisions: List[JeAssetDecisionItem] = Field(default_factory=list, min_length=1, max_length=500)
+
+
+@router.get(
+    "/source-files/{source_file_id}/asset-check",
+    summary="Baris file upload yang menyentuh akun aset tetap dan belum dicocokkan ke kartu aset (dihitung live)",
+    responses={200: {"description": "OK."}, 401: {"description": "Unauthorized."}, 404: {"description": "Source file tidak ditemukan."}},
+)
+def cek_aset_source_file(
+    source_file_id: str,
+    _current_user: Dict[str, Any] = Depends(get_current_user_v1),
+):
+    data = dbc.je_aset_cek_file(source_file_id)
+    if data is None:
+        return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+    return sukses(data=data, message="OK")
+
+
+@router.post(
+    "/source-files/{source_file_id}/asset-link",
+    summary="Hubungkan baris file ke kartu aset tetap / buat aset draft baru / tandai bukan aset (khusus Supervisor ke atas)",
+    responses={200: {"description": "OK."}, 401: {"description": "Unauthorized."}, 403: {"description": "Forbidden."}, 404: {"description": "Source file tidak ditemukan."}},
+)
+def hubungkan_aset_source_file(
+    source_file_id: str,
+    payload: JeAssetLinkRequest,
+    current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
+):
+    for d in payload.decisions:
+        if d.action == "link" and not d.asset_id:
+            return gagal(message="asset_id is required when action is link.", errors={"code": "VALIDATION_ERROR"}, status_code=422)
+    try:
+        hasil = dbc.je_aset_terapkan(
+            source_file_id,
+            [d.model_dump() for d in payload.decisions],
+            updated_by=current_user.get("id"),
+            updated_by_name=current_user.get("nama") or current_user.get("username"),
+        )
+    except Exception:
+        return gagal(message="Failed to save the asset matching (database error).", errors={"code": "DB_ERROR"}, status_code=500)
+    if hasil is None:
+        return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+    return sukses(
+        data=hasil,
+        message=(
+            f"{hasil['linked']} linked, {hasil['created']} new draft asset(s), {hasil['skipped']} marked as not a fixed asset."
+            + (f" {hasil['disposed']} asset(s) marked as disposed." if hasil.get("disposed") else "")
+            + (f" {hasil['depreciation_checked']} depreciation line(s) overlap with Fixed Assets depreciation -- see the notes." if hasil.get("depreciation_checked") else "")
+            + (f" {hasil['remaining']} line(s) still need matching." if hasil["remaining"] else "")
+        ),
+    )
+
+
+class JeAssetUndoItem(BaseModel):
+    row_id: str = Field(..., min_length=1, max_length=64)
+    line_index: int = Field(..., ge=0)
+
+
+class JeAssetUndoRequest(BaseModel):
+    items: List[JeAssetUndoItem] = Field(..., min_length=1, max_length=500)
+
+
+@router.post(
+    "/source-files/{source_file_id}/asset-unlink",
+    summary="Batalkan keputusan pencocokan aset pada baris file (disposal: status aset dikembalikan) -- khusus Supervisor ke atas",
+    responses={200: {"description": "OK."}, 401: {"description": "Unauthorized."}, 403: {"description": "Forbidden."}, 404: {"description": "Source file tidak ditemukan."}},
+)
+def batalkan_aset_source_file(
+    source_file_id: str,
+    payload: JeAssetUndoRequest,
+    current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
+):
+    try:
+        hasil = dbc.je_aset_batalkan(
+            source_file_id,
+            [i.model_dump() for i in payload.items],
+            updated_by=current_user.get("id"),
+        )
+    except Exception:
+        return gagal(message="Failed to undo the asset matching (database error).", errors={"code": "DB_ERROR"}, status_code=500)
+    if hasil is None:
+        return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+    return sukses(
+        data=hasil,
+        message=(
+            f"{hasil['undone']} line(s) reopened for matching."
+            + (f" {len(hasil['assets_restored'])} asset(s) restored from disposed." if hasil["assets_restored"] else "")
+            + (f" {len(hasil['rejected'])} line(s) could not be undone." if hasil["rejected"] else "")
         ),
     )
 

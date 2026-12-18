@@ -12,6 +12,7 @@ import { KpiSectionLabel, PurchaseKpiTile } from '@/app/transactions/purchase/co
 import { useActiveClient } from '@/lib/activeClient';
 import { useAuth } from '@/lib/auth';
 import { fetchGeneralLedger, type GeneralLedger } from '@/lib/generalLedgerStore';
+import { downloadReportsSheet } from '@/lib/reportsWorkbook';
 import { printReport, type PrintFormat, type PrintReport, type PrintRow, type PrintRowStyle } from '@/lib/printExport';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import {
@@ -325,7 +326,21 @@ export default function JournalReportClient() {
     setDownloadOpen(false);
     setDownloading(format);
     try {
-      await printReport(buildPrintReport(visible, data.filter.start_date, data.filter.end_date, companyName, user?.nama || user?.username), format);
+      if (format === 'excel') {
+        // Excel = sheet "JR" dengan template yang sama seperti sheet GL / TB di workbook Financial Statement (halaman Reports).
+        // Isi = semua jurnal pada rentang tanggal yang sedang tampil.
+        const y = Number(data.filter.end_date.slice(0, 4));
+        const m = Number(data.filter.end_date.slice(5, 7));
+        await downloadReportsSheet({
+          companyName, periodLabel: `${data.filter.start_date} – ${data.filter.end_date}`, year: y, endMonth: m,
+          startDate: data.filter.start_date, endDate: data.filter.end_date,
+          managementClientId: activeClientId ?? null,
+        }, 'JR');
+      } else {
+        await printReport(buildPrintReport(visible, data.filter.start_date, data.filter.end_date, companyName, user?.nama || user?.username), format);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to download the Excel file.');
     } finally {
       setDownloading(null);
     }

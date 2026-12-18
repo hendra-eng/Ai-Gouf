@@ -288,6 +288,16 @@ export interface UploadJeSourceFileResult extends Partial<BackendJeSourceFile> {
   drafts: JeImportDraftResult[];
   /** Pesan tambahan dari backend (mis. ekstraksi gagal walau template cocok). */
   note?: string;
+  /** Jumlah kode akun unik di file yang TIDAK ada / nonaktif di COA company (0 = semua cocok). */
+  coa_unmatched_count?: number;
+  /** Maks. 20 kode akun yang belum cocok (untuk ditampilkan di notifikasi). */
+  coa_unmatched_codes?: string[];
+  /** Jumlah journal entry di file yang memakai akun belum cocok (baris itu tidak bisa di-Create Journal). */
+  coa_rows_affected?: number;
+  /** Jumlah baris jurnal di file yang menyentuh akun aset tetap dan perlu dicocokkan ke kartu aset (tahap 2; hanya notifikasi). */
+  asset_candidate_count?: number;
+  /** Jumlah kode akun unik yang dipetakan OTOMATIS dari pemetaan permanen (Saved mappings) saat upload. */
+  coa_auto_mapped_count?: number;
 }
 
 /**
@@ -403,6 +413,8 @@ export interface PromoteToJournalsResult {
   skipped_invalid: number;
   skipped_already_promoted: number;
   skipped_number_conflict: number;
+  /** Entry yang dilewati karena masih punya baris akun aset tetap yang belum dicocokkan (Match Assets). */
+  skipped_asset_unmatched?: number;
 }
 
 /** "Create Journal": naikkan baris VALID dari file ini jadi draft Journal Entry (muncul di tab JE
@@ -410,6 +422,201 @@ export interface PromoteToJournalsResult {
 export async function promoteJeSourceFileToJournals(sourceFileId: string): Promise<PromoteToJournalsResult> {
   const hasil = await post<PromoteToJournalsResult>(`${JE_BASE_URL}/source-files/${sourceFileId}/promote-to-journals`, {});
   notifyJeChanged(); // baris source (draft_id) & daftar draft berubah
+  return hasil;
+}
+
+// ------------------------------------------------------------
+// Pencocokan akun file upload ke Chart of Accounts (tahap 1)
+// Backend: GET /source-files/{id}/coa-check, POST /source-files/{id}/coa-map
+// ------------------------------------------------------------
+
+export interface JeCoaSuggestion { acc_no: string; code: string; name: string }
+
+export interface JeCoaUnmatchedAccount {
+  /** Kode akun persis seperti tertulis di file. */
+  code: string;
+  /** missing = tidak ada di COA; inactive = ada tapi nonaktif. */
+  reason: 'missing' | 'inactive';
+  /** Nama akun di file (bisa kosong). */
+  name: string;
+  je_count: number;
+  je_numbers: string[];
+  line_count: number;
+  debit: number;
+  credit: number;
+  suggestions: JeCoaSuggestion[];
+  /** Pemetaan permanen company untuk kode ini (akun tujuan masih aktif) -- dipilih otomatis di modal. */
+  saved_mapping?: JeCoaSuggestion | null;
+}
+
+export interface JeCoaCheckResult {
+  source_file_id: string;
+  /** true = COA company kosong, pengecekan dilewati. */
+  coa_empty: boolean;
+  rows_checked: number;
+  rows_affected: number;
+  unmatched: JeCoaUnmatchedAccount[];
+}
+
+export interface JeCoaMapResult {
+  /** Jumlah pemetaan permanen yang baru disimpan / diperbarui pada Apply ini. */
+  saved_aliases?: number;
+  rows_total: number;
+  rows_valid: number;
+  rows_invalid: number;
+  rows_remapped: number;
+  rejected_mappings: string[];
+  remaining_unmatched: string[];
+}
+
+/** Akun file yang belum cocok dengan COA (dihitung live terhadap COA sekarang). */
+export async function getJeCoaCheck(sourceFileId: string): Promise<JeCoaCheckResult> {
+  const res = await authenticatedFetch(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/coa-check`);
+  return baca<JeCoaCheckResult>(res);
+}
+
+/** Petakan kode akun file -> acc_no COA, lalu backend memvalidasi ulang baris file. mappings kosong = cek ulang saja. */
+export async function applyJeCoaMapping(
+  sourceFileId: string,
+  mappings: { from_code: string; to_acc_no: string }[],
+  /** true (default) = pemetaan yang diterima disimpan permanen dan dipakai otomatis di file berikutnya. */
+  remember = true,
+): Promise<JeCoaMapResult> {
+  const hasil = await post<JeCoaMapResult>(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/coa-map`, { mappings, remember });
+  notifyJeChanged(); // status valid/invalid baris + ringkasan file berubah
+  return hasil;
+}
+
+/** Pemetaan akun permanen company (kode di file -> akun COA). */
+export interface JeCoaAlias {
+  id: string;
+  source_code: string;
+  source_name: string;
+  acc_no: string;
+  target_name: string;
+  /** false = akun tujuan sudah nonaktif / dihapus di COA -> alias diabaikan sampai dipetakan ulang. */
+  target_active: boolean;
+}
+
+export async function getJeCoaAliases(sourceFileId: string): Promise<JeCoaAlias[]> {
+  const res = await authenticatedFetch(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/coa-aliases`);
+  return baca<JeCoaAlias[]>(res);
+}
+
+/** Hapus 1 pemetaan permanen. File yang sudah dipetakan tidak berubah. */
+export async function deleteJeCoaAlias(sourceFileId: string, aliasId: string): Promise<void> {
+  await del(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/coa-aliases/${encodeURIComponent(aliasId)}`);
+}
+
+// ------------------------------------------------------------
+// Pencocokan baris file upload ke Fixed Assets (tahap 2)
+// Backend: GET /source-files/{id}/asset-check, POST /source-files/{id}/asset-link
+// ------------------------------------------------------------
+
+export interface JeAssetSuggestion {
+  id: string; code: string; name: string; cost: number; purchase_date: string | null; is_draft: boolean;
+  /** Nomor jurnal Fixed Assets posted sejenis (perolehan / disposal) untuk aset ini -- tanda kemungkinan ganda. */
+  fa_journals: string[];
+}
+
+export interface JeAssetItem {
+  /** `${row_id}:${line_index}` */
+  key: string;
+  row_id: string;
+  line_index: number;
+  je_number: string;
+  date: string | null;
+  account_code: string;
+  account_name: string;
+  description: string;
+  /** acquisition = debit akun aset; depreciation = kredit akun akumulasi; disposal = kredit akun aset. */
+  type: 'acquisition' | 'depreciation' | 'disposal';
+  amount: number;
+  category_id: string;
+  category_name: string;
+  suggestions: JeAssetSuggestion[];
+  /** Aset yang sangat mirip (nominal / referensi / nama) -- dipilih otomatis di modal. */
+  suggested_asset_id: string | null;
+  /** Peringatan kemungkinan ganda dengan jurnal Fixed Assets yang sudah posted (tahap 3). */
+  warnings: string[];
+}
+
+/** Baris disposal yang sudah dihubungkan DAN menandai kartu aset "disposed" -- bisa dibatalkan (Undo). */
+export interface JeLinkedDisposal {
+  key: string;
+  row_id: string;
+  line_index: number;
+  je_number: string;
+  date: string | null;
+  amount: number;
+  asset_id: string | null;
+  asset_code: string;
+  disposal_date: string | null;
+}
+
+export interface JeAssetCheckResult {
+  source_file_id: string;
+  /** false = company belum punya kategori aset dengan akun COA -> tidak ada yang bisa dicocokkan. */
+  has_asset_accounts: boolean;
+  rows_checked: number;
+  rows_affected: number;
+  linked_count: number;
+  skipped_count: number;
+  total_items: number;
+  /** Jumlah baris yang punya peringatan kemungkinan ganda. */
+  warning_count: number;
+  items: JeAssetItem[];
+  assets: { id: string; code: string; name: string; category_id: string | null; cost: number; purchase_date: string | null; is_draft: boolean; reference: string }[];
+  categories: { id: string; name: string }[];
+  /** Disposal yang sudah menandai aset disposed (nomor 3) -- untuk daftar Undo. */
+  linked_disposals?: JeLinkedDisposal[];
+  /** true = baris aset tetap WAJIB dicocokkan sebelum Create Journal (entry yang belum cocok dilewati). */
+  match_required?: boolean;
+  /** Penyusutan Fixed Assets (Depreciation Run) yang sudah posted: bulan 'YYYY-MM' -> asset_id -> {amount, journals}. Hanya bulan baris penyusutan di file. */
+  fa_depreciation?: Record<string, Record<string, { amount: number; journals: string[] }>>;
+}
+
+export interface JeAssetDecision {
+  row_id: string; line_index: number; action: 'link' | 'create' | 'skip'; asset_id?: string;
+}
+
+export interface JeAssetLinkResult {
+  linked: number; created: number; skipped: number; rejected: string[];
+  /** Jumlah aset yang ditandai disposed (baris disposal dengan kredit = biaya perolehan penuh). */
+  disposed?: number;
+  /** Catatan per baris: aset di-link tetapi TIDAK ditandai disposed (alasannya), atau ada jurnal FA setelah tanggal disposal. */
+  disposal_notes?: string[];
+  /** Baris penyusutan yang di-link ke aset yang SUDAH punya penyusutan Fixed Assets di bulan yang sama (nominal dibandingkan). */
+  depreciation_notes?: string[];
+  depreciation_checked?: number;
+  created_assets: { id: string; code: string; name: string }[];
+  remaining: number;
+}
+
+/** Baris file yang menyentuh akun aset tetap dan belum dicocokkan (dihitung live). */
+export async function getJeAssetCheck(sourceFileId: string): Promise<JeAssetCheckResult> {
+  const res = await authenticatedFetch(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/asset-check`);
+  return baca<JeAssetCheckResult>(res);
+}
+
+/** Simpan keputusan: hubungkan ke aset / buat aset draft baru / bukan aset tetap. Tidak membuat jurnal Fixed Assets. */
+export async function applyJeAssetLinks(sourceFileId: string, decisions: JeAssetDecision[]): Promise<JeAssetLinkResult> {
+  const hasil = await post<JeAssetLinkResult>(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/asset-link`, { decisions });
+  notifyJeChanged();
+  return hasil;
+}
+
+export interface JeAssetUndoResult {
+  undone: number;
+  assets_restored: string[];
+  rejected: { key: string; reason: string }[];
+  remaining: number;
+}
+
+/** Batalkan keputusan aset pada baris file. Disposal yang menandai aset disposed -> status aset dikembalikan. */
+export async function undoJeAssetLinks(sourceFileId: string, items: { row_id: string; line_index: number }[]): Promise<JeAssetUndoResult> {
+  const hasil = await post<JeAssetUndoResult>(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/asset-unlink`, { items });
+  notifyJeChanged();
   return hasil;
 }
 

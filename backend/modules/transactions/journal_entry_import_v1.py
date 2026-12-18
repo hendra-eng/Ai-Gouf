@@ -843,6 +843,16 @@ async def upload_journal_entry_import(
             if kode:  # kode tampilan menang (sama dengan accNoDariKode di frontend)
                 l["account_code"] = ke_acc_no.get(kode.lower(), kode)
 
+    # Pencocokan akun ke COA company (tahap 1): kode akun yang tidak ada / nonaktif di COA -> baris TIDAK VALID
+    # sampai user memetakan akunnya di tab Source Data (lihat db_client.je_coa_cek_file / je_coa_terapkan_pemetaan).
+    peta_coa, _daftar_coa = await run_in_threadpool(dbc.peta_coa_untuk_import, management_client_id)
+    # Pemetaan permanen (alias) yang pernah disimpan user di modal Match Accounts -> dipakai otomatis (nomor 2).
+    alias_coa = await run_in_threadpool(dbc.peta_alias_coa, management_client_id)
+    aktif_coa_by_acc = {a["acc_no"].lower(): a for a in _daftar_coa}
+    akun_otomatis: set = set()   # kode file yang dipetakan otomatis lewat alias
+    akun_tidak_cocok: set = set()
+    baris_coa_bermasalah = 0
+
     def _susun_baris_staging() -> List[Dict[str, Any]]:
         """1 group = 1 baris staging. is_valid = seimbang + punya nomor & tanggal; nomor yang
         sudah dipakai draft lain / dobel di file ini hanya DITANDAI (is_duplicate_candidate) --
@@ -862,7 +872,30 @@ async def upload_journal_entry_import(
                 catatan.append("Missing journal number.")
             if tgl is None:
                 catatan.append("Missing entry date.")
-            valid = bool(g.get("balanced")) and bool(no) and tgl is not None
+            lines_g = g.get("lines") or []
+            for l in lines_g:  # alias permanen: hanya untuk kode yang tidak ada / nonaktif di COA
+                kode_l = str(l.get("account_code") or "").strip()
+                a_l = peta_coa.get(kode_l.lower()) if kode_l else None
+                if kode_l and (a_l is None or not a_l["aktif"]):
+                    al_l = alias_coa.get(kode_l.lower())
+                    tujuan_l = aktif_coa_by_acc.get(str(al_l["acc_no"]).lower()) if al_l else None
+                    if tujuan_l is not None:
+                        l["account_code"] = tujuan_l["acc_no"]
+                        l["account_name"] = tujuan_l["name"]
+                        akun_otomatis.add(kode_l)
+            for l in lines_g:  # kode lama klien (source_acc_no) -> acc_no; nama kosong diisi dari COA
+                a = peta_coa.get(str(l.get("account_code") or "").strip().lower())
+                if a:
+                    l["account_code"] = a["acc_no"]
+                    if not str(l.get("account_name") or "").strip():
+                        l["account_name"] = a["name"]
+            masalah_coa = dbc.je_akun_bermasalah(lines_g, peta_coa)
+            if masalah_coa:
+                akun_tidak_cocok.update(masalah_coa.keys())
+                nonlocal baris_coa_bermasalah
+                baris_coa_bermasalah += 1
+                catatan.append(f"{dbc.JE_COA_NOTE_PREFIX}: " + ", ".join(sorted(masalah_coa)) + ".")
+            valid = bool(g.get("balanced")) and bool(no) and tgl is not None and not masalah_coa
             hasil.append({
                 "row_no": i,
                 "tanggal": tgl,
@@ -936,6 +969,13 @@ async def upload_journal_entry_import(
 
     await run_in_threadpool(dbc.touch_je_import_template_usage, template["id"])
 
+    # Baris yang menyentuh akun aset tetap: wajib dicocokkan di Source Data sebelum Create Journal (kecuali JE_ASSET_MATCH_REQUIRED=false).
+    try:
+        cek_aset = await run_in_threadpool(dbc.je_aset_cek_file, source_file["id"])
+        baris_aset = int((cek_aset or {}).get("total_items", 0))
+    except Exception:
+        baris_aset = 0
+
     drafts_result = [
         {
             "je_number": b["je_number"] or "-",
@@ -956,9 +996,18 @@ async def upload_journal_entry_import(
             "file_name_period": info_periode["label"] if info_periode else None,
             "created": 0,  # draft baru dibuat lewat "Create Journal" (promote-to-journals)
             "drafts": drafts_result,
+            "coa_unmatched_count": len(akun_tidak_cocok),
+            "coa_unmatched_codes": sorted(akun_tidak_cocok)[:20],
+            "coa_rows_affected": baris_coa_bermasalah,
+            "coa_auto_mapped_count": len(akun_otomatis),
+            "asset_candidate_count": baris_aset,
+            "asset_match_required": bool(dbc.JE_ASSET_MATCH_REQUIRED),
         },
         message=(
             f"{len(baris)} journal entries extracted ({rows_valid} valid, {rows_invalid} need review). "
+            + (f"{len(akun_otomatis)} account code(s) were matched automatically from your saved mappings. " if akun_otomatis else "")
+            + (f"{len(akun_tidak_cocok)} account code(s) in {baris_coa_bermasalah} journal entries are not in the Chart of Accounts -- match them in Source Data before creating journals. " if akun_tidak_cocok else "")
+            + (f"{baris_aset} journal line(s) touch fixed asset accounts -- " + ("match them to the asset register in Source Data (Match Assets) before creating journals. " if dbc.JE_ASSET_MATCH_REQUIRED else "review them against the asset register in Source Data. ") if baris_aset else "")
             + (f"{info_periode['dilewati']} entries outside {info_periode['label']} (from the file name) were skipped. " if info_periode and info_periode["dilewati"] else "")
             + "Open Source Data and click Create Journal to create them."
         ),

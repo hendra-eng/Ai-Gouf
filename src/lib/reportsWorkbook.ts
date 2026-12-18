@@ -12,8 +12,10 @@ import { fillCoaSheet, markMissingCategory, FIRST_DATA_ROW as COA_FIRST_DATA_ROW
 import { fillGlSheet, glSectionTitle, FIRST_DATA_ROW as GL_FIRST_DATA_ROW } from './reportsGlSheet';
 import { styleGlSheet } from './reportsGlStyle';
 import { styleReportSheet, type ReportStyleOptions } from './reportsSheetStyle';
+import { simplifyReportSheet } from './reportsSimpleStyle';
 import { fillAdjSheet } from './reportsAdjSheet';
-import { fetchReportsSourceData, coaSheetRows, glSheetRows, adjSheetRows, displayCodeFn, type ReportsSourceData } from './reportsData';
+import { fillJournalSheet } from './reportsJournalSheet';
+import { fetchReportsSourceData, coaSheetRows, glSheetRows, adjSheetRows, journalSheetRows, displayCodeFn, type ReportsSourceData } from './reportsData';
 import { addStatusColumn } from './reportsStatus';
 import { describeAiResult, markAiCell, REPORTS_AI_ENABLED, runReportsAiFill, type AiProgress, type ReportsAiResult } from './reportsAiFill';
 import { colLetter, fillTbSheet, relabelTbHeaders, type TbSheetResult, type TbStandaloneValues } from './reportsTbSheet';
@@ -35,6 +37,8 @@ export interface ReportSheetDef {
   lastCol: number;
   /** Blok judul di atas sheet: nama PT, judul, periode, dan deskripsi (bahasa Indonesia). */
   title: SheetTitle;
+  /** true = sheet tidak ikut di workbook Financial Statement; hanya dibuat saat didownload sendiri (mis. dari halaman Adjustment). */
+  standaloneOnly?: boolean;
   /** Pengisi isi sheet. Kosong = sheet dibiarkan kosong. */
   fill?: (ws: Worksheet, ctx: ReportsWorkbookContext) => void | Promise<void>;
 }
@@ -68,20 +72,15 @@ export interface ReportsWorkbookContext {
 
 const rowCode = (v: unknown) => String(v ?? '');
 
-/** Jumlah debit / kredit GL dan ADJ per (kode tampil | bulan): hasil yang sama dengan SUMIFS di sheet TB workbook penuh. */
+/** Jumlah debit / kredit GL per (kode tampil | bulan): hasil yang sama dengan SUMIFS di sheet TB workbook penuh. */
 function buildTbStandalone(data: ReportsSourceData | undefined): TbStandaloneValues | undefined {
   if (!data) return undefined;
-  const out: TbStandaloneValues = { glDebit: new Map(), glKredit: new Map(), adjDebit: new Map(), adjKredit: new Map() };
+  const out: TbStandaloneValues = { glDebit: new Map(), glKredit: new Map() };
   const add = (m: Map<string, number>, k: string, v: unknown) => m.set(k, (m.get(k) ?? 0) + (Number(v) || 0));
   for (const row of glSheetRows(data).rows) {
     const k = `${rowCode(row[1])}|${row[4]}`;
     add(out.glDebit, k, row[8]);
     add(out.glKredit, k, row[9]);
-  }
-  for (const row of adjSheetRows(data).rows) {
-    const k = `${rowCode(row[1])}|${row[4]}`;
-    add(out.adjDebit, k, row[8]);
-    add(out.adjKredit, k, row[9]);
   }
   return out;
 }
@@ -94,6 +93,27 @@ const fromSpec =
     const spec = transform ? transform(raw) : raw;
     applySheetSpec(ws, spec, { companyName: ctx.companyName });
   };
+
+/**
+ * Buang 3 kolom dari tiap blok bulan TB acuan (6 kolom per bulan mulai kolom E: Debet, Kredit, Balance, ADJ Debit, ADJ Kredit,
+ * Balance after ADJ): ADJ Debit, ADJ Kredit, dan Balance after ADJ. Sisa 3 kolom per bulan: Debet, Kredit, Balance.
+ * Kolom di kanannya bergeser ke kiri.
+ */
+function dropAdjColumns(spec: SheetSpec): SheetSpec {
+  const colNum = (letters: string) => [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
+  let out = spec;
+  for (let m = 12; m >= 1; m--) { // dari bulan terakhir supaya nomor kolom bulan sebelumnya tidak berubah
+    const first = 8 + 6 * (m - 1); // ADJ Debit; kolom yang dibuang: first .. first + 2
+    // Gabungan sel (merge) yang menyentuh kolom yang dibuang (mis. judul "ADJ" di atas ADJ Debit/Kredit) ikut dibuang,
+    // kalau tidak, merge lama menutupi kolom bulan berikutnya yang bergeser ke posisi itu.
+    const merges = out.merges.filter(ref => {
+      const cols = [...ref.matchAll(/\$?([A-Z]{1,3})\$?\d+/g)].map(x => colNum(x[1]));
+      return !(Math.min(...cols) <= first + 2 && Math.max(...cols) >= first);
+    });
+    out = shiftSpecColumns({ ...out, merges }, first + 3, 3);
+  }
+  return out;
+}
 
 // Baris header terakhir TB (baris 5-6); semua baris di bawahnya dikosongkan.
 const TB_HEADER_LAST_ROW = 6;
@@ -146,7 +166,7 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
   { name: 'COA', source: 'Chart of Accounts', headerRows: [2 + T], lastCol: 5,
     title: {
       title: 'DAFTAR AKUN (CHART OF ACCOUNTS)',
-      description: 'Daftar seluruh akun perusahaan beserta nomor, nama, tipe, dan kategorinya. Nomor dan nama akun di sheet ini menjadi acuan penamaan akun di sheet GL, ADJ, TB, BS, dan PNL CF.',
+      description: 'Daftar akun beserta nomor, nama, tipe, dan kategori. Menjadi acuan penamaan akun di sheet GL, TB, BS, dan PNL CF.',
       period: 'year', firstCol: 1, lastCol: 5,
     },
     fill: (ws, ctx) => {
@@ -162,7 +182,7 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
   { name: 'GL', source: 'General Ledger', headerRows: [3 + T], lastCol: 19,
     title: {
       title: 'GENERAL LEDGER',
-      description: 'Buku Besar (General Ledger): rincian transaksi jurnal per akun dan per bank pada periode laporan, berisi tanggal, nomor referensi, keterangan, pihak terkait (supplier/customer), debit, kredit, dan saldo berjalan per akun (D/C: Dr = saldo debit, Cr = saldo kredit). Baris Opening Balance (jika ada) adalah saldo awal akun sebelum periode. Sheet ini menjadi sumber data Trial Balance (TB). Data diambil dari Journal Preview (semua status, tidak hanya Posted); kolom Transaction Status menunjukkan status tiap transaksi di aplikasi. Sel berwarna kuning diisi otomatis dari teks transaksi atau AI, mohon diperiksa. Jurnal penyesuaian tidak termasuk di sini, tetapi ada di sheet ADJ.',
+      description: 'Rincian transaksi jurnal per akun: tanggal, referensi, keterangan, pihak terkait, debit, kredit, dan saldo berjalan (Dr/Cr). Menjadi sumber data TB. Data dari Journal Preview (semua status). Sel kuning diisi otomatis, mohon diperiksa.',
       period: 'range', firstCol: 1, lastCol: 11,
     },
     fill: (ws, ctx) => {
@@ -182,10 +202,10 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
       }
       if (ctx.aiFilled && d?.autoParty.length) ctx.aiFilled.GL = d.autoParty.length;
     } },
-  { name: 'ADJ', source: 'Adjustment', headerRows: [3 + T], lastCol: 16,
+  { name: 'ADJ', source: 'Adjustment', standaloneOnly: true, headerRows: [3 + T], lastCol: 16,
     title: {
       title: 'JURNAL PENYESUAIAN (ADJUSTMENT)',
-      description: 'Jurnal penyesuaian (adjusting entry, misalnya penyesuaian pajak) yang ditambahkan ke Neraca Saldo. Jurnal ini hanya muncul di sheet ini, tidak di GL. Setiap jurnal memuat akun, tanggal, keterangan, serta nilai debit dan kredit.',
+      description: 'Jurnal penyesuaian (adjusting entry) beserta akun, tanggal, keterangan, debit, dan kredit.',
       period: 'range', firstCol: 1, lastCol: 11,
     },
     fill: async (ws, ctx) => {
@@ -201,14 +221,24 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
       const d = ctx.data ? adjSheetRows(ctx.data) : null;
       fillAdjSheet(ws, d?.rows ?? [], T, d?.statuses ?? [], ctx.standalone ? (d?.names ?? []) : undefined);
     } },
-  { name: 'TB', source: 'Trial Balance', headerRows: [5 + T, 6 + T], lastCol: 77,
+  { name: 'JR', source: 'Journal Report', standaloneOnly: true, headerRows: [2 + T], lastCol: 9,
+    title: {
+      title: 'LAPORAN JURNAL (JOURNAL REPORT)',
+      description: 'Daftar jurnal pada periode laporan beserta baris debit dan kreditnya.',
+      period: 'range', firstCol: 1, lastCol: 9,
+    },
+    fill: (ws, ctx) => {
+      const d = ctx.data ? journalSheetRows(ctx.data) : null;
+      fillJournalSheet(ws, d?.rows ?? [], T, d?.statuses ?? []);
+    } },
+  { name: 'TB', source: 'Trial Balance', headerRows: [5 + T, 6 + T], lastCol: 41,
     title: {
       title: 'NERACA SALDO (TRIAL BALANCE)',
-      description: 'Saldo setiap akun per bulan: saldo awal, mutasi debit dan kredit, penyesuaian, serta saldo setelah penyesuaian, ditambah akumulasi tahun berjalan (YTD). Sheet ini menjadi sumber data untuk Neraca (BS) dan Laba Rugi (PNL CF).',
+      description: 'Saldo awal, mutasi debit/kredit, dan saldo tiap akun per bulan, plus akumulasi tahun berjalan (YTD). Menjadi sumber data BS dan PNL CF.',
       period: 'range', firstCol: 1, lastCol: 12,
     },
     fill: async (ws, ctx) => {
-      // Kolom kosong BZ-CB (78-80) dibuang: blok Check s.d. Notes digeser 3 kolom ke kiri supaya menempel di YTD 2026.
+      // Kolom kosong BZ-CB (78-80) dibuang: blok Check s.d. Notes digeser 3 kolom ke kiri supaya menempel di YTD 2026; lalu kolom ADJ Debit/Kredit tiap bulan dibuang (YTD jadi kolom 41, Notes kolom 42).
       await fromSpec(() => import('./reportsSheets/tb.json'), s =>
         // Blok Saldo RK (CA-CB) dipindah ke paling kanan, sesudah Notes: urutan jadi Check, check weda, Notes, Saldo RK.
         // Highlight merah muda (angka negatif, kode akun ganda) berlaku di seluruh tabel, bukan di sel tertentu.
@@ -218,16 +248,16 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
             // Baris 1 (penghitung urutan kolom) dibuang: tidak dipakai rumus mana pun. Baris 4 (nomor bulan) DIPERTAHANKAN
             // karena dirujuk rumus SUMIFS di tabel TB ($E$4 / $F$4 = bulan yang difilter dari GL).
             dropSpecRows(dropSpecCells(
-              dropRowsBelow(keepSpecColumnsUpTo(permuteSpecColumns(shiftSpecColumns(s, 81, 3), { 79: 81, 80: 82, 81: 79, 82: 80 }), 77), TB_HEADER_LAST_ROW),
+              dropRowsBelow(dropAdjColumns(keepSpecColumnsUpTo(permuteSpecColumns(shiftSpecColumns(s, 81, 3), { 79: 81, 80: 82, 81: 79, 82: 80 }), 77)), TB_HEADER_LAST_ROW),
               [[2, 1], [3, 1]],
             ), [1]),
             T,
           ),
-          { negative: `J${7 + T}:BY${CF_LAST_ROW}`, duplicates: `A${7 + T}:A${CF_LAST_ROW}` },
+          { negative: `G${7 + T}:AO${CF_LAST_ROW}`, duplicates: `A${7 + T}:A${CF_LAST_ROW}` },
         ))!(ws, ctx);
       // Kolom kerja di kanan YTD: hanya Notes (BZ). Kolom Check, check weda, Saldo RK, dan Selisih sudah dihapus.
       // Notes diberi header 2 baris (seperti header TB lain) dan kotak hitam dari header sampai baris terakhir tabel.
-      const NOTES_COL = 78;
+      const NOTES_COL = 42;
       ws.getCell(5 + T, NOTES_COL).value = 'Notes';
       for (const r of [5 + T, 6 + T]) {
         const c = ws.getCell(r, NOTES_COL);
@@ -240,10 +270,10 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
       // supaya tombol filter tidak menimpa teks judul). Tinggi dan lebar header diatur styleReportSheet (opsi filterRow).
       // Judul kolom ber-tahun/bulan (acuan hardcode 2026) mengikuti tahun terpilih.
       relabelTbHeaders(ws, 5 + T, ctx.year);
-      // Baris akun + saldo awal + rumus ke GL/ADJ (hanya kalau data aplikasi tersedia; template kosong = header saja).
+      // Baris akun + saldo awal + rumus ke GL (hanya kalau data aplikasi tersedia; template kosong = header saja).
       const tbRows = fillTbSheet(ws, ctx.data?.tb, T, displayCodeFn(ctx.data?.coa), ctx.standalone ? buildTbStandalone(ctx.data) : undefined);
       ctx.tbLayout = tbRows;
-      // Kolom Notes (kolom ke-78) sengaja DIKOSONGKAN di semua baris: diisi manual oleh tim accounting (tanpa AI / data otomatis).
+      // Kolom Notes (kolom ke-42) sengaja DIKOSONGKAN di semua baris: diisi manual oleh tim accounting (tanpa AI / data otomatis).
       if ((ws.getColumn(NOTES_COL).width ?? 0) < 40) ws.getColumn(NOTES_COL).width = 40;
       // Kolom "Status Transaksi" di kanan Notes (header 2 baris, tidak digabung): status per akun dari Trial Balance.
       addStatusColumn(ws, {
@@ -254,7 +284,7 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
   { name: 'BS', source: 'Balance Sheet', headerRows: [4 + T], lastCol: 19,
     title: {
       title: 'LAPORAN POSISI KEUANGAN (NERACA)',
-      description: 'Posisi aset, liabilitas, dan ekuitas perusahaan per bulan beserta akumulasi tahun berjalan (YTD), diambil dari Neraca Saldo (TB).',
+      description: 'Posisi aset, liabilitas, dan ekuitas per bulan beserta YTD, dari TB.',
       period: 'asof', firstCol: 2, lastCol: 13,
     },
     fill: async (ws, ctx) => {
@@ -279,7 +309,7 @@ export const REPORT_SHEETS: ReportSheetDef[] = [
   { name: 'PNL CF', source: 'Profit & Loss + Cash Flow', headerRows: [5 + T], lastCol: 22,
     title: {
       title: 'LAPORAN LABA RUGI DAN ARUS KAS',
-      description: 'Pendapatan, beban, dan laba rugi perusahaan per bulan beserta akumulasi tahun berjalan (YTD), ditambah arus kas (metode tidak langsung) dari perubahan saldo akun neraca, diambil dari Neraca Saldo (TB).',
+      description: 'Pendapatan, beban, laba rugi, dan arus kas per bulan beserta YTD, dari TB.',
       period: 'range', firstCol: 5, lastCol: 16,
     },
     fill: async (ws, ctx) => {
@@ -339,14 +369,15 @@ const SHEET_STYLE: Record<string, Omit<ReportStyleOptions, 'headerRows' | 'title
     footerName: 'Adjustment', lastCol: 17, codeCol: 2, centerCols: [1, 2, 5, 12, 13, 14, 15, 16, 17], leftCols: [3, 4, 7, 8],
     dateCols: [6], wrapCols: [3, 7, 8], sectionRow: 4 + T, summaryRows: true,
   },
-  TB: { footerName: 'Trial Balance', lastCol: 79, codeCol: 1, centerCols: [79], leftCols: [2, 78], printTitleCols: 'A:B', wide: true, gridBorders: true, filterRow: true },
+  JR: { footerName: 'Journal Report', lastCol: 10, codeCol: 5, centerCols: [2, 3, 4, 5, 10], leftCols: [6, 7], dateCols: [1], wrapCols: [7] },
+  TB: { footerName: 'Trial Balance', lastCol: 43, codeCol: 1, centerCols: [43], leftCols: [2, 42], printTitleCols: 'A:B', wide: true, gridBorders: true, filterRow: true },
   BS: { footerName: 'Balance Sheet', lastCol: 20, codeCol: 2, centerCols: [19, 20], leftCols: [1, 3], printTitleCols: 'B:C' },
   'PNL CF': { footerName: 'Profit & Loss + Cash Flow', lastCol: 23, codeCol: 5, centerCols: [22, 23], leftCols: [3, 4, 6, 24], printTitleCols: 'E:F', showCols: [23, 24] },
 };
 
 // Catatan di blok judul tiap sheet: sumber data & arti kolom Status Transaksi.
-const STATUS_NOTE = ' Data diambil dari Journal Preview (semua status, tidak hanya Posted); kolom Status Transaksi menunjukkan status transaksinya di aplikasi.';
-const STATUS_NOTE_EN = ' Data is taken from Journal Preview (all statuses, not only Posted); the Transaction Status column shows the status of each transaction in the app.';
+const STATUS_NOTE = ' Data dari Journal Preview (semua status).';
+const STATUS_NOTE_EN = ' Data from Journal Preview (all statuses).';
 
 function namaFileAman(s: string): string {
   return s.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, '_').replace(/^_+|_+$/g, '') || 'Company';
@@ -355,9 +386,27 @@ function namaFileAman(s: string): string {
 /** Sembunyikan blok kolom bulan 1..(from-1) di sheet TB (6 kolom per bulan mulai kolom E). Rumus tidak berubah, hanya tampilan. */
 function hideTbMonthsBefore(ws: Worksheet, from: number): void {
   for (let m = 1; m < from; m++) {
-    const start = 5 + 6 * (m - 1);
-    for (let c = start; c < start + 6; c++) ws.getColumn(c).hidden = true;
+    const start = 5 + 3 * (m - 1);
+    for (let c = start; c < start + 3; c++) ws.getColumn(c).hidden = true;
   }
+}
+
+/** Lebar semua kolom di semua sheet dibuat sama dan rapat (lebar standar Excel). Ubah angka ini bila ingin lebar seragam lain. */
+const UNIFORM_COL_WIDTH = 8.43;
+
+/**
+ * Seragamkan lebar kolom: semua kolom (kecuali yang memang disembunyikan) memakai UNIFORM_COL_WIDTH.
+ * Hanya tampilan; isi sel, rumus, merge, dan posisi kolom tidak berubah. Tinggi baris deskripsi di blok judul dihitung ulang
+ * karena lebar area merge-nya ikut berubah.
+ */
+function applyUniformColumnWidths(ws: Worksheet, titleFirstCol: number, titleLastCol: number): void {
+  const maxCol = Math.max(ws.columnCount, ws.columns?.length ?? 0, titleLastCol, 1); // termasuk kolom yang hanya didefinisikan lebarnya (tanpa isi)
+  for (let c = 1; c <= maxCol; c++) ws.getColumn(c).width = UNIFORM_COL_WIDTH;
+  ws.properties.defaultColWidth = UNIFORM_COL_WIDTH;
+  let width = 0;
+  for (let c = titleFirstCol; c <= titleLastCol; c++) if (!ws.getColumn(c).hidden) width += UNIFORM_COL_WIDTH;
+  const desc = String(ws.getCell(4, titleFirstCol).value ?? '');
+  ws.getRow(4).height = Math.max(1, Math.ceil(desc.length / Math.max(width * 1.25, 20))) * 12 + 6;
 }
 
 export async function buildReportsWorkbook(ctx: ReportsWorkbookContext, onlySheet?: string) {
@@ -370,6 +419,7 @@ export async function buildReportsWorkbook(ctx: ReportsWorkbookContext, onlyShee
 
   for (const def of REPORT_SHEETS) {
     if (onlySheet && def.name !== onlySheet) continue; // download 1 sheet: sheet lain tidak dibuat
+    if (!onlySheet && def.standaloneOnly) continue; // ADJ tidak ikut di workbook Financial Statement
     const ws = wb.addWorksheet(def.name);
     if (def.fill) await def.fill(ws, ctx);
     polishHeaderRows(ws, def.headerRows, def.lastCol, { wrap: !!SHEET_STYLE[def.name]?.filterRow });
@@ -383,6 +433,10 @@ export async function buildReportsWorkbook(ctx: ReportsWorkbookContext, onlyShee
     const style = SHEET_STYLE[def.name];
     if (style) styleReportSheet(ws, { ...style, headerRows: def.headerRows, titleRows: TITLE_BLOCK_ROWS, titleFirstCol: def.title.firstCol, titleLastCol: def.title.lastCol });
     if (def.name === 'GL') styleGlSheet(ws, { headerRow: def.headerRows[0], firstDataRow: GL_FIRST_DATA_ROW + TITLE_BLOCK_ROWS, lastCol: def.lastCol, statusCol: def.lastCol + 1, titleRows: TITLE_BLOCK_ROWS });
+    // Desain sederhana: hapus garis pinggir, zebra, band, dan warna dekorasi; sisakan header hijau + warna penanda.
+    simplifyReportSheet(ws, { headerRows: def.headerRows, titleRows: TITLE_BLOCK_ROWS, titleFirstCol: def.title.firstCol, keepSummaryRows: def.name === 'GL' || def.name === 'ADJ' });
+    // Terakhir: seragamkan lebar semua kolom (rapat, sama ukurannya) di setiap sheet.
+    applyUniformColumnWidths(ws, def.title.firstCol, def.title.lastCol);
   }
   return wb;
 }

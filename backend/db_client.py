@@ -1054,6 +1054,32 @@ class JournalEntrySourceRow(Base):
     deleted_by = Column(PG_UUID(as_uuid=False), nullable=True)
 
 
+class JournalEntryCoaAlias(Base):
+    """Pemetaan kode akun file import Journal Entry -> akun COA company yang DISIMPAN PERMANEN (nomor 2 pasca tahap 3).
+    Dibuat saat user menekan Apply di modal Match Accounts dengan opsi "Remember" aktif. Dipakai otomatis saat upload
+    file berikutnya dan saat Re-check / Create Journal. Hanya berlaku untuk kode yang TIDAK valid di COA (kode yang
+    belakangan ada di COA mengalahkan alias). Migration: 68-create_journal_entry_coa_aliases.py."""
+    __tablename__ = "financial_transaction_journal_entry_coa_aliases"
+    __table_args__ = (
+        Index("idx_je_coa_alias_client", "management_client_id"),
+        Index("uq_je_coa_alias_client_code", "management_client_id", "source_code_key",
+              unique=True, postgresql_where=text("deleted_at IS NULL")),
+    )
+
+    id = Column(PG_UUID(as_uuid=False), primary_key=True, server_default=text("gen_random_uuid()"))
+    management_client_id = Column(PG_UUID(as_uuid=False), ForeignKey("management_clients.id"), nullable=False)
+    source_code = Column(String(100), nullable=False)        # kode persis seperti di file
+    source_code_key = Column(String(100), nullable=False)    # huruf kecil -- kunci pencocokan
+    source_name = Column(String(255), nullable=True)         # nama akun di file (info saja)
+    target_acc_no = Column(String(50), nullable=False)       # acc_no akun COA tujuan
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
+    created_by = Column(PG_UUID(as_uuid=False), nullable=True)
+    edited_at = Column(DateTime(timezone=True), nullable=True)
+    edited_by = Column(PG_UUID(as_uuid=False), nullable=True)
+    deleted_at = Column(DateTime(timezone=True), nullable=True)
+    deleted_by = Column(PG_UUID(as_uuid=False), nullable=True)
+
+
 class PurchaseSourceFile(Base):
     """File laporan pembelian yang diupload di tab "Source Data" Purchase +
     hasil ekstraksi/pencocokan template -- versi Purchase dari
@@ -6953,18 +6979,907 @@ def update_je_source_row(source_row_id: str, data: Dict[str, Any], updated_by: O
     return _je_crud_update(JournalEntrySourceRow, CRUD_FIELDS_JE_SOURCE_ROW, source_row_id, data, updated_by)
 
 
+# ============================================================
+# Pencocokan akun file import Journal Entry ke COA klien (tahap 1)
+# Alur: upload -> tiap kode akun di file dicek ke COA company aktif -> baris yang memakai akun
+# tidak dikenal / nonaktif ditandai TIDAK VALID (tidak bisa "Create Journal") sampai user memetakan
+# akunnya (POST /source-files/{id}/coa-map) atau menambah akun di halaman COA lalu cek ulang.
+# Tidak butuh migrasi: status disimpan di is_valid + validation_notes + payload yang sudah ada.
+# ============================================================
+
+JE_COA_NOTE_PREFIX = "Account code not in COA"
+
+
+# --- Pemetaan permanen (alias) kode akun file -> COA (nomor 2) ---
+# Tabel belum dimigrasi / error DB => semua fungsi di bawah gagal DIAM-DIAM (peta kosong / 0 tersimpan), jadi
+# upload dan pemetaan per file tetap jalan seperti tahap 1.
+
+def peta_alias_coa(client_id: Optional[str]) -> Dict[str, Dict[str, Any]]:
+    """kode file (huruf kecil) -> {id, source_code, acc_no, source_name} pemetaan permanen company."""
+    if not client_id:
+        return {}
+    session = SessionLocal()
+    try:
+        A = JournalEntryCoaAlias
+        rows = session.query(A).filter(A.management_client_id == client_id, A.deleted_at.is_(None)).all()
+        return {r.source_code_key: {"id": str(r.id), "source_code": r.source_code, "acc_no": r.target_acc_no,
+                                    "source_name": r.source_name or ""} for r in rows}
+    except Exception as e:
+        print(f"Error peta_alias_coa: {e}")
+        return {}
+    finally:
+        session.close()
+
+
+def daftar_alias_coa(client_id: Optional[str]) -> List[Dict[str, Any]]:
+    """Pemetaan permanen + nama/status akun tujuan di COA sekarang (untuk daftar 'Saved mappings' di modal)."""
+    alias = peta_alias_coa(client_id)
+    if not alias:
+        return []
+    peta, _ = peta_coa_untuk_import(client_id)
+    hasil = []
+    for _k, al in sorted(alias.items()):
+        t = peta.get(str(al["acc_no"]).lower())
+        hasil.append({**al, "target_name": t["name"] if t else "", "target_active": bool(t and t["aktif"])})
+    return hasil
+
+
+def simpan_alias_coa(client_id: Optional[str], pasangan: List[Dict[str, Any]], user_id: Optional[str] = None) -> int:
+    """Simpan / perbarui pemetaan permanen. pasangan: [{code, acc_no, name?}]. Return jumlah baris baru / berubah."""
+    if not client_id or not pasangan:
+        return 0
+    session = SessionLocal()
+    try:
+        A = JournalEntryCoaAlias
+        sekarang = datetime.now().astimezone()
+        n = 0
+        for p in pasangan:
+            kode = str(p.get("code") or "").strip()[:100]
+            tujuan = str(p.get("acc_no") or "").strip()[:50]
+            if not kode or not tujuan or kode.lower() == tujuan.lower():
+                continue
+            ada = session.query(A).filter(A.management_client_id == client_id, A.source_code_key == kode.lower(),
+                                          A.deleted_at.is_(None)).first()
+            if ada is None:
+                session.add(A(management_client_id=client_id, source_code=kode, source_code_key=kode.lower(),
+                              source_name=(str(p.get("name") or "").strip()[:255] or None), target_acc_no=tujuan,
+                              created_by=user_id))
+                n += 1
+            elif ada.target_acc_no != tujuan:
+                ada.target_acc_no = tujuan
+                ada.edited_at, ada.edited_by = sekarang, user_id
+                n += 1
+        session.commit()
+        return n
+    except Exception as e:
+        session.rollback()
+        print(f"Error simpan_alias_coa: {e}")
+        return 0
+    finally:
+        session.close()
+
+
+def hapus_alias_coa(client_id: Optional[str], alias_id: str, deleted_by: Optional[str] = None) -> bool:
+    """Hapus (soft delete) 1 pemetaan permanen milik company. File yang sudah terlanjur dipetakan tidak diubah."""
+    if not client_id or not alias_id:
+        return False
+    session = SessionLocal()
+    try:
+        A = JournalEntryCoaAlias
+        r = session.query(A).filter(A.id == alias_id, A.management_client_id == client_id, A.deleted_at.is_(None)).first()
+        if r is None:
+            return False
+        r.deleted_at, r.deleted_by = datetime.now().astimezone(), deleted_by
+        session.commit()
+        return True
+    except Exception as e:
+        session.rollback()
+        print(f"Error hapus_alias_coa: {e}")
+        return False
+    finally:
+        session.close()
+
+
+def peta_coa_untuk_import(client_id: Optional[str]) -> Tuple[Dict[str, Dict[str, Any]], List[Dict[str, str]]]:
+    """(peta, daftar) COA 1 company untuk mencocokkan kode akun file import.
+    peta   : kode (huruf kecil; acc_no ATAU source_acc_no) -> {acc_no, name, aktif}. acc_no menang atas source_acc_no.
+             Akun yang sudah dihapus (deleted_at) tidak ikut; akun nonaktif ikut dengan aktif=False.
+    daftar : akun AKTIF saja [{acc_no, code (kode tampilan), name}] -- pilihan tujuan pemetaan + bahan saran."""
+    if not client_id:
+        return {}, []
+    session = SessionLocal()
+    try:
+        C = ManagementClientCoa
+        rows = session.query(C.acc_no, C.source_acc_no, C.account_name, C.is_active).filter(
+            C.client_id == client_id, C.deleted_at.is_(None),
+        ).order_by(C.acc_no).all()
+        peta: Dict[str, Dict[str, Any]] = {}
+        daftar: List[Dict[str, str]] = []
+        for acc, src, nama, aktif in rows:
+            acc = str(acc or "").strip()
+            src = (src or "").strip()
+            item = {"acc_no": acc, "name": nama or "", "aktif": bool(aktif)}
+            if src and src.lower() not in peta:
+                peta[src.lower()] = item
+            if aktif and acc:
+                daftar.append({"acc_no": acc, "code": src or acc, "name": nama or ""})
+        for acc, src, nama, aktif in rows:  # acc_no menimpa source_acc_no yang kebetulan sama
+            acc = str(acc or "").strip()
+            if acc:
+                peta[acc.lower()] = {"acc_no": acc, "name": nama or "", "aktif": bool(aktif)}
+        return peta, daftar
+    except Exception as e:
+        print(f"Error peta_coa_untuk_import: {e}")
+        return {}, []
+    finally:
+        session.close()
+
+
+def je_akun_bermasalah(lines: Optional[List[Dict[str, Any]]], peta: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
+    """kode -> 'missing' (tidak ada di COA) | 'inactive' (ada tapi nonaktif) untuk baris yang kodenya bermasalah.
+    Kode kosong tidak dihitung (sudah ditangani validasi lain). COA company kosong = pengecekan dilewati."""
+    if not peta:
+        return {}
+    hasil: Dict[str, str] = {}
+    for l in lines or []:
+        kode = str(l.get("account_code") or "").strip()
+        if not kode:
+            continue
+        a = peta.get(kode.lower())
+        if a is None:
+            hasil.setdefault(kode, "missing")
+        elif not a["aktif"]:
+            hasil.setdefault(kode, "inactive")
+    return hasil
+
+
+def _je_evaluasi_baris_staging(je_number: Optional[str], tanggal: Any, payload: Dict[str, Any],
+                               notes_lama: Optional[str], peta: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    """Hitung ulang is_valid + validation_notes 1 baris staging (aturan sama dengan saat upload + cek COA)."""
+    lines = payload.get("lines") or []
+    d = sum(float(l.get("debit") or 0) for l in lines)
+    c = sum(float(l.get("credit") or 0) for l in lines)
+    seimbang = abs(d - c) < 0.01 and d > 0
+    tgl = payload.get("entry_date") or tanggal
+    masalah = je_akun_bermasalah(lines, peta)
+    valid = seimbang and bool((je_number or "").strip()) and tgl is not None and not masalah
+    catatan = [x for x in (notes_lama or "").split("; ") if x and not x.startswith(JE_COA_NOTE_PREFIX)]
+    if masalah:
+        catatan.append(f"{JE_COA_NOTE_PREFIX}: " + ", ".join(sorted(masalah)) + ".")
+    return {"is_valid": valid, "validation_notes": "; ".join(dict.fromkeys(catatan)) or None, "masalah": masalah}
+
+
+def je_coa_cek_file(source_file_id: str) -> Optional[Dict[str, Any]]:
+    """Daftar akun file yang belum cocok dengan COA (dihitung LIVE terhadap COA sekarang, jadi akun yang baru
+    ditambah di halaman COA langsung dianggap cocok). Baris yang sudah jadi draft jurnal tidak dihitung."""
+    import difflib
+    f = get_je_source_file_by_id(source_file_id)
+    if f is None:
+        return None
+    peta, daftar = peta_coa_untuk_import(f.get("management_client_id"))
+    alias = peta_alias_coa(f.get("management_client_id"))
+    daftar_by_acc = {a["acc_no"].lower(): a for a in daftar}
+    rows = list_je_source_rows(source_file_id=source_file_id, dengan_payload=True)
+    agg: Dict[str, Dict[str, Any]] = {}
+    baris_terdampak = 0
+    baris_dicek = 0
+    for r in rows:
+        if r.get("draft_id"):
+            continue
+        baris_dicek += 1
+        lines = (r.get("payload") or {}).get("lines") or []
+        masalah = je_akun_bermasalah(lines, peta)
+        if not masalah:
+            continue
+        baris_terdampak += 1
+        je_no = str(r.get("je_number") or "-")
+        for l in lines:
+            kode = str(l.get("account_code") or "").strip()
+            if kode not in masalah:
+                continue
+            it = agg.setdefault(kode, {"code": kode, "reason": masalah[kode], "name": "", "je_numbers": [],
+                                       "line_count": 0, "debit": 0.0, "credit": 0.0})
+            it["name"] = it["name"] or str(l.get("account_name") or "")
+            it["line_count"] += 1
+            it["debit"] += float(l.get("debit") or 0)
+            it["credit"] += float(l.get("credit") or 0)
+            if je_no not in it["je_numbers"]:
+                it["je_numbers"].append(je_no)
+    nama_ke_akun: Dict[str, List[Dict[str, str]]] = {}
+    for a in daftar:
+        nama_ke_akun.setdefault(a["name"].strip().lower(), []).append(a)
+    for it in agg.values():
+        it["je_count"] = len(it["je_numbers"])
+        it["je_numbers"] = it["je_numbers"][:5]
+        it["debit"] = round(it["debit"], 2)
+        it["credit"] = round(it["credit"], 2)
+        saran: List[Dict[str, str]] = []
+        if it["name"]:
+            for nm in difflib.get_close_matches(it["name"].strip().lower(), list(nama_ke_akun.keys()), n=3, cutoff=0.5):
+                saran.extend(nama_ke_akun[nm])
+        it["suggestions"] = saran[:3]
+        # Pemetaan permanen (nomor 2): dipilih otomatis di modal; hanya kalau akun tujuannya masih aktif di COA.
+        al = alias.get(str(it["code"]).lower())
+        tujuan_al = daftar_by_acc.get(str(al["acc_no"]).lower()) if al else None
+        it["saved_mapping"] = ({"acc_no": tujuan_al["acc_no"], "code": tujuan_al["code"], "name": tujuan_al["name"]}
+                               if tujuan_al else None)
+    unmatched = sorted(agg.values(), key=lambda x: (-x["je_count"], x["code"]))
+    return {
+        "source_file_id": source_file_id,
+        "coa_empty": not peta,
+        "rows_checked": baris_dicek,
+        "rows_affected": baris_terdampak,
+        "unmatched": unmatched,
+    }
+
+
+def je_coa_terapkan_pemetaan(source_file_id: str, mappings: List[Dict[str, Any]], updated_by: Optional[str] = None,
+                             remember: bool = True) -> Optional[Dict[str, Any]]:
+    """Terapkan pemetaan kode akun file -> akun COA (acc_no) ke semua baris staging yang BELUM jadi draft, lalu hitung
+    ulang validitas semua baris + angka ringkasan file. mappings kosong = hanya cek ulang (mis. setelah user menambah
+    akun di halaman COA). Hanya kode yang memang bermasalah yang diganti; tujuan harus akun AKTIF company ini.
+    Pemetaan permanen (alias) company dipakai otomatis untuk kode bermasalah yang belum dipetakan eksplisit; pemetaan
+    eksplisit yang diterima disimpan jadi alias baru kalau remember=True."""
+    f = get_je_source_file_by_id(source_file_id)
+    if f is None:
+        return None
+    peta, daftar = peta_coa_untuk_import(f.get("management_client_id"))
+    aktif_by_acc = {a["acc_no"].lower(): a for a in daftar}
+    peta_ganti: Dict[str, Dict[str, str]] = {}
+    eksplisit: Dict[str, Dict[str, str]] = {}
+    ditolak: List[str] = []
+    for m in mappings or []:
+        dari = str(m.get("from_code") or "").strip()
+        tujuan = aktif_by_acc.get(str(m.get("to_acc_no") or "").strip().lower())
+        if not dari:
+            continue
+        if tujuan is None:
+            ditolak.append(dari)
+            continue
+        peta_ganti[dari.lower()] = tujuan
+        eksplisit[dari.lower()] = {"code": dari, "acc_no": tujuan["acc_no"], "name": ""}
+    for k_al, al in peta_alias_coa(f.get("management_client_id")).items():  # alias permanen; eksplisit menang
+        if k_al in peta_ganti:
+            continue
+        tujuan_al = aktif_by_acc.get(str(al["acc_no"]).lower())
+        if tujuan_al is not None:
+            peta_ganti[k_al] = tujuan_al
+    nama_di_file: Dict[str, str] = {}
+
+    rows = list_je_source_rows(source_file_id=source_file_id, dengan_payload=True)
+    n_valid = 0
+    n_dipetakan = 0
+    for r in rows:
+        valid_baru = bool(r.get("is_valid"))
+        if not r.get("draft_id"):
+            payload = dict(r.get("payload") or {})
+            lines = [dict(l) for l in (payload.get("lines") or [])]
+            berubah = False
+            for l in lines:
+                kode = str(l.get("account_code") or "").strip()
+                tujuan = peta_ganti.get(kode.lower())
+                a = peta.get(kode.lower()) if kode else None
+                if tujuan and (a is None or not a["aktif"]):
+                    nama_di_file.setdefault(kode.lower(), str(l.get("account_name") or ""))
+                    l["account_code"] = tujuan["acc_no"]
+                    l["account_name"] = tujuan["name"]
+                    berubah = True
+            payload["lines"] = lines
+            ev = _je_evaluasi_baris_staging(r.get("je_number"), r.get("tanggal"), payload, r.get("validation_notes"), peta)
+            upd: Dict[str, Any] = {}
+            if berubah:
+                upd["payload"] = payload
+                n_dipetakan += 1
+            if ev["is_valid"] != bool(r.get("is_valid")):
+                upd["is_valid"] = ev["is_valid"]
+            if ev["validation_notes"] != r.get("validation_notes"):
+                upd["validation_notes"] = ev["validation_notes"]
+            if upd:
+                update_je_source_row(r["id"], upd, updated_by=updated_by)
+            valid_baru = ev["is_valid"]
+        if valid_baru:
+            n_valid += 1
+
+    n_invalid = len(rows) - n_valid
+    ringkas: Dict[str, Any] = {"rows_valid": n_valid, "rows_invalid": n_invalid}
+    if f.get("status_ekstraksi") in ("Completed", "Needs Review"):
+        ringkas["status_ekstraksi"] = "Completed" if rows and n_invalid == 0 else "Needs Review"
+    update_je_source_file(source_file_id, ringkas, updated_by=updated_by)
+
+    tersimpan = 0
+    if remember and eksplisit:
+        for k_ex, it_ex in eksplisit.items():
+            it_ex["name"] = nama_di_file.get(k_ex, "")
+        tersimpan = simpan_alias_coa(f.get("management_client_id"), list(eksplisit.values()), user_id=updated_by)
+
+    sisa = je_coa_cek_file(source_file_id) or {}
+    return {
+        "saved_aliases": tersimpan,
+        "rows_total": len(rows),
+        "rows_valid": n_valid,
+        "rows_invalid": n_invalid,
+        "rows_remapped": n_dipetakan,
+        "rejected_mappings": ditolak,
+        "remaining_unmatched": [u["code"] for u in sisa.get("unmatched", [])],
+    }
+
+
+# ============================================================
+# Pencocokan baris file import Journal Entry ke Fixed Assets (tahap 2)
+# Alur: setelah akun cocok dengan COA, baris yang menyentuh akun aset tetap dikenali dari kategori aset
+# (asset_fixed_asset_categories: akun aset / akumulasi / beban penyusutan) dan dari kartu aset yang sudah ada:
+#   - Debit akun aset            -> "acquisition"  : hubungkan ke aset yang ada / buat aset baru (draft) / bukan aset tetap
+#   - Kredit akun akumulasi      -> "depreciation" : hubungkan ke aset yang ada / bukan aset tetap
+#   - Kredit akun aset           -> "disposal"     : hubungkan ke aset yang dilepas / bukan aset tetap
+# Tahap 3: setiap baris dicek terhadap jurnal Fixed Assets yang sudah posted (penyusutan bulan yang sama, jurnal perolehan,
+# jurnal disposal) dan diberi peringatan "kemungkinan ganda" supaya GL tidak mencatat dua kali.
+# Nomor 3 pasca tahap 3: menghubungkan baris DISPOSAL ke aset yang dilepas SEKALIGUS menandai kartu aset berstatus
+# "disposed" (tanggal = tanggal jurnal) bila kreditnya = biaya perolehan penuh -- tanpa membuat jurnal FA disposal
+# (GL sudah ada di file). Bisa dibatalkan lewat je_aset_batalkan (status aset dikembalikan).
+# Sifatnya NOTIFIKASI (tidak memblokir Create Journal). Keputusan disimpan di payload baris staging
+# (payload.lines[i].asset_link) -> tidak butuh migrasi. Menghubungkan TIDAK membuat jurnal FA apa pun
+# (jurnal GL-nya sudah ada di file ini), jadi tidak ada risiko posting ganda.
+# ============================================================
+
+# Pencocokan aset tetap WAJIB sebelum "Create Journal": entry jurnal yang masih punya baris akun aset tetap tanpa keputusan
+# (link / create / skip) dilewati oleh promote_je_rows_to_drafts. JE_ASSET_MATCH_REQUIRED=false mengembalikan perilaku lama
+# (hanya notifikasi, tidak memblokir).
+JE_ASSET_MATCH_REQUIRED = os.getenv("JE_ASSET_MATCH_REQUIRED", "true").strip().lower() not in ("0", "false", "no", "off")
+
+
+def _je_fa_depresiasi_dari_jurnal(fa_jurnal: List[Dict[str, Any]]) -> Dict[Tuple[str, str], Dict[str, Any]]:
+    """(asset_id, 'YYYY-MM') -> {amount, journals} dari jurnal penyusutan Fixed Assets yang posted (hasil Depreciation Run).
+    Input: list {no, type, date, asset_id, amount}. Jurnal yang sudah reversed tidak ikut (hanya status posted yang diambil pemanggil)."""
+    hasil: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for j in fa_jurnal or []:
+        if j.get("type") != "depreciation" or not j.get("asset_id") or not j.get("date"):
+            continue
+        e = hasil.setdefault((j["asset_id"], j["date"].strftime("%Y-%m")), {"amount": 0.0, "journals": []})
+        e["amount"] += float(j.get("amount") or 0)
+        if j.get("no"):
+            e["journals"].append(j["no"])
+    for e in hasil.values():
+        e["amount"] = round(e["amount"], 2)
+    return hasil
+
+
+def _je_fa_depresiasi_posted(kid: Optional[str]) -> Dict[Tuple[str, str], Dict[str, Any]]:
+    """Versi query dari _je_fa_depresiasi_dari_jurnal untuk 1 company (dipakai saat menyimpan keputusan link)."""
+    if not kid:
+        return {}
+    session = SessionLocal()
+    try:
+        JRN = FixedAssetJournal
+        rows = session.query(JRN).filter(
+            JRN.client_id == kid, JRN.status == "posted", JRN.journal_type == "depreciation", JRN.asset_id.isnot(None)
+        ).all()
+        return _je_fa_depresiasi_dari_jurnal([{
+            "no": j.journal_no, "type": j.journal_type, "date": j.journal_date,
+            "asset_id": str(j.asset_id), "amount": float(j.amount or 0),
+        } for j in rows])
+    except Exception as e:
+        print(f"Error _je_fa_depresiasi_posted: {e}")
+        return {}
+    finally:
+        session.close()
+
+
+def _je_teks_banding_depresiasi(nominal: float, fa_amount: float) -> str:
+    """Kalimat perbandingan nominal baris file vs penyusutan Fixed Assets (dipakai di peringatan & catatan)."""
+    selisih = round(nominal - fa_amount, 2)
+    if abs(selisih) < 0.01:
+        return f"This line (Rp {nominal:,.0f}) has the same amount -- it is most likely the same depreciation."
+    arah = "higher" if selisih > 0 else "lower"
+    return f"This line (Rp {nominal:,.0f}) is Rp {abs(selisih):,.0f} {arah}."
+
+
+def peta_akun_aset_tetap(client_id: Optional[str]) -> Dict[str, Dict[str, Any]]:
+    """acc_no (huruf kecil) -> {peran: asset|accum|expense, coa_id, category_id, category_name} dari kategori aset company."""
+    if not client_id:
+        return {}
+    session = SessionLocal()
+    try:
+        cats = session.query(FixedAssetCategory).filter(
+            FixedAssetCategory.client_id == client_id, FixedAssetCategory.deleted_at.is_(None)
+        ).all()
+        coa_ids = {str(v) for c in cats for v in (c.asset_coa_id, c.accum_coa_id, c.expense_coa_id) if v}
+        if not coa_ids:
+            return {}
+        C = ManagementClientCoa
+        akun = {str(r.id): r for r in session.query(C).filter(C.id.in_(coa_ids)).all()}
+        peta: Dict[str, Dict[str, Any]] = {}
+        for peran, kolom in (("expense", "expense_coa_id"), ("accum", "accum_coa_id"), ("asset", "asset_coa_id")):
+            for c in cats:  # asset ditulis terakhir -> menang kalau 1 akun dipakai beberapa peran
+                a = akun.get(str(getattr(c, kolom) or ""))
+                if a is None or not a.acc_no:
+                    continue
+                peta[str(a.acc_no).strip().lower()] = {
+                    "peran": peran, "coa_id": str(a.id), "acc_no": str(a.acc_no).strip(),
+                    "category_id": str(c.id), "category_name": c.name,
+                }
+        return peta
+    except Exception as e:
+        print(f"Error peta_akun_aset_tetap: {e}")
+        return {}
+    finally:
+        session.close()
+
+
+def _je_baris_aset(lines: Optional[List[Dict[str, Any]]], peta_coa: Dict[str, Dict[str, Any]],
+                   peta_aset: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Baris jurnal yang perlu dicocokkan ke aset tetap (belum punya keputusan asset_link)."""
+    hasil: List[Dict[str, Any]] = []
+    for idx, l in enumerate(lines or []):
+        if l.get("asset_link"):
+            continue
+        kode = str(l.get("account_code") or "").strip()
+        a = peta_coa.get(kode.lower()) if kode else None
+        info = peta_aset.get(str((a or {}).get("acc_no") or kode).strip().lower())
+        if info is None:
+            continue
+        debit = float(l.get("debit") or 0)
+        kredit = float(l.get("credit") or 0)
+        if info["peran"] == "asset" and debit > 0:
+            jenis, nominal = "acquisition", debit
+        elif info["peran"] == "accum" and kredit > 0:
+            jenis, nominal = "depreciation", kredit
+        elif info["peran"] == "asset" and kredit > 0:
+            jenis, nominal = "disposal", kredit   # kredit akun aset = pelepasan / pengurangan biaya perolehan
+        else:
+            continue
+        hasil.append({"line_index": idx, "line": l, "type": jenis, "amount": nominal, "info": info})
+    return hasil
+
+
+def je_aset_cek_file(source_file_id: str) -> Optional[Dict[str, Any]]:
+    """Baris file yang menyentuh akun aset tetap dan belum dicocokkan ke kartu aset (LIVE terhadap COA + kategori sekarang).
+    Baris yang sudah jadi draft jurnal tidak dihitung. Hasil: items + daftar aset company untuk pilihan tujuan."""
+    import difflib
+    f = get_je_source_file_by_id(source_file_id)
+    if f is None:
+        return None
+    kid = f.get("management_client_id")
+    peta_coa, _ = peta_coa_untuk_import(kid)
+    peta_aset = peta_akun_aset_tetap(kid)
+    hasil: Dict[str, Any] = {
+        "source_file_id": source_file_id, "has_asset_accounts": bool(peta_aset),
+        "rows_checked": 0, "rows_affected": 0, "linked_count": 0, "skipped_count": 0,
+        "total_items": 0, "warning_count": 0, "items": [], "assets": [], "categories": [],
+        "linked_disposals": [], "match_required": JE_ASSET_MATCH_REQUIRED, "fa_depreciation": {},
+    }
+    if not peta_aset:
+        return hasil
+    rows = list_je_source_rows(source_file_id=source_file_id, dengan_payload=True)
+    kandidat: List[Dict[str, Any]] = []
+    baris_terdampak = 0
+    for r in rows:
+        # Disposal yang sudah menandai aset "disposed" -- ditampilkan terpisah supaya bisa dibatalkan (Undo).
+        for i_l, l_d in enumerate((r.get("payload") or {}).get("lines") or []):
+            al_d = l_d.get("asset_link") or {}
+            if al_d.get("disposal_effect") == "marked":
+                tgl_d = (r.get("payload") or {}).get("entry_date") or r.get("tanggal")
+                hasil["linked_disposals"].append({
+                    "key": f"{r['id']}:{i_l}", "row_id": r["id"], "line_index": i_l,
+                    "je_number": str(r.get("je_number") or "-"), "date": str(tgl_d)[:10] if tgl_d else None,
+                    "amount": round(float(l_d.get("credit") or 0), 2),
+                    "asset_id": al_d.get("asset_id"), "asset_code": al_d.get("asset_code") or "",
+                    "disposal_date": al_d.get("disposal_date"),
+                })
+        if r.get("draft_id"):
+            continue
+        hasil["rows_checked"] += 1
+        lines = (r.get("payload") or {}).get("lines") or []
+        for l in lines:
+            al = l.get("asset_link") or {}
+            if al.get("action") == "skipped":
+                hasil["skipped_count"] += 1
+            elif al:
+                hasil["linked_count"] += 1
+        butuh = _je_baris_aset(lines, peta_coa, peta_aset)
+        if not butuh:
+            continue
+        baris_terdampak += 1
+        tgl = (r.get("payload") or {}).get("entry_date") or r.get("tanggal")
+        for b in butuh:
+            kandidat.append({
+                "key": f"{r['id']}:{b['line_index']}", "row_id": r["id"], "line_index": b["line_index"],
+                "je_number": str(r.get("je_number") or "-"), "date": str(tgl)[:10] if tgl else None,
+                "account_code": b["info"]["acc_no"], "account_name": str(b["line"].get("account_name") or ""),
+                "description": str(b["line"].get("description") or (r.get("payload") or {}).get("description") or ""),
+                "type": b["type"], "amount": round(b["amount"], 2),
+                "category_id": b["info"]["category_id"], "category_name": b["info"]["category_name"],
+                "_coa_id": b["info"]["coa_id"],
+            })
+    hasil["rows_affected"] = baris_terdampak
+    hasil["total_items"] = len(kandidat)
+    if not kandidat:
+        return hasil
+
+    session = SessionLocal()
+    try:
+        FA = FixedAsset
+        aset = session.query(FA).filter(FA.client_id == kid, FA.deleted_at.is_(None)).order_by(FA.asset_code).all()
+        daftar = [{
+            "id": str(a.id), "code": a.asset_code or "", "name": a.name or "", "category_id": str(a.category_id) if a.category_id else None,
+            "cost": float(a.cost or 0), "purchase_date": a.purchase_date.isoformat() if a.purchase_date else None,
+            "is_draft": bool(a.is_draft), "reference": a.reference or "",
+            "_coa": str(a.coa_id) if a.coa_id else None, "_accum": str(a.accum_coa_id) if a.accum_coa_id else None,
+        } for a in aset]
+    finally:
+        session.close()
+
+    # Tahap 3: jurnal Fixed Assets yang sudah posted (efektif) -> bahan peringatan ganda.
+    session = SessionLocal()
+    try:
+        JRN = FixedAssetJournal
+        fa_jurnal = [{
+            "no": j.journal_no, "type": j.journal_type, "date": j.journal_date, "asset_id": str(j.asset_id) if j.asset_id else None,
+            "amount": float(j.amount or 0),
+        } for j in session.query(JRN).filter(JRN.client_id == kid, JRN.status == "posted").all()]
+    except Exception as e:
+        print(f"Error je_aset_cek_file (jurnal FA): {e}")
+        fa_jurnal = []
+    finally:
+        session.close()
+    fa_per_aset: Dict[Tuple[str, str], List[str]] = {}
+    fa_bulanan: Dict[str, Dict[str, Any]] = {}
+    for j in fa_jurnal:
+        if j["asset_id"]:
+            fa_per_aset.setdefault((j["asset_id"], j["type"]), []).append(j["no"])
+        if j["type"] == "depreciation" and j["date"]:
+            b = fa_bulanan.setdefault(j["date"].strftime("%Y-%m"), {"nos": set(), "total": 0.0})
+            b["nos"].add(j["no"].rsplit("-", 1)[0] if j["no"] else "")
+            b["total"] += j["amount"]
+    jenis_fa = {"acquisition": "acquisition", "disposal": "disposal"}
+    # Nomor 4: penyusutan Fixed Assets (Depreciation Run) per aset per bulan -> dibandingkan dengan baris file.
+    fa_dep_aset = _je_fa_depresiasi_dari_jurnal(fa_jurnal)
+    bulan_dep = {str(it["date"])[:7] for it in kandidat if it["type"] == "depreciation" and it["date"]}
+    hasil["fa_depreciation"] = {
+        ym: {aid: {"amount": e["amount"], "journals": e["journals"][:3]} for (aid, b), e in fa_dep_aset.items() if b == ym}
+        for ym in sorted(bulan_dep)
+    }
+    hasil["fa_depreciation"] = {ym: v for ym, v in hasil["fa_depreciation"].items() if v}
+
+    cat_aset = {}
+    for it in kandidat:
+        cat_aset[it["category_id"]] = it["category_name"]
+    for it in kandidat:
+        skor: List[Tuple[float, Dict[str, Any]]] = []
+        teks = (it["description"] or it["account_name"]).strip().lower()
+        for a in daftar:
+            s = 0.0
+            if it["type"] in ("acquisition", "disposal"):
+                sama_akun = a["_coa"] == it["_coa_id"] or (a["category_id"] and a["category_id"] == it["category_id"])
+            else:
+                sama_akun = a["_accum"] == it["_coa_id"] or (a["category_id"] and a["category_id"] == it["category_id"])
+            if not sama_akun:
+                continue
+            s += 1.0
+            if it["type"] in ("acquisition", "disposal") and abs(a["cost"] - it["amount"]) < 0.01:
+                s += 3.0
+            if it["type"] == "depreciation" and it["date"]:
+                fa_d = fa_dep_aset.get((a["id"], str(it["date"])[:7]))
+                if fa_d and abs(fa_d["amount"] - it["amount"]) < 0.01:
+                    s += 3.0   # nominal = penyusutan bulan itu yang sudah diposting Fixed Assets untuk aset ini
+            if a["reference"] and a["reference"].strip().lower() == it["je_number"].strip().lower():
+                s += 4.0
+            if it["date"] and a["purchase_date"] == it["date"]:
+                s += 1.0
+            if teks and a["name"]:
+                s += 2.0 * difflib.SequenceMatcher(None, teks, a["name"].strip().lower()).ratio()
+            skor.append((s, a))
+        skor.sort(key=lambda x: -x[0])
+        jenis_cari = jenis_fa.get(it["type"])
+        it["suggestions"] = [{"id": a["id"], "code": a["code"], "name": a["name"], "cost": a["cost"],
+                              "purchase_date": a["purchase_date"], "is_draft": a["is_draft"],
+                              "fa_journals": (fa_per_aset.get((a["id"], jenis_cari), [])[:3] if jenis_cari else [])}
+                             for _, a in skor[:5]]
+        peringatan: List[str] = []
+        if it["type"] == "depreciation" and it["date"]:
+            ym = str(it["date"])[:7]
+            # Nomor 4: bandingkan dengan penyusutan Fixed Assets bulan itu untuk aset-aset yang memakai akun akumulasi / kategori ini.
+            aset_akun = [a for a in daftar if a["_accum"] == it["_coa_id"] or (a["category_id"] and a["category_id"] == it["category_id"])]
+            ada = [(a, fa_dep_aset[(a["id"], ym)]) for a in aset_akun if (a["id"], ym) in fa_dep_aset]
+            if ada:
+                total_fa = round(sum(e["amount"] for _, e in ada), 2)
+                peringatan.append(
+                    f"Fixed Assets already posted Rp {total_fa:,.0f} depreciation for {ym} on {len(ada)} asset(s) using {it['account_code']} "
+                    f"(category {it['category_name']}). " + _je_teks_banding_depresiasi(it["amount"], total_fa)
+                    + " Posting both may double-count depreciation in the GL.")
+            else:
+                b = fa_bulanan.get(ym)
+                if b:
+                    peringatan.append(
+                        f"Fixed Assets already posted depreciation for {ym} (total Rp {b['total']:,.0f}, other assets/accounts). "
+                        "Check that this line is not the same depreciation.")
+        sg = it["suggestions"][0] if it["suggestions"] else None
+        if sg and sg["fa_journals"] and it["type"] in ("acquisition", "disposal"):
+            peringatan.append(
+                f"Asset {sg['code']} already has a Fixed Assets {it['type']} journal ({', '.join(sg['fa_journals'])}). "
+                "Check that this line is not the same transaction.")
+        it["warnings"] = peringatan
+        it["suggested_asset_id"] = skor[0][1]["id"] if skor and skor[0][0] >= 4.0 else None
+        it.pop("_coa_id", None)
+    hasil["warning_count"] = sum(1 for it in kandidat if it.get("warnings"))
+    hasil["items"] = kandidat[:500]
+    hasil["assets"] = [{k: v for k, v in a.items() if not k.startswith("_")} for a in daftar][:1000]
+    hasil["categories"] = [{"id": k, "name": v} for k, v in cat_aset.items()]
+    return hasil
+
+
+def _je_tandai_aset_dilepas(session, a: Any, nominal: float, tgl: Any, je_no: str) -> Dict[str, Any]:
+    """Tandai kartu aset `a` berstatus disposed karena baris jurnal disposal di file import dihubungkan ke aset ini.
+    TIDAK membuat jurnal / record disposal Fixed Assets (GL sudah ada di file). Hanya kalau SEMUA syarat aman:
+      - aset bukan Draft dan belum disposed; tanggal jurnal valid dan tidak sebelum tanggal perolehan;
+      - kredit akun aset = biaya perolehan penuh aset (kredit sebagian = pengurangan biaya / adjustment, tidak ditandai);
+      - belum ada record disposal Fixed Assets aktif untuk aset ini (mencegah dobel dengan modul Fixed Assets).
+    Return {marked, notes, link}; `link` digabung ke payload asset_link (dasar pembatalan)."""
+    kode = a.asset_code or str(a.id)
+    hasil: Dict[str, Any] = {"marked": False, "notes": [], "link": {"disposal_effect": "not_marked"}}
+
+    def tolak(alasan: str) -> Dict[str, Any]:
+        hasil["notes"].append(f"{je_no or '-'} / {kode}: linked, but the asset was NOT marked as disposed -- {alasan}")
+        return hasil
+
+    try:
+        tgl_lepas = date.fromisoformat(str(tgl)[:10]) if tgl else None
+    except ValueError:
+        tgl_lepas = None
+    if a.is_draft:
+        return tolak("it is still a Draft asset.")
+    if (a.status or "") == "disposed":
+        return tolak("it is already disposed.")
+    if tgl_lepas is None:
+        return tolak("the journal has no valid date.")
+    if a.purchase_date and tgl_lepas < a.purchase_date:
+        return tolak(f"the journal date is before the acquisition date ({a.purchase_date.isoformat()}).")
+    biaya = float(a.cost or 0)
+    if abs(biaya - float(nominal)) >= 0.01:
+        return tolak(f"the credit (Rp {float(nominal):,.0f}) differs from the asset cost (Rp {biaya:,.0f}); treated as a partial disposal / cost reduction.")
+    dsp = session.query(FixedAssetDisposal).filter(
+        FixedAssetDisposal.asset_id == a.id, FixedAssetDisposal.deleted_at.is_(None),
+        FixedAssetDisposal.status.in_(("draft", "pending", "approved", "posted")),
+    ).first()
+    if dsp is not None:
+        return tolak(f"Fixed Assets already has disposal {dsp.disposal_no} ({dsp.status}) for it; finish it in the Disposal tab.")
+    status_lama = a.status or "active"
+    a.status = "disposed"
+    a.disposal_date = tgl_lepas
+    a.disposal_value = None
+    a.updated_at = datetime.now().astimezone()
+    lebih_baru = session.query(FixedAssetJournal).filter(
+        FixedAssetJournal.asset_id == a.id, FixedAssetJournal.status == "posted", FixedAssetJournal.journal_date > tgl_lepas,
+    ).first()
+    if lebih_baru is not None:
+        hasil["notes"].append(
+            f"{je_no or '-'} / {kode}: marked disposed on {tgl_lepas.isoformat()}, but Fixed Assets journal {lebih_baru.journal_no} "
+            "is dated after that -- review it in Fixed Assets.")
+    hasil["marked"] = True
+    hasil["link"] = {"disposal_effect": "marked", "prev_status": status_lama, "disposal_date": tgl_lepas.isoformat()}
+    return hasil
+
+
+def je_aset_terapkan(source_file_id: str, decisions: List[Dict[str, Any]], updated_by: Optional[str] = None,
+                     updated_by_name: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Simpan keputusan pencocokan baris -> aset tetap. decisions: [{row_id, line_index, action: link|create|skip, asset_id?}].
+    link   : hubungkan ke kartu aset yang ada (kolom Reference aset diisi no. jurnal kalau masih kosong).
+    create : (hanya acquisition) buat kartu aset baru berstatus DRAFT dari baris ini -- dilengkapi di Assets > Draft.
+    skip   : tandai bukan aset tetap / abaikan. Tidak membuat jurnal Fixed Assets apa pun."""
+    f = get_je_source_file_by_id(source_file_id)
+    if f is None:
+        return None
+    kid = f.get("management_client_id")
+    peta_coa, _ = peta_coa_untuk_import(kid)
+    peta_aset = peta_akun_aset_tetap(kid)
+    rows = {r["id"]: r for r in list_je_source_rows(source_file_id=source_file_id, dengan_payload=True)}
+    hasil = {"linked": 0, "created": 0, "skipped": 0, "disposed": 0, "rejected": [], "created_assets": [],
+             "disposal_notes": [], "depreciation_notes": [], "depreciation_checked": 0}
+    fa_dep = _je_fa_depresiasi_posted(kid) if any(str(d.get("action") or "").lower() == "link" for d in decisions or []) else {}
+    per_baris: Dict[str, List[Dict[str, Any]]] = {}
+    for d in decisions or []:
+        per_baris.setdefault(str(d.get("row_id")), []).append(d)
+
+    session = SessionLocal()
+    try:
+        FA = FixedAsset
+        for row_id, ds in per_baris.items():
+            r = rows.get(row_id)
+            if r is None or r.get("draft_id"):
+                hasil["rejected"].extend(f"{row_id}:{d.get('line_index')}" for d in ds)
+                continue
+            payload = dict(r.get("payload") or {})
+            lines = [dict(l) for l in (payload.get("lines") or [])]
+            je_no = str(r.get("je_number") or "").strip()
+            tgl = payload.get("entry_date") or r.get("tanggal")
+            for d in ds:
+                tag = f"{row_id}:{d.get('line_index')}"
+                try:
+                    idx = int(d.get("line_index"))
+                except (TypeError, ValueError):
+                    hasil["rejected"].append(tag)
+                    continue
+                if idx < 0 or idx >= len(lines):
+                    hasil["rejected"].append(tag)
+                    continue
+                aksi = str(d.get("action") or "").lower()
+                if aksi == "skip":
+                    lines[idx]["asset_link"] = {"action": "skipped"}
+                    hasil["skipped"] += 1
+                    continue
+                butuh = [b for b in _je_baris_aset([lines[idx]], peta_coa, peta_aset)]
+                if aksi == "link":
+                    a = session.query(FA).filter(FA.id == str(d.get("asset_id") or ""), FA.client_id == kid, FA.deleted_at.is_(None)).first()
+                    if a is None:
+                        hasil["rejected"].append(tag)
+                        continue
+                    if not (a.reference or "").strip() and je_no:
+                        a.reference = je_no[:100]
+                    lines[idx]["asset_link"] = {"action": "linked", "asset_id": str(a.id), "asset_code": a.asset_code}
+                    hasil["linked"] += 1
+                    if butuh and butuh[0]["type"] == "depreciation":
+                        # Nomor 4: bandingkan nominal baris dengan penyusutan Fixed Assets aset ini di bulan yang sama.
+                        ym = str(tgl)[:7] if tgl else ""
+                        fa_d = fa_dep.get((str(a.id), ym)) if ym else None
+                        if fa_d:
+                            selisih = round(butuh[0]["amount"] - fa_d["amount"], 2)
+                            lines[idx]["asset_link"]["depreciation_check"] = {
+                                "period": ym, "line_amount": round(butuh[0]["amount"], 2), "fa_amount": fa_d["amount"],
+                                "diff": selisih, "journals": fa_d["journals"][:5],
+                            }
+                            hasil["depreciation_checked"] += 1
+                            hasil["depreciation_notes"].append(
+                                f"{je_no or '-'} / {a.asset_code or a.id}: Fixed Assets already posted Rp {fa_d['amount']:,.0f} depreciation "
+                                f"for {ym} ({', '.join(fa_d['journals'][:3])}). " + _je_teks_banding_depresiasi(butuh[0]["amount"], fa_d["amount"]))
+                    if butuh and butuh[0]["type"] == "disposal":
+                        efek = _je_tandai_aset_dilepas(session, a, butuh[0]["amount"], tgl, je_no)
+                        lines[idx]["asset_link"].update(efek["link"])
+                        hasil["disposed"] += 1 if efek["marked"] else 0
+                        hasil["disposal_notes"].extend(efek["notes"])
+                elif aksi == "create":
+                    if not butuh or butuh[0]["type"] != "acquisition":
+                        hasil["rejected"].append(tag)
+                        continue
+                    info = butuh[0]["info"]
+                    kat = session.query(FixedAssetCategory).filter(FixedAssetCategory.id == info["category_id"]).first()
+                    kode_ada = [k for (k,) in session.query(FA.asset_code).filter(FA.client_id == kid).all()]
+                    import re as _re
+                    urut = max((int(m.group(1)) for k in kode_ada if (m := _re.fullmatch(r"FA-(\d+)", k or ""))), default=0)
+                    try:
+                        tgl_aset = date.fromisoformat(str(tgl)[:10]) if tgl else None
+                    except ValueError:
+                        tgl_aset = None
+                    nama = (str(lines[idx].get("description") or "").strip() or str(lines[idx].get("account_name") or "").strip()
+                            or f"Asset from {je_no}")[:255]
+                    baru = FA(
+                        client_id=kid, asset_code=f"FA-{urut + 1:04d}", name=nama, category_id=kat.id if kat else None,
+                        category=kat.name if kat else None, purchase_date=tgl_aset, depreciation_start_date=tgl_aset,
+                        cost=Decimal(str(round(butuh[0]["amount"], 2))), residual_value=Decimal("0"), status="active",
+                        coa_id=info["coa_id"], accum_coa_id=kat.accum_coa_id if kat else None,
+                        expense_coa_id=kat.expense_coa_id if kat else None,
+                        useful_life_months=kat.useful_life_months if kat else None,
+                        useful_life_years=(kat.useful_life_months // 12) if kat and kat.useful_life_months else None,
+                        reference=je_no[:100] or None, is_draft=True, created_by=updated_by, created_by_name=updated_by_name,
+                        description=f"Created from journal import {je_no}" + (f" ({f.get('file_name')})" if f.get("file_name") else ""),
+                    )
+                    session.add(baru)
+                    session.flush()
+                    lines[idx]["asset_link"] = {"action": "created", "asset_id": str(baru.id), "asset_code": baru.asset_code}
+                    hasil["created"] += 1
+                    hasil["created_assets"].append({"id": str(baru.id), "code": baru.asset_code, "name": baru.name})
+                else:
+                    hasil["rejected"].append(tag)
+                    continue
+            session.commit()  # kartu aset tersimpan dulu; baru payload baris ditandai (kalau commit gagal, payload tidak berubah)
+            payload["lines"] = lines
+            update_je_source_row(row_id, {"payload": payload}, updated_by=updated_by)
+    except Exception as e:
+        session.rollback()
+        print(f"Error je_aset_terapkan: {e}")
+        raise
+    finally:
+        session.close()
+
+    sisa = je_aset_cek_file(source_file_id) or {}
+    hasil["remaining"] = sisa.get("total_items", 0)
+    return hasil
+
+
+def je_aset_batalkan(source_file_id: str, items: List[Dict[str, Any]], updated_by: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Batalkan keputusan pencocokan aset pada baris file: items [{row_id, line_index}].
+    - disposal yang menandai aset "disposed" -> status aset dikembalikan (hanya kalau aset masih disposed dengan tanggal yang
+      sama dan belum ada record disposal Fixed Assets; kalau tidak, ditolak supaya perubahan di modul FA tidak tertimpa);
+    - link / skip biasa -> keputusan dihapus, baris muncul lagi di modal untuk dicocokkan ulang;
+    - baris yang membuat aset Draft baru ditolak (hapus drafnya di Assets > Draft)."""
+    f = get_je_source_file_by_id(source_file_id)
+    if f is None:
+        return None
+    kid = f.get("management_client_id")
+    rows = {r["id"]: r for r in list_je_source_rows(source_file_id=source_file_id, dengan_payload=True)}
+    hasil: Dict[str, Any] = {"undone": 0, "assets_restored": [], "rejected": []}
+    per_baris: Dict[str, List[Dict[str, Any]]] = {}
+    for it in items or []:
+        per_baris.setdefault(str(it.get("row_id")), []).append(it)
+
+    session = SessionLocal()
+    try:
+        FA = FixedAsset
+        for row_id, its in per_baris.items():
+            r = rows.get(row_id)
+            payload = dict((r or {}).get("payload") or {})
+            lines = [dict(l) for l in (payload.get("lines") or [])]
+            berubah = False
+            for it in its:
+                tag = f"{row_id}:{it.get('line_index')}"
+                try:
+                    idx = int(it.get("line_index"))
+                except (TypeError, ValueError):
+                    idx = -1
+                if r is None or idx < 0 or idx >= len(lines):
+                    hasil["rejected"].append({"key": tag, "reason": "Line not found."})
+                    continue
+                al = lines[idx].get("asset_link") or {}
+                if not al:
+                    hasil["rejected"].append({"key": tag, "reason": "This line has no asset decision."})
+                    continue
+                if al.get("action") == "created":
+                    hasil["rejected"].append({"key": tag, "reason": "A draft asset was created from this line -- delete it in Assets > Draft instead."})
+                    continue
+                if al.get("disposal_effect") == "marked":
+                    a = session.query(FA).filter(FA.id == str(al.get("asset_id") or ""), FA.client_id == kid).first()
+                    if a is not None and (a.status or "") == "disposed":
+                        dsp = session.query(FixedAssetDisposal).filter(
+                            FixedAssetDisposal.asset_id == a.id, FixedAssetDisposal.deleted_at.is_(None),
+                            FixedAssetDisposal.status.in_(("pending", "approved", "posted")),
+                        ).first()
+                        if str(a.disposal_date) != str(al.get("disposal_date")) or dsp is not None:
+                            hasil["rejected"].append({"key": tag, "reason": f"{a.asset_code} was changed in Fixed Assets after this link (disposal date differs or a disposal record exists). Fix it there."})
+                            continue
+                        a.status = al.get("prev_status") or "active"
+                        a.disposal_date = None
+                        a.disposal_value = None
+                        a.updated_at = datetime.now().astimezone()
+                        hasil["assets_restored"].append(a.asset_code)
+                lines[idx].pop("asset_link", None)
+                hasil["undone"] += 1
+                berubah = True
+            session.commit()  # status aset dulu; baru payload baris (pola sama dengan je_aset_terapkan)
+            if berubah and r is not None:
+                payload["lines"] = lines
+                update_je_source_row(row_id, {"payload": payload}, updated_by=updated_by)
+    except Exception as e:
+        session.rollback()
+        print(f"Error je_aset_batalkan: {e}")
+        raise
+    finally:
+        session.close()
+
+    sisa = je_aset_cek_file(source_file_id) or {}
+    hasil["remaining"] = sisa.get("total_items", 0)
+    return hasil
+
+
 def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], created_by_name: Optional[str] = None) -> Dict[str, int]:
     """Tombol "Create Journal" tab Source Data: naikkan baris VALID satu file jadi draft Journal Entry
     (+ seluruh baris debit/kredit dari payload staging). client_id = akun yang login (pemilik draft,
     sama seperti alur import lama). Idempoten: baris yang sudah punya draft_id dilewati; je_number
     yang sudah dipakai draft lain milik akun ini dilewati sebagai 'bentrok'. Tiap draft dibuat
     atomik (create_je_draft_with_lines) lalu baris ditandai draft_id -- bukan satu transaksi besar,
-    jadi kalau gagal di tengah, jalankan ulang aman (yang sudah jadi tidak dobel)."""
+    jadi kalau gagal di tengah, jalankan ulang aman (yang sudah jadi tidak dobel).
+    Entry yang masih punya baris akun aset tetap yang belum dicocokkan (Match Assets) dilewati -> skipped_asset_unmatched
+    (kecuali JE_ASSET_MATCH_REQUIRED=false). Entry lain di file yang sama tetap dibuat."""
     file_row = get_je_source_file_by_id(source_file_id) or {}
     file_name = file_row.get("file_name")
+    je_coa_terapkan_pemetaan(source_file_id, [], updated_by=client_id)  # cek ulang akun ke COA terbaru sebelum membuat jurnal
     rows = list_je_source_rows(source_file_id=source_file_id, dengan_payload=True)
 
-    dibuat = tidak_valid = sudah_pernah = bentrok = 0
+    # Aset tetap wajib dicocokkan: entry yang masih punya baris akun aset tetap tanpa keputusan (link/create/skip) dilewati.
+    peta_coa_p: Dict[str, Dict[str, Any]] = {}
+    peta_aset_p: Dict[str, Dict[str, Any]] = {}
+    if JE_ASSET_MATCH_REQUIRED:
+        peta_coa_p, _ = peta_coa_untuk_import(file_row.get("management_client_id"))
+        peta_aset_p = peta_akun_aset_tetap(file_row.get("management_client_id"))
+
+    dibuat = tidak_valid = sudah_pernah = bentrok = aset_belum = 0
     for r in rows:
         if r.get("draft_id"):
             sudah_pernah += 1
@@ -6980,6 +7895,9 @@ def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], cre
                 tgl = None
         if not r.get("is_valid") or not no or tgl is None or len(lines) < 2:
             tidak_valid += 1
+            continue
+        if peta_aset_p and _je_baris_aset(lines, peta_coa_p, peta_aset_p):
+            aset_belum += 1
             continue
         if get_je_draft_by_client_and_number(client_id, no, file_row.get("management_client_id")):
             bentrok += 1
@@ -7010,6 +7928,7 @@ def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], cre
         "skipped_invalid": tidak_valid,
         "skipped_already_promoted": sudah_pernah,
         "skipped_number_conflict": bentrok,
+        "skipped_asset_unmatched": aset_belum,
     }
 
 
