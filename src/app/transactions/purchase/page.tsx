@@ -17,65 +17,6 @@ import { PurchaseTrendCard, PurchaseStatusDonutCard } from '@/app/transactions/p
 const fmt = (n: number) =>
   new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n);
 
-// ── Data historis untuk Purchase Volume Trend (multi-periode + pan/scroll
-// ala TradingView). Dibuat deterministik (bukan random murni) dari fungsi
-// hash sederhana, supaya angkanya konsisten setiap render tapi tetap
-// terlihat "natural" (ada tren naik & variasi musiman). Ini data contoh —
-// kalau sudah tersambung ke backend, tinggal ganti fungsi build-nya. ──
-function seededRandom(seed: number) {
-  const x = Math.sin(seed * 12.9898) * 43758.5453;
-  return x - Math.floor(x);
-}
-
-// Data contoh harian (730 hari ke belakang) -- rumus & angkanya sama seperti sebelumnya,
-// sekarang dikeluarkan sebagai record bertanggal (date + amount) supaya bisa diagregasi
-// per hari/bulan/tahun oleh kartu tren (sama seperti invoice di Sales Overview).
-type TrendRecord = { date: string; amount: number };
-
-const DAILY_COUNT = 730;
-function buildDailyPurchaseRecords(anchor: Date): TrendRecord[] {
-  const records: TrendRecord[] = [];
-  const anchorUtc = Date.UTC(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
-  for (let i = 0; i < DAILY_COUNT; i++) {
-    const daysAgo = DAILY_COUNT - 1 - i;
-    const d = new Date(anchorUtc - daysAgo * 86_400_000);
-    const dayOfWeek = d.getUTCDay();
-    const weekendFactor = dayOfWeek === 0 || dayOfWeek === 6 ? 0.35 : 1;
-    const trend = i * 15;
-    const seasonal = 4000 * Math.sin((i / 365) * Math.PI * 2);
-    const noise = (seededRandom(i * 7.13) - 0.5) * 6000;
-    const amount = Math.max(500, Math.round((9000 + trend + seasonal + noise) * weekendFactor));
-    records.push({ date: d.toISOString().slice(0, 10), amount });
-  }
-  return records;
-}
-
-const categoryData = [
-  { name: 'IT Equipment', value: 241840 },
-  { name: 'Raw Materials', value: 158962 },
-  { name: 'Professional Services', value: 71120 },
-  { name: 'Logistics', value: 31976 },
-  { name: 'Marketing', value: 39200 },
-  { name: 'Office Supplies', value: 55549 },
-  { name: 'Maintenance', value: 13888 },
-];
-
-const statusDist = [
-  { name: 'Posted', value: 6, color: '#0D9488' },
-  { name: 'Approved', value: 2, color: '#2563EB' },
-  { name: 'Pending Review', value: 2, color: '#D97706' },
-  { name: 'Exception', value: 1, color: '#EA580C' },
-  { name: 'Cancelled', value: 1, color: '#64748B' },
-];
-
-const paymentStatusDist = [
-  { name: 'Unpaid', value: 4, color: '#D97706' },
-  { name: 'Paid', value: 5, color: '#059669' },
-  { name: 'Partially Paid', value: 1, color: '#EA580C' },
-  { name: 'Overdue', value: 1, color: '#DC2626' },
-  { name: 'On Hold', value: 1, color: '#64748B' },
-];
-
 export default function PurchaseOverviewPage() {
   const { t } = useLanguage();
   const { activeClientId } = useActiveClient();
@@ -126,7 +67,10 @@ export default function PurchaseOverviewPage() {
     .slice(0, 6), [purchaseTransactions]);
 
   // Data tren (contoh, sumber sama seperti sebelumnya) untuk kartu Purchase Volume Trend.
-  const trendRecords = useMemo(() => buildDailyPurchaseRecords(new Date()), []);
+  const trendRecords = useMemo(() => purchaseTransactions.filter(p=>!!p.purchaseDate && !['cancelled','rejected','void'].includes(p.status)).map(p=>({date:p.purchaseDate.slice(0,10),amount:p.total})), [purchaseTransactions]);
+  const categoryData = useMemo(()=>{const m=new Map<string,number>();purchaseTransactions.forEach(p=>m.set(p.category||'Other',(m.get(p.category||'Other')||0)+p.total));return Array.from(m,([name,value])=>({name,value}));},[purchaseTransactions]);
+  const statusDist = useMemo(()=>['posted','approved','pending_posting','pending_review','draft','exception','cancelled','rejected'].map((status,i)=>({name:status.replaceAll('_',' '),value:purchaseTransactions.filter(p=>String(p.status)===status).length,color:['#0D9488','#2563EB','#2563EB','#D97706','#64748B','#EA580C','#9CA3AF','#DC2626'][i]})).filter(d=>d.value>0),[purchaseTransactions]);
+  const paymentStatusDist = useMemo(()=>['unpaid','paid','partially_paid','overdue','on_hold','non_cash'].map((status,i)=>({name:status.replaceAll('_',' '),value:purchaseTransactions.filter(p=>String(p.paymentStatus)===status).length,color:['#D97706','#10B981','#2563EB','#DC2626','#64748B','#9CA3AF'][i]})).filter(d=>d.value>0),[purchaseTransactions]);
 
   // Kartu KPI memakai desain yang sama dengan Sales Overview (tema elegant monokrom), dibagi dua
   // kelompok berlabel seperti di Sales. Persen dihitung dari data asli.

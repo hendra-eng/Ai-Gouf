@@ -119,6 +119,7 @@ class Dok:
     keterangan: Optional[str]
     lain: Decimal = NOL                      # lunas di luar Cash & Bank (dianggap di tanggal dokumen)
     pelunasan: List[Pelunasan] = field(default_factory=list)
+    adjustments: List[Tuple[date, Decimal, str, str]] = field(default_factory=list)
     pending: Decimal = NOL                   # alokasi draft/approved (belum mengubah saldo)
     fx: Optional[Tuple[str, Decimal, Decimal]] = None      # (mata uang, kurs pencatatan, total valas) kalau dokumen valas
     asing: Dict[str, Decimal] = field(default_factory=dict)  # alokasi valas {'posted', 'pending'}
@@ -132,10 +133,13 @@ class Dok:
                 n -= p.nilai
         return n
 
+    def effective_total(self, per: date) -> Decimal:
+        return self.total + sum((n for day,n,_,_ in self.adjustments if day<=per),NOL)
+
     def sisa(self, per: date) -> Decimal:
         if self.tanggal > per:
             return NOL
-        s = self.total - self.dibayar(per)
+        s = self.effective_total(per) - self.dibayar(per)
         return s if s > TOL else NOL
 
     def telat(self, per: date) -> int:
@@ -223,7 +227,7 @@ def _muat_dokumen(session, kid: str, sisi: Sisi, kecuali_tx: Optional[str] = Non
     hasil: Dict[str, Dok] = {}
     if sisi.kode == "ar":
         rows = session.query(SI).filter(
-            SI.management_client_id == kid, SI.deleted_at.is_(None), func.lower(SI.posting_status) == "posted",
+            SI.management_client_id == kid, SI.deleted_at.is_(None), func.lower(SI.posting_status).in_(("posted","partial","paid")),
         ).all()
         mapping = {}
         if rows:
@@ -257,6 +261,7 @@ def _muat_dokumen(session, kid: str, sisi: Sisi, kecuali_tx: Optional[str] = Non
     else:
         rows = session.query(PT).filter(
             PT.management_client_id == kid, PT.deleted_at.is_(None), func.lower(PT.status) == "posted",
+            func.coalesce(func.lower(PT.payment_status),"")!="non_cash",
         ).all()
         status_bayar = {}
         bayar_awal: Dict[str, Decimal] = {}     # dokumen saldo awal: bagian bill yang sudah dibayar sebelum cut-off
@@ -287,6 +292,9 @@ def _muat_dokumen(session, kid: str, sisi: Sisi, kecuali_tx: Optional[str] = Non
                 d.lain = d.total - via_kas
             if bayar_awal.get(d.id, NOL) > d.lain:
                 d.lain = min(bayar_awal[d.id], d.total)
+    from ..transactions.settlement_balances import history
+    for ident,events in history(session,kid,"sales" if sisi.kode=="ar" else "purchase",list(hasil)).items():
+        if ident in hasil:hasil[ident].adjustments=events
     return sorted(hasil.values(), key=lambda d: (d.tanggal, d.no))
 
 
@@ -300,12 +308,12 @@ def _dok_dict(d: Dok, per: date) -> Dict[str, Any]:
     return {
         "id": d.id, "no": d.no, "ref_no": d.ref_no, "party": d.pihak, "party_tax_id": d.npwp,
         "date": d.tanggal, "due_date": d.jatuh_tempo, "due_date_estimated": d.tempo_perkiraan,
-        "total": bc._f(d.total), "paid": bc._f(min(d.dibayar(per), d.total)), "outstanding": bc._f(sisa),
+        "original_total": bc._f(d.total), "adjustment": bc._f(d.effective_total(per)-d.total), "total": bc._f(d.effective_total(per)), "paid": bc._f(min(d.dibayar(per), d.effective_total(per))), "outstanding": bc._f(sisa),
         "in_process": bc._f(d.pending), "available": bc._f(max(sisa - d.pending, NOL)),
         "days_overdue": max(hari, 0) if sisa > 0 else 0, "bucket": _bucket(hari) if sisa > 0 else None,
         "status": _status(d, per), "account_code": d.akun_kode, "account_name": d.akun_nama,
         "description": d.keterangan, "last_payment_date": d.bayar_terakhir(per),
-        **bc._info_fx_dict(d.fx, d.asing, d.total, d.dibayar(per), d.pending),
+        **bc._info_fx_dict(d.fx, d.asing, d.effective_total(per), d.dibayar(per), d.pending),
     }
 
 
@@ -520,6 +528,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
                  months: int = Query(6, ge=3, le=12, description="Jumlah bulan tren"),
                  _u: Dict[str, Any] = Depends(get_current_user_v1)):
         kid = str(client_id)
+        from ..transactions.je_controls import company_access
+        company_access(_u,kid)
 
         def aksi(session):
             per = as_of or _hari_ini()
@@ -587,6 +597,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
         _u: Dict[str, Any] = Depends(get_current_user_v1),
     ):
         kid = str(client_id)
+        from ..transactions.je_controls import company_access
+        company_access(_u,kid)
 
         def aksi(session):
             per = as_of or _hari_ini()
@@ -608,6 +620,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
               include_zero: bool = Query(False), include_details: bool = Query(False),
               _u: Dict[str, Any] = Depends(get_current_user_v1)):
         kid = str(client_id)
+        from ..transactions.je_controls import company_access
+        company_access(_u,kid)
 
         def aksi(session):
             per = as_of or _hari_ini()
@@ -617,6 +631,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
     @router.get("/parties", summary=f"Daftar {P} (dari {D} posted) + saldo hari ini")
     def daftar_pihak(client_id: UUID = Query(...), _u: Dict[str, Any] = Depends(get_current_user_v1)):
         kid = str(client_id)
+        from ..transactions.je_controls import company_access
+        company_access(_u,kid)
 
         def aksi(session):
             per = _hari_ini()
@@ -642,6 +658,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
                   date_from: date = Query(...), date_to: date = Query(...),
                   _u: Dict[str, Any] = Depends(get_current_user_v1)):
         kid = str(client_id)
+        from ..transactions.je_controls import company_access
+        company_access(_u,kid)
 
         def aksi(session):
             if date_to < date_from:
@@ -668,7 +686,12 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
                         baris.append({"date": p.reversal_date, "type": "reversal", "number": f"RV-{p.tx_number}",
                                       "description": f"Reversal of {p.tx_number} ({d.no})", "due_date": None,
                                       "charge": p.nilai, "settlement": NOL})
-            urutan = {D: 0, "settled_outside": 1, "settlement": 2, "reversal": 3}
+                for day,delta,ident,kind in d.adjustments:
+                    if date_from<=day<=date_to:
+                        baris.append({"date":day,"type":"settlement_adjustment","number":"V6-"+ident[:8],
+                                      "description":kind.replace("_"," ")+" · "+d.no,"due_date":None,
+                                      "charge":max(delta,NOL),"settlement":max(-delta,NOL)})
+            urutan = {D: 0, "settled_outside": 1, "settlement": 2, "reversal": 3, "settlement_adjustment":4}
             baris.sort(key=lambda b: (b["date"], urutan[b["type"]], b["number"]))
             saldo = awal
             for b in baris:
@@ -694,6 +717,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
     def nomor_berikut(client_id: UUID = Query(...), date_: Optional[date] = Query(None, alias="date"),
                       _u: Dict[str, Any] = Depends(get_current_user_v1)):
         kid = str(client_id)
+        from ..transactions.je_controls import company_access
+        company_access(_u,kid)
         return bc._respon(lambda s: {"number": _nomor_berikut(s, kid, sisi, date_ or _hari_ini())})
 
     @router.get("/settlements", summary=f"Semua pelunasan {D} (Record {sisi.aksi} + Cash & Bank)")
@@ -705,6 +730,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
         _u: Dict[str, Any] = Depends(get_current_user_v1),
     ):
         kid = str(client_id)
+        from ..transactions.je_controls import company_access
+        company_access(_u,kid)
 
         def aksi(session):
             kolom = getattr(TL, sisi.kolom)
@@ -731,6 +758,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
     @router.get("/settlements/{tx_id}", summary=f"Detail 1 {sisi.aksi} + jurnalnya")
     def detail_settlement(tx_id: UUID, client_id: UUID = Query(...), _u: Dict[str, Any] = Depends(get_current_user_v1)):
         kid = str(client_id)
+        from ..transactions.je_controls import company_access
+        company_access(_u,kid)
         return bc._respon(lambda s: _settle_dict(s, _ambil_settle(s, kid, sisi, tx_id, harus_milik=False), sisi=sisi))
 
     def _isi(session, kid: str, payload: SettlementRequest, user: Dict[str, Any], tx: Any = None) -> Tuple[Any, str]:
@@ -766,6 +795,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
             akun = bc._akun(session, kid, str(payload.unapplied_coa_id))
             if bc._jenis_kas(akun):
                 raise _Gagal("The unapplied amount cannot be posted to a cash or bank account.")
+            if (akun.account_classification or "").upper() != ("LIABILITY" if sisi.kode=="ar" else "ASSET"):
+                raise _Gagal("Choose a customer deposit liability or vendor advance asset account.")
             baris_in.append(bc.BarisIn(type="account", coa_id=payload.unapplied_coa_id, amount=payload.unapplied_amount,
                                        description=f"Unapplied {sisi.aksi.lower()} - {pihak}"))
         akun_bank = bc._akun_kas(session, kid, str(payload.bank_coa_id))
@@ -822,6 +853,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
     @router.post("/settlements", summary=f"Record {sisi.aksi}: simpan draft / submit (Supervisor+; posting langsung Manager+)")
     def buat_settlement(payload: SettlementRequest, current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_INPUT))):
         kid = str(payload.client_id)
+        from ..transactions.je_controls import company_access
+        company_access(current_user,kid)
 
         def aksi(session):
             bc._wajib_klien(kid)
@@ -838,6 +871,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
     def ubah_settlement(tx_id: UUID, payload: SettlementRequest,
                         current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_INPUT))):
         kid = str(payload.client_id)
+        from ..transactions.je_controls import company_access
+        company_access(current_user,kid)
 
         def aksi(session):
             bc._kunci_klien(session, kid)
@@ -856,6 +891,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
     def submit_settlement(tx_id: UUID, payload: KlienRequest,
                           current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_INPUT))):
         kid = str(payload.client_id)
+        from ..transactions.je_controls import company_access
+        company_access(current_user,kid)
 
         def aksi(session):
             bc._kunci_klien(session, kid)
@@ -876,6 +913,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
     def hapus_settlement(tx_id: UUID, client_id: UUID = Query(...),
                          current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_INPUT))):
         kid = str(client_id)
+        from ..transactions.je_controls import company_access
+        company_access(current_user,kid)
 
         def aksi(session):
             tx = _ambil_settle(session, kid, sisi, tx_id)
@@ -889,6 +928,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
     def balik_settlement(tx_id: UUID, payload: BalikRequest,
                          current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_POST))):
         kid = str(payload.client_id)
+        from ..transactions.je_controls import company_access
+        company_access(current_user,kid)
 
         def aksi(session):
             bc._kunci_klien(session, kid)

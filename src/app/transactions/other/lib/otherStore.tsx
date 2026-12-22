@@ -1,4 +1,5 @@
 'use client';
+import {useActiveClient} from '@/lib/activeClient';
 
 // DATA LAYER HALAMAN OTHER (6 tab).
 //
@@ -17,6 +18,7 @@
 //   posted                      -> 'Posted'
 //   rejected                    -> 'Voided'     (ditolak; bisa dibuka lagi)
 
+import { useInDateScope } from '@/lib/txDateRange';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
@@ -88,17 +90,18 @@ export interface OtherActionOutcome {
 export function useOtherData() {
   const { user } = useAuth();
   const clientId = user?.id ?? null;
+  const {activeClientId}=useActiveClient();
   const [drafts, setDrafts] = useState<BackendJeDraftWithLines[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
-    if (!clientId) { setDrafts([]); setLoading(false); return; }
-    listJeDraftsWithLines(clientId, OTHER_SOURCE_TYPE)
+    if (!clientId || !activeClientId) { setDrafts([]); setLoading(false); return; }
+    listJeDraftsWithLines(clientId, OTHER_SOURCE_TYPE, undefined, activeClientId)
       .then((rows) => { setDrafts(rows); setError(null); })
       .catch((err) => setError(err instanceof Error ? err.message : 'Gagal memuat jurnal Other'))
       .finally(() => setLoading(false));
-  }, [clientId]);
+  }, [clientId,activeClientId]);
 
   useEffect(() => {
     setLoading(true);
@@ -106,7 +109,8 @@ export function useOtherData() {
     return onJeChanged(refresh);
   }, [refresh]);
 
-  const transactions = useMemo(() => transactionsFromOtherDrafts(drafts), [drafts]);
+  const scopedDrafts = useInDateScope(drafts, d => d.entry_date);
+  const transactions = useMemo(() => transactionsFromOtherDrafts(scopedDrafts), [scopedDrafts]);
 
   /** Jalankan aksi status massal + tampilkan toast ringkasan. Mengembalikan jumlah yang berhasil. */
   const runAction = useCallback(

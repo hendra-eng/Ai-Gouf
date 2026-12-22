@@ -1,8 +1,11 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import { DateRangeButton, DateScope } from '@/lib/txDateRange';
+import React, { createContext, useContext, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { BadgeCheck, CalendarDays, ChevronDown, Layers, LayoutDashboard, Plus, ReceiptText, ScanSearch, ShieldAlert, Upload } from 'lucide-react';
+import { BadgeCheck, CalendarClock, Layers, LayoutDashboard, Plus, ReceiptText, ScanSearch, ShieldAlert, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { useLanguage } from '@/lib/language';
@@ -13,7 +16,7 @@ import { buatHandlerJournal } from '@/lib/uploadBatchHandlers';
 import NewJournalEntryModal from '@/app/transactions/journal-entry/components/NewJournalEntryModal';
 import { jeFlagReasons, mapJeDraftToUi, useJeDrafts } from '@/lib/journalEntryStore';
 
-type TabKey = 'overview' | 'source' | 'transaction' | 'preview' | 'exceptions' | 'posted';
+type TabKey = 'overview' | 'source' | 'transaction' | 'preview' | 'exceptions' | 'posted' | 'controls';
 
 interface Tab {
   key: TabKey;
@@ -30,6 +33,7 @@ const TABS: Tab[] = [
   { key: 'preview', label: 'Journal Preview', href: '/transactions/journal-entry/preview', icon: ScanSearch },
   { key: 'exceptions', label: 'Exceptions', href: '/transactions/journal-entry/exceptions', icon: ShieldAlert },
   { key: 'posted', label: 'Posted', href: '/transactions/journal-entry/posted', icon: BadgeCheck },
+  { key: 'controls', label: 'Automation & Controls', href: '/transactions/journal-entry/controls', icon: CalendarClock },
 ];
 
 const DESCRIPTIONS: Record<TabKey, string> = {
@@ -39,6 +43,7 @@ const DESCRIPTIONS: Record<TabKey, string> = {
   preview: 'Tinjau journal entry sebelum diposting ke buku besar.',
   exceptions: 'Kelola dan tindak lanjuti journal entry yang memerlukan review.',
   posted: 'Daftar journal entry yang telah diposting ke dalam sistem akuntansi.',
+  controls: 'Kelola jadwal jurnal, penguncian periode, dan kebijakan persetujuan.',
 };
 
 // Gaya tab -- mengikuti SalesClient.tsx (tema monokrom: garis bawah hitam, ikon garis tipis), tanpa garis abu panjang di bawah bar tab.
@@ -48,15 +53,20 @@ const tabCls = (active: boolean) =>
   `group flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm tracking-tight transition-colors ${active ? 'border-neutral-900 font-semibold text-neutral-900' : 'border-transparent font-medium text-neutral-500 hover:border-neutral-300 hover:text-neutral-900'}`;
 const tabBadgeCls = 'inline-flex min-w-[18px] items-center justify-center rounded-full bg-blue-600 px-1.5 py-px text-[10px] font-semibold text-white';
 
-interface JournalEntryTabsProps {
-  activeTab: TabKey;
-  /** Tombol aksi tambahan di kanan judul halaman, tampil sebelum Upload File & Add Transaction. */
-  actions?: React.ReactNode;
-  /** Tombol aksi di baris yang sama dengan nama tab, rata kanan (gaya Sales > Posted / Source Data). */
-  tabActions?: React.ReactNode;
+// Header + tab dipasang SEKALI oleh layout.tsx (JournalEntryShell), jadi tidak dibuat ulang saat pindah tab --
+// perilakunya sama dengan SalesClient.tsx (tidak berkedip).
+const TabActionSlot = createContext<HTMLDivElement | null>(null);
+
+/** Dipakai tiap halaman tab: menaruh tombol aksinya di baris tab (via portal). Header-nya sendiri ada di layout. */
+export default function JournalEntryTabs({ tabActions }: { activeTab: TabKey; tabActions?: React.ReactNode }) {
+  const slot = useContext(TabActionSlot);
+  return slot && tabActions ? createPortal(tabActions, slot) : null;
 }
 
-export default function JournalEntryTabs({ activeTab, actions, tabActions }: JournalEntryTabsProps) {
+export function JournalEntryShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const activeTab: TabKey = TABS.find(tab => tab.href === pathname?.replace(/\/$/, ''))?.key ?? 'overview';
+  const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null);
   const { t } = useLanguage();
   const { user } = useAuth();
   const { activeClientId } = useActiveClient();
@@ -113,13 +123,7 @@ export default function JournalEntryTabs({ activeTab, actions, tabActions }: Jou
           <p className="mt-1 text-sm font-medium text-neutral-500">{t(DESCRIPTIONS[activeTab])}</p>
         </div>
         <div className="flex items-center gap-2">
-          {/* Tombol tanggal -- desain sama dengan header Sales (urutan: tanggal, Upload File, Add Transaction). */}
-          <button className="flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">
-            <CalendarDays size={14} className="text-neutral-500" />
-            <span className="font-medium text-neutral-900">{`01 Jan ${new Date().getFullYear()} – 31 Dec ${new Date().getFullYear()}`}</span>
-            <ChevronDown size={14} className="text-neutral-500" />
-          </button>
-          {actions}
+          <DateRangeButton module="journal" disabled={activeTab === 'source'} />
           <input ref={fileInputRef} type="file" multiple accept=".xlsx,.xls,.csv,.pdf,.txt" className="hidden" onChange={handleFilesSelected} />
           <button
             type="button"
@@ -158,10 +162,12 @@ export default function JournalEntryTabs({ activeTab, actions, tabActions }: Jou
             );
           })}
         </nav>
-        {tabActions && (
-          <div className={`${salesFont.className} flex items-center justify-end pb-2 lg:pb-0`}>{tabActions}</div>
-        )}
+        <div ref={setActionSlot} className={`${salesFont.className} flex items-center justify-end`} />
       </div>
+
+      <TabActionSlot.Provider value={actionSlot}>
+        <DateScope module="journal"><div className="pt-5">{children}</div></DateScope>
+      </TabActionSlot.Provider>
     </div>
   );
 }

@@ -1,8 +1,9 @@
 'use client';
 
+import { DateRangeButton, DateScope } from '@/lib/txDateRange';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { BadgeCheck, CalendarDays, ChevronDown, Layers, LayoutDashboard, Plus, ReceiptText, ScanSearch, ShieldAlert, Upload } from 'lucide-react';
+import { BadgeCheck, Layers, LayoutDashboard, Plus, ReceiptText, ScanSearch, ShieldAlert, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import SalesOverview from './SalesOverview';
 import SalesSourceData from './SalesSourceData';
@@ -45,8 +46,8 @@ export default function SalesClient() {
 
   // Deep link ?tab=journal-preview (mis. dari AR > Create Invoice setelah Submit for Approval).
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get('tab');
-    if (t && TABS.some(x => x.key === t)) setActiveTab(t);
+    const sync = () => {const tab = new URLSearchParams(window.location.search).get('tab');setActiveTab(tab && TABS.some(x=>x.key===tab)?tab:'overview');};
+    sync();window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync);
   }, []);
 
   // Upload File (dipindah dari tab Source Data ke header, tampil di semua tab Sales). File dikirim
@@ -104,11 +105,7 @@ export default function SalesClient() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button className="flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">
-            <CalendarDays size={14} className="text-neutral-500" />
-            <span className="font-medium text-neutral-900">{`01 Jan ${new Date().getFullYear()} – 31 Dec ${new Date().getFullYear()}`}</span>
-            <ChevronDown size={14} className="text-neutral-500" />
-          </button>
+          <DateRangeButton module="sales" disabled={activeTab === 'source-data' || activeTab === 'exceptions'} />
           <input ref={fileInputRef} type="file" multiple accept=".xlsx,.xls,.csv,.pdf,.txt" className="hidden" onChange={handleFilesSelected} />
           <button
             onClick={handleUploadClick}
@@ -132,7 +129,7 @@ export default function SalesClient() {
           {TABS?.map(tab => (
             <button
               key={tab?.key}
-              onClick={() => setActiveTab(tab?.key)}
+              onClick={() => {setActiveTab(tab.key);const url=new URL(window.location.href);url.searchParams.set("tab",tab.key);window.history.pushState(null,"",url);}}
               className={tabCls(activeTab === tab?.key)}
             >
               <tab.icon size={16} strokeWidth={activeTab === tab?.key ? 2 : 1.5} /> {t(tab?.label)}
@@ -145,6 +142,7 @@ export default function SalesClient() {
         {(activeTab === 'source-data' || activeTab === 'posted' || activeTab === 'journal-preview') && <div ref={setActionSlot} className="flex items-center" />}
       </div>
 
+      <DateScope module="sales">
       {/* Tab Content */}
       <div className="pt-5">
         {activeTab === 'overview' && <SalesOverview />}
@@ -154,6 +152,7 @@ export default function SalesClient() {
         {activeTab === 'exceptions' && <SalesExceptions />}
         {activeTab === 'posted' && <SalesPosted actionSlot={actionSlot} />}
       </div>
+      </DateScope>
     </div>
   );
 }

@@ -10,6 +10,7 @@
 // KPI tile, daftar kartu di kiri, panel "Journal Preview Detail" + stepper,
 // StepCard bernomor, tabel header abu + garis hitam, dan bar aksi yang menempel di bawah.
 
+import { useInDateScope } from '@/lib/txDateRange';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -238,7 +239,8 @@ export default function CashBankJournalPreview() {
   const clientId = activeClientId ? String(activeClientId) : null;
   const { user } = useAuth();
   const bisaPost = levelDariRole(user?.role) >= LEVEL_POST;
-  const { transactions, loading, error } = useBcTransactions(clientId, { status: ['draft', 'approved'] });
+  const { transactions: allTx, loading, error } = useBcTransactions(clientId, { status: ['draft', 'approved'] });
+  const transactions = useInDateScope(allTx, t => t.tx_date);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -259,7 +261,7 @@ export default function CashBankJournalPreview() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
   const paged = filtered.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE);
-  const selected = transactions.find((t) => t.id === selectedId) ?? filtered[0] ?? null;
+  const selected = filtered.find((t) => t.id === selectedId) ?? filtered[0] ?? null;
 
   useEffect(() => {
     setChecked((prev) => new Set(Array.from(prev).filter((id) => transactions.some((t) => t.id === id))));
@@ -315,8 +317,8 @@ export default function CashBankJournalPreview() {
   //   Approve All -> yang masih Draft;  Post All -> yang sudah Approved (Ready to Post).
   // Tiap tombol hanya dirender kalau masih ada transaksi yang bisa diproses; kalau sudah habis, tombolnya hilang.
   const [bulkBusy, setBulkBusy] = useState<'approve' | 'post' | null>(null);
-  const bisaDiapprove = useMemo(() => transactions.filter((t) => t.status === 'draft'), [transactions]);
-  const bisaDipost = useMemo(() => transactions.filter((t) => t.status === 'approved'), [transactions]);
+  const bisaDiapprove = useMemo(() => filtered.filter((t) => t.status === 'draft'), [filtered]);
+  const bisaDipost = useMemo(() => filtered.filter((t) => t.status === 'approved'), [filtered]);
 
   const ringkasDilewati = (gagal: BcBulkResult['failed']) =>
     gagal.slice(0, 3).map((f) => `${f.tx_number ?? f.id}: ${f.reason}`).join('\n') +
@@ -397,7 +399,7 @@ export default function CashBankJournalPreview() {
     <div className="flex flex-wrap items-center justify-end gap-2 pb-2 lg:pb-0">
       {bisaDiapprove.length > 0 && (
         <button onClick={handleApproveAll} disabled={bulkBusy !== null} className={ACTION_BTN_SECONDARY}>
-          <CheckCircle size={14} /> {bulkBusy === 'approve' ? 'Approving...' : 'Approve All'} ({bisaDiapprove.length})
+          <CheckCircle size={14} /> {bulkBusy === 'approve' ? 'Approving...' : 'Approve filtered'} ({bisaDiapprove.length})
         </button>
       )}
       {bisaDipost.length > 0 && (
@@ -407,7 +409,7 @@ export default function CashBankJournalPreview() {
           title={bisaPost ? undefined : 'Posting requires Manager (level 4) or above'}
           className={ACTION_BTN_PRIMARY}
         >
-          <Send size={14} /> {bulkBusy === 'post' ? 'Posting...' : 'Post All'} ({bisaDipost.length})
+          <Send size={14} /> {bulkBusy === 'post' ? 'Posting...' : 'Post filtered'} ({bisaDipost.length})
         </button>
       )}
     </div>
@@ -443,6 +445,7 @@ export default function CashBankJournalPreview() {
       <div className="space-y-5">
         <CashBankTabs actions={actionBar} />
         {kpiRow}
+        <button className="text-sm underline" onClick={()=>{setSearch("");setStatusFilter("all");}}>Clear search and filters</button>
         {error && <p className="text-xs font-medium text-red-600">{error}</p>}
         <SalesLoading
           loading={loading}

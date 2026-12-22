@@ -6,7 +6,7 @@ import PrintMenu from '@/components/shared/PrintMenu';
 import { printReport, type PrintColumn, type PrintFormat, type PrintReport } from '@/lib/printExport';
 import {
   Settings, ChevronLeft, ChevronRight, MoreHorizontal, X, Eye, Edit,
-  Calendar, CheckCircle, Send, Trash2, ChevronDown, Check, Search, FileText, Clock, Banknote, Loader2,
+  Calendar, CheckCircle, Send, Trash2, ChevronDown, Check, Search, FileText, Clock, Banknote, Loader2, RotateCcw
 } from 'lucide-react';
 import { useLanguage } from '@/lib/language';
 import { useAuth } from '@/lib/auth';
@@ -480,6 +480,17 @@ export default function SalesTransaction() {
     setOpenMenuId(null);
   };
 
+  const returnTrx = async (uuid: string, invoiceNo: string) => {
+    setOpenMenuId(null);
+    if (!window.confirm(`Return ${invoiceNo} to Draft?`)) return;
+    try {
+      await updateSalesInvoice(uuid, { posting_status: 'Draft' });
+      toast.success('Returned to Draft', { description: invoiceNo });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to return to draft');
+    }
+  };
+
   const postTrx = async (uuid: string, invoiceNo: string) => {
     try {
       await updateSalesInvoice(uuid, {
@@ -507,8 +518,8 @@ export default function SalesTransaction() {
   // Post massal: invoice yang dicentang & belum posted (Posted/Partial/Paid dilewati).
   const [bulkPosting, setBulkPosting] = useState(false);
   const bisaDipostSelected = useMemo(
-    () => transactions.filter(r => selectedRows.has(r.uuid) && !['Posted', 'Partial', 'Paid'].includes(r.status)),
-    [transactions, selectedRows],
+    () => filtered.filter(r => selectedRows.has(r.uuid) && r.status === "Approved"),
+    [filtered, selectedRows],
   );
   const postSelected = async () => {
     const target = bisaDipostSelected;
@@ -718,7 +729,7 @@ export default function SalesTransaction() {
             <div className="flex flex-wrap items-center gap-3 border-b border-border bg-neutral-50 px-3 py-2 text-xs">
               <span className="font-semibold text-neutral-900">{selectedRows.size} selected</span>
               {bisaDipostSelected.length < selectedRows.size && (
-                <span className="text-neutral-500">({selectedRows.size - bisaDipostSelected.length} already posted, will be skipped)</span>
+                <span className="text-neutral-500">({selectedRows.size - bisaDipostSelected.length} not approved or outside filter, will be skipped)</span>
               )}
               <div className="ml-auto flex items-center gap-2">
                 <button onClick={() => setSelectedRows(new Set())} disabled={bulkPosting}
@@ -799,7 +810,12 @@ export default function SalesTransaction() {
                               <CheckCircle size={12} /> {t('Approve')}
                             </button>
                           )}
-                          {['Draft', 'Review', 'Approved'].includes(row.status) && (
+                          {row.status === 'Approved' && (
+                            <button onClick={() => returnTrx(row.uuid, row.id)} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-800 hover:bg-neutral-100 rounded-md">
+                              <RotateCcw size={12} /> Return to Draft
+                            </button>
+                          )}
+                          {row.status === 'Approved' && (
                             <button onClick={() => postTrx(row.uuid, row.id)} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-800 hover:bg-neutral-100 rounded-md">
                               <Send size={12} /> {t('Post')}
                             </button>
@@ -973,7 +989,7 @@ export default function SalesTransaction() {
                   </button>
                   <button
                     onClick={() => postTrx(selectedTrx.uuid, selectedTrx.id)}
-                    disabled={!['Draft', 'Review', 'Approved'].includes(selectedTrx.status)}
+                    disabled={selectedTrx.status !== 'Approved'}
                     className="flex-1 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 transition-colors text-center disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     {t('Post')}

@@ -50,10 +50,11 @@ from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel, Field
 
 import db_client as dbc
+from .je_controls import company_access
 from ..auth.v1 import get_current_user_v1
 from ..management.clients_v1 import _require_level_v1  # satu definisi bersama (sebelumnya disalin di file ini)
 from ..api_response import gagal, sukses
@@ -447,6 +448,9 @@ def buat_transaction(
     payload: PurchaseTransactionCreateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    company_access(current_user,payload.management_client_id)
+    if str(payload.status).lower() not in ("draft","pending_review","exception"):
+        raise HTTPException(422,"New purchases must start unapproved.")
     if dbc.get_purchase_transaction_by_client_and_no(payload.client_id, payload.purchase_no):
         return gagal(
             message="This purchase_no is already used for this client_id.",
@@ -480,6 +484,9 @@ def buat_transaction_dengan_baris(
     supaya tidak ada transaksi "yatim" tanpa baris kalau salah satu insert
     baris gagal di tengah jalan. subtotal/discount/tax_amount/total header
     dihitung ULANG dari SUM(lines), bukan dari input client."""
+    company_access(current_user,payload.management_client_id)
+    if str(payload.status).lower() not in ("draft","pending_review","exception"):
+        raise HTTPException(422,"New purchases must start unapproved.")
     if dbc.get_purchase_transaction_by_client_and_no(payload.client_id, payload.purchase_no):
         return gagal(
             message="This purchase_no is already used for this client_id.",
@@ -502,6 +509,10 @@ LEVEL_POST_PURCHASE = 4
 
 
 def _jalankan_aksi_status(aksi: str, payload: PurchaseStatusActionRequest, current_user: Dict[str, Any]):
+    for ident in payload.transaction_ids:
+        row = dbc.get_purchase_transaction_by_id(str(ident))
+        if row:
+            company_access(current_user,row.get("management_client_id"))
     nama = current_user.get("nama") or current_user.get("username")
     try:
         hasil = dbc.ubah_status_purchase_transactions(
@@ -562,9 +573,10 @@ def daftar_transaction(
     termasuk_nonaktif: bool = Query(False),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    if management_client_id: company_access(_current_user,management_client_id)
     data = dbc.list_purchase_transactions(client_id=client_id, status=status_filter, termasuk_nonaktif=termasuk_nonaktif,
                                          management_client_id=management_client_id)
-    return sukses(data=data, message="OK")
+    return sukses(data=[r for r in data if r.get("management_client_id") and dbc.user_has_client_access(_current_user.get("id"),r["management_client_id"],_current_user.get("role"))], message="OK")
 
 
 @router.get(
@@ -580,6 +592,7 @@ def detail_transaction(
     data = dbc.get_purchase_transaction_by_id(transaction_id, termasuk_nonaktif=termasuk_nonaktif)
     if data is None:
         return gagal(message="Transaction not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+    company_access(_current_user,data.get("management_client_id"))
     return sukses(data=data, message="OK")
 
 
@@ -593,7 +606,21 @@ def update_transaction(
     payload: PurchaseTransactionUpdateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
-    diupdate = dbc.update_purchase_transaction(transaction_id, payload.model_dump(exclude_unset=True), updated_by=current_user.get("id"))
+    row = dbc.get_purchase_transaction_by_id(transaction_id)
+    if row: company_access(current_user,row.get("management_client_id"))
+    data = payload.model_dump(exclude_unset=True)
+    if row:
+        if str(row.get("status")).lower() == "posted":
+            raise HTTPException(409,"Posted purchase cannot be edited; use a correction.")
+        if any(k in data and data[k]!=row.get(k) for k in ("client_id","management_client_id")):
+            raise HTTPException(422,"Purchase company cannot be changed.")
+        if "status" in data and data["status"] not in ("draft","pending_review","exception","rejected"):
+            raise HTTPException(422,"Use the dedicated approve or post workflow.")
+        for k in ("approved_at","approved_by_name","posted_at","posted_by_name","posting_date","journal_entry_id"):
+            data.pop(k,None)
+        if row.get("status") in ("approved","pending_posting") and not data.get("status"):
+            data["status"]="draft"
+    diupdate = dbc.update_purchase_transaction(transaction_id, data, updated_by=current_user.get("id"))
     if diupdate is None:
         return gagal(message="Transaction not found.", errors={"code": "NOT_FOUND"}, status_code=404)
     return sukses(data=diupdate, message="Transaction updated successfully.")
@@ -608,6 +635,8 @@ def hapus_transaction(
     transaction_id: str,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    row = dbc.get_purchase_transaction_by_id(transaction_id)
+    if row: company_access(current_user,row.get("management_client_id"))
     hasil = dbc.soft_delete_purchase_transaction_checked(transaction_id, deleted_by=current_user.get("id"))
     if not hasil["ok"]:
         if hasil["reason"] == "NOT_FOUND":
@@ -625,6 +654,18 @@ def hapus_transaction(
 # ENDPOINTS -- 3) Transaction Lines
 # ============================================================
 
+def _line_parent(transaction_id,user,write=False):
+    row=dbc.get_purchase_transaction_by_id(transaction_id)
+    if not row:raise HTTPException(404,"Purchase not found.")
+    company_access(user,row.get("management_client_id"))
+    if write and str(row.get("status")).lower() not in ("draft","pending_review","exception","rejected"):
+        raise HTTPException(409,"Return the bill to draft before editing lines. Posted bills require a correction.")
+    return row
+
+def _line_access(line,user,write=False):
+    if not line:raise HTTPException(404,"Purchase line not found.")
+    return _line_parent(line["transaction_id"],user,write)
+
 @router.post(
     "/transaction-lines",
     summary="Tambah baris item/jasa ke transaksi yang sudah ada (khusus Supervisor ke atas)",
@@ -634,7 +675,9 @@ def buat_transaction_line(
     payload: PurchaseTransactionLineCreateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
-    dibuat = dbc.create_purchase_transaction_line(payload.model_dump(), created_by=current_user.get("id"))
+    row=_line_parent(payload.transaction_id,current_user,True)
+    if payload.client_id and payload.client_id!=row.get("client_id"):raise HTTPException(422,"Line ownership must match bill.")
+    dibuat = dbc.create_purchase_transaction_line({**payload.model_dump(),"client_id":row.get("client_id")}, created_by=current_user.get("id"))
     if dibuat is None:
         return gagal(message="Failed to create transaction line (database error).", status_code=500)
     return sukses(data=dibuat, message="Transaction line created successfully.", status_code=201)
@@ -651,8 +694,9 @@ def daftar_transaction_line(
     termasuk_nonaktif: bool = Query(False),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    if transaction_id:_line_parent(transaction_id,_current_user)
     data = dbc.list_purchase_transaction_lines(transaction_id=transaction_id, client_id=client_id, termasuk_nonaktif=termasuk_nonaktif)
-    return sukses(data=data, message="OK")
+    return sukses(data=[l for l in data if (r:=dbc.get_purchase_transaction_by_id(l["transaction_id"])) and dbc.user_has_client_access(_current_user.get("id"),r.get("management_client_id"),_current_user.get("role"))], message="OK")
 
 
 @router.get(
@@ -666,6 +710,7 @@ def detail_transaction_line(
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
     data = dbc.get_purchase_transaction_line_by_id(line_id, termasuk_nonaktif=termasuk_nonaktif)
+    _line_access(data,_current_user)
     if data is None:
         return gagal(message="Transaction line not found.", errors={"code": "NOT_FOUND"}, status_code=404)
     return sukses(data=data, message="OK")
@@ -681,7 +726,13 @@ def update_transaction_line(
     payload: PurchaseTransactionLineUpdateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
-    diupdate = dbc.update_purchase_transaction_line(line_id, payload.model_dump(exclude_unset=True), updated_by=current_user.get("id"))
+    l=dbc.get_purchase_transaction_line_by_id(line_id)
+    _line_access(l,current_user,True)
+    data=payload.model_dump(exclude_unset=True)
+    for key in ("transaction_id","client_id"):
+        if key in data and data[key]!=l.get(key):raise HTTPException(422,"Line ownership cannot be changed.")
+        data.pop(key,None)
+    diupdate = dbc.update_purchase_transaction_line(line_id, data, updated_by=current_user.get("id"))
     if diupdate is None:
         return gagal(message="Transaction line not found.", errors={"code": "NOT_FOUND"}, status_code=404)
     return sukses(data=diupdate, message="Transaction line updated successfully.")
@@ -696,6 +747,7 @@ def hapus_transaction_line(
     line_id: str,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    _line_access(dbc.get_purchase_transaction_line_by_id(line_id),current_user,True)
     berhasil = dbc.soft_delete_purchase_transaction_line(line_id, deleted_by=current_user.get("id"))
     if not berhasil:
         return gagal(message="Transaction line not found.", errors={"code": "NOT_FOUND"}, status_code=404)

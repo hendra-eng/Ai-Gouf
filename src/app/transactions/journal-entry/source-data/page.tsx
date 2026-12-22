@@ -386,7 +386,7 @@ export default function SourceDataPage() {
   const headers = ['Upload Date', 'Source File', 'Type', 'Period', 'JE Detected', 'Total Debit', 'Total Credit', 'Extraction Status', 'Mapping Status', 'Confidence', 'Processed By', 'Actions'];
 
   return (
-    <div className="fade-in">
+    <div>
       <JournalEntryTabs activeTab="source" tabActions={actionBar} />
       {showCoaMatch && selectedFile && (
         <CoaMatchModal file={selectedFile} onClose={() => setShowCoaMatch(false)} onChanged={() => { refresh(); loadCoaCheck(); }} />
@@ -407,7 +407,7 @@ export default function SourceDataPage() {
         {error && <JeErrorBanner message={error} onRetry={refresh} />}
 
         {/* KPI Cards */}
-        <div className="!mt-4 grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {tiles.map(k => (
             <SourceKpiTile
               key={k.label}
@@ -675,8 +675,8 @@ export default function SourceDataPage() {
                           <td className="whitespace-nowrap px-2 py-2 font-medium text-blue-700">{r.je_number || '-'}</td>
                           <td className="max-w-[160px] truncate px-2 py-2 font-medium text-neutral-900" title={r.description || ''}>{r.description || '-'}</td>
                           <td className="px-2 py-2 text-right tabular-nums text-neutral-600">{r.line_count}</td>
-                          <td className="px-2 py-2 text-right tabular-nums">{(r.debit_total / 1000).toFixed(0)}</td>
-                          <td className="px-2 py-2 text-right font-semibold tabular-nums">{(r.credit_total / 1000).toFixed(0)}</td>
+                          <td className="px-2 py-2 text-right tabular-nums">{(r.debit_total || 0).toLocaleString('id-ID')}</td>
+                          <td className="px-2 py-2 text-right font-semibold tabular-nums">{(r.credit_total || 0).toLocaleString('id-ID')}</td>
                         </tr>
                       ))}
                     </tbody>

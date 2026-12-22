@@ -1,14 +1,15 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { toast } from 'sonner';
 import { XMarkIcon, PlusIcon, TrashIcon, PrinterIcon } from '@heroicons/react/24/outline';
 import { ADJ_CATEGORIES, createJeDraftWithLines, updateJeDraftFull, type JeDraftLineInput, type JeUiEntry, type JeUiLine } from '@/lib/journalEntryStore';
-import { ADJ_TEMPLATES, createReversalFor, firstDayNextMonth } from '@/lib/jeAdjustment';
+import { ADJ_TEMPLATES, firstDayNextMonth } from '@/lib/jeAdjustment';
 import { useActiveClient } from '@/lib/activeClient';
 import { useClientCoa, type CoaAccount } from '@/lib/coaStore';
 import { exportJournalEntryPdf } from './exportJournalEntryPdf';
 import AccountNameAutocomplete from './AccountNameAutocomplete';
+import { advanced, companyQuery, type Preference, type SharedLayout } from '@/lib/advancedTransactions';
 import { accNoDariKode, kodeAkun, useKodeAkun } from '@/lib/accountCode';
 
 // Jumlah baris jurnal yang langsung tersedia saat form dibuka. Tetap bisa
@@ -42,48 +43,41 @@ function periodeDariTanggal(iso: string): string {
   }
 }
 
-function nomorJeDefault(): string {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const rand = String(Math.floor(Math.random() * 9000) + 1000);
-  return `JE-${yyyy}-${mm}-${rand}`;
-}
-
 const fmt = (n: number) => 'Rp ' + n.toLocaleString('id-ID');
 
 export default function NewJournalEntryModal({
   clientId,
   createdByName,
   onClose,
-  editing,
+  editing, duplicate,
 }: {
   clientId: string;
   createdByName: string;
   onClose: () => void;
   /** Mode edit: isi form dari jurnal yang ada, simpan lewat PUT /drafts/{id}/full (hanya draft/pending/exception/rejected). */
   editing?: { entry: JeUiEntry; lines: JeUiLine[] };
+  duplicate?: { entry: JeUiEntry; lines: JeUiLine[] };
 }) {
   const isEdit = !!editing;
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   const today = new Date().toISOString().slice(0, 10);
-  const ed = editing?.entry;
-  const [jeNumber, setJeNumber] = useState(ed?.jeNumber ?? nomorJeDefault());
-  const [entryDate, setEntryDate] = useState((ed?.date || '').slice(0, 10) || today);
-  const [periodLabel, setPeriodLabel] = useState(ed?.period ?? periodeDariTanggal(today));
+  const ed = editing?.entry ?? duplicate?.entry;
+  const [jeNumber, setJeNumber] = useState(editing?.entry.jeNumber ?? 'AUTO');
+  const [entryDate, setEntryDate] = useState((editing?.entry.date || '').slice(0, 10) || today);
+  const [periodLabel, setPeriodLabel] = useState(editing?.entry.period ?? periodeDariTanggal(today));
   const [description, setDescription] = useState(ed?.description ?? '');
-  const [sourceType, setSourceType] = useState(ed?.sourceType || 'Manual');
+  const [sourceType, setSourceType] = useState(editing?.entry.sourceType || 'Manual');
   const [isAdjustment, setIsAdjustment] = useState(ed?.isAdjustment ?? false);
   const [adjCategory, setAdjCategory] = useState(ed?.adjustmentCategory ?? '');
-  const [autoReverse, setAutoReverse] = useState(false);
+  const [autoReverse, setAutoReverse] = useState(editing?.entry.autoReverse ?? false);
   // Template adjustment: id template terpilih, jumlah (diisi ke baris debit & kredit template), dan sisi tiap baris template.
   const [templateId, setTemplateId] = useState('');
   const [templateAmount, setTemplateAmount] = useState('');
   const [tplSides, setTplSides] = useState<Record<number, 'debit' | 'credit'>>({});
-  const [sourceReference, setSourceReference] = useState(ed?.sourceReference ?? '');
-  const [notes, setNotes] = useState(ed?.notes ?? '');
-  const [lines, setLines] = useState<LineDraft[]>(() => editing
-    ? editing.lines.map((l, i) => ({
+  const [sourceReference, setSourceReference] = useState(editing?.entry.sourceReference ?? '');
+  const [notes, setNotes] = useState(editing?.entry.notes ?? '');
+  const [lines, setLines] = useState<LineDraft[]>(() => (editing || duplicate)
+    ? (editing || duplicate)!.lines.map((l, i) => ({
         key: i + 1,
         account_code: l.accountCode,
         account_name: l.accountName,
@@ -93,12 +87,13 @@ export default function NewJournalEntryModal({
         cost_center: l.costCenter ?? '',
       }))
     : Array.from({ length: DEFAULT_LINE_COUNT }, (_, i) => baris_kosong(i + 1)));
-  const [nextKey, setNextKey] = useState((editing ? editing.lines.length : DEFAULT_LINE_COUNT) + 1);
+  const [nextKey, setNextKey] = useState(((editing || duplicate)?.lines.length ?? DEFAULT_LINE_COUNT) + 1);
   const [submitting, setSubmitting] = useState(false);
   const [printing, setPrinting] = useState(false);
 
   // Kop PDF (nama + logo) mengikuti perusahaan yang sedang aktif di dropdown header.
   const { clients, activeClientId, activeClientName } = useActiveClient();
+  const [companyAtOpen] = useState(activeClientId||'');
   const activeClient = clients.find(c => c.id === activeClientId) ?? null;
 
   // Saran Account Name = COA milik klien yang dipilih di dropdown header.
@@ -183,7 +178,115 @@ export default function NewJournalEntryModal({
     }
   };
 
+  const blank = (l: LineDraft) => ![l.account_code,l.account_name,l.description,l.cost_center,l.debit,l.credit].some(v => v.trim());
+  const lineError = (l: LineDraft) => {
+    if (blank(l)) return '';
+    if (!l.account_code.trim()) return 'Select an account';
+    if (!coaLoading && !coaByAccNo.has(accNoDariKode(l.account_code))) return 'Account not in active COA';
+    const d = Number(l.debit), c = Number(l.credit);
+    if (!Number.isFinite(d) || !Number.isFinite(c) || d < 0 || c < 0 || (d > 0) === (c > 0)) return 'Enter one positive debit or credit';
+    if (Math.abs(d*100-Math.round(d*100)) > 0.0001 || Math.abs(c*100-Math.round(c*100)) > 0.0001) return 'Maximum 2 decimals';
+    return '';
+  };
+  const [paste, setPaste] = useState('');
+  const [balanceKey, setBalanceKey] = useState('');
+  const [templateName, setTemplateName] = useState('');
+  const storageKey = 'je-workspace-v3:' + clientId + ':' + companyAtOpen;
+  const [savedTemplates,setSavedTemplates] = useState<Record<string,LineDraft[]>>({});
+  const [recovery,setRecovery] = useState<string|null>(null);
+  const [allowAutosave,setAllowAutosave] = useState(false);
+  useEffect(() => {
+    try {
+      setSavedTemplates(JSON.parse(localStorage.getItem(storageKey+':templates') || '{}'));
+      if (!editing && !duplicate) setRecovery(sessionStorage.getItem(storageKey+':draft'));
+    } catch { /* storage unavailable */ }
+  }, [storageKey, editing, duplicate]);
+  useEffect(() => {
+    if (!allowAutosave || editing || duplicate || activeClientId !== companyAtOpen) return;
+    try { sessionStorage.setItem(storageKey+':draft', JSON.stringify({entryDate,description,sourceType,isAdjustment,adjCategory,autoReverse,sourceReference,notes,lines})); } catch {}
+  }, [allowAutosave,entryDate,description,sourceType,isAdjustment,adjCategory,autoReverse,sourceReference,notes,lines,storageKey,editing,duplicate,activeClientId,companyAtOpen]);
+  const [shared,setShared]=useState<SharedLayout[]>([]);
+  const [favorites,setFavorites]=useState<string[]>([]);
+  const [recent,setRecent]=useState<{code:string;day:string}[]>([]);
+  const [serverRecovery,setServerRecovery]=useState<Record<string,unknown>|null>(null);
+  const [serverAutosave,setServerAutosave]=useState(false);
+  const [serverReady,setServerReady]=useState(false);
+  const [favoriteCode,setFavoriteCode]=useState('');
+  const saveChain=useRef<Promise<void>>(Promise.resolve());
+  useEffect(()=>{
+    if(!companyAtOpen || activeClientId!==companyAtOpen)return;
+    const ctl=new AbortController(),q=companyQuery(companyAtOpen);
+    void Promise.all([
+      advanced<SharedLayout[]>('/layouts'+q,'GET',undefined,ctl.signal),
+      advanced<Preference[]>('/preferences'+q+'&kind=favorite-accounts','GET',undefined,ctl.signal),
+      advanced<{code:string;day:string}[]>('/recent-accounts'+q,'GET',undefined,ctl.signal),
+      advanced<Preference[]>('/preferences'+q+'&kind=je-recovery','GET',undefined,ctl.signal)
+    ]).then(([l,f,r,d])=>{setShared(l);const codes=f.find(x=>x.name==='default')?.payload.codes;setFavorites(Array.isArray(codes)?codes.filter((x):x is string=>typeof x==='string'):[]);setRecent(r);if(!editing&&!duplicate)setServerRecovery(d.find(x=>x.name==='latest')?.payload??null);setServerReady(true);}).catch(()=>{});
+    return ()=>ctl.abort();
+  },[companyAtOpen,activeClientId,editing,duplicate]);
+  useEffect(()=>{
+    if(!serverAutosave||editing||duplicate||submitting||activeClientId!==companyAtOpen)return;
+    const payload={entryDate,description,sourceType,isAdjustment,adjCategory,autoReverse,sourceReference,notes,lines,jeNumber};
+    const timer=setTimeout(()=>{
+      saveChain.current=saveChain.current.then(async()=>{await advanced('/preferences','PUT',{management_client_id:companyAtOpen,kind:'je-recovery',name:'latest',payload});}).catch(()=>{toast.error('Server recovery could not be saved');});
+    },900);
+    return ()=>clearTimeout(timer);
+  },[serverAutosave,editing,duplicate,submitting,activeClientId,companyAtOpen,entryDate,description,sourceType,isAdjustment,adjCategory,autoReverse,sourceReference,notes,lines,jeNumber]);
+  const useAccount=(code:string)=>{
+    const a=coaByAccNo.get(code);if(!a)return;
+    setLines(prev=>[...prev,{...baris_kosong(nextKey),account_code:a.acc_no,account_name:a.account_name}]);setNextKey(k=>k+1);
+  };
+  const toggleFavorite=async()=>{
+    if(!favoriteCode||!serverReady||activeClientId!==companyAtOpen)return;
+    const codes=favorites.includes(favoriteCode)?favorites.filter(c=>c!==favoriteCode):[...favorites,favoriteCode];
+    try{await advanced('/preferences','PUT',{management_client_id:companyAtOpen,kind:'favorite-accounts',name:'default',payload:{codes}});setFavorites(codes);}catch(e){toast.error(e instanceof Error?e.message:'Unable to update favorites');}
+  };
+  const shareLayout=async()=>{
+    const accounts=lines.filter(l=>!blank(l)).map(l=>accNoDariKode(l.account_code));
+    if(!templateName.trim()||accounts.length<2||accounts.some(c=>!coaByAccNo.has(c))||activeClientId!==companyAtOpen){toast.error('Enter a name and at least two active accounts');return;}
+    try{await advanced('/layouts','POST',{management_client_id:companyAtOpen,name:templateName.trim(),accounts});setShared(await advanced<SharedLayout[]>('/layouts'+companyQuery(companyAtOpen)));setTemplateName('');toast.success('Company layout saved');}catch(e){toast.error(e instanceof Error?e.message:'Could not share layout');}
+  };
+  const restore = (fromServer=false) => {
+    try {
+      const d = fromServer?serverRecovery:JSON.parse(recovery || '{}');
+      if (!d || !Array.isArray(d.lines) || d.lines.length<2 || d.lines.length>500 || !d.lines.every((l:LineDraft)=>l && typeof l.key==='number' && ['account_code','account_name','description','debit','credit','cost_center'].every(k=>typeof l[k as keyof LineDraft]==='string')) || !['description','sourceType','adjCategory','sourceReference','notes'].every(k=>typeof d[k]==='string') || typeof d.isAdjustment!=='boolean' || typeof d.autoReverse!=='boolean' || typeof d.entryDate!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(d.entryDate)) throw new Error('Invalid recovery');
+      if(fromServer && typeof d.jeNumber==='string')setJeNumber(d.jeNumber);
+      setEntryDate(d.entryDate); setPeriodLabel(periodeDariTanggal(d.entryDate)); setDescription(d.description);
+      setSourceType(d.sourceType); setIsAdjustment(d.isAdjustment); setAdjCategory(d.adjCategory); setAutoReverse(d.autoReverse);
+      setSourceReference(d.sourceReference); setNotes(d.notes); setLines(d.lines); setNextKey(Math.max(0,...d.lines.map((l:LineDraft)=>l.key))+1);
+      if(fromServer){setServerAutosave(true);setServerRecovery(null);}else{setAllowAutosave(true); setRecovery(null);}
+    } catch { toast.error('Saved draft could not be restored'); }
+  };
+  const importPaste = () => {
+    const rows = paste.trim().split(/\r?\n/).filter(r=>r.trim());
+    if (!rows.length || rows.length > 500) { toast.error('Paste 1–500 rows'); return; }
+    const parsed = rows.map((row,i) => {
+      const [code, desc='', debit='', credit='', center=''] = row.split('\t');
+      const account = coaByAccNo.get(accNoDariKode(code.trim()));
+      return {...baris_kosong(nextKey+i), account_code:account?.acc_no || code.trim(), account_name:account?.account_name || '',description:desc,debit:debit.trim(),credit:credit.trim(),cost_center:center};
+    });
+    if (parsed.some(l=>lineError(l))) { toast.error('Check account codes and amounts; use plain numbers with decimal point, no thousands separator.'); return; }
+    setLines(prev => [...prev.filter(l=>!blank(l)),...parsed]); setNextKey(k=>k+parsed.length); setPaste('');
+  };
+  const fillDifference = () => {
+    const target=lines.find(l=>l.key===Number(balanceKey));
+    if (!target || !target.account_code || target.debit || target.credit) { toast.error('Select an account row with empty debit and credit'); return; }
+    const diff=Math.round((totals.debit-totals.credit)*100)/100;
+    if (!diff) return;
+    setLines(prev=>prev.map(l=>l.key===target.key ? {...l,debit:diff<0?String(-diff):'',credit:diff>0?String(diff):''}:l));
+  };
+  const saveTemplate = () => {
+    const name=templateName.trim(); const rows=lines.filter(l=>!blank(l));
+    if (!name || rows.length<2 || rows.some(l=>!coaByAccNo.has(accNoDariKode(l.account_code)))) {toast.error('Enter a template name and at least two valid account rows'); return;}
+    if (savedTemplates[name] && !window.confirm('Replace existing template?')) return;
+    const next={...savedTemplates,[name]:rows.map(l=>({...l,debit:'',credit:'',description:'',cost_center:''}))};
+    try {localStorage.setItem(storageKey+':templates',JSON.stringify(next)); setSavedTemplates(next); setTemplateName(''); toast.success('Account layout saved on this browser');} catch {toast.error('Browser storage unavailable');}
+  };
   const submit = async () => {
+    if (!activeClientId || activeClientId !== companyAtOpen) {toast.error('Company changed. Close and reopen the form.'); return;}
+    if (coaLoading) {toast.error('Wait for chart of accounts to load'); return;}
+    if (!description.trim()) {toast.error('Enter a journal description');return;}
+
     if (!jeNumber.trim() || !entryDate || !periodLabel.trim()) {
       toast.error('Please fill in JE Number, Entry Date, and Period first.');
       return;
@@ -191,6 +294,9 @@ export default function NewJournalEntryModal({
     const cleanedLines: JeDraftLineInput[] = [];
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
+      if (blank(l)) continue;
+      const error = lineError(l);
+      if (error) { toast.error('Line '+(i+1)+': '+error); return; }
       const debit = Number(l.debit) || 0;
       const credit = Number(l.credit) || 0;
       if (!l.account_code.trim()) {
@@ -213,7 +319,7 @@ export default function NewJournalEntryModal({
         cost_center: l.cost_center.trim() || undefined,
       });
     }
-    if (!totals.balanced) {
+    if (cleanedLines.length < 2 || !totals.balanced) {
       toast.error(`Journal entry is not balanced. Debit ${fmt(totals.debit)} ≠ Credit ${fmt(totals.credit)}.`);
       return;
     }
@@ -230,6 +336,7 @@ export default function NewJournalEntryModal({
           notes: notes.trim() || null,
           is_adjustment: isAdjustment,
           adjustment_category: isAdjustment && adjCategory ? adjCategory : null,
+          auto_reverse: isAdjustment && adjCategory === "Accrual" && autoReverse,
           lines: cleanedLines,
         });
         toast.success('Journal entry updated', { description: diubah.je_number });
@@ -246,6 +353,7 @@ export default function NewJournalEntryModal({
         source_type: sourceType,
         is_adjustment: isAdjustment,
         adjustment_category: isAdjustment && adjCategory ? adjCategory : null,
+        auto_reverse: isAdjustment && adjCategory === "Accrual" && autoReverse,
         source_reference: sourceReference.trim() || undefined,
         currency: 'IDR',
         status: 'draft',
@@ -253,20 +361,9 @@ export default function NewJournalEntryModal({
         notes: notes.trim() || undefined,
         lines: cleanedLines,
       });
+      try { sessionStorage.removeItem(storageKey+':draft'); } catch {}
+      if(serverAutosave){await saveChain.current;try{await advanced('/recovery'+companyQuery(companyAtOpen),'DELETE');}catch{toast.warning('Journal saved; server recovery was not cleared.');}}
       toast.success('Journal entry created successfully', { description: dibuat.je_number });
-      // Auto-reverse: buat jurnal pembalik (draft) tanggal 1 bulan berikutnya. Kalau gagal, jurnal utama tetap tersimpan.
-      if (isAdjustment && autoReverse) {
-        try {
-          const rev = await createReversalFor(
-            { id: dibuat.id, jeNumber: dibuat.je_number, date: entryDate, description, adjustmentCategory: adjCategory, sourceReference: sourceReference.trim() },
-            { clientId, managementClientId: activeClientId, createdByName },
-            cleanedLines,
-          );
-          toast.success('Reversal journal created (draft)', { description: `${rev.jeNumber} · ${rev.date}` });
-        } catch (err) {
-          toast.error('Journal saved, but the reversal could not be created', { description: err instanceof Error ? err.message : undefined });
-        }
-      }
       onClose();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : isEdit ? 'Failed to update journal entry' : 'Failed to create journal entry');
@@ -277,16 +374,22 @@ export default function NewJournalEntryModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="je-card bg-card w-full max-w-3xl max-h-[90vh] overflow-y-auto scrollbar-thin p-6 space-y-4">
+      <div onKeyDown={e=>{if(e.altKey&&e.key==='Enter'&&!submitting){e.preventDefault();addLine();}}} className="je-card bg-card w-full max-w-6xl max-h-[90vh] overflow-y-auto scrollbar-thin p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-base font-semibold text-foreground">{isEdit ? `Edit Journal Entry · ${editing!.entry.jeNumber}` : 'New Journal Entry'}</h3>
           <button onClick={onClose} className="p-1 hover:bg-muted rounded"><XMarkIcon className="w-4 h-4" /></button>
         </div>
 
+        {!editing && !duplicate && <div className="rounded-lg border p-3 text-xs flex flex-wrap gap-3 items-center">
+          <label><input type="checkbox" checked={allowAutosave} onChange={e=>{setAllowAutosave(e.target.checked);if(!e.target.checked)try{sessionStorage.removeItem(storageKey+':draft')}catch{}}} /> Recover unsaved draft in this tab</label>
+          {recovery && <><button className="underline text-blue-700" onClick={()=>restore()}>Restore unsaved draft</button><button className="underline" onClick={()=>{try{sessionStorage.removeItem(storageKey+':draft')}catch{}setRecovery(null)}}>Discard</button></>}
+          {serverReady&&<><label><input type="checkbox" checked={serverAutosave} disabled={!!serverRecovery} onChange={e=>setServerAutosave(e.target.checked)}/> Recover on another device (one unsaved draft per user/company)</label>
+          {serverRecovery&&<><button className="underline text-blue-700" onClick={()=>{if(window.confirm('Replace current form with server recovery?'))restore(true);}}>Restore server draft</button><button className="underline" onClick={async()=>{if(!window.confirm('Discard saved server draft?'))return;try{await advanced('/recovery'+companyQuery(companyAtOpen),'DELETE');setServerRecovery(null);}catch{toast.error('Could not discard server draft');}}}>Discard server draft</button></>}</>}
+        </div>}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div>
             <label className="text-[11px] text-muted-foreground">JE Number</label>
-            <input value={jeNumber} onChange={e => setJeNumber(e.target.value)} className="je-input w-full mt-0.5" />
+            <input value={jeNumber} placeholder="AUTO = server assigned" onChange={e => setJeNumber(e.target.value)} className="je-input w-full mt-0.5" />
           </div>
           <div>
             <label className="text-[11px] text-muted-foreground">Entry Date</label>
@@ -343,13 +446,13 @@ export default function NewJournalEntryModal({
                     <input type="number" min="0" value={templateAmount} onChange={e => setAmount(e.target.value)} placeholder="0" className="je-input w-full mt-0.5 text-right" />
                   </div>
                 ) : <div />}
-                {!isEdit && (
+                {adjCategory === "Accrual" && !ed?.reversalOf && (
                 <label className="col-span-2 md:col-span-4 flex items-start gap-2 text-xs text-foreground cursor-pointer">
                   <input type="checkbox" checked={autoReverse} onChange={e => setAutoReverse(e.target.checked)} className="mt-0.5" />
                   <span>
                     <span className="font-semibold">Auto-reverse next period</span>
                     <span className="block text-[11px] text-muted-foreground">
-                      Also creates a reversing draft (debit/credit swapped) dated {firstDayNextMonth(entryDate)}. It must be approved and posted like any other journal.
+                      After this accrual is approved and posted, the server automatically posts the opposite entry on the first day of the following posting month (expected {firstDayNextMonth(entryDate)}). A locked period blocks it.
                     </span>
                   </span>
                 </label>
@@ -366,8 +469,20 @@ export default function NewJournalEntryModal({
               <PlusIcon className="w-3.5 h-3.5" /> Add Line
             </button>
           </div>
-          <div className="border border-border rounded-lg overflow-hidden">
-            <table className="w-full text-xs">
+          <div className="rounded-lg border border-border p-3 mb-2 space-y-2 text-xs">
+            <div className="flex flex-wrap gap-2 items-center">
+              <select className="je-select" value="" onChange={e=>{const tpl=savedTemplates[e.target.value];if(tpl && window.confirm('Replace journal lines with saved account layout?')){setLines(tpl.map((l,i)=>({...l,key:nextKey+i})));setNextKey(k=>k+tpl.length);}}}><option value="">Saved account layouts</option>{Object.keys(savedTemplates).map(n=><option key={n}>{n}</option>)}</select>
+              <input className="je-input" placeholder="Template name" value={templateName} onChange={e=>setTemplateName(e.target.value)}/><button className="je-input" onClick={saveTemplate}>Save layout</button>
+              {serverReady&&<><button className="je-input" onClick={()=>void shareLayout()}>Share with company</button><select className="je-select" value="" onChange={e=>{const l=shared.find(x=>x.id===e.target.value);if(!l)return;if(l.accounts.some(c=>!coaByAccNo.has(c))){toast.error('Layout contains inactive accounts');return;}if(window.confirm('Replace current lines?')){setLines(l.accounts.map((c,i)=>({...baris_kosong(nextKey+i),account_code:c,account_name:coaByAccNo.get(c)?.account_name||''})));setNextKey(k=>k+l.accounts.length);}}}><option value="">Shared company layouts</option>{shared.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></>}
+              <select className="je-select" value={balanceKey} onChange={e=>setBalanceKey(e.target.value)}><option value="">Balance into account…</option>{lines.filter(l=>l.account_code && !l.debit && !l.credit).map(l=><option key={l.key} value={l.key}>{l.account_code} {l.account_name}</option>)}</select>
+              <button className="je-input" onClick={fillDifference} disabled={totals.balanced || !balanceKey}>Fill difference</button>
+              <span className="font-semibold">Difference: {fmt(Math.abs(totals.debit-totals.credit))}</span>
+            </div>
+            {serverReady&&<div className="flex flex-wrap gap-2 items-center"><select className="je-select" value="" onChange={e=>useAccount(e.target.value)}><option value="">Add favorite / recent account</option><optgroup label="Favorites">{favorites.filter(c=>coaByAccNo.has(c)).map(c=><option key={c} value={c}>{c} · {coaByAccNo.get(c)?.account_name}</option>)}</optgroup><optgroup label="Recently posted">{recent.filter(r=>coaByAccNo.has(r.code)).map(r=><option key={r.code} value={r.code}>{r.code} · {coaByAccNo.get(r.code)?.account_name}</option>)}</optgroup></select><select className="je-select max-w-56" value={favoriteCode} onChange={e=>setFavoriteCode(e.target.value)}><option value="">Manage favorite account</option>{coaAccounts.map(a=><option key={a.acc_no} value={a.acc_no}>{favorites.includes(a.acc_no)?'★ ':''}{a.acc_no} {a.account_name}</option>)}</select><button className="je-input" disabled={!favoriteCode} onClick={()=>void toggleFavorite()}>{favorites.includes(favoriteCode)?'Remove favorite':'Add favorite'}</button><span className="text-muted-foreground">Alt + Enter: add line</span></div>}
+            <details><summary className="cursor-pointer font-medium">Paste rows from Excel</summary><p className="text-muted-foreground my-1">Tab-separated: Account code | Description | Debit | Credit | Cost center. No header; plain numbers.</p><textarea className="je-input w-full" rows={3} value={paste} onChange={e=>setPaste(e.target.value)} /><button onClick={importPaste} className="je-input">Append rows</button></details>
+          </div>
+          <div className="border border-border rounded-lg overflow-x-auto">
+            <table className="w-full min-w-[800px] text-xs">
               <thead>
                 <tr className="bg-muted/40 border-b border-border">
                   <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Account Code</th>
@@ -381,7 +496,7 @@ export default function NewJournalEntryModal({
               </thead>
               <tbody className="divide-y divide-border">
                 {lines.map((l, idx) => (
-                  <tr key={l.key}>
+                  <tr key={l.key} className={lineError(l) ? 'bg-amber-50/60' : ''} title={lineError(l)}>
                     <td className="px-2 py-1.5"><input value={kodeAkun(l.account_code)} onChange={e => updateLine(l.key, 'account_code', e.target.value)} onBlur={e => lengkapiDariKode(l.key, e.target.value)} placeholder="1100" className="je-input w-full text-xs font-mono" /></td>
                     <td className="px-2 py-1.5">
                       <AccountNameAutocomplete
@@ -421,6 +536,7 @@ export default function NewJournalEntryModal({
           </div>
         </div>
 
+        {lines.some(l=>lineError(l)) && <ul className="text-xs text-amber-800 space-y-1" aria-live="polite">{lines.map((l,i)=>lineError(l)?<li key={l.key}>Line {i+1}: {lineError(l)}</li>:null)}</ul>}
         <div>
           <label className="text-[11px] text-muted-foreground">Notes (optional)</label>
           <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="je-input w-full mt-0.5" />
@@ -440,7 +556,7 @@ export default function NewJournalEntryModal({
           <button
             onClick={submit}
             type="button"
-            disabled={submitting}
+            disabled={submitting || !totals.balanced || lines.some(l=>!!lineError(l)) || activeClientId !== companyAtOpen || coaLoading}
             className="flex-1 py-2 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50"
           >
             {submitting ? 'Saving…' : isEdit ? 'Save Changes' : 'Save Journal Entry'}

@@ -1,5 +1,6 @@
 'use client';
 
+import { DateRangeButton } from '@/lib/txDateRange';
 import React from 'react';
 import Link from 'next/link';
 import { LayoutDashboard, Database, FileText, Eye, AlertTriangle, CheckCircle2 } from 'lucide-react';
@@ -43,6 +44,7 @@ export default function OtherTabs({ activeTab, exceptionCount = 0 }: { activeTab
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">Other</h1>
           <p className="mt-1 text-sm font-medium text-neutral-500">{descriptions[activeTab]}</p>
         </div>
+        <DateRangeButton module="other" disabled={activeTab === 'source'} />
       </div>
       <div className={tabBarCls}>
         <nav className={tabListCls}>

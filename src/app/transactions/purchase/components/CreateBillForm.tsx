@@ -28,6 +28,7 @@ import { btnOutline, btnPrimary, btnSmall, inputCls } from '@/components/arap/ar
 import { Label, MoneyInput } from '@/components/arap/SettlementForm';
 import { CurrencySelect, InfoKursTeks, RateInput, useMasterRate } from '@/components/arap/CurrencyRateFields';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import {advanced,companyQuery} from '@/lib/advancedTransactions';
 
 const TERMIN_DEFAULT = ['Due on Receipt', 'Net 7', 'Net 14', 'Net 30', 'Net 45', 'Net 60', 'Net 90'];
 const MAKS_CATATAN = 500;
@@ -286,6 +287,15 @@ function CreateBillInner() {
   const [nomor, setNomor] = useState('');
   const [nomorManual, setNomorManual] = useState(false);
   const [vendor, setVendor] = useState('');
+  const [vendorHints,setVendorHints]=useState<{sample_size:number;suggestions:{code:string;name:string;count:number;share:number}[]}|null>(null);
+  useEffect(()=>{
+    setVendorHints(null);
+    if(!kid||!vendor.trim())return;
+    const ctl=new AbortController();
+    const timer=setTimeout(()=>{advanced<{sample_size:number;suggestions:{code:string;name:string;count:number;share:number}[]}>('/integrity/vendor-suggestions'+companyQuery(kid)+'&vendor='+encodeURIComponent(vendor.trim()),'GET',undefined,ctl.signal).then(v=>{if(!ctl.signal.aborted)setVendorHints(v);}).catch(()=>{});},400);
+    return()=>{clearTimeout(timer);ctl.abort();};
+  },[kid,vendor]);
+
   const [vendorKode, setVendorKode] = useState('');
   const [invoice, setInvoice] = useState('');
   const [po, setPo] = useState('');
@@ -696,6 +706,11 @@ function CreateBillInner() {
                           </td>
                           <td className="px-2 py-2">
                             <AccountSelect accounts={akun} value={b.account_code} disabled={nonaktif} onChange={c => ubahBaris(b.key, { account_code: c })} className="py-2" />
+                            {!nonaktif&&vendorHints&&vendorHints.suggestions.length>0&&<select aria-label="Historical vendor account suggestions" className="mt-1 w-full rounded-md border px-1 py-1 text-[11px] text-teal-800 bg-teal-50" value="" onChange={e=>{if(akun.some(a=>a.code===e.target.value))ubahBaris(b.key,{account_code:e.target.value});}}>
+                              <option value="">Vendor history ({vendorHints.sample_size} posted bills)</option>
+                              {vendorHints.suggestions.filter(h=>akun.some(a=>a.code===h.code)).map(h=><option key={h.code} value={h.code}>{kodeAkun(h.code)} · {h.name} ({h.share}% of bills)</option>)}
+                            </select>}
+
                           </td>
                           <td className="px-2 py-2">
                             <input type="number" min={0} step="any" value={b.quantity || ''} disabled={nonaktif}

@@ -55,7 +55,7 @@ from datetime import date, datetime
 from typing import Any, Dict, List, Literal, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel, Field
 
 import db_client as dbc
@@ -63,6 +63,8 @@ from ..auth.v1 import get_current_user_v1
 from ..management.clients_v1 import _require_level_v1  # satu definisi bersama (sebelumnya disalin di file ini)
 from ..api_response import gagal, sukses
 from ..logging_config import get_module_logger
+
+from . import je_controls as ctl
 
 logger = get_module_logger("transactions_journal_entry_v1")
 
@@ -118,6 +120,7 @@ class JeDraftCreateRequest(BaseModel):
     description: Optional[str] = None
     source_type: str = Field("Manual", max_length=20)
     is_adjustment: bool = Field(False, description="Jurnal penyesuaian (adjusting entry) -- tampil di Reports > Adjustment.")
+    auto_reverse: bool = False
     adjustment_category: Optional[str] = Field(None, max_length=30, description="Kategori adjustment (Accrual / Depreciation / Prepaid / Deferred / Reclass / Tax / Other).")
     reversal_of: Optional[str] = Field(None, max_length=100, description="Nomor JE asal kalau ini jurnal pembalik (reversal).")
     source_reference: Optional[str] = Field(None, max_length=100)
@@ -188,6 +191,7 @@ class JeDraftWithLinesCreateRequest(BaseModel):
     description: Optional[str] = None
     source_type: str = Field("Manual", max_length=20)
     is_adjustment: bool = Field(False, description="Jurnal penyesuaian (adjusting entry) -- tampil di Reports > Adjustment.")
+    auto_reverse: bool = False
     adjustment_category: Optional[str] = Field(None, max_length=30, description="Kategori adjustment (Accrual / Depreciation / Prepaid / Deferred / Reclass / Tax / Other).")
     reversal_of: Optional[str] = Field(None, max_length=100, description="Nomor JE asal kalau ini jurnal pembalik (reversal).")
     source_reference: Optional[str] = Field(None, max_length=100)
@@ -206,6 +210,7 @@ class JeDraftWithLinesCreateRequest(BaseModel):
 class JeDraftStatusActionRequest(BaseModel):
     """Approve / Post / Reject / Reopen / Hapus banyak draft sekaligus."""
     draft_ids: List[UUID] = Field(..., min_length=1, max_length=5000)
+    warnings_acknowledged: bool = False
     posting_date: Optional[date] = Field(None, description="Khusus /post -- default = entry_date tiap jurnal.")
     reason: Optional[str] = Field(None, max_length=1000, description="Khusus /reject -- disimpan ke notes.")
 
@@ -220,6 +225,7 @@ class JeDraftFullUpdateRequest(BaseModel):
     source_reference: Optional[str] = Field(None, max_length=100)
     notes: Optional[str] = None
     is_adjustment: bool = Field(False, description="Tandai/lepas tanda jurnal penyesuaian (hanya terkirim kalau diisi).")
+    auto_reverse: Optional[bool] = None
     adjustment_category: Optional[str] = Field(None, max_length=30, description="Kategori adjustment (Accrual / Depreciation / Prepaid / Deferred / Reclass / Tax / Other).")
     lines: Optional[List[JeDraftLineInput]] = Field(None, min_length=2)
 
@@ -735,12 +741,26 @@ def buat_draft(
     payload: JeDraftCreateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    ctl.company_access(current_user, payload.management_client_id)
+    if payload.source_type.strip().lower() in ("opening balance","year-end closing","settlement"):
+        raise HTTPException(422,"Use the dedicated opening balance or closing workflow.")
+    if payload.status.lower() not in ("draft", "pending", "exception"):
+        raise HTTPException(422, "Use the approval/posting workflow.")
+    if payload.auto_reverse and (not payload.is_adjustment or payload.adjustment_category != "Accrual" or payload.reversal_of):
+        raise HTTPException(422, "Auto-reversal is only available for accrual adjustments.")
+    payload.client_id = current_user.get("id")
+    payload.created_by_name = current_user.get("nama") or current_user.get("username")
     if dbc.get_je_draft_by_client_and_number(payload.client_id, payload.je_number, payload.management_client_id):
         return gagal(
             message="This JE number is already used for this client.",
             errors={"code": "DUPLICATE_JE_NUMBER", "field": "je_number"},
             status_code=409,
         )
+    payload.approved_by_name = None
+    payload.reviewed_by_name = None
+    payload.posted_by = None
+    payload.posted_at = None
+    payload.journal_entry_id = None
     dibuat = dbc.create_je_draft(payload.model_dump(), created_by=current_user.get("id"))
     if dibuat is None:
         return gagal(message="Failed to create Journal Entry draft (database error).", status_code=500)
@@ -768,34 +788,26 @@ def buat_draft_dengan_baris(
     "Created" dalam SATU transaksi database (lihat
     dbc.create_je_draft_with_lines), supaya tidak ada draft "yatim" tanpa
     baris kalau salah satu insert baris gagal di tengah jalan."""
-    if dbc.get_je_draft_by_client_and_number(payload.client_id, payload.je_number, payload.management_client_id):
+    ctl.company_access(current_user, payload.management_client_id)
+    if payload.source_type.strip().lower() in ("opening balance","year-end closing","settlement"):
+        raise HTTPException(422,"Use the dedicated opening balance or closing workflow.")
+    if payload.status.lower() not in ("draft", "pending", "exception"):
+        raise HTTPException(422, "Use the approval/posting workflow.")
+    if payload.auto_reverse and (not payload.is_adjustment or payload.adjustment_category != "Accrual" or payload.reversal_of):
+        raise HTTPException(422, "Auto-reversal is only available for accrual adjustments.")
+    payload.client_id = current_user.get("id")
+    payload.created_by_name = current_user.get("nama") or current_user.get("username")
+    if payload.je_number != "AUTO" and dbc.get_je_draft_by_client_and_number(payload.client_id, payload.je_number, payload.management_client_id):
         return gagal(
             message="This JE number is already used for this client.",
             errors={"code": "DUPLICATE_JE_NUMBER", "field": "je_number"},
             status_code=409,
         )
 
-    total_debit = sum(l.debit for l in payload.lines)
-    total_credit = sum(l.credit for l in payload.lines)
-    if abs(total_debit - total_credit) > 0.01:
-        return gagal(
-            message=f"Journal entry is not balanced: total debit {total_debit:,.2f} != total credit {total_credit:,.2f}.",
-            errors={"code": "UNBALANCED_ENTRY", "total_debit": total_debit, "total_credit": total_credit},
-            status_code=422,
-        )
-    for idx, line in enumerate(payload.lines, start=1):
-        if line.debit > 0 and line.credit > 0:
-            return gagal(
-                message=f"Line {idx}: cannot fill both debit and credit.",
-                errors={"code": "INVALID_LINE", "line_no": idx},
-                status_code=422,
-            )
-        if line.debit == 0 and line.credit == 0:
-            return gagal(
-                message=f"Line {idx}: debit or credit is required (both cannot be 0).",
-                errors={"code": "INVALID_LINE", "line_no": idx},
-                status_code=422,
-            )
+    from .workflow_policy import validate_je_lines
+    error = validate_je_lines([l.model_dump() for l in payload.lines])
+    if error:
+        raise HTTPException(422,error)
 
     draft_data = payload.model_dump(exclude={"lines"})
     lines_data = [l.model_dump() for l in payload.lines]
@@ -812,11 +824,21 @@ def buat_draft_dengan_baris(
 )
 def daftar_draft(
     client_id: Optional[str] = Query(None),
+    management_client_id: Optional[UUID] = Query(None),
     status_filter: Optional[str] = Query(None, alias="status", description="draft/pending/approved/posted/rejected/exception"),
     termasuk_nonaktif: bool = Query(False),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
-    data = dbc.list_je_drafts(client_id=client_id, status=status_filter, termasuk_nonaktif=termasuk_nonaktif)
+    if management_client_id:
+        ctl.company_access(_current_user, management_client_id)
+        with dbc.SessionLocal() as session:
+            q=session.query(dbc.JournalEntryDraft).filter_by(management_client_id=str(management_client_id))
+            if not termasuk_nonaktif: q=q.filter(dbc.JournalEntryDraft.deleted_at.is_(None))
+            if status_filter: q=q.filter(dbc.func.lower(dbc.JournalEntryDraft.status)==status_filter.lower())
+            data=[dbc._je_row_ke_dict(d,dbc.CRUD_FIELDS_JE_DRAFT) for d in q.order_by(dbc.JournalEntryDraft.entry_date.desc()).all()]
+    else:
+        data = dbc.list_je_drafts(client_id=_current_user.get("id"), status=status_filter, termasuk_nonaktif=termasuk_nonaktif)
+        data = [d for d in data if d.get("management_client_id") and dbc.user_has_client_access(_current_user.get("id"),d["management_client_id"],_current_user.get("role"))]
     return sukses(data=data, message="OK")
 
 
@@ -825,11 +847,14 @@ LEVEL_POST_JE = 4
 
 
 def _jalankan_aksi_je(aksi: str, payload: JeDraftStatusActionRequest, current_user: Dict[str, Any]):
+    with dbc.SessionLocal() as session:
+        for ident in payload.draft_ids:
+            ctl.draft_access(session, ident, current_user)
     nama = current_user.get("nama") or current_user.get("username")
     try:
         hasil = dbc.ubah_status_je_drafts(
             [str(i) for i in payload.draft_ids], aksi, nama,
-            oleh_id=current_user.get("id"), posting_date=payload.posting_date, alasan=payload.reason,
+            oleh_id=current_user.get("id"), posting_date=payload.posting_date, alasan=payload.reason, warnings_acknowledged=payload.warnings_acknowledged,
         )
     except Exception:  # noqa: BLE001 -- sudah di-log di db_client
         logger.exception("Gagal %s journal entry drafts", aksi)
@@ -848,11 +873,15 @@ def _jalankan_aksi_je(aksi: str, payload: JeDraftStatusActionRequest, current_us
 )
 def daftar_draft_dengan_baris(
     client_id: Optional[str] = Query(None),
+    management_client_id: Optional[UUID] = Query(None),
     source_type: Optional[str] = Query(None, description="mis. 'Other'"),
     status_filter: Optional[str] = Query(None, alias="status"),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
-    return sukses(data=dbc.list_je_drafts_with_lines(client_id=client_id, source_type=source_type, status=status_filter), message="OK")
+    if management_client_id:
+        ctl.company_access(_current_user, management_client_id)
+    rows = dbc.list_je_drafts_with_lines(client_id=None if management_client_id else _current_user.get("id"), source_type=source_type, status=status_filter, management_client_id=str(management_client_id) if management_client_id else None)
+    return sukses(data=[r for r in rows if r.get("management_client_id") and dbc.user_has_client_access(_current_user.get("id"),r["management_client_id"],_current_user.get("role"))], message="OK")
 
 
 @router.post(
@@ -899,6 +928,8 @@ def reopen_drafts(payload: JeDraftStatusActionRequest, current_user: Dict[str, A
     responses={200: {"description": "OK -- lihat done/skipped."}, 403: {"description": "Forbidden."}},
 )
 def hapus_drafts(payload: JeDraftStatusActionRequest, current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_APPROVE_JE))):
+    with dbc.SessionLocal() as session:
+        for ident in payload.draft_ids: ctl.draft_access(session, ident, current_user)
     nama = current_user.get("nama") or current_user.get("username")
     try:
         hasil = dbc.hapus_je_drafts([str(i) for i in payload.draft_ids], nama, current_user.get("id"))
@@ -924,20 +955,17 @@ def update_draft_full(
     payload: JeDraftFullUpdateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_APPROVE_JE)),
 ):
+    with dbc.SessionLocal() as session:
+        d=ctl.draft_access(session,draft_id,current_user)
+        if payload.auto_reverse and (not payload.is_adjustment or payload.adjustment_category != "Accrual" or d.reversal_of):
+            raise HTTPException(422,"Auto-reversal is only available for accrual adjustments.")
     lines_data = None
     if payload.lines is not None:
-        total_debit = sum(l.debit for l in payload.lines)
-        total_credit = sum(l.credit for l in payload.lines)
-        if abs(total_debit - total_credit) > 0.01:
-            return gagal(
-                message=f"Journal entry is not balanced: total debit {total_debit:,.2f} != total credit {total_credit:,.2f}.",
-                errors={"code": "UNBALANCED_ENTRY", "total_debit": total_debit, "total_credit": total_credit},
-                status_code=422,
-            )
-        for idx, line in enumerate(payload.lines, start=1):
-            if (line.debit > 0 and line.credit > 0) or (line.debit == 0 and line.credit == 0):
-                return gagal(message=f"Line {idx}: fill either debit or credit (not both, not neither).", errors={"code": "INVALID_LINE", "line_no": idx}, status_code=422)
+        from .workflow_policy import validate_je_lines
         lines_data = [l.model_dump() for l in payload.lines]
+        error = validate_je_lines(lines_data)
+        if error:
+            raise HTTPException(422,error)
     draft_data = payload.model_dump(exclude={"lines"}, exclude_unset=True)
     nama = current_user.get("nama") or current_user.get("username")
     hasil = dbc.update_je_draft_with_lines(draft_id, draft_data, lines_data, oleh_nama=nama, updated_by=current_user.get("id"))
@@ -963,6 +991,7 @@ def detail_draft(
     termasuk_nonaktif: bool = Query(False),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    with dbc.SessionLocal() as session: ctl.draft_access(session,draft_id,_current_user)
     data = dbc.get_je_draft_by_id(draft_id, termasuk_nonaktif=termasuk_nonaktif)
     if data is None:
         return gagal(message="Journal Entry draft not found.", errors={"code": "NOT_FOUND"}, status_code=404)
@@ -979,7 +1008,17 @@ def update_draft(
     payload: JeDraftUpdateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
-    diupdate = dbc.update_je_draft(draft_id, payload.model_dump(exclude_unset=True), updated_by=current_user.get("id"))
+    fields=payload.model_dump(exclude_unset=True)
+    if str(fields.get("source_type") or "").strip().lower() in ("opening balance","year-end closing","settlement"):
+        raise HTTPException(422,"Use the dedicated opening balance or closing workflow.")
+    with dbc.SessionLocal() as session:
+        d=ctl.draft_access(session,draft_id,current_user)
+        forbidden={"client_id","management_client_id","status","created_by_name","approved_by_name","reviewed_by_name","posted_at","posted_by","journal_entry_id"}
+        if forbidden.intersection(fields):
+            raise HTTPException(422,"Use the approval/posting workflow.")
+        if d.status not in dbc.JE_STATUS_BISA_EDIT and fields:
+            raise HTTPException(409,"Approved/posted journals cannot be edited.")
+    diupdate = dbc.update_je_draft(draft_id, fields, updated_by=current_user.get("id"))
     if diupdate is None:
         return gagal(message="Journal Entry draft not found.", errors={"code": "NOT_FOUND"}, status_code=404)
     return sukses(data=diupdate, message="Journal Entry draft updated successfully.")
@@ -994,6 +1033,9 @@ def hapus_draft(
     draft_id: str,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    with dbc.SessionLocal() as session:
+        d=ctl.draft_access(session,draft_id,current_user)
+        if d.status not in dbc.JE_STATUS_BISA_HAPUS: raise HTTPException(409,"Journal cannot be deleted.")
     berhasil = dbc.soft_delete_je_draft(draft_id, deleted_by=current_user.get("id"))
     if not berhasil:
         return gagal(message="Journal Entry draft not found.", errors={"code": "NOT_FOUND"}, status_code=404)
@@ -1014,6 +1056,10 @@ def buat_draft_line(
     payload: JeDraftLineCreateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    with dbc.SessionLocal() as session:
+        d=ctl.draft_access(session,payload.draft_id,current_user)
+        if d.status not in dbc.JE_STATUS_BISA_EDIT: raise HTTPException(409,"Journal cannot be edited.")
+        payload.client_id=d.client_id
     dibuat = dbc.create_je_draft_line(payload.model_dump(), created_by=current_user.get("id"))
     if dibuat is None:
         return gagal(message="Failed to create draft line (database error).", status_code=500)
@@ -1031,6 +1077,8 @@ def daftar_draft_line(
     termasuk_nonaktif: bool = Query(False),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    if not draft_id: raise HTTPException(422,"draft_id is required.")
+    with dbc.SessionLocal() as session: ctl.draft_access(session,draft_id,_current_user)
     data = dbc.list_je_draft_lines(draft_id=draft_id, client_id=client_id, termasuk_nonaktif=termasuk_nonaktif)
     return sukses(data=data, message="OK")
 
@@ -1045,6 +1093,10 @@ def detail_draft_line(
     termasuk_nonaktif: bool = Query(False),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    with dbc.SessionLocal() as session:
+        line=session.get(dbc.JournalEntryDraftLine,line_id)
+        if not line: raise HTTPException(404,"Line not found.")
+        d=ctl.draft_access(session,line.draft_id,_current_user)
     data = dbc.get_je_draft_line_by_id(line_id, termasuk_nonaktif=termasuk_nonaktif)
     if data is None:
         return gagal(message="Draft line not found.", errors={"code": "NOT_FOUND"}, status_code=404)
@@ -1061,6 +1113,12 @@ def update_draft_line(
     payload: JeDraftLineUpdateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    with dbc.SessionLocal() as session:
+        line=session.get(dbc.JournalEntryDraftLine,line_id)
+        if not line: raise HTTPException(404,"Line not found.")
+        d=ctl.draft_access(session,line.draft_id,current_user)
+        if d.status not in dbc.JE_STATUS_BISA_EDIT: raise HTTPException(409,"Journal cannot be edited.")
+    if {"draft_id","client_id"}.intersection(payload.model_dump(exclude_unset=True)): raise HTTPException(422,"Cannot move journal lines.")
     diupdate = dbc.update_je_draft_line(line_id, payload.model_dump(exclude_unset=True), updated_by=current_user.get("id"))
     if diupdate is None:
         return gagal(message="Draft line not found.", errors={"code": "NOT_FOUND"}, status_code=404)
@@ -1076,6 +1134,11 @@ def hapus_draft_line(
     line_id: str,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    with dbc.SessionLocal() as session:
+        line=session.get(dbc.JournalEntryDraftLine,line_id)
+        if not line: raise HTTPException(404,"Line not found.")
+        d=ctl.draft_access(session,line.draft_id,current_user)
+        if d.status not in dbc.JE_STATUS_BISA_EDIT: raise HTTPException(409,"Journal cannot be edited.")
     berhasil = dbc.soft_delete_je_draft_line(line_id, deleted_by=current_user.get("id"))
     if not berhasil:
         return gagal(message="Draft line not found.", errors={"code": "NOT_FOUND"}, status_code=404)
@@ -1098,6 +1161,13 @@ def buat_activity_log(
 ):
     """Append-only -- TIDAK ada endpoint update/delete untuk activity log
     (jejak aktivitas tidak boleh diubah/dihapus setelah tercatat)."""
+    if not payload.draft_id:
+        raise HTTPException(422,"Journal ID is required for an activity log.")
+    with dbc.SessionLocal() as session:
+        d=ctl.draft_access(session,payload.draft_id,current_user)
+        payload.client_id=d.client_id
+        payload.je_number=d.je_number
+        payload.performed_by=current_user.get("nama") or current_user.get("username") or "System"
     dibuat = dbc.create_je_activity_log(payload.model_dump(), created_by=current_user.get("id"))
     if dibuat is None:
         return gagal(message="Failed to record activity log (database error).", status_code=500)
@@ -1112,9 +1182,18 @@ def buat_activity_log(
 def daftar_activity_log(
     client_id: Optional[str] = Query(None),
     draft_id: Optional[str] = Query(None),
+    management_client_id: Optional[UUID] = Query(None),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
-    data = dbc.list_je_activity_logs(client_id=client_id, draft_id=draft_id)
+    if management_client_id:
+        ctl.company_access(_current_user,management_client_id)
+    with dbc.SessionLocal() as session:
+        D,L = dbc.JournalEntryDraft,dbc.JournalEntryActivityLog
+        q=session.query(L,D.management_client_id).join(D,D.id==L.draft_id)
+        if management_client_id: q=q.filter(D.management_client_id==str(management_client_id))
+        if draft_id: q=q.filter(D.id==draft_id)
+        if not management_client_id and not draft_id: q=q.filter(L.client_id==_current_user.get("id"))
+        data=[dbc._je_row_ke_dict(l,dbc.CRUD_FIELDS_JE_ACTIVITY_LOG) for l,cid in q.order_by(L.created_at.desc()).all() if cid and dbc.user_has_client_access(_current_user.get("id"),cid,_current_user.get("role"))]
     return sukses(data=data, message="OK")
 
 
@@ -1130,4 +1209,7 @@ def detail_activity_log(
     data = dbc.get_je_activity_log_by_id(log_id)
     if data is None:
         return gagal(message="Activity log not found.", errors={"code": "NOT_FOUND"}, status_code=404)
-    return sukses(data=data, message="OK")
+    with dbc.SessionLocal() as session:
+        d=session.get(dbc.JournalEntryDraft,data.get("draft_id")) if data.get("draft_id") else None
+        ctl.company_access(_current_user,d.management_client_id if d else None)
+    return sukses(data=data, message="OK")

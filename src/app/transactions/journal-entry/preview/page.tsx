@@ -1,4 +1,6 @@
 'use client';
+import JeEvidence from '../components/JeEvidence';
+import JeRiskReview from '../components/JeRiskReview';
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
@@ -222,7 +224,7 @@ export default function JournalPreviewPage() {
   const selectorPageSafe = Math.min(selectorPage, selectorTotalPages);
   const paginatedEntries = filteredEntries.slice((selectorPageSafe - 1) * JE_PAGE_SIZE, selectorPageSafe * JE_PAGE_SIZE);
 
-  const je = journalEntries.find(e => e.id === selectedId) || journalEntries[0];
+  const je = filteredEntries.find(e => e.id === selectedId) || filteredEntries[0];
   const { lines: backendLines } = useJeDraftLines(je?.id);
   const lines = useMemo(() => backendLines.map(mapJeDraftLineToUi), [backendLines]);
   const totalDebit = lines.reduce((s, l) => s + l.debit, 0);
@@ -238,8 +240,8 @@ export default function JournalPreviewPage() {
   // Syarat lengkap (role, jurnal seimbang, akun ada di COA, dst) tetap diputuskan backend; JE yang tidak lolos
   // dikembalikan sebagai "skipped" lengkap dengan alasannya.
   const [bulkBusy, setBulkBusy] = useState<'approve' | 'post' | null>(null);
-  const bisaDiapprove = useMemo(() => journalEntries.filter(e => JE_ACTION_FROM.approve.includes(e.status)), [journalEntries]);
-  const bisaDipost = useMemo(() => journalEntries.filter(e => JE_ACTION_FROM.post.includes(e.status)), [journalEntries]);
+  const bisaDiapprove = useMemo(() => filteredEntries.filter(e => JE_ACTION_FROM.approve.includes(e.status)), [filteredEntries]);
+  const bisaDipost = useMemo(() => filteredEntries.filter(e => JE_ACTION_FROM.post.includes(e.status)), [filteredEntries]);
 
   // t() tidak punya parameter: kalimat utuh dengan placeholder {n} diterjemahkan dulu, baru diisi.
   const isi = (kunci: string, nilai: Record<string, number>) =>
@@ -283,12 +285,12 @@ export default function JournalPreviewPage() {
     <div className={`${salesFont.className} flex flex-wrap items-center justify-end gap-2`}>
       {bisaDiapprove.length > 0 && (
         <button onClick={() => jalankanBulk('approve')} disabled={bulkBusy !== null} className={ACTION_BTN_SECONDARY}>
-          <CheckCircle size={14} /> {bulkBusy === 'approve' ? t('Menyetujui...') : t('Approve All')} ({bisaDiapprove.length})
+          <CheckCircle size={14} /> {bulkBusy === 'approve' ? t('Menyetujui...') : t('Approve filtered')} ({bisaDiapprove.length})
         </button>
       )}
       {bisaDipost.length > 0 && (
         <button onClick={() => jalankanBulk('post')} disabled={bulkBusy !== null} className={ACTION_BTN_PRIMARY}>
-          <Send size={14} /> {bulkBusy === 'post' ? t('Memposting...') : t('Post All')} ({bisaDipost.length})
+          <Send size={14} /> {bulkBusy === 'post' ? t('Memposting...') : t('Post filtered')} ({bisaDipost.length})
         </button>
       )}
     </div>
@@ -296,7 +298,7 @@ export default function JournalPreviewPage() {
 
   if (loading) {
     return (
-      <div className={`${salesFont.className} space-y-6 fade-in`}>
+      <div className={`${salesFont.className} space-y-6`}>
         <JournalEntryTabs activeTab="preview" />
         {error && <JeErrorBanner message={error} onRetry={refresh} />}
         <SalesLoading loading message="Loading journal entries…" />
@@ -306,16 +308,16 @@ export default function JournalPreviewPage() {
 
   if (!je) {
     return (
-      <div className={`${salesFont.className} space-y-6 fade-in`}>
+      <div className={`${salesFont.className} space-y-6`}>
         <JournalEntryTabs activeTab="preview" />
         {error && <JeErrorBanner message={error} onRetry={refresh} />}
-        <SalesLoading loading={false} message="No journal entries to preview yet." />
+        <button className="text-sm underline" onClick={()=>{setSearch("");setStatusFilter("all");setOnlyAdj(false);}}>Clear search and filters</button><SalesLoading loading={false} message="No journal entries to preview yet." />
       </div>
     );
   }
 
   return (
-    <div className={`${salesFont.className} space-y-5 fade-in`}>
+    <div className={`${salesFont.className} space-y-5`}>
       <JournalEntryTabs activeTab="preview" tabActions={actionBar} />
       {error && <JeErrorBanner message={error} onRetry={refresh} />}
 
@@ -461,6 +463,8 @@ export default function JournalPreviewPage() {
             </StepCard>
           </div>
 
+          <JeEvidence key={je.id} id={je.id} />
+          {je.status !== "posted" && <JeRiskReview key={je.id} id={je.id} />}
           {/* 4. Journal Lines */}
           <StepCard
             step={4}

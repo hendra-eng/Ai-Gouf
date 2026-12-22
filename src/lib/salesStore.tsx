@@ -17,6 +17,7 @@
 // melakukan" (uploaded_by, posted_by, mapped_by, assigned_to, resolved_by)
 // FK ke management_users dan tetap diisi id akun login (`useAuth().user.id`).
 
+import { useInDateScope } from '@/lib/txDateRange';
 import { useEffect, useState, useCallback } from 'react';
 
 const SALES_CHANGED_EVENT = 'gouf-sales-changed';
@@ -433,7 +434,7 @@ export async function deleteSalesInvoice(id: string): Promise<void> {
 }
 
 export function useSalesInvoices(clientId: string | null | undefined, postingStatus?: string): {
-  invoices: BackendSalesInvoice[]; loading: boolean; error: string | null; refresh: () => void;
+  invoices: BackendSalesInvoice[]; allInvoices: BackendSalesInvoice[]; loading: boolean; error: string | null; refresh: () => void;
 } {
   const [invoices, setInvoices] = useState<BackendSalesInvoice[]>([]);
   const [loading, setLoading] = useState(true);
@@ -454,7 +455,8 @@ export function useSalesInvoices(clientId: string | null | undefined, postingSta
     return () => window.removeEventListener(SALES_CHANGED_EVENT, muatUlang);
   }, [muatUlang]);
 
-  return { invoices, loading, error, refresh: muatUlang };
+  const scoped = useInDateScope(invoices, r => r.invoice_date);
+  return { invoices: scoped, allInvoices: invoices, loading, error, refresh: muatUlang };
 }
 
 // ============================================================

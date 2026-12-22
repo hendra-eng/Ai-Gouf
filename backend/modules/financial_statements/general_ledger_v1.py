@@ -265,6 +265,7 @@ def general_ledger(
     start_date: date = Query(..., description="Awal periode (inklusif)"),
     end_date: date = Query(..., description="Akhir periode (inklusif)"),
     include: str = Query("with_activity", description="with_activity | non_zero | all | selected"),
+    status_filter: str = Query("all", pattern="^(all|posted)$"),
     account_codes: Optional[str] = Query(None, description="Kode akun dipisah koma; wajib kalau include=selected"),
     management_client_id: Optional[str] = Query(None, description="id management_clients (klien); filter utama"),
     client_id: Optional[str] = Query(None, description="id_user management_users; default user yang login kalau management_client_id kosong"),
@@ -282,7 +283,7 @@ def general_ledger(
     if error is not None:
         return error
     try:
-        baris = dbc.ambil_baris_jurnal_posted_transaksi(sampai_tanggal=end_date, termasuk_belum_posted=True,
+        baris = dbc.ambil_baris_jurnal_posted_transaksi(sampai_tanggal=end_date, termasuk_belum_posted=status_filter != "posted",
                                                        termasuk_penutup=True, **filter_)
     except Exception as e:  # noqa: BLE001
         logger.exception("Gagal membaca transaksi posted untuk general ledger: %s", e)
@@ -294,6 +295,7 @@ def general_ledger(
         "start_date": start_date.isoformat(),
         "end_date": end_date.isoformat(),
         "include": include,
+        "status_filter": status_filter,
         "account_codes": sorted(kode_terpilih),
         **filter_,
     }

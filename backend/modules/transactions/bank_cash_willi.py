@@ -187,6 +187,10 @@ def _alokasi_aktif(session, client_id: str, kolom: str, ids: Optional[List[str]]
         nilai = _dec(kre) - _dec(deb) if arah == "receipt" else _dec(deb) - _dec(kre)
         e = hasil.setdefault(str(inv_id), {"posted": NOL, "pending": NOL})
         e["posted" if status == "posted" else "pending"] += nilai
+    from .settlement_balances import live_effects
+    module="sales" if kolom=="sales_invoice_id" else "purchase"
+    for ident,effect in live_effects(session,client_id,module,[str(i) for i in ids] if ids is not None else None).items():
+        hasil.setdefault(ident,{"posted":NOL,"pending":NOL}).update(effect)
     return hasil
 
 
@@ -312,7 +316,7 @@ def _di_luar_purchase(total: Decimal, via_kas: Decimal, payment_status: Optional
 
 def _hitung_dibayar_sales(inv: Any, alok: Dict[str, Decimal]) -> Tuple[Decimal, Decimal, Decimal]:
     """(dibayar, via_kas, di_luar) untuk 1 invoice Sales."""
-    total = _dec(inv.gross_amount)
+    total = _dec(inv.gross_amount) + alok.get("adjustment", NOL)
     via_kas = max(alok.get("posted", NOL), NOL)
     di_luar = _di_luar_sales(inv.paid_amount, via_kas, total)
     return _dibayar_gabungan(total, via_kas, di_luar), via_kas, di_luar
@@ -320,9 +324,10 @@ def _hitung_dibayar_sales(inv: Any, alok: Dict[str, Decimal]) -> Tuple[Decimal, 
 
 def _hitung_dibayar_purchase(tx: Any, alok: Dict[str, Decimal]) -> Tuple[Decimal, Decimal, Decimal, Decimal]:
     """(total, dibayar, via_kas, di_luar) untuk 1 bill Purchase."""
-    total, awal = _total_dan_awal_purchase(tx)
+    original, awal = _total_dan_awal_purchase(tx)
+    total = original + alok.get("adjustment", NOL)
     via_kas = max(alok.get("posted", NOL), NOL)
-    di_luar = _di_luar_purchase(total, via_kas, tx.payment_status, awal)
+    di_luar = _di_luar_purchase(original, via_kas, tx.payment_status, awal)
     return total, _dibayar_gabungan(total, via_kas, di_luar), via_kas, di_luar
 
 
@@ -372,13 +377,13 @@ def _info_jatuh_tempo(due_date: Any, belum_dibayar: Decimal) -> Dict[str, Any]:
 
 
 def _invoice_sales_dict(inv: Any, alok: Dict[str, Decimal], asing: Optional[Dict[str, Decimal]] = None) -> Dict[str, Any]:
-    total = _dec(inv.gross_amount)
+    total = _dec(inv.gross_amount) + alok.get("adjustment", NOL)
     dibayar, via_kas, di_luar = _hitung_dibayar_sales(inv, alok)
     pending = alok.get("pending", NOL)
     return {
         "type": "sales", "id": inv.id, "no": inv.invoice_no, "party": inv.customer_name,
         "date": inv.invoice_date, "due_date": inv.due_date, "description": inv.description,
-        "category": inv.transaction_type, "total": _f(total), "paid": _f(dibayar), "in_process": _f(pending),
+        "category": inv.transaction_type, "original_total": _f(inv.gross_amount), "adjustment": _f(alok.get("adjustment", NOL)), "total": _f(total), "paid": _f(dibayar), "in_process": _f(pending),
         "outstanding": _f(max(total - dibayar - pending, NOL)), "status": inv.posting_status,
         # Rincian "paid" (aturan tunggal di atas). paid_cache_mismatch = cache paid_amount LEBIH KECIL dari alokasi posted
         # (cache tertinggal); angka paid/outstanding tetap benar karena mengikuti alokasi.
@@ -402,7 +407,7 @@ def _invoice_purchase_dict(tx: Any, alok: Dict[str, Decimal], asing: Optional[Di
         "type": "purchase", "id": tx.id, "no": tx.invoice_number or tx.purchase_no, "purchase_no": tx.purchase_no,
         "invoice_number": tx.invoice_number, "party": tx.vendor_name, "date": tx.invoice_date or tx.purchase_date,
         "purchase_date": tx.purchase_date, "due_date": tx.due_date, "description": tx.description,
-        "category": tx.category, "total": _f(total), "paid": _f(dibayar), "in_process": _f(pending),
+        "category": tx.category, "original_total": _f(_total_dan_awal_purchase(tx)[0]), "adjustment": _f(alok.get("adjustment", NOL)), "total": _f(total), "paid": _f(dibayar), "in_process": _f(pending),
         "outstanding": _f(max(total - dibayar - pending, NOL)), "status": tx.status,
         "payment_status": tx.payment_status,
         "paid_via_cash_bank": _f(via_kas), "paid_outside_cash_bank": _f(di_luar), "paid_cache_mismatch": False,
@@ -413,7 +418,7 @@ def _invoice_purchase_dict(tx: Any, alok: Dict[str, Decimal], asing: Optional[Di
 def _daftar_invoice(session, client_id: str, tipe: str, hanya_terbuka: bool = False) -> List[Dict[str, Any]]:
     if tipe == "sales":
         rows = session.query(SI).filter(
-            SI.management_client_id == client_id, SI.deleted_at.is_(None), func.lower(SI.posting_status) == "posted",
+            SI.management_client_id == client_id, SI.deleted_at.is_(None), func.lower(SI.posting_status).in_(("posted","partial","paid")),
         ).order_by(SI.invoice_date.desc()).all()
         alok = _alokasi_aktif(session, client_id, "sales_invoice_id")
         asing = _alokasi_asing(session, client_id, "sales_invoice_id")
@@ -599,12 +604,14 @@ def _susun_baris(session, client_id: str, arah: str, baris: List[BarisIn], kecua
             inv = session.get(SI, str(b.invoice_id)) if b.invoice_id else None
             if inv is None or inv.deleted_at is not None or str(inv.management_client_id) != client_id:
                 raise _Gagal("Sales invoice not found.", kode="NOT_FOUND", status_code=404)
-            if (inv.posting_status or "").lower() != "posted":
+            if (inv.posting_status or "").lower() not in ("posted","partial","paid"):
                 raise _Gagal(f"Sales invoice {inv.invoice_no} is not posted yet.")
             alok = _alokasi_aktif(session, client_id, "sales_invoice_id", [inv.id], kecuali_tx).get(str(inv.id), {})
             asing_alok = _alokasi_asing(session, client_id, "sales_invoice_id", [inv.id], kecuali_tx).get(str(inv.id), {})
             dibayar_inv = _hitung_dibayar_sales(inv, alok)[0]  # aturan yang sama dengan tampilan tab (bukan paid_amount mentah)
-            sisa = _dec(inv.gross_amount) - dibayar_inv - alok.get("pending", NOL) - dipakai.get(inv.id, NOL)
+            if tgl and alok.get("last_event_date") and tgl < alok["last_event_date"]:
+                raise _Gagal("Payment date precedes the latest financial correction.")
+            sisa = _dec(inv.gross_amount) + alok.get("adjustment", NOL) - dibayar_inv - alok.get("pending", NOL) - dipakai.get(inv.id, NOL)
             fx = _fx_sales(inv)
             jumlah, asing, kurs_p, selisih = _pelunasan_valas(
                 session, arah, b, label=f"invoice {inv.invoice_no}", fx=fx, sisa_idr=sisa, asing_alok=asing_alok,
@@ -636,6 +643,8 @@ def _susun_baris(session, client_id: str, arah: str, baris: List[BarisIn], kecua
             alok = _alokasi_aktif(session, client_id, "purchase_transaction_id", [tx.id], kecuali_tx).get(str(tx.id), {})
             asing_alok = _alokasi_asing(session, client_id, "purchase_transaction_id", [tx.id], kecuali_tx).get(str(tx.id), {})
             total, dibayar_tx, _via, _luar = _hitung_dibayar_purchase(tx, alok)
+            if tgl and alok.get("last_event_date") and tgl < alok["last_event_date"]:
+                raise _Gagal("Payment date precedes the latest financial correction.")
             sisa = total - dibayar_tx - alok.get("pending", NOL) - dipakai.get(tx.id, NOL)
             no = tx.invoice_number or tx.purchase_no
             fx = _fx_purchase(tx)
@@ -963,11 +972,15 @@ def _terapkan_pelunasan(session, client_id: str, tx: Any, tanda: int) -> None:
             if inv is None:
                 continue
             nilai = _dec(b.credit) - _dec(b.debit)
+            effect=_alokasi_aktif(session,client_id,"sales_invoice_id",[inv.id]).get(str(inv.id),{})
+            total=_dec(inv.gross_amount)+effect.get("adjustment",NOL)
+            if effect.get("last_event_date") and (tx.tx_date if tanda>0 else tx.reversal_date)<effect["last_event_date"]:
+                raise _Gagal("Payment date precedes the latest financial correction.")
             baru = _dec(inv.paid_amount) + nilai * tanda
-            if baru > _dec(inv.gross_amount) + TOLERANSI:
+            if baru > total + TOLERANSI:
                 raise _Gagal(f"Posting would overpay sales invoice {inv.invoice_no}.")
             inv.paid_amount = max(baru, NOL)
-            inv.reconcile_status = "Reconciled" if _dec(inv.gross_amount) - inv.paid_amount <= TOLERANSI else "Unreconciled"
+            inv.reconcile_status = "Reconciled" if total - inv.paid_amount <= TOLERANSI else "Unreconciled"
             inv.edited_at = datetime.now()
     # Purchase: status bayar dihitung ulang dari alokasi posted (session sudah flush status baru tx).
     session.flush()
@@ -977,11 +990,15 @@ def _terapkan_pelunasan(session, client_id: str, tx: Any, tanda: int) -> None:
         for p in session.query(PT).filter(PT.id.in_(pid)).all():
             if (p.payment_status or "").lower() == "non_cash":
                 continue  # jurnal non-kas: status bayar tidak dihitung dari alokasi Cash & Bank
-            total = _dec(p.accounts_payable if p.accounts_payable is not None else p.total)
-            dibayar = alok.get(str(p.id), {}).get("posted", NOL)
+            original = _dec(p.accounts_payable if p.accounts_payable is not None else p.total)
+            effect=alok.get(str(p.id),{})
+            total=original+effect.get("adjustment",NOL)
+            if effect.get("last_event_date") and (tx.tx_date if tanda>0 else tx.reversal_date)<effect["last_event_date"]:
+                raise _Gagal("Payment date precedes the latest financial correction.")
+            dibayar = effect.get("posted", NOL)
             if dibayar > total + TOLERANSI:
                 raise _Gagal(f"Posting would overpay purchase {p.invoice_number or p.purchase_no}.")
-            if dibayar >= total - TOLERANSI and total > 0:
+            if dibayar >= total - TOLERANSI and total > 0 and dibayar >= original - TOLERANSI:
                 p.payment_status = "paid"
             elif dibayar > 0:
                 p.payment_status = "partially_paid"
@@ -1783,7 +1800,7 @@ def hapus_statement(statement_id: UUID, client_id: UUID = Query(...),
         id_mut = [r[0] for r in session.query(MU.id).filter(MU.statement_id == st.id).all()]
 
         cocok = session.query(func.count()).select_from(MU).filter(
-            MU.statement_id == st.id, MU.deleted_at.is_(None), MU.status == "matched").scalar()
+            MU.statement_id == st.id, MU.deleted_at.is_(None), ((MU.status == "matched") | MU.ignore_reason.like("CROSS_MODULE_RECONCILED:%"))).scalar()
         if cocok:
             raise _Gagal(f"{cocok} row(s) of this statement are already matched. Unmatch them first.", kode="IN_USE", status_code=409)
         aktif = 0
@@ -1846,6 +1863,8 @@ def abaikan_mutasi(mutation_id: UUID, payload: AbaikanRequest, current_user: Dic
 
     def aksi(session):
         m = _ambil_mutasi(session, kid, mutation_id)
+        if (m.ignore_reason or "").startswith("CROSS_MODULE_RECONCILED:"):
+            raise _Gagal("Reconciled in Transaction Workbench. Remove that link first.", kode="IN_USE", status_code=409)
         if m.status == "matched":
             raise _Gagal("This mutation is matched to a transaction. Unmatch it first.", kode="IN_USE", status_code=409)
         m.status, m.ignore_reason = "ignored", (payload.reason or "").strip() or None
@@ -1860,6 +1879,8 @@ def pulihkan_mutasi(mutation_id: UUID, payload: AbaikanRequest, current_user: Di
 
     def aksi(session):
         m = _ambil_mutasi(session, kid, mutation_id)
+        if (m.ignore_reason or "").startswith("CROSS_MODULE_RECONCILED:"):
+            raise _Gagal("Reconciled in Transaction Workbench. Remove that link first.", kode="IN_USE", status_code=409)
         if m.status != "ignored":
             raise _Gagal("Only ignored mutations can be restored.")
         m.status, m.ignore_reason = "unmatched", None
@@ -1884,6 +1905,8 @@ def review_mutasi(mutation_id: UUID, payload: ReviewMutasiRequest,
 
     def aksi(session):
         m = _ambil_mutasi(session, kid, mutation_id)
+        if (m.ignore_reason or "").startswith("CROSS_MODULE_RECONCILED:"):
+            raise _Gagal("Reconciled in Transaction Workbench. Remove that link first.", kode="IN_USE", status_code=409)
         if m.status == "matched":
             raise _Gagal("This line is matched to a transaction. Unmatch it first.", kode="IN_USE", status_code=409)
         debit = _dec(payload.debit) if payload.debit is not None else m.debit
@@ -1922,6 +1945,8 @@ def hapus_mutasi(mutation_id: UUID, client_id: UUID = Query(...), current_user: 
 
     def aksi(session):
         m = _ambil_mutasi(session, kid, mutation_id)
+        if (m.ignore_reason or "").startswith("CROSS_MODULE_RECONCILED:"):
+            raise _Gagal("Reconciled in Transaction Workbench. Remove that link first.", kode="IN_USE", status_code=409)
         if m.status == "matched":
             raise _Gagal("This mutation is matched to a transaction. Unmatch it first.", kode="IN_USE", status_code=409)
         m.deleted_at, m.deleted_by = _sekarang(), current_user.get("id")
@@ -3334,6 +3359,10 @@ def _aksi_status(payload: AksiStatusRequest, user: Dict[str, Any], dari: Tuple[s
                 continue
             waktu = _sekarang()
             if ke == "approved":
+                from .je_controls import allow_self
+                if tx.created_by and str(tx.created_by)==str(user.get("id")) and not allow_self(session,kid):
+                    gagal_.append({"id":i,"tx_number":tx.tx_number,"reason":"A different user must approve this transaction."})
+                    continue
                 tx.status, tx.approved_at, tx.approved_by, tx.approved_by_name = "approved", waktu, user.get("id"), _nama(user)
             elif ke == "draft":
                 tx.status, tx.approved_at, tx.approved_by, tx.approved_by_name = "draft", None, None, None
@@ -3882,4 +3911,4 @@ def overview(client_id: UUID = Query(...), year: Optional[int] = Query(None, ge=
             "mutations": {"unmatched": int(mutasi.get("unmatched", 0)), "matched": int(mutasi.get("matched", 0)),
                           "ignored": int(mutasi.get("ignored", 0))},
         }
-    return _respon(aksi)
+    return _respon(aksi)

@@ -36,11 +36,13 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel, Field
 
 import db_client as dbc
 from ..auth.v1 import get_current_user_v1
+from ..auth.core import role_level
+from .je_controls import company_access, allow_self
 from ..management.clients_v1 import _require_level_v1  # satu definisi bersama (sebelumnya disalin di file ini)
 from ..api_response import gagal, sukses
 from ..logging_config import get_module_logger
@@ -49,6 +51,46 @@ logger = get_module_logger("transactions_sales_v1")
 
 router = APIRouter(prefix="/api/v1/transactions/sales", tags=["transactions-sales-v1"])
 
+
+FINAL_SALES = {"posted", "partial", "paid"}
+
+def _sales_access(row, user):
+    if not row:
+        raise HTTPException(404, "Invoice not found.")
+    company_access(user, row.get("management_client_id"))
+
+def _mapping_invoice(invoice_id, user, write=False):
+    row=dbc.get_sales_invoice_by_id(invoice_id)
+    _sales_access(row,user)
+    if write and str(row.get("posting_status")).lower() in FINAL_SALES|{"approved"}:
+        raise HTTPException(409,"Return an approved invoice to draft before changing mapping. Posted mapping is protected.")
+    return row
+
+def _mapping_access(mapping,user,write=False):
+    if not mapping:raise HTTPException(404,"Account mapping not found.")
+    return _mapping_invoice(mapping["invoice_id"],user,write)
+
+def _sales_transition(row, new_status, user):
+    _sales_access(row, user)
+    old = str(row.get("posting_status") or "").lower()
+    new = str(new_status or "").lower()
+    if new == "posted":
+        if role_level(user.get("role")) < 4:
+            raise HTTPException(403, "Manager or higher is required to post.")
+        if old != "approved":
+            raise HTTPException(409, "Approve the invoice before posting.")
+    elif new == "approved":
+        if old not in {"draft", "review"}:
+            raise HTTPException(409, "Only draft or review invoices can be approved.")
+        with dbc.SessionLocal() as session:
+            obj = session.get(dbc.SalesInvoice,row["id"])
+            if obj and str(obj.created_by or "") == str(user.get("id")) and not allow_self(session,row["management_client_id"]):
+                raise HTTPException(409, "A different user must approve this invoice.")
+    elif new in {"draft","review"}:
+        if old in FINAL_SALES:
+            raise HTTPException(409, "Posted invoices cannot be reopened.")
+    else:
+        raise HTTPException(422, "Use the invoice workflow for status changes.")
 
 # ============================================================
 # SKEMA REQUEST -- 1) Source Files
@@ -508,7 +550,16 @@ def buat_invoice(
     payload: SalesInvoiceCreateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
-    if dbc.get_sales_invoice_by_client_and_no(payload.client_id, payload.invoice_no):
+    company_access(current_user, payload.management_client_id)
+    if payload.posting_status.lower() not in {"draft","review"}:
+        raise HTTPException(422, "New invoices must start in draft or review.")
+    payload.posting_status = payload.posting_status.capitalize()
+    payload.client_id = current_user.get("id")
+    payload.posted_at = None
+    payload.posted_by = None
+    payload.journal_entry_id = None
+    payload.journal_sync_status = "Pending"
+    if dbc.get_sales_invoice_by_management_client_and_no(payload.management_client_id, payload.invoice_no):
         return gagal(
             message="invoice_no ini sudah dipakai untuk client_id ini.",
             errors={"code": "DUPLICATE_INVOICE_NO", "field": "invoice_no"},
@@ -532,9 +583,10 @@ def daftar_invoice(
     management_client_id: Optional[str] = Query(None, description="Company (management_clients.id) -- filter utama semua tab Sales."),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    if management_client_id: company_access(_current_user, management_client_id)
     data = dbc.list_sales_invoices(client_id=client_id, posting_status=posting_status, termasuk_nonaktif=termasuk_nonaktif,
                                    management_client_id=management_client_id)
-    return sukses(data=data, message="OK")
+    return sukses(data=[r for r in data if r.get("management_client_id") and dbc.user_has_client_access(_current_user.get("id"),r["management_client_id"],_current_user.get("role"))], message="OK")
 
 
 @router.get(
@@ -550,6 +602,7 @@ def detail_invoice(
     data = dbc.get_sales_invoice_by_id(invoice_id, termasuk_nonaktif=termasuk_nonaktif)
     if data is None:
         return gagal(message="Invoice tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)
+    _sales_access(data, _current_user)
     return sukses(data=data, message="OK")
 
 
@@ -564,6 +617,25 @@ def update_invoice(
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
     data = payload.model_dump(exclude_unset=True)
+    lama = dbc.get_sales_invoice_by_id(invoice_id)
+    _sales_access(lama,current_user)
+    if any(k in data and data[k] != lama.get(k) for k in ("client_id","management_client_id")):
+        raise HTTPException(422,"Invoice company cannot be changed.")
+    for k in ("client_id","management_client_id","posted_by","posted_at","journal_entry_id","journal_sync_status","paid_amount","reconcile_status"):
+        data.pop(k,None)
+    old_status = str(lama.get("posting_status") or "").lower()
+    if old_status in FINAL_SALES:
+        if any(k in data and (float(data[k]) != float(lama.get(k) or 0) if k in {"dpp","ppn","pph","gross_amount"} and data[k] is not None else data[k] != lama.get(k)) for k in ("invoice_no","invoice_date","dpp","ppn","pph","gross_amount","posting_status","customer_name")):
+            raise HTTPException(409,"Posted invoice accounting fields are immutable; use a correction.")
+    if data.get("posting_status"):
+        data["posting_status"] = str(data["posting_status"]).capitalize()
+        if data["posting_status"] in ("Approved","Posted") and any(k in data for k in ("invoice_no","invoice_date","customer_name","dpp","ppn","pph","gross_amount")):
+            raise HTTPException(422,"Save invoice changes before approving or posting.")
+        _sales_transition(lama,data["posting_status"],current_user)
+        if data["posting_status"] == "Posted":
+            data.update(posted_at=datetime.now(),posted_by=current_user.get("id"),journal_sync_status="Synced")
+    elif old_status == "approved" and any(k in data and data[k] != lama.get(k) for k in ("invoice_no","invoice_date","dpp","ppn","pph","gross_amount","customer_name")):
+        data["posting_status"] = "Draft"
     status_baru = data.get("posting_status")
     baru_diposting = False
     if status_baru in ("Approved", "Posted"):
@@ -583,7 +655,7 @@ def update_invoice(
                     status_code=422,
                 )
             baru_diposting = True
-    diupdate = dbc.update_sales_invoice(invoice_id, data, updated_by=current_user.get("id"))
+    diupdate = dbc.update_sales_invoice(invoice_id, data, updated_by=current_user.get("id"), expected_status=lama.get("posting_status"))
     if diupdate is None:
         return gagal(message="Invoice tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)
     pesan = "Invoice berhasil diupdate."
@@ -606,7 +678,7 @@ class SalesBulkPostRequest(BaseModel):
 )
 def bulk_post_invoices(
     payload: SalesBulkPostRequest,
-    current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
+    current_user: Dict[str, Any] = Depends(_require_level_v1(4)),
 ):
     """Aturan sama persis dengan PUT /invoices/{id} posting_status=Posted (mapping otomatis dari
     akun default klien + validasi_posting_sales). Diproses per invoice: yang gagal validasi
@@ -622,11 +694,17 @@ def bulk_post_invoices(
         if lama is None:
             failed.append({"id": invoice_id, "invoice_no": None, "reason": "Invoice not found."})
             continue
+        try:
+            _sales_access(lama,current_user)
+        except HTTPException:
+            failed.append({"id":invoice_id,"reason":"Invoice not found or inaccessible."})
+            continue
         no = lama.get("invoice_no")
         if lama.get("posting_status") in ("Posted", "Partial", "Paid"):
             skipped.append({"id": invoice_id, "invoice_no": no, "reason": "Already posted."})
             continue
         try:
+            _sales_transition(lama,"Posted",current_user)
             dbc.pastikan_mapping_sales(invoice_id, dibuat_oleh=uid)
             alasan = dbc.validasi_posting_sales(invoice_id)
             if alasan:
@@ -635,10 +713,13 @@ def bulk_post_invoices(
             diupdate = dbc.update_sales_invoice(invoice_id, {
                 "posting_status": "Posted", "journal_sync_status": "Synced",
                 "posted_at": datetime.now(), "posted_by": uid,
-            }, updated_by=uid)
+            }, updated_by=uid, expected_status=lama.get("posting_status"))
             if diupdate is None:
                 failed.append({"id": invoice_id, "invoice_no": no, "reason": "Failed to update the invoice."})
                 continue
+        except HTTPException as e:
+            failed.append({"id":invoice_id,"invoice_no":no,"reason":str(e.detail)})
+            continue
         except Exception as e:  # 1 invoice bermasalah tidak menghentikan sisanya
             logger.exception("Bulk post sales gagal untuk invoice %s", invoice_id)
             failed.append({"id": invoice_id, "invoice_no": no, "reason": str(e)[:300] or "Unexpected error."})
@@ -692,16 +773,25 @@ def bulk_approve_invoices(
         if lama is None:
             failed.append({"id": invoice_id, "invoice_no": None, "reason": "Invoice not found."})
             continue
+        try:
+            _sales_access(lama,current_user)
+        except HTTPException:
+            failed.append({"id":invoice_id,"reason":"Invoice not found or inaccessible."})
+            continue
         no = lama.get("invoice_no")
         if lama.get("posting_status") in ("Approved", "Posted", "Partial", "Paid"):
             skipped.append({"id": invoice_id, "invoice_no": no, "reason": "Already approved or posted."})
             continue
         try:
+            _sales_transition(lama,"Approved",current_user)
             dbc.pastikan_mapping_sales(invoice_id, dibuat_oleh=uid)
-            diupdate = dbc.update_sales_invoice(invoice_id, {"posting_status": "Approved"}, updated_by=uid)
+            diupdate = dbc.update_sales_invoice(invoice_id, {"posting_status": "Approved"}, updated_by=uid, expected_status=lama.get("posting_status"))
             if diupdate is None:
                 failed.append({"id": invoice_id, "invoice_no": no, "reason": "Failed to update the invoice."})
                 continue
+        except HTTPException as e:
+            failed.append({"id":invoice_id,"invoice_no":no,"reason":str(e.detail)})
+            continue
         except Exception as e:  # 1 invoice bermasalah tidak menghentikan sisanya
             logger.exception("Bulk approve sales gagal untuk invoice %s", invoice_id)
             failed.append({"id": invoice_id, "invoice_no": no, "reason": str(e)[:300] or "Unexpected error."})
@@ -726,6 +816,10 @@ def hapus_invoice(
     invoice_id: str,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    row = dbc.get_sales_invoice_by_id(invoice_id)
+    _sales_access(row,current_user)
+    if str(row.get("posting_status")).lower() in FINAL_SALES|{"approved"}:
+        raise HTTPException(409,"Return an approved invoice to draft before deleting. Posted invoices require a correction.")
     berhasil = dbc.soft_delete_sales_invoice(invoice_id, deleted_by=current_user.get("id"))
     if not berhasil:
         return gagal(message="Invoice tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)
@@ -748,13 +842,15 @@ def buat_account_mapping(
     payload: SalesAccountMappingCreateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    row=_mapping_invoice(payload.invoice_id,current_user,True)
+    if payload.client_id and payload.client_id not in (row.get("management_client_id"),row.get("client_id"),current_user.get("id")):raise HTTPException(422,"Mapping company must match invoice.")
     if dbc.get_sales_account_mapping_by_invoice(payload.invoice_id):
         return gagal(
             message="Invoice ini sudah punya account mapping (relasinya 1:1).",
             errors={"code": "DUPLICATE_MAPPING", "field": "invoice_id"},
             status_code=409,
         )
-    dibuat = dbc.create_sales_account_mapping(payload.model_dump(), created_by=current_user.get("id"))
+    dibuat = dbc.create_sales_account_mapping({**payload.model_dump(),"client_id":row["management_client_id"]}, created_by=current_user.get("id"))
     if dibuat is None:
         return gagal(message="Gagal membuat account mapping (kesalahan database).", status_code=500)
     return sukses(data=dibuat, message="Account mapping berhasil dibuat.", status_code=201)
@@ -770,8 +866,9 @@ def daftar_account_mapping(
     termasuk_nonaktif: bool = Query(False),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    if client_id and client_id!=_current_user.get("id"):company_access(_current_user,client_id)
     data = dbc.list_sales_account_mappings(client_id=client_id, termasuk_nonaktif=termasuk_nonaktif)
-    return sukses(data=data, message="OK")
+    return sukses(data=[m for m in data if (r:=dbc.get_sales_invoice_by_id(m["invoice_id"])) and dbc.user_has_client_access(_current_user.get("id"),r.get("management_client_id"),_current_user.get("role"))], message="OK")
 
 
 @router.post(
@@ -787,6 +884,10 @@ def buat_mapping_default(
     invoice_id: str,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    _mapping_invoice(invoice_id,current_user)
+    existing=dbc.get_sales_account_mapping_by_invoice(invoice_id)
+    if existing:return sukses(data=existing,message="OK")
+    _mapping_invoice(invoice_id,current_user,True)
     data = dbc.pastikan_mapping_sales(invoice_id, dibuat_oleh=current_user.get("id"))
     if data is None:
         return gagal(
@@ -808,6 +909,7 @@ def detail_account_mapping(
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
     data = dbc.get_sales_account_mapping_by_id(mapping_id, termasuk_nonaktif=termasuk_nonaktif)
+    _mapping_access(data,_current_user)
     if data is None:
         return gagal(message="Account mapping tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)
     return sukses(data=data, message="OK")
@@ -823,6 +925,7 @@ def account_mapping_by_invoice(
     termasuk_nonaktif: bool = Query(False),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    _mapping_invoice(invoice_id,_current_user)
     data = dbc.get_sales_account_mapping_by_invoice(invoice_id, termasuk_nonaktif=termasuk_nonaktif)
     if data is None:
         return gagal(message="Invoice ini belum punya account mapping.", errors={"code": "NOT_FOUND"}, status_code=404)
@@ -839,7 +942,13 @@ def update_account_mapping(
     payload: SalesAccountMappingUpdateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
-    diupdate = dbc.update_sales_account_mapping(mapping_id, payload.model_dump(exclude_unset=True), updated_by=current_user.get("id"))
+    m=dbc.get_sales_account_mapping_by_id(mapping_id)
+    _mapping_access(m,current_user,True)
+    data=payload.model_dump(exclude_unset=True)
+    for key in ("invoice_id","client_id"):
+        if key in data and data[key]!=m.get(key):raise HTTPException(422,"Mapping ownership cannot be changed.")
+        data.pop(key,None)
+    diupdate = dbc.update_sales_account_mapping(mapping_id, data, updated_by=current_user.get("id"))
     if diupdate is None:
         return gagal(message="Account mapping tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)
     return sukses(data=diupdate, message="Account mapping berhasil diupdate.")
@@ -854,6 +963,7 @@ def hapus_account_mapping(
     mapping_id: str,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    _mapping_access(dbc.get_sales_account_mapping_by_id(mapping_id),current_user,True)
     berhasil = dbc.soft_delete_sales_account_mapping(mapping_id, deleted_by=current_user.get("id"))
     if not berhasil:
         return gagal(message="Account mapping tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)

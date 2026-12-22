@@ -58,6 +58,7 @@ export const navGroups: NavGroup[] = [
       {
         id: 'nav-transactions', label: 'Transactions', icon: ArrowLeftRight,
         children: [
+          { id: 'nav-tx-center', label: 'Transaction Center', icon: ArrowLeftRight, href: '/transactions' },
           { id: 'nav-tx-sales', label: 'Sales', icon: ShoppingCart, href: '/transactions/sales' },
           { id: 'nav-tx-purchase', label: 'Purchase', icon: ShoppingBag, href: '/transactions/purchase' },
           { id: 'nav-tx-journal-entry', label: 'Journal Entry', icon: BookOpen, href: '/transactions/journal-entry' },

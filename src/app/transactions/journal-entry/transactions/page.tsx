@@ -1,10 +1,12 @@
 'use client';
+import JeEvidence from '../components/JeEvidence';
 
+import JeFixActions, { rejectOrReopen } from '@/app/transactions/journal-entry/components/JeFixActions';
 import React, { useState, useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   Search, ArrowUpDown, Eye, X,
-  Clock, CheckCircle, Send, AlertTriangle, ShieldCheck, MoreHorizontal, Trash2, Pencil,
+  Clock, CheckCircle, Send, AlertTriangle, ShieldCheck, MoreHorizontal, Trash2, Pencil, Ban, RotateCcw,
 } from 'lucide-react';
 import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs';
 import JeKpiTile, { type KpiTone } from '@/app/transactions/journal-entry/components/JeKpiTile';
@@ -139,7 +141,7 @@ export default function JournalEntryTransactionPage() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageSafe = Math.min(currentPage, totalPages);
   const paginated = filtered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
-  const checkedRows = journalEntries.filter(r => checkedIds.has(r.id));
+  const checkedRows = filtered.filter(r => checkedIds.has(r.id));
   const allOnPageChecked = paginated.length > 0 && paginated.every(r => checkedIds.has(r.id));
   const toggleChecked = (id: string) => setCheckedIds(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleAllOnPage = () => setCheckedIds(prev => {
@@ -172,6 +174,8 @@ export default function JournalEntryTransactionPage() {
 
   // Edit jurnal (draft / pending / exception / rejected, Supervisor ke atas): buka form lengkap dengan baris terisi.
   const [editing, setEditing] = useState<{ entry: JeUiEntry; lines: JeUiLine[] } | null>(null);
+  const [duplicate,setDuplicate] = useState<{entry:JeUiEntry;lines:JeUiLine[]}|null>(null);
+  useEffect(()=>{setSelectedRow(null);setCheckedIds(new Set());setEditing(null);setDuplicate(null)},[activeClientId]);
   const bolehEdit = (status: JeUiStatus) => canEditJe(status, roleLevel);
   const bukaEdit = async (row: JeUiEntry) => {
     if (!bolehEdit(row.status)) return;
@@ -185,12 +189,16 @@ export default function JournalEntryTransactionPage() {
   };
   // Setelah modal ditutup, sinkronkan panel detail dengan data terbaru dari store.
   useEffect(() => {
-    setSelectedRow(prev => (prev ? journalEntries.find(j => j.id === prev.id) ?? prev : prev));
+    setSelectedRow(prev => (prev ? journalEntries.find(j => j.id === prev.id) ?? null : prev));
   }, [journalEntries]);
 
-  const jalankanAksi = async (aksi: Extract<JeStatusAction, 'approve' | 'post' | 'bulk-delete'>, rows: JeUiEntry[]) => {
+  const jalankanAksi = async (aksi: JeStatusAction, rows: JeUiEntry[]) => {
     const target = rows.filter(r => bolehAksi(aksi, r.status));
     if (target.length === 0 || bulkBusy) return;
+    if (aksi === 'reject' || aksi === 'reopen') {
+      if (await rejectOrReopen(aksi, target.map(r => r.id))) setCheckedIds(new Set());
+      return;
+    }
     const kata = aksi === 'approve' ? 'Approve' : aksi === 'post' ? 'Post to the general ledger' : 'Delete';
     if (!window.confirm(`${kata} ${target.length} journal ${target.length === 1 ? 'entry' : 'entries'}?`)) return;
     setBulkBusy(aksi);
@@ -258,10 +266,10 @@ export default function JournalEntryTransactionPage() {
   }, [journalEntries]);
 
   return (
-    <div className="fade-in">
+    <div>
       <JournalEntryTabs activeTab="transaction" />
 
-      <div className="pt-5 space-y-4">
+      <div className="space-y-4">
         {/* KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {kpiTiles.map(k => (
@@ -365,6 +373,11 @@ export default function JournalEntryTransactionPage() {
                       <Send size={13} /> {bulkBusy === 'post' ? 'Posting…' : `Post selected (${checkedRows.filter(r => bolehAksi('post', r.status)).length})`}
                     </button>
                   )}
+                  {checkedRows.some(r => bolehAksi('reject', r.status)) && (
+                    <button onClick={() => jalankanAksi('reject', checkedRows)} disabled={bulkBusy !== null} className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 font-semibold text-red-700 shadow-sm hover:bg-red-50 disabled:opacity-50">
+                      <Ban size={13} /> {`Reject (${checkedRows.filter(r => bolehAksi('reject', r.status)).length})`}
+                    </button>
+                  )}
                   {checkedRows.some(r => bolehAksi('bulk-delete', r.status)) && (
                     <button onClick={() => jalankanAksi('bulk-delete', checkedRows)} disabled={bulkBusy !== null} className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 font-semibold text-red-700 shadow-sm hover:bg-red-50 disabled:opacity-50">
                       <Trash2 size={13} /> {bulkBusy === 'bulk-delete' ? 'Deleting…' : `Delete (${checkedRows.filter(r => bolehAksi('bulk-delete', r.status)).length})`}
@@ -440,6 +453,12 @@ export default function JournalEntryTransactionPage() {
                             )}
                             {bolehAksi('post', row.status) && (
                               <button onClick={() => { setOpenMenuId(null); jalankanAksi('post', [row]); }} className="flex w-full items-center gap-2 px-2 py-1.5 text-xs text-neutral-800 hover:bg-neutral-100"><Send size={12} /> Post</button>
+                            )}
+                            {bolehAksi('reopen', row.status) && (
+                              <button onClick={() => { setOpenMenuId(null); jalankanAksi('reopen', [row]); }} className="flex w-full items-center gap-2 px-2 py-1.5 text-xs text-neutral-800 hover:bg-neutral-100"><RotateCcw size={12} /> Reopen</button>
+                            )}
+                            {bolehAksi('reject', row.status) && (
+                              <button onClick={() => { setOpenMenuId(null); jalankanAksi('reject', [row]); }} className="flex w-full items-center gap-2 px-2 py-1.5 text-xs text-red-600 hover:bg-red-50"><Ban size={12} /> Reject</button>
                             )}
                             {bolehAksi('bulk-delete', row.status) && (
                               <button onClick={() => { setOpenMenuId(null); jalankanAksi('bulk-delete', [row]); }} className="flex w-full items-center gap-2 px-2 py-1.5 text-xs text-red-600 hover:bg-red-50"><Trash2 size={12} /> Delete</button>
@@ -536,15 +555,16 @@ export default function JournalEntryTransactionPage() {
                 </div>
               )}
 
-              {bolehEdit(selectedRow.status) && (
-                <button onClick={() => bukaEdit(selectedRow)} className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white py-1.5 text-xs font-semibold text-neutral-800 hover:border-neutral-700 hover:bg-neutral-50"><Pencil size={12} /> Edit journal</button>
-              )}
+              {roleLevel >= 3 && <button className="w-full rounded-lg border px-3 py-2 text-xs font-semibold" onClick={async()=>{try{const ls=(await listJeDraftLines(selectedRow.id)).sort((a,b)=>a.line_no-b.line_no).map(mapJeDraftLineToUi);if(ls.length<2) throw new Error('No journal lines to duplicate');setDuplicate({entry:selectedRow,lines:ls});}catch(e){toast.error(e instanceof Error?e.message:'Unable to duplicate')}}}>Duplicate as new draft</button>}
+              <JeEvidence key={selectedRow.id} id={selectedRow.id} />
+                <JeFixActions key={selectedRow.id} entry={selectedRow} />
               <PrintMenu onPrint={printDetail} label="Print" align="left" className="pt-2 border-t border-border" />
             </div>
           )}
         </div>
       </div>
 
+      {duplicate && user && <NewJournalEntryModal clientId={user.id} createdByName={printedBy || "System"} duplicate={duplicate} onClose={()=>setDuplicate(null)}/>}
       {editing && clientId && (
         <NewJournalEntryModal
           key={editing.entry.id}

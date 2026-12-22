@@ -26,6 +26,7 @@
 // adanya -- belum ada tabel vendor master di backend (lihat catatan di
 // root/ddl-table bagian "FITUR TRANSACTIONS > PURCHASE").
 
+import { useInDateScope } from '@/lib/txDateRange';
 import { useEffect, useState, useCallback } from 'react';
 import type {
   PurchaseStatus,
@@ -570,7 +571,7 @@ export async function listPurchaseImportTemplates(managementClientId: string): P
 }
 
 export function usePurchaseTransactions(companyId: string | null | undefined, status?: string): {
-  transactions: BackendPurchaseTransaction[]; loading: boolean; error: string | null; refresh: () => void;
+  transactions: BackendPurchaseTransaction[]; allTransactions: BackendPurchaseTransaction[]; loading: boolean; error: string | null; refresh: () => void;
 } {
   const [transactions, setTransactions] = useState<BackendPurchaseTransaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -591,7 +592,8 @@ export function usePurchaseTransactions(companyId: string | null | undefined, st
     return () => window.removeEventListener(PURCHASE_CHANGED_EVENT, muatUlang);
   }, [muatUlang]);
 
-  return { transactions, loading, error, refresh: muatUlang };
+  const scoped = useInDateScope(transactions, r => (status === 'posted' ? null : r.purchase_date));
+  return { transactions: scoped, allTransactions: transactions, loading, error, refresh: muatUlang };
 }
 
 // ============================================================

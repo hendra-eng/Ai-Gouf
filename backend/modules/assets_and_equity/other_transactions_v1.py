@@ -1097,6 +1097,10 @@ def _aksi_massal(payload: AksiRequest, user: Dict[str, Any], ke: str, label: str
                     tolak(t, alasan)
                     continue
             elif ke == "approve":
+                from ..transactions.je_controls import allow_self
+                if t.created_by and str(t.created_by)==str(user.get("id")) and not allow_self(session,kid):
+                    tolak(t,"A different user must approve this transaction.")
+                    continue
                 if t.status != "pending_review":
                     tolak(t, f"Status is {status_awal}.")
                     continue

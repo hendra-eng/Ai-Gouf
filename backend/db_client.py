@@ -823,6 +823,8 @@ class JournalEntryDraft(Base):
     # nomor JE asal kalau jurnal ini adalah jurnal pembalik (reversal) otomatis.
     adjustment_category = Column(String(30), nullable=True)
     reversal_of = Column(String(100), nullable=True)
+    auto_reverse = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    approved_by_id = Column(PG_UUID(as_uuid=False), nullable=True)
     posted_at = Column(DateTime(timezone=True), nullable=True)
     posted_by = Column(PG_UUID(as_uuid=False), ForeignKey("management_users.id_user"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
@@ -831,6 +833,67 @@ class JournalEntryDraft(Base):
     edited_by = Column(PG_UUID(as_uuid=False), nullable=True)
     deleted_at = Column(DateTime(timezone=True), nullable=True)
     deleted_by = Column(PG_UUID(as_uuid=False), nullable=True)
+
+
+class JeControlSetting(Base):
+    __tablename__ = "je_control_settings"
+    client_id = Column(PG_UUID(as_uuid=False), ForeignKey("management_clients.id"), primary_key=True)
+    allow_self_approval = Column(Boolean, nullable=False, default=False)
+    updated_at = Column(DateTime(timezone=True))
+    updated_by = Column(PG_UUID(as_uuid=False))
+
+
+class JeMonthLock(Base):
+    __tablename__ = "je_month_locks"
+    client_id = Column(PG_UUID(as_uuid=False), ForeignKey("management_clients.id"), primary_key=True)
+    month = Column(Date, primary_key=True)
+    locked = Column(Boolean, nullable=False, default=True)
+    reason = Column(Text, nullable=False)
+    updated_at = Column(DateTime(timezone=True))
+    updated_by = Column(PG_UUID(as_uuid=False))
+
+
+class JeControlAudit(Base):
+    __tablename__ = "je_control_audit"
+    id = Column(PG_UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4()))
+    client_id = Column(PG_UUID(as_uuid=False), ForeignKey("management_clients.id"), nullable=False)
+    action = Column(String(40), nullable=False)
+    detail = Column(Text, nullable=False)
+    actor_id = Column(PG_UUID(as_uuid=False))
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class JeAttachment(Base):
+    __tablename__ = "je_attachments"
+    id = Column(PG_UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4()))
+    draft_id = Column(PG_UUID(as_uuid=False), ForeignKey("financial_transaction_journal_entry_drafts.id"), nullable=False, index=True)
+    filename = Column(String(255), nullable=False)
+    size = Column(Integer, nullable=False)
+    content = Column(LargeBinary, nullable=False)
+    created_by = Column(PG_UUID(as_uuid=False))
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+
+
+class JeSchedule(Base):
+    __tablename__ = "je_schedules"
+    __table_args__ = (UniqueConstraint("source_id", "kind", name="uq_je_schedule_source_kind"),)
+    id = Column(PG_UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4()))
+    client_id = Column(PG_UUID(as_uuid=False), ForeignKey("management_clients.id"), nullable=False, index=True)
+    source_id = Column(PG_UUID(as_uuid=False), ForeignKey("financial_transaction_journal_entry_drafts.id"), nullable=False)
+    kind = Column(String(20), nullable=False)
+    name = Column(String(150), nullable=False)
+    next_date = Column(Date, nullable=False, index=True)
+    end_date = Column(Date, nullable=False)
+    day_of_month = Column(Integer, nullable=False)
+    enabled = Column(Boolean, nullable=False, default=True)
+    error = Column(Text)
+    created_by = Column(PG_UUID(as_uuid=False))
+    created_at = Column(DateTime(timezone=True), server_default=text("now()"))
+
+
+def je_company_lock(session, company):
+    if company:
+        session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:company, 0))"), {"company": str(company)})
 
 
 class JournalEntryDraftLine(Base):
@@ -5736,13 +5799,13 @@ def list_sales_invoices(client_id: Optional[str] = None, posting_status: Optiona
     finally:
         session.close()
 
-def update_sales_invoice(invoice_id: str, data: Dict[str, Any], updated_by: Optional[str] = None) -> Optional[Dict[str, Any]]:
+def update_sales_invoice(invoice_id: str, data: Dict[str, Any], updated_by: Optional[str] = None, expected_status: Optional[str] = None) -> Optional[Dict[str, Any]]:
     session = SessionLocal()
     try:
         invoice = session.query(SalesInvoice).filter(
             SalesInvoice.id == invoice_id, SalesInvoice.deleted_at.is_(None)
-        ).first()
-        if not invoice:
+        ).with_for_update().first()
+        if not invoice or (expected_status is not None and invoice.posting_status != expected_status):
             return None
         for kolom, nilai in data.items():
             if kolom in CRUD_FIELDS_SALES_INVOICE:
@@ -5968,7 +6031,7 @@ def pastikan_mapping_sales(invoice_id: str, dibuat_oleh: Optional[str] = None) -
     if not akun:
         return None
     return create_sales_account_mapping({
-        "client_id": inv.get("client_id"),
+        "client_id": inv.get("management_client_id"),
         "invoice_id": invoice_id,
         "piutang_account_code": akun["piutang"][0], "piutang_account_name": akun["piutang"][1],
         "pendapatan_account_code": akun["pendapatan"][0], "pendapatan_account_name": akun["pendapatan"][1],
@@ -5985,17 +6048,22 @@ def validasi_posting_sales(invoice_id: str) -> List[str]:
     (piutang, pendapatan, PPN kalau ada PPN, PPh kalau diisi) ada di COA."""
     inv = get_sales_invoice_by_id(invoice_id)
     if not inv or not inv.get("management_client_id"):
-        return []
+        return ["Select a company before posting."]
     session = SessionLocal()
     try:
         coa = {r[0] for r in session.query(ManagementClientCoa.acc_no).filter(
             ManagementClientCoa.client_id == inv["management_client_id"],
-            ManagementClientCoa.deleted_at.is_(None),
+            ManagementClientCoa.deleted_at.is_(None), ManagementClientCoa.is_active.is_(True),
         ).all()}
     finally:
         session.close()
     if not coa:
-        return []
+        return ["Configure an active chart of accounts before posting."]
+    gross=Decimal(str(inv.get("gross_amount") or 0))
+    dpp=Decimal(str(inv.get("dpp") or 0))
+    ppn=Decimal(str(inv.get("ppn") or 0))
+    if gross<=0 or dpp<0 or ppn<0 or (dpp and ppn and dpp+ppn!=gross) or dpp>gross or ppn>gross:
+        return ["Invoice amounts do not produce a positive balanced journal. Review the source or use the correction workflow."]
     m = get_sales_account_mapping_by_invoice(invoice_id)
     if not m:
         return ["Accounts are not mapped yet -- set the accounts in Journal Preview first."]
@@ -6011,9 +6079,13 @@ def validasi_posting_sales(invoice_id: str) -> List[str]:
         update_sales_account_mapping(m["id"], perubahan)
         m = {**m, **perubahan}
     dipakai = {m["piutang_account_code"], m["pendapatan_account_code"]}
-    if float(inv.get("ppn") or 0) > 0 or not float(inv.get("dpp") or 0):
-        # PPN ikut jurnal kalau ada (atau kalau dpp kosong -> dihitung dari gross).
-        dipakai.add(m.get("ppn_account_code") or _AKUN_DEFAULT_SALES["ppn"][0])
+    _,booked_tax=pecah_dpp_ppn_sales(float(gross),float(dpp),float(ppn))
+    if booked_tax:
+        if not m.get("ppn_account_code"):
+            return ["Map the actual VAT account before posting."]
+        dipakai.add(m["ppn_account_code"])
+    if not m.get("piutang_account_code") or not m.get("pendapatan_account_code"):
+        return ["Receivable and revenue account mapping is required."]
     if m.get("pph_account_code"):
         dipakai.add(m["pph_account_code"])
     tidak_ada = sorted(k for k in dipakai if k and k not in coa)
@@ -6541,6 +6613,10 @@ def _je_row_ke_dict(obj, fields: List[str]) -> Dict[str, Any]:
 def _je_crud_create(model, fields: List[str], data: Dict[str, Any], created_by: Optional[str] = None) -> Optional[Dict[str, Any]]:
     session = SessionLocal()
     try:
+        if model is JournalEntryDraftLine:
+            parent=session.query(JournalEntryDraft).filter_by(id=data.get("draft_id")).with_for_update().first()
+            if not parent or parent.deleted_at or parent.status not in JE_STATUS_BISA_EDIT:
+                return None
         obj = model(**{k: v for k, v in data.items() if k in fields}, created_by=created_by)
         session.add(obj)
         session.flush()
@@ -6590,9 +6666,15 @@ def _je_crud_list(model, fields: List[str], filters: Optional[Dict[str, Any]] = 
 def _je_crud_update(model, fields: List[str], row_id: str, data: Dict[str, Any], updated_by: Optional[str] = None) -> Optional[Dict[str, Any]]:
     session = SessionLocal()
     try:
-        obj = session.query(model).filter(model.id == row_id, model.deleted_at.is_(None)).first()
+        obj = session.query(model).filter(model.id == row_id, model.deleted_at.is_(None)).with_for_update().first()
         if not obj:
             return None
+        if model is JournalEntryDraft and obj.status not in JE_STATUS_BISA_EDIT and set(data)-{"is_adjustment","adjustment_category"}:
+            return None
+        if model is JournalEntryDraftLine:
+            parent=session.query(JournalEntryDraft).filter_by(id=obj.draft_id).with_for_update().first()
+            if not parent or parent.deleted_at or parent.status not in JE_STATUS_BISA_EDIT:
+                return None
         for kolom, nilai in data.items():
             if kolom in fields:
                 setattr(obj, kolom, nilai)
@@ -6612,9 +6694,15 @@ def _je_crud_update(model, fields: List[str], row_id: str, data: Dict[str, Any],
 def _je_crud_soft_delete(model, row_id: str, deleted_by: Optional[str] = None) -> bool:
     session = SessionLocal()
     try:
-        obj = session.query(model).filter(model.id == row_id, model.deleted_at.is_(None)).first()
+        obj = session.query(model).filter(model.id == row_id, model.deleted_at.is_(None)).with_for_update().first()
         if not obj:
             return False
+        if model is JournalEntryDraft and obj.status not in JE_STATUS_BISA_HAPUS:
+            return False
+        if model is JournalEntryDraftLine:
+            parent=session.query(JournalEntryDraft).filter_by(id=obj.draft_id).with_for_update().first()
+            if not parent or parent.deleted_at or parent.status not in JE_STATUS_BISA_EDIT:
+                return False
         obj.deleted_at = datetime.now()
         obj.deleted_by = deleted_by
         session.commit()
@@ -6679,7 +6767,7 @@ CRUD_FIELDS_JE_DRAFT = [
     "description", "source_type", "source_reference", "source_record_id",
     "total_debit", "total_credit", "currency", "status", "created_by_name",
     "reviewed_by_name", "approved_by_name", "notes", "journal_entry_id",
-    "posted_at", "posted_by", "is_adjustment", "adjustment_category", "reversal_of",
+    "posted_at", "posted_by", "is_adjustment", "adjustment_category", "reversal_of", "auto_reverse", "approved_by_id",
 ]
 
 def create_je_draft(data: Dict[str, Any], created_by: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -8071,6 +8159,8 @@ def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], cre
             "created_by_name": created_by_name,
             "notes": payload.get("notes"),
         }
+        if str(draft_data["source_type"]).strip().lower() in ("opening balance","year-end closing"):
+            draft_data["source_type"]="Import"
         draft = create_je_draft_with_lines(draft_data, lines, created_by=client_id)
         if draft is None:
             bentrok += 1
@@ -8109,6 +8199,16 @@ def create_je_draft_with_lines(
         total_debit = sum(Decimal(str(l.get("debit") or 0)) for l in lines_data)
         total_credit = sum(Decimal(str(l.get("credit") or 0)) for l in lines_data)
 
+        if draft_data.get("je_number") == "AUTO":
+            company = draft_data.get("management_client_id")
+            if not company:
+                raise ValueError("Company is required for automatic numbering.")
+            prefix = draft_data["entry_date"].strftime("JE-%Y-%m-")
+            # Transaction-level advisory lock serializes automatic numbering per company/month.
+            session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": f"je-number:{company}:{prefix}"})
+            existing = session.query(JournalEntryDraft.je_number).filter(JournalEntryDraft.management_client_id == company, JournalEntryDraft.je_number.like(prefix + "%")).all()
+            highest = max((int(n[len(prefix):]) for (n,) in existing if n[len(prefix):].isdigit()), default=0)
+            draft_data = dict(draft_data, je_number=f"{prefix}{highest+1:05d}")
         draft = JournalEntryDraft(
             **{k: v for k, v in draft_data.items() if k in CRUD_FIELDS_JE_DRAFT and k not in ("total_debit", "total_credit")},
             total_debit=total_debit,
@@ -8199,16 +8299,20 @@ def _validasi_posting_je_draft(session, draft: "JournalEntryDraft", lines: List[
     kredit = sum((Decimal(str(l.credit or 0)) for l in lines), Decimal(0))
     if abs(debit - kredit) > _TOLERANSI_BALANCE_JE:
         alasan.append(f"Journal is not balanced (debit {debit:,.2f} vs credit {kredit:,.2f}).")
-    if debit == 0:
-        alasan.append("Journal total is zero.")
+    if debit <= 0:
+        alasan.append("Journal total must be positive.")
+    if any(l.debit < 0 or l.credit < 0 for l in lines):
+        alasan.append("Negative debit or credit is not allowed.")
     # Kalau klien punya master COA, semua akun jurnal WAJIB ada di COA-nya.
     if draft.management_client_id:
         coa = {
             r[0] for r in session.query(ManagementClientCoa.acc_no).filter(
                 ManagementClientCoa.client_id == draft.management_client_id,
-                ManagementClientCoa.deleted_at.is_(None),
+                ManagementClientCoa.deleted_at.is_(None), ManagementClientCoa.is_active.is_(True),
             ).all()
         }
+        if not coa:
+            alasan.append("Configure an active chart of accounts before posting.")
         if coa:
             # Baris yang masih memakai kode lama klien (source_acc_no) diubah ke acc_no dulu.
             peta_coa = peta_kode_ke_acc_no(draft.management_client_id, session=session)
@@ -8232,12 +8336,15 @@ def list_je_drafts_with_lines(
     client_id: Optional[str] = None,
     source_type: Optional[str] = None,
     status: Optional[str] = None,
+    management_client_id: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """Daftar draft JE LENGKAP dengan baris debit/kreditnya (1 query untuk
     semua baris, bukan N+1) -- dipakai 6 tab halaman Other."""
     session = SessionLocal()
     try:
         q = session.query(JournalEntryDraft).filter(JournalEntryDraft.deleted_at.is_(None))
+        if management_client_id:
+            q = q.filter(JournalEntryDraft.management_client_id == management_client_id)
         if client_id:
             q = q.filter(JournalEntryDraft.client_id == client_id)
         if source_type:
@@ -8274,6 +8381,7 @@ def ubah_status_je_drafts(
     oleh_id: Optional[str] = None,
     posting_date: Optional[date] = None,
     alasan: Optional[str] = None,
+    warnings_acknowledged: bool = False,
 ) -> Dict[str, List[Dict[str, Any]]]:
     """Ubah status banyak draft JE sekaligus (1 transaksi DB). Draft yang tidak
     memenuhi syarat dilewati (`skipped` + alasan), sisanya tetap diproses.
@@ -8287,13 +8395,14 @@ def ubah_status_je_drafts(
     """
     if aksi not in ("approve", "post", "reject", "reopen"):
         raise ValueError("aksi harus 'approve', 'post', 'reject' atau 'reopen'.")
+    from modules.transactions import je_controls as ctl
     session = SessionLocal()
     hasil: Dict[str, List[Dict[str, Any]]] = {"done": [], "skipped": []}
     try:
         drafts = {
             d.id: d for d in session.query(JournalEntryDraft).filter(
                 JournalEntryDraft.id.in_(draft_ids), JournalEntryDraft.deleted_at.is_(None)
-            ).all()
+            ).order_by(JournalEntryDraft.id).with_for_update().all()
         }
         lines_per: Dict[str, List[JournalEntryDraftLine]] = {}
         if drafts and aksi == "post":
@@ -8309,32 +8418,69 @@ def ubah_status_je_drafts(
                 hasil["skipped"].append({"id": draft_id, "je_number": None, "reason": "Journal not found."})
                 continue
             status_lama = (d.status or "").lower()
+            if aksi in ("approve", "post"):
+                je_company_lock(session, d.management_client_id)
+                reason = ctl.lock_reason(session, d.management_client_id, d.entry_date, posting_date or d.posting_date)
+                if reason:
+                    hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": reason})
+                    continue
+                if d.auto_reverse and (not d.is_adjustment or d.adjustment_category != "Accrual" or d.reversal_of):
+                    hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": "Auto reversal requires an accrual adjustment."})
+                    continue
+                if not ctl.allow_self(session, d.management_client_id):
+                    if aksi == "approve" and not ctl.independent_approval(d.created_by, oleh_id):
+                        hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": "Maker cannot approve this journal (or creator identity is missing)."})
+                        continue
+                    if aksi == "post" and not ctl.independent_approval(d.created_by, d.approved_by_id):
+                        hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": "Independent approval required. Reject/reopen and approve again."})
+                        continue
             if aksi == "approve":
                 if status_lama not in JE_STATUS_BISA_APPROVE:
                     hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": f"Status '{d.status}' cannot be approved."})
                     continue
                 d.status = "approved"
                 d.approved_by_name = oleh_nama
+                d.approved_by_id = oleh_id
                 _log_je(session, d, "Approved", f"Journal {d.je_number} approved.", oleh_nama, oleh_id)
             elif aksi == "post":
                 if status_lama not in JE_STATUS_BISA_POST:
                     pesan = "Approve the journal first." if status_lama in JE_STATUS_BISA_APPROVE else f"Status '{d.status}' cannot be posted."
                     hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": pesan})
                     continue
+                from modules.transactions.advanced_models import EvidencePolicy
+                evidence_required = session.query(EvidencePolicy.id).filter(
+                    EvidencePolicy.client_id==d.management_client_id,
+                    EvidencePolicy.required.is_(True),
+                    EvidencePolicy.source_type.in_(["*",d.source_type,"Adjustment:"+str(d.adjustment_category or "")])
+                ).first()
+                if evidence_required and not d.reversal_of and not session.query(JeAttachment.id).filter(JeAttachment.draft_id==d.id).first():
+                    hasil["skipped"].append({"id":draft_id,"je_number":d.je_number,"reason":"Supporting attachment required by company policy."})
+                    continue
                 masalah = _validasi_posting_je_draft(session, d, lines_per.get(draft_id, []))
                 if masalah:
                     hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": " ".join(masalah)})
                     continue
+                d.total_debit = sum((l.debit for l in lines_per.get(draft_id, [])), Decimal(0))
+                d.total_credit = sum((l.credit for l in lines_per.get(draft_id, [])), Decimal(0))
+                flags = ctl.warnings_for(session, d, lines_per.get(draft_id, []))
+                if flags and not warnings_acknowledged:
+                    hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": "Pre-post review required: " + " ".join(flags)})
+                    continue
+                if flags:
+                    _log_je(session, d, "RiskReview", "Warnings acknowledged: " + " ".join(flags), oleh_nama, oleh_id)
                 d.status = "posted"
                 d.posted_at = sekarang
                 d.posted_by = oleh_id
                 d.posting_date = posting_date or d.posting_date or d.entry_date
+                ctl.schedule_reversal(session, d)
                 _log_je(session, d, "Posted", f"Journal {d.je_number} posted to the general ledger.", oleh_nama, oleh_id)
             elif aksi == "reject":
                 if status_lama not in JE_STATUS_BISA_REJECT:
                     hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": f"Status '{d.status}' cannot be rejected."})
                     continue
                 d.status = "rejected"
+                d.approved_by_id = None
+                d.approved_by_name = None
                 if alasan:
                     d.notes = alasan
                 _log_je(session, d, "Rejected", f"Journal {d.je_number} rejected." + (f" Reason: {alasan}" if alasan else ""), oleh_nama, oleh_id)
@@ -8374,13 +8520,13 @@ def update_je_draft_with_lines(
     try:
         d = session.query(JournalEntryDraft).filter(
             JournalEntryDraft.id == draft_id, JournalEntryDraft.deleted_at.is_(None)
-        ).first()
+        ).with_for_update().first()
         if d is None:
             return {"ok": False, "reason": "NOT_FOUND", "data": None}
         if (d.status or "").lower() not in JE_STATUS_BISA_EDIT:
             return {"ok": False, "reason": f"Status '{d.status}' cannot be edited.", "data": None}
 
-        bolehkan = {"entry_date", "posting_date", "period_label", "description", "source_reference", "notes", "currency", "je_number", "is_adjustment", "adjustment_category"}
+        bolehkan = {"entry_date", "posting_date", "period_label", "description", "source_reference", "notes", "currency", "je_number", "is_adjustment", "adjustment_category", "auto_reverse"}
         for k, v in draft_data.items():
             if k in bolehkan:
                 setattr(d, k, v)
@@ -8428,7 +8574,7 @@ def hapus_je_drafts(draft_ids: List[str], oleh_nama: Optional[str], oleh_id: Opt
         sekarang = datetime.now()
         for d in session.query(JournalEntryDraft).filter(
             JournalEntryDraft.id.in_(draft_ids), JournalEntryDraft.deleted_at.is_(None)
-        ).all():
+        ).order_by(JournalEntryDraft.id).with_for_update().all():
             if (d.status or "").lower() not in JE_STATUS_BISA_HAPUS:
                 hasil["skipped"].append({"id": d.id, "je_number": d.je_number, "reason": f"Status '{d.status}' cannot be deleted."})
                 continue
@@ -9203,6 +9349,8 @@ def _validasi_posting_purchase(session, tx: "PurchaseTransaction", lines: List["
 
     debit = sum((Decimal(str(l.subtotal or 0)) - Decimal(str(l.discount or 0))) for l in lines) + Decimal(str(tx.tax_amount or 0))
     kredit = Decimal(str(tx.accounts_payable or 0))
+    if debit<=0 or kredit<=0 or Decimal(str(tx.tax_amount or 0))<0 or any(Decimal(str(l.subtotal or 0))-Decimal(str(l.discount or 0))<0 for l in lines):
+        alasan.append("Purchase posting requires positive, non-negative-sided amounts; use the correction workflow for returns.")
     if abs(debit - kredit) > _TOLERANSI_BALANCE_PURCHASE:
         alasan.append(f"Journal is not balanced (debit {debit:,.2f} vs accounts payable {kredit:,.2f}).")
 
@@ -9211,9 +9359,11 @@ def _validasi_posting_purchase(session, tx: "PurchaseTransaction", lines: List["
         coa = {
             r[0] for r in session.query(ManagementClientCoa.acc_no).filter(
                 ManagementClientCoa.client_id == tx.management_client_id,
-                ManagementClientCoa.deleted_at.is_(None),
+                ManagementClientCoa.deleted_at.is_(None), ManagementClientCoa.is_active.is_(True),
             ).all()
         }
+        if not coa:
+            alasan.append("Configure an active chart of accounts before posting.")
         if coa:
             normalisasi_akun_purchase(tx, lines, peta_kode_ke_acc_no(tx.management_client_id, session=session))
             akun = akun_posting_purchase(tx)
@@ -9250,7 +9400,7 @@ def ubah_status_purchase_transactions(
         txs = {
             t.id: t for t in session.query(PurchaseTransaction).filter(
                 PurchaseTransaction.id.in_(transaction_ids), PurchaseTransaction.deleted_at.is_(None)
-            ).all()
+            ).order_by(PurchaseTransaction.id).with_for_update().all()
         }
         lines_per_tx: Dict[str, List[PurchaseTransactionLine]] = {}
         if txs:
@@ -9267,6 +9417,11 @@ def ubah_status_purchase_transactions(
             if tx is None:
                 hasil["skipped"].append({"id": tx_id, "purchase_no": None, "reason": "Transaction not found."})
                 continue
+            if aksi == "approve" and tx.created_by and str(tx.created_by) == str(oleh_id):
+                setting = session.get(JeControlSetting, tx.management_client_id) if tx.management_client_id else None
+                if not setting or not setting.allow_self_approval:
+                    hasil["skipped"].append({"id":tx_id,"purchase_no":tx.purchase_no,"reason":"A different user must approve this bill."})
+                    continue
             status_lama = (tx.status or "").lower()
             # Akun yang masih kosong (transaksi lama / input manual) diisi dari
             # Settings > Account Mapping sebelum divalidasi & diposting.
@@ -9618,6 +9773,8 @@ def _baris_gl_jurnal_modul(session, model, model_baris, sumber: str, management_
     """Jurnal modul (header journal_no/journal_date/status + baris) posted/reversed
     -> baris GL. Reversed = jurnal asal + pembalik RV-<no> di reversal_date."""
     q = session.query(model).filter(model.client_id == management_client_id, _syarat_status_gl(model.status, ("posted", "reversed"), termasuk_belum_posted))
+    if hasattr(model, "deleted_at"):
+        q = q.filter(model.deleted_at.is_(None))
     if sampai_tanggal:
         q = q.filter(model.journal_date <= sampai_tanggal)
     jurnal = q.order_by(model.journal_date, model.journal_no).all()
@@ -9675,6 +9832,7 @@ def ambil_baris_jurnal_posted_transaksi(
     management_client_id: Optional[str] = None,
     termasuk_belum_posted: bool = False,
     termasuk_penutup: bool = False,
+    session_override=None,
 ) -> List[Dict[str, Any]]:
     """Semua baris jurnal POSTED s.d. `sampai_tanggal` (inklusif, None =
     semua), difilter per `management_client_id` (klien/perusahaan -- filter
@@ -9707,7 +9865,7 @@ def ambil_baris_jurnal_posted_transaksi(
             syarat.append(model.management_client_id == management_client_id)
         return syarat
 
-    session = SessionLocal()
+    session = session_override if session_override is not None else SessionLocal()
     hasil: List[Dict[str, Any]] = []
     try:
         # --- 1) Journal Entry ---
@@ -9747,7 +9905,7 @@ def ambil_baris_jurnal_posted_transaksi(
             (SalesAccountMapping.invoice_id == SalesInvoice.id) & SalesAccountMapping.deleted_at.is_(None),
         ).filter(
             *_filter_pemilik(SalesInvoice),
-            _syarat_status_gl(SalesInvoice.posting_status, ("posted",), termasuk_belum_posted),
+            _syarat_status_gl(SalesInvoice.posting_status, ("posted", "partial", "paid"), termasuk_belum_posted),
             SalesInvoice.deleted_at.is_(None),
             # Invoice saldo awal (import Opening AR) sudah diwakili jurnal opening balance.
             SalesInvoice.is_opening_balance.is_(False),
@@ -9849,11 +10007,11 @@ def ambil_baris_jurnal_posted_transaksi(
 
         return hasil
     except Exception as e:
-        session.rollback()
+        if session_override is None: session.rollback()
         print(f"Error ambil baris jurnal posted (financial statements): {e}")
         raise
     finally:
-        session.close()
+        if session_override is None: session.close()
 
 
 # ============================================================
@@ -10609,4 +10767,4 @@ class ManagementPayrollRun(Base):
     created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
     created_by = Column(PG_UUID(as_uuid=False), nullable=True)
     edited_at = Column(DateTime(timezone=True), nullable=True)
-    edited_by = Column(PG_UUID(as_uuid=False), nullable=True)
+    edited_by = Column(PG_UUID(as_uuid=False), nullable=True)

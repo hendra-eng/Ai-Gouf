@@ -188,7 +188,7 @@ export default function SalesExceptions() {
   const clientId = activeClientId ?? null;
 
   const { exceptions: backendExceptions, loading, error, refresh } = useSalesExceptions(clientId);
-  const { invoices } = useSalesInvoices(clientId);
+  const { allInvoices: invoices } = useSalesInvoices(clientId);
   const invoiceById = useMemo(() => new Map(invoices.map(i => [i.id, i])), [invoices]);
 
   // Filters

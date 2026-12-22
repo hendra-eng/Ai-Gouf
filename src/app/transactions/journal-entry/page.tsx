@@ -6,9 +6,9 @@ import JournalEntryOverview from './overview/JournalEntryOverview';
 
 export default function JournalEntryPage() {
   return (
-    <div className="fade-in">
+    <div>
       <JournalEntryTabs activeTab="overview" />
-      <div className="pt-5">
+      <div>
         <JournalEntryOverview />
       </div>
     </div>

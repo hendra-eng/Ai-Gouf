@@ -172,7 +172,7 @@ function buildPrintReport(gl: GeneralLedger, companyName: string, printedBy?: st
     title: 'General Ledger',
     fileBase: `General-Ledger-${gl.filter.start_date}_to_${gl.filter.end_date}`,
     companyName,
-    subtitle: `Period ${fmtDate(gl.filter.start_date)} – ${fmtDate(gl.filter.end_date)} · ${include} · Balance: positive = Debit, negative = Credit · P&L accounts (4-9) accumulated year-to-date, balance sheet accounts (1-3) per month`,
+    subtitle: `Period ${fmtDate(gl.filter.start_date)} – ${fmtDate(gl.filter.end_date)} · ${include} · ${gl.filter.status_filter === "posted" ? "Actual (posted only)" : "Working (includes unposted)"} · Balance: positive = Debit, negative = Credit · P&L accounts (4-9) accumulated year-to-date, balance sheet accounts (1-3) per month`,
     orientation: 'landscape',
     printedBy,
     table: {
@@ -479,6 +479,7 @@ export default function GeneralLedgerClient() {
   const [startDate, setStartDate] = useState(initial.start);
   const [endDate, setEndDate] = useState(initial.end);
   const [include, setInclude] = useState<GlInclude>('with_activity');
+  const [statusFilter,setStatusFilter]=useState<"all"|"posted">("all");
   const [accountCodes, setAccountCodes] = useState<string[]>([]);
 
   const [data, setData] = useState<GeneralLedger | null>(null);
@@ -527,7 +528,7 @@ export default function GeneralLedgerClient() {
           ? 'Choose at least one account.'
           : null;
 
-  const runQuery = async (q: { startDate: string; endDate: string; include: GlInclude; accountCodes: string[] }, expand: string[] = []) => {
+  const runQuery = async (q: { startDate: string; endDate: string; include: GlInclude; accountCodes: string[]; statusFilter?: "all"|"posted" }, expand: string[] = []) => {
     if (!activeClientId) return;
     abortRef.current?.abort();
     const ctrl = new AbortController();
@@ -535,7 +536,7 @@ export default function GeneralLedgerClient() {
     setLoading(true);
     setError(null);
     try {
-      const gl = await fetchGeneralLedger({ managementClientId: activeClientId, ...q }, ctrl.signal);
+      const gl = await fetchGeneralLedger({ managementClientId: activeClientId, statusFilter, ...q }, ctrl.signal);
       setData(gl);
       setExpanded(new Set(expand));
       setSearch('');
@@ -562,19 +563,21 @@ export default function GeneralLedgerClient() {
   useEffect(() => {
     if (drillDone.current || !hydrated || !activeClientId) return;
     const acc = searchParams.get('account');
+    const mode = searchParams.get('status_filter') === 'posted' ? 'posted' : 'all';
     const s = searchParams.get('start');
     const e = searchParams.get('end');
     if (!s || !e || !/^\d{4}-\d{2}-\d{2}$/.test(s) || !/^\d{4}-\d{2}-\d{2}$/.test(e) || s > e) return;
     drillDone.current = true;
     setPeriod('custom');
+    setStatusFilter(mode);
     setStartDate(s);
     setEndDate(e);
     if (acc) {
       setInclude('selected');
       setAccountCodes([acc]);
-      runQuery({ startDate: s, endDate: e, include: 'selected', accountCodes: [acc] }, [acc]);
+      runQuery({ startDate: s, endDate: e, include: 'selected', accountCodes: [acc], statusFilter:mode }, [acc]);
     } else {
-      runQuery({ startDate: s, endDate: e, include, accountCodes });
+      runQuery({ startDate: s, endDate: e, include, accountCodes,statusFilter:mode });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- dijalankan sekali per kunjungan drill-down
   }, [hydrated, activeClientId, searchParams]);
@@ -584,6 +587,7 @@ export default function GeneralLedgerClient() {
     setLoading(false);
     changePeriod('this_month');
     setInclude('with_activity');
+    setStatusFilter('all');
     setAccountCodes([]);
     setData(null);
     setError(null);
@@ -610,7 +614,7 @@ export default function GeneralLedgerClient() {
     setDownloadOpen(false);
     setDownloading(format);
     try {
-      if (format === 'excel') {
+      if (format === 'excel' && data.filter.status_filter !== "posted") {
         // Excel = sheet "GL" saja, dengan template yang sama seperti sheet GL di workbook Financial Statement (halaman Reports).
         // Periode = Start date s.d. End date yang sedang tampil di halaman ini.
         const y = Number(data.filter.end_date.slice(0, 4));
@@ -721,9 +725,10 @@ export default function GeneralLedgerClient() {
           </div>
         </div>
 
+        <label className="block max-w-xs text-xs font-semibold text-neutral-600">Journal scope<select className={inputClass} value={statusFilter} onChange={e=>setStatusFilter(e.target.value as "all"|"posted")}><option value="all">Working · includes unposted</option><option value="posted">Actual · posted only</option></select></label>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
           <p className={`text-xs font-medium ${validation && hydrated ? 'text-amber-700' : 'text-neutral-500'}`}>
-            {hydrated && validation ? validation : 'All transactions in Journal Preview are included (Journal Entry, Sales, Purchase, Cash & Bank, Fixed Assets, Inventory, Other). Rejected and voided are excluded.'}
+            {hydrated && validation ? validation : (statusFilter === 'posted' ? 'Actual: only finalized postings are included.' : 'Working: includes all transactions in Journal Preview except rejected and voided.')}
           </p>
           <div className="flex items-center gap-2">
             <button type="button" onClick={reset} className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">
@@ -789,7 +794,7 @@ export default function GeneralLedgerClient() {
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-sm text-neutral-500">
-              {fmtDate(data.filter.start_date)} – {fmtDate(data.filter.end_date)} · {INCLUDE_OPTIONS.find(o => o.id === data.filter.include)?.label}
+              {fmtDate(data.filter.start_date)} – {fmtDate(data.filter.end_date)} · {INCLUDE_OPTIONS.find(o => o.id === data.filter.include)?.label} · {data.filter.status_filter === "posted" ? "Actual (posted only)" : "Working (includes unposted)"}
             </p>
             <div className="flex items-center gap-2">
               <div className="relative">

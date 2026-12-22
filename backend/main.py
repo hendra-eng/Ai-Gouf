@@ -429,6 +429,20 @@ app.include_router(management_coa_industry_v1.router)  # [BARU] /api/v1/manageme
 app.include_router(management_payroll_v1.router)  # [BARU] /api/v1/management/payroll/... -- prefix sudah di router-nya sendiri
 app.include_router(transactions_sales_v1.router)  # [BARU] /api/v1/transactions/sales/... -- prefix sudah di router-nya sendiri
 app.include_router(transactions_sales_import_v1.router)  # [BARU] /api/v1/transactions/sales/source-files/upload
+from modules.transactions import je_controls
+app.include_router(je_controls.router)
+from modules.transactions import workspace_v1
+app.include_router(workspace_v1.router)
+from modules.transactions import advanced_v1, sales_automation_v4
+app.include_router(advanced_v1.router)
+app.include_router(sales_automation_v4.router)
+from modules.transactions import integrity_v1
+app.include_router(integrity_v1.router)
+from modules.transactions import settlement_v1
+app.include_router(settlement_v1.router)
+from modules.transactions import intelligence_v1
+app.include_router(intelligence_v1.router)
+app.include_router(je_controls.settings_router)
 app.include_router(transactions_journal_entry_v1.router)  # [BARU] /api/v1/transactions/journal-entries/... -- prefix sudah di router-nya sendiri
 app.include_router(transactions_journal_entry_import_v1.router)  # [BARU] /api/v1/transactions/journal-entries/import/upload
 app.include_router(transactions_purchase_v1.router)  # [BARU] /api/v1/transactions/purchase/... -- prefix sudah di router-nya sendiri
@@ -472,6 +486,8 @@ def _startup_scheduler_cache():
         menit_cache = int(os.environ.get("CACHE_CLEANUP_MENIT", "0"))
         cache_cleanup.daftarkan_job_pembersihan_cache(_scheduler, jam=jam_cache, menit=menit_cache)
         management_exchange_rates_v1.daftarkan_job_tarik_kurs(_scheduler)  # aktif kalau FX_AUTO_FETCH=1
+        _scheduler.add_job(je_controls.run_due, "interval", minutes=1, id="journal_automation", max_instances=1, coalesce=True, next_run_time=datetime.now().astimezone())
+        _scheduler.add_job(sales_automation_v4.run_due,"interval",minutes=2,id="sales_draft_automation",max_instances=1,coalesce=True)
         _scheduler.start()
     except Exception as e:  # noqa: BLE001
         print(f"[PERINGATAN] Gagal menyalakan scheduler cache cleanup: {e}")

@@ -335,15 +335,15 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
   const pageStart = (safePage - 1) * ITEMS_PER_PAGE;
   const pagedInvoices = filteredInvoices.slice(pageStart, pageStart + ITEMS_PER_PAGE);
 
-  const selectedInvoice: BackendSalesInvoice | null = invoices.find(inv => inv.id === selectedId) ?? invoices[0] ?? null;
+  const selectedInvoice: BackendSalesInvoice | null = filteredInvoices.find(inv => inv.id === selectedId) ?? filteredInvoices[0] ?? null;
 
   // ---- Approve All / Post All (tombol di baris tab) ----
   // Berlaku untuk SEMUA invoice di antrian Journal Preview (tidak terpengaruh pencarian/filter di panel kiri):
   //   Approve All -> yang berstatus Diproses;  Post All -> yang berstatus Siap Posting (sudah Approved).
   // Tiap tombol hanya dirender kalau masih ada invoice yang bisa diproses; kalau sudah habis, tombolnya hilang.
   const [bulkBusy, setBulkBusy] = useState<'approve' | 'post' | null>(null);
-  const bisaDiapprove = useMemo(() => invoices.filter(i => keUiStatus(i.posting_status) === 'Diproses'), [invoices]);
-  const bisaDipost = useMemo(() => invoices.filter(i => keUiStatus(i.posting_status) === 'Siap Posting'), [invoices]);
+  const bisaDiapprove = useMemo(() => filteredInvoices.filter(i => keUiStatus(i.posting_status) === 'Diproses'), [filteredInvoices]);
+  const bisaDipost = useMemo(() => filteredInvoices.filter(i => keUiStatus(i.posting_status) === 'Siap Posting'), [filteredInvoices]);
 
   // t() tidak punya parameter: kalimat utuh dengan placeholder {n}/{s}/{total} diterjemahkan dulu, baru diisi
   // (urutan kata beda di tiap bahasa, jadi jangan merangkai potongan t() + angka + t()).
@@ -412,12 +412,12 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
     <div className={`${salesFont.className} flex flex-wrap items-center justify-end gap-2 pb-2 lg:pb-0`}>
       {bisaDiapprove.length > 0 && (
         <button onClick={handleApproveAll} disabled={bulkBusy !== null} className={ACTION_BTN_SECONDARY}>
-          <CheckCircle size={14} /> {bulkBusy === 'approve' ? t('Menyetujui...') : t('Approve All')} ({bisaDiapprove.length})
+          <CheckCircle size={14} /> {bulkBusy === 'approve' ? t('Menyetujui...') : t('Approve filtered')} ({bisaDiapprove.length})
         </button>
       )}
       {bisaDipost.length > 0 && (
         <button onClick={handlePostAll} disabled={bulkBusy !== null} className={ACTION_BTN_PRIMARY}>
-          <Send size={14} /> {bulkBusy === 'post' ? t('Memposting...') : t('Post All')} ({bisaDipost.length})
+          <Send size={14} /> {bulkBusy === 'post' ? t('Memposting...') : t('Post filtered')} ({bisaDipost.length})
         </button>
       )}
     </div>
@@ -440,11 +440,11 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
 
   if (!selectedInvoice) {
     return (
-      <SalesLoading
+      <div><button className="text-sm underline" onClick={()=>{setSearch("");setStatusFilter("all");}}>Clear search and filters</button><SalesLoading
         loading={loading}
         emptyIcon={Inbox}
         message={loading ? t('Memuat...') : t('Belum ada invoice penjualan untuk diproses ke jurnal.')}
-      />
+      /></div>
     );
   }
 
@@ -896,7 +896,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
             <div className="flex shrink-0 items-center gap-2">
               <button
                 onClick={startEditMapping}
-                disabled={isPosted || isEditingMapping}
+                disabled={isPosted || isEditingMapping || String(selectedInvoice.posting_status).toLowerCase() === "approved"}
                 className={BTN_SECONDARY}
               >
                 <Pencil size={12} /> {t('Edit Mapping')}

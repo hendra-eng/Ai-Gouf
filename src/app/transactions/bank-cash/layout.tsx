@@ -1,5 +1,6 @@
 'use client';
 
+import { DateScope } from '@/lib/txDateRange';
 import React from 'react';
 import { BankFeedProvider } from './context/BankFeedContext';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
@@ -13,7 +14,9 @@ export default function BankCashLayout({ children }: { children: React.ReactNode
   // berlaku untuk semua tab Cash & Bank (judul, deskripsi, tab, tabel, modal).
   return (
     <BankFeedProvider>
+      <DateScope module="cashbank">
       <div className={`${salesFont.className} px-6 py-5 lg:px-8 xl:px-10 max-w-screen-2xl mx-auto`}>{children}</div>
+      </DateScope>
     </BankFeedProvider>
   );
 }

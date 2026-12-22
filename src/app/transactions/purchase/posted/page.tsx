@@ -294,7 +294,7 @@ export default function PurchasePostedPage() {
 
   return (
     <div className="px-6 py-5 lg:px-8 xl:px-10 max-w-screen-2xl mx-auto space-y-0">
-      <PurchaseTabs actions={actionBar} dateRangeActive variant="elegant" />
+      <PurchaseTabs actions={actionBar} variant="elegant" />
 
       <div className={`${salesFont.className} pt-5 space-y-4`}>
         {/* KPI Cards -- desain sama dengan Sales Posted, grid 6 kartu */}

@@ -1,12 +1,13 @@
 'use client';
 
+import { updatePurchaseTransaction } from '@/lib/purchaseStore';
 import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import PurchaseTabs from '@/app/transactions/purchase/components/PurchaseTabs';
 import { runPurchaseStatusAction } from '@/app/transactions/purchase/components/purchaseStatusActions';
 import type { PurchaseStatus, PaymentStatus } from '@/data/purchaseData';
 import { buildPurchaseListReport, buildPurchaseDetailReport } from '@/app/transactions/purchase/components/purchasePrintReports';
-import { Search, ShoppingBag, Clock, CheckCircle, FileCheck, AlertTriangle, CircleDollarSign, MoreHorizontal, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, X, FileText, Eye, Edit, Calendar, Trash2, Send } from 'lucide-react';
+import { Search, ShoppingBag, Clock, CheckCircle, FileCheck, AlertTriangle, CircleDollarSign, MoreHorizontal, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, X, FileText, Eye, Edit, Calendar, Trash2, Send, RotateCcw } from 'lucide-react';
 import { formatTanggalSingkat } from '@/lib/salesStore';
 import FilterSelect from '@/app/transactions/purchase/components/FilterSelect';
 import PrintMenu from '@/components/shared/PrintMenu';
@@ -281,6 +282,15 @@ export default function PurchaseTransactionPage() {
   // Hak akses sama dengan backend: Approve & Delete = Supervisor ke atas, Post = Manager ke atas (backend tetap penentu akhir).
   const roleLevel = jeRoleLevel(user?.role);
   const STATUS_APPROVE = ['draft', 'pending_review', 'exception'];
+  const returnToDraft = async (id: string) => {
+    if (!window.confirm('Return this transaction to Draft?')) return;
+    try {
+      await updatePurchaseTransaction(id, { status: 'draft' });
+      toast.success('Returned to Draft');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to return to draft');
+    }
+  };
   const STATUS_POST = ['approved', 'pending_posting'];
   const STATUS_DELETE = ['draft', 'pending_review', 'exception', 'rejected'];
   const bolehApprove = (s: string) => roleLevel >= 3 && STATUS_APPROVE.includes(s);
@@ -626,6 +636,9 @@ export default function PurchaseTransactionPage() {
                               )}
                               {bolehApprove(row.status) && (
                                 <button onClick={() => { setMenuRowId(null); runBulk('approve', [row.id]); }} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-900 hover:bg-neutral-100 rounded-md"><CheckCircle size={12} /> Approve</button>
+                              )}
+                              {row.status === 'approved' && roleLevel >= 3 && (
+                                <button onClick={() => { setMenuRowId(null); returnToDraft(row.id); }} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-900 hover:bg-neutral-100 rounded-md"><RotateCcw size={12} /> Return to Draft</button>
                               )}
                               {bolehPost(row.status) && (
                                 <button onClick={() => { setMenuRowId(null); runBulk('post', [row.id]); }} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-900 hover:bg-neutral-100 rounded-md"><Send size={12} /> Post</button>

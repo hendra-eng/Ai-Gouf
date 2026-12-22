@@ -1,4 +1,5 @@
 'use client';
+import JeEvidence from '../components/JeEvidence';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -178,13 +179,13 @@ export default function JournalEntryPostedPage() {
   const printedBy = user?.nama || user?.username || undefined;
 
   // Semua JE (bukan hanya posted) supaya KPI bisa menghitung proporsi terhadap seluruh JE.
-  const { drafts: backendDrafts, loading, error, refresh } = useJeDrafts(clientId);
+  const { drafts: backendDrafts, allDrafts, loading, error, refresh } = useJeDrafts(clientId);
   const { logs: activityLogs } = useJeActivityLogs(clientId);
   const allEntries = useMemo(() => backendDrafts.map(mapJeDraftToUi), [backendDrafts]);
   const postedEntries = useMemo(() => allEntries.filter(e => e.status === 'posted'), [allEntries]);
 
   // nomor jurnal asal -> nomor jurnal pembaliknya
-  const reversedBy = useMemo(() => new Map(allEntries.filter(e => e.reversalOf && e.status !== 'rejected').map(e => [e.reversalOf as string, e.jeNumber])), [allEntries]);
+  const reversedBy = useMemo(() => new Map(allDrafts.map(mapJeDraftToUi).filter(e => e.reversalOf && e.status !== 'rejected').map(e => [e.reversalOf as string, e.jeNumber])), [allDrafts]);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -345,7 +346,7 @@ export default function JournalEntryPostedPage() {
   );
 
   return (
-    <div className="fade-in">
+    <div>
       <JournalEntryTabs activeTab="posted" tabActions={actionBar} />
 
       <div className={`${salesFont.className} space-y-4`}>
@@ -357,7 +358,7 @@ export default function JournalEntryPostedPage() {
         )}
 
         {/* KPI Cards -- desain sama dengan Sales > Posted */}
-        <div className="!mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <JePostedKpiTile label="Total Posted" value={String(totalPosted)} pct={pctOf(totalPosted, allEntries.length)} pctLabel="of all entries" icon={FileText} />
           <JePostedKpiTile label="Posted Value" value={fmt(totalDebit)} pct={pctOf(totalDebit, allDebit)} pctLabel="of all entry value" icon={BookOpen} />
           <JePostedKpiTile label="Posted Today" value={String(postedToday)} pct={pctOf(postedToday, totalPosted)} pctLabel="of total posted" icon={CalendarDays} />
@@ -608,8 +609,9 @@ export default function JournalEntryPostedPage() {
                     <Copy size={12} /> Copy JE No.
                   </button>
                 </div>
+                <JeEvidence key={selected.id} id={selected.id} />
                 <div className="mt-2"><JeAdjToggle entry={selected} onChanged={() => refresh()} /></div>
-                <div className="mt-2"><JeReversalButton key={selected.id} entry={selected} all={allEntries} onCreated={() => refresh()} /></div>
+                <div className="mt-2">{selected.autoReverse ? <p className="text-xs text-neutral-600">Auto-reversal scheduled. Check Automation &amp; Controls.</p> : <JeReversalButton key={selected.id} entry={selected} all={allDrafts.map(mapJeDraftToUi)} onCreated={() => refresh()} />}</div>
                 <button onClick={() => printEntry(selected, selectedLines)} className={`${ACTION_BTN_PRIMARY} mt-2 w-full justify-center`}>
                   <Printer size={12} /> Print
                 </button>

@@ -73,6 +73,7 @@ export interface GeneralLedger {
     start_date: string;
     end_date: string;
     include: GlInclude;
+    status_filter?: "all"|"posted";
     account_codes: string[];
     management_client_id: string | null;
     client_id: string | null;
@@ -85,6 +86,7 @@ export interface GlQuery {
   endDate: string;
   include: GlInclude;
   accountCodes?: string[];
+  statusFilter?: "all"|"posted";
 }
 
 interface ApiEnvelope<T> {
@@ -99,6 +101,7 @@ export async function fetchGeneralLedger(q: GlQuery, signal?: AbortSignal): Prom
     start_date: q.startDate,
     end_date: q.endDate,
     include: q.include,
+    status_filter: q.statusFilter || "all",
   });
   if (q.include === 'selected' && q.accountCodes?.length) params.set('account_codes', q.accountCodes.join(','));
   const res = await fetch(`${GL_URL}?${params}`, { signal, cache: 'no-store' });

@@ -17,6 +17,7 @@
 // client_id saja berisi jurnal SEMUA perusahaan milik akun itu. useJeDrafts & useJeActivityLogs kini
 // menyaring hasilnya ke perusahaan aktif ("Switch Company") lewat management_client_id.
 
+import { useInDateScope } from '@/lib/txDateRange';
 import { useEffect, useState, useCallback } from 'react';
 import { swrClear, swrGet, swrSet } from './swrCache';
 import type { ImportTemplateSummary } from '@/lib/importTemplates';
@@ -31,7 +32,7 @@ async function authenticatedFetch(input: RequestInfo | URL, init: RequestInit = 
   return fetch(input, init);
 }
 
-function notifyJeChanged() {
+export function notifyJeChanged() {
   swrClear('je:'); // data lama tidak boleh tampil setelah ada perubahan
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new Event(JE_CHANGED_EVENT));
@@ -48,7 +49,7 @@ interface ApiEnvelope<T> {
 async function baca<T>(res: Response): Promise<T> {
   const json = (await res.json().catch(() => null)) as ApiEnvelope<T> | null;
   if (!res.ok || !json || json.status !== 'success') {
-    throw new Error(json?.message || `Request failed (${res.status})`);
+    throw new Error(json?.message || (typeof (json as unknown as {detail?:unknown})?.detail === "string" ? (json as unknown as {detail:string}).detail : `Request failed (${res.status})`));
   }
   return json.data as T;
 }
@@ -184,6 +185,7 @@ export interface BackendJeDraft {
   adjustment_category?: string | null;
   /** Nomor JE asal kalau jurnal ini adalah jurnal pembalik (reversal). */
   reversal_of?: string | null;
+  auto_reverse?: boolean;
   source_reference: string | null;
   source_record_id: string | null;
   total_debit: number;
@@ -204,8 +206,8 @@ export interface BackendJeDraft {
   aktif: boolean;
 }
 
-export async function listJeDrafts(clientId?: string | null, status?: string): Promise<BackendJeDraft[]> {
-  const res = await authenticatedFetch(`${JE_BASE_URL}/drafts${qs({ client_id: clientId, status })}`);
+export async function listJeDrafts(clientId?: string | null, status?: string, companyId?: string | null): Promise<BackendJeDraft[]> {
+  const res = await authenticatedFetch(`${JE_BASE_URL}/drafts${qs({ client_id: clientId, status, management_client_id: companyId })}`);
   return baca<BackendJeDraft[]>(res);
 }
 
@@ -250,6 +252,7 @@ export interface JeDraftWithLinesInput {
   is_adjustment?: boolean;
   adjustment_category?: string | null;
   reversal_of?: string | null;
+  auto_reverse?: boolean;
   source_reference?: string;
   source_record_id?: string | null;
   currency?: string;
@@ -704,7 +707,7 @@ export function useJeSourceRows(sourceFileId: string | null | undefined): {
 }
 
 export function useJeDrafts(clientId: string | null | undefined, status?: string): {
-  drafts: BackendJeDraft[]; loading: boolean; error: string | null; refresh: () => void;
+  drafts: BackendJeDraft[]; allDrafts: BackendJeDraft[]; loading: boolean; error: string | null; refresh: () => void;
 } {
   // Perusahaan aktif (Switch Company): jurnal HANYA yang management_client_id-nya sama.
   const { activeClientId } = useActiveClient();
@@ -717,7 +720,7 @@ export function useJeDrafts(clientId: string | null | undefined, status?: string
     if (!clientId || !activeClientId) { setDrafts([]); setLoading(false); return; }
     const hit = swrGet<BackendJeDraft[]>(cacheKey);
     if (hit !== undefined) { setDrafts(hit); setLoading(false); } else { setLoading(true); }
-    listJeDrafts(clientId, status)
+    listJeDrafts(clientId, status, activeClientId)
       .then(data => {
         const value = data.filter(d => d.management_client_id === activeClientId);
         swrSet(cacheKey, value); setDrafts(value); setError(null);
@@ -732,7 +735,8 @@ export function useJeDrafts(clientId: string | null | undefined, status?: string
     return () => window.removeEventListener(JE_CHANGED_EVENT, muatUlang);
   }, [muatUlang]);
 
-  return { drafts, loading, error, refresh: muatUlang };
+  const scoped = useInDateScope(drafts, r => r.entry_date);
+  return { drafts: scoped, allDrafts: drafts, loading, error, refresh: muatUlang };
 }
 
 // ============================================================
@@ -779,10 +783,22 @@ export async function runJeDraftAction(
   draftIds: string[],
   opts: { postingDate?: string; reason?: string } = {},
 ): Promise<JeStatusActionResult> {
+  let acknowledged = false;
+  if (action === 'post') {
+    const reviews = await post<{id:string;je_number:string;warnings:string[]}[]>(`${JE_BASE_URL}/controls/check`, {draft_ids:draftIds});
+    if (reviews.length) {
+      const detail = reviews.map(r => r.je_number + ':\n' + r.warnings.join('\n')).join('\n\n');
+      if (!window.confirm('PRE-POST RISK REVIEW\n\n' + detail + '\n\nContinue posting after reviewing these warnings?')) {
+        throw new Error('Posting cancelled. Review the flagged journals first.');
+      }
+      acknowledged = true;
+    }
+  }
   const hasil = await post<JeStatusActionResult>(`${JE_BASE_URL}/drafts/${action}`, {
     draft_ids: draftIds,
     posting_date: opts.postingDate || undefined,
     reason: opts.reason || undefined,
+    warnings_acknowledged: acknowledged,
   });
   notifyJeChanged();
   return hasil;
@@ -798,6 +814,7 @@ export interface JeDraftFullUpdateInput {
   notes?: string | null;
   is_adjustment?: boolean;
   adjustment_category?: string | null;
+  auto_reverse?: boolean;
   lines?: JeDraftLineInput[];
 }
 
@@ -976,6 +993,7 @@ export interface JeUiEntry {
   adjustmentCategory: string;
   /** Nomor JE asal kalau ini jurnal pembalik (reversal); '' = bukan. */
   reversalOf: string;
+  autoReverse?: boolean;
 }
 
 export function mapJeDraftToUi(d: BackendJeDraft): JeUiEntry {
@@ -1002,6 +1020,7 @@ export function mapJeDraftToUi(d: BackendJeDraft): JeUiEntry {
     isAdjustment: !!d.is_adjustment,
     adjustmentCategory: d.adjustment_category || '',
     reversalOf: d.reversal_of || '',
+    autoReverse: !!d.auto_reverse,
   };
 }
 
@@ -1084,4 +1103,4 @@ export function jeFlagReasons(je: JeUiEntry): string[] {
 export async function listJeImportTemplates(managementClientId: string): Promise<ImportTemplateSummary[]> {
   const res = await authenticatedFetch(`${JE_BASE_URL}/import/templates${qs({ management_client_id: managementClientId })}`);
   return baca<ImportTemplateSummary[]>(res);
-}
+}

@@ -6,6 +6,7 @@
 //   - CashBankTxReal  = 1 transaksi dalam bentuk tabel tab Posted.
 // Semua dimuat ulang otomatis lewat BANK_CASH_EVENT.
 
+import { useInDateScope } from '@/lib/txDateRange';
 import { useMemo } from 'react';
 import { useActiveClient } from '@/lib/activeClient';
 import { useBcTransactions, type BcTransaction } from '@/lib/bankCashStore';
@@ -162,7 +163,8 @@ export function usePostedJurnalRekon() {
   const { transactions, loading, error, refresh } = useBcTransactions(activeClientId ? String(activeClientId) : null, {
     status: ['posted', 'reversed'],
   });
-  const txs = useMemo(() => transactions.map(keTxPosted), [transactions]);
+  const scoped = useInDateScope(transactions, t => t.tx_date);
+  const txs = useMemo(() => scoped.map(keTxPosted), [scoped]);
   return { txs, loading, error, refresh };
 }
 

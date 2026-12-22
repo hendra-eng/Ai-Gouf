@@ -235,7 +235,7 @@ function AccountRow({ a, tb, from }: { a: TbAccount; tb: TrialBalance; from: num
             <td className={`px-3 py-2 text-right tabular-nums whitespace-nowrap ${m.balance < 0 ? 'text-red-700' : 'text-neutral-900'}`}>
               {active && canDrill ? (
                 <Link
-                  href={`/reports/general-ledger?account=${encodeURIComponent(a.account_code)}&start=${r.start}&end=${r.end}`}
+                  href={`/reports/general-ledger?account=${encodeURIComponent(a.account_code)}&start=${r.start}&end=${r.end}&status_filter=${tb.filter.status_filter}`}
                   title="Open in General Ledger" className="underline-offset-2 hover:underline"
                 >{fmt(m.balance)}</Link>
               ) : fmt(m.balance)}

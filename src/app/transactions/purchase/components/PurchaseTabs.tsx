@@ -3,7 +3,7 @@
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { AlertTriangle, CalendarDays, ChevronDown, CircleCheck, Database, Eye, FileText, LayoutGrid, Plus, Upload } from 'lucide-react';
+import { AlertTriangle, CircleCheck, Database, Eye, FileText, LayoutGrid, Plus, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { useActiveClient } from '@/lib/activeClient';
 import { usePurchaseExceptions } from '@/lib/purchaseStore';
@@ -11,7 +11,7 @@ import { mulaiBatch, useProgresBatch } from '@/lib/uploadBatch';
 import { buatHandlerPurchase } from '@/lib/uploadBatchHandlers';
 import { tabBadgeCls, tabCls, tabListCls } from '@/components/shared/moduleUi';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
-import { formatRangeLabel, usePurchaseDateRange } from '@/app/transactions/purchase/purchaseDateRange';
+import { DateRangeButton } from '@/lib/txDateRange';
 
 interface Tab {
   id: string;
@@ -39,10 +39,8 @@ const elegantTabBadgeCls = 'inline-flex min-w-[18px] items-center justify-center
 
 /** `actions` (opsional) = tombol aksi di baris tab sebelah kanan. Bila diisi, header & bar tab
  *  memakai tata letak yang sama dengan halaman Sales (judul + rentang tanggal, tab + aksi satu baris). */
-export default function PurchaseTabs({ actions, dateRangeActive = false, variant = 'default' }: { actions?: React.ReactNode; dateRangeActive?: boolean; variant?: 'default' | 'elegant' }) {
+export default function PurchaseTabs({ actions, variant = 'default' }: { actions?: React.ReactNode; variant?: 'default' | 'elegant' }) {
   const elegant = variant === 'elegant';
-  const [range, setRange] = usePurchaseDateRange();
-  const [pickerOpen, setPickerOpen] = useState(false);
   // Upload File & Add Transaction -- tampil di header SEMUA tab Purchase (posisi sama dgn Sales):
   // [tanggal] [Upload File] [Add Transaction]. Sama seperti Sales: klik tombol langsung membuka
   // dialog pilih file; file dikirim ke backend (dicocokkan ke Purchase Import Template company aktif).
@@ -100,7 +98,6 @@ export default function PurchaseTabs({ actions, dateRangeActive = false, variant
     );
   });
 
-  const year = new Date().getFullYear();
   return (
       <div>
         <div className={`${elegant ? `${salesFont.className} ` : ''}flex items-start justify-between mb-4`}>
@@ -118,40 +115,7 @@ export default function PurchaseTabs({ actions, dateRangeActive = false, variant
             )}
           </div>
           <div className="flex items-center gap-2">
-            <div className="relative">
-            <button
-              type="button"
-              disabled={!dateRangeActive}
-              onClick={() => setPickerOpen(o => !o)}
-              className={elegant
-                ? 'flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-default disabled:hover:border-neutral-300 disabled:hover:bg-white'
-                : 'flex items-center gap-2 px-3 py-2 text-sm border border-border rounded-lg bg-card hover:bg-muted transition-colors disabled:cursor-default disabled:hover:bg-card'}
-            >
-              <CalendarDays size={14} className={elegant ? 'text-neutral-500' : 'text-muted-foreground'} />
-              <span className={`${elegant ? 'text-neutral-900' : 'text-foreground'} font-medium`}>{dateRangeActive ? formatRangeLabel(range) : `01 Jan ${year} – 31 Dec ${year}`}</span>
-              <ChevronDown size={14} className={elegant ? 'text-neutral-500' : 'text-muted-foreground'} />
-            </button>
-            {dateRangeActive && pickerOpen && (
-              <div className="absolute right-0 top-full mt-2 z-30 w-72 rounded-lg border border-border bg-card p-3 shadow-lg space-y-3">
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="text-xs text-muted-foreground">From
-                    <input type="date" className="je-input mt-1" value={range.from} max={range.to || undefined}
-                      onChange={e => setRange({ ...range, from: e.target.value })} />
-                  </label>
-                  <label className="text-xs text-muted-foreground">To
-                    <input type="date" className="je-input mt-1" value={range.to} min={range.from || undefined}
-                      onChange={e => setRange({ ...range, to: e.target.value })} />
-                  </label>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button type="button" className="je-btn-secondary text-xs px-2 py-1" onClick={() => setRange({ from: `${year}-01-01`, to: `${year}-12-31` })}>This year</button>
-                  <button type="button" className="je-btn-secondary text-xs px-2 py-1" onClick={() => setRange({ from: `${year - 1}-01-01`, to: `${year - 1}-12-31` })}>Last year</button>
-                  <button type="button" className="je-btn-secondary text-xs px-2 py-1" onClick={() => setRange({ from: '', to: '' })}>All time</button>
-                  <button type="button" className="je-btn-secondary text-xs px-2 py-1 ml-auto" onClick={() => setPickerOpen(false)}>Done</button>
-                </div>
-              </div>
-            )}
-            </div>
+            <DateRangeButton module="purchase" disabled={/\/(source-data|exceptions)$/.test(pathname)} />
             <button
               type="button"
               onClick={handleUploadClick}

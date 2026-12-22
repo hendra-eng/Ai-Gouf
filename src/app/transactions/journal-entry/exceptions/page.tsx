@@ -1,5 +1,9 @@
 'use client';
 
+import {jeControl} from "@/lib/jeControls";
+import {jeRoleLevel} from "@/lib/journalEntryStore";
+import JeRiskReview from '../components/JeRiskReview';
+import JeFixActions from '@/app/transactions/journal-entry/components/JeFixActions';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
@@ -155,6 +159,16 @@ export default function JournalEntryExceptionsPage() {
   const { drafts: backendDrafts, loading, error, refresh } = useJeDrafts(clientId);
   const journalEntries = useMemo(() => backendDrafts.map(mapJeDraftToUi), [backendDrafts]);
 
+  const [riskRows,setRiskRows]=useState<{id:string;je_number:string;warnings:string[]}[]>([]);
+  const [riskBusy,setRiskBusy]=useState(false);
+  const [riskError,setRiskError]=useState('');
+  const [scanCount,setScanCount]=useState(0);
+  const candidates=journalEntries.filter(j=>['draft','pending','approved','exception'].includes(j.status));
+  const scan=async()=>{setRiskBusy(true);setRiskError('');setRiskRows([]);setScanCount(0);try{
+    const ids=candidates.slice(0,100).map(j=>j.id);if(!ids.length)return;
+    const rows=await jeControl<{id:string;je_number:string;warnings:string[]}[]>('/check','POST',{draft_ids:ids});
+    setRiskRows(rows);setScanCount(ids.length);
+  }catch(e){setRiskError(e instanceof Error?e.message:'Risk scan failed')}finally{setRiskBusy(false)}};
   const [search, setSearch] = useState('');
   const [kindFilter, setKindFilter] = useState('all');
   const [sourceFilter, setSourceFilter] = useState('all');
@@ -207,14 +221,20 @@ export default function JournalEntryExceptionsPage() {
   const numericCols = ['Debit', 'Credit'];
 
   return (
-    <div className="fade-in">
+    <div>
       <JournalEntryTabs activeTab="exceptions" />
+      {jeRoleLevel(user?.role)>=3 && <section className="border rounded-lg bg-white p-4 my-4 space-y-2 text-sm">
+        <div className="flex justify-between gap-2 items-center"><div><h3 className="font-semibold">Pre-post anomaly scan</h3><p className="text-xs text-neutral-500">Scan first {Math.min(candidates.length,100)} of {candidates.length} unposted entries in date scope. Warnings require review; they are not proof of error.</p></div><button disabled={riskBusy||!candidates.length} className="rounded border px-3 py-2 text-xs font-semibold disabled:opacity-50" onClick={scan}>{riskBusy?'Scanning…':'Scan journals'}</button></div>
+        {riskError&&<p className="text-red-700">{riskError}</p>}
+        {scanCount>0&&<p className="text-xs">{riskRows.length} of {scanCount} scanned journals have warnings.</p>}
+        {riskRows.map(r=><div key={r.id} className="bg-amber-50 border rounded p-2 text-xs"><strong>{r.je_number}</strong>{r.warnings.map(w=><p key={w}>{w}</p>)}</div>)}
+      </section>}
 
       <div className={`${salesFont.className} space-y-4`}>
         {error && <JeErrorBanner message={error} onRetry={refresh} />}
 
         {/* KPI Cards */}
-        <div className="!mt-4 grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {tiles.map(k => (
             <ExceptionKpiTile
               key={k.label}
@@ -328,7 +348,7 @@ export default function JournalEntryExceptionsPage() {
                             <div className="fixed inset-0 z-10" onClick={() => setOpenMenuId(null)} />
                             <div className="absolute z-20 right-2 top-full mt-1 w-40 rounded-lg border border-neutral-300 bg-white p-1 shadow-lg">
                               <button onClick={() => { setSelectedId(entry.id); setOpenMenuId(null); }} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-900 hover:bg-neutral-100 rounded-md">
-                                <Eye size={12} /> View Detail
+                                <Eye size={12} /> View & Fix
                               </button>
                             </div>
                           </>
@@ -421,6 +441,9 @@ export default function JournalEntryExceptionsPage() {
                   </div>
                 ))}
               </div>
+
+              <JeRiskReview key={selected.entry.id} id={selected.entry.id} />
+              <JeFixActions key={selected.entry.id} entry={selected.entry} />
 
               <div className="border-t border-neutral-200 pt-3">
                 <p className="mb-2 text-xs font-semibold text-neutral-900">Journal Lines</p>

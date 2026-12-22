@@ -335,8 +335,8 @@ export default function PurchasePreviewPage() {
   //   Approve All -> yang masih draft / pending review;  Post All -> yang sudah Approved (Ready to Post).
   // Tiap tombol hanya dirender kalau masih ada transaksi yang bisa diproses; kalau sudah habis, tombolnya hilang.
   const [bulkBusy, setBulkBusy] = useState<'approve' | 'post' | null>(null);
-  const bisaDiapprove = useMemo(() => purchaseTransactions.filter(t => groupOf(t.status) === 'pending'), [purchaseTransactions]);
-  const bisaDipost = useMemo(() => purchaseTransactions.filter(t => groupOf(t.status) === 'approved'), [purchaseTransactions]);
+  const bisaDiapprove = useMemo(() => filtered.filter(t => groupOf(t.status) === 'pending'), [filtered]);
+  const bisaDipost = useMemo(() => filtered.filter(t => groupOf(t.status) === 'approved'), [filtered]);
 
   const ringkasDilewati = (dilewati: PurchaseStatusActionResult['skipped']) =>
     dilewati.slice(0, 3).map(s => `${s.purchase_no ?? s.id}: ${s.reason}`).join('\n') +
@@ -398,18 +398,18 @@ export default function PurchasePreviewPage() {
     <div className={`${salesFont.className} flex flex-wrap items-center justify-end gap-2 pb-2 lg:pb-0`}>
       {bisaDiapprove.length > 0 && (
         <button onClick={handleApproveAll} disabled={bulkBusy !== null} className={ACTION_BTN_SECONDARY}>
-          <CheckCircle size={14} /> {bulkBusy === 'approve' ? 'Approving...' : 'Approve All'} ({bisaDiapprove.length})
+          <CheckCircle size={14} /> {bulkBusy === 'approve' ? 'Approving...' : 'Approve filtered'} ({bisaDiapprove.length})
         </button>
       )}
       {bisaDipost.length > 0 && (
         <button onClick={handlePostAll} disabled={bulkBusy !== null} className={ACTION_BTN_PRIMARY}>
-          <Send size={14} /> {bulkBusy === 'post' ? 'Posting...' : 'Post All'} ({bisaDipost.length})
+          <Send size={14} /> {bulkBusy === 'post' ? 'Posting...' : 'Post filtered'} ({bisaDipost.length})
         </button>
       )}
     </div>
   );
 
-  const txHeader = purchaseTransactions.find(t => t.id === selectedId) || purchaseTransactions[0];
+  const txHeader = filtered.find(t => t.id === selectedId) || filtered[0];
   const { lines: selectedLines, loading: linesLoading } = usePurchaseTransactionLines(txHeader?.id);
   const tx = useMemo(
     () => (txHeader ? { ...txHeader, lines: selectedLines.map(mapTransactionLineToUi) } : null),
@@ -420,7 +420,7 @@ export default function PurchasePreviewPage() {
   if (!tx) {
     return (
       <div className="px-6 py-5 lg:px-8 xl:px-10 max-w-screen-2xl mx-auto space-y-0">
-        <PurchaseTabs variant="elegant" />
+        <PurchaseTabs variant="elegant" /><button className="text-sm underline" onClick={()=>{setSearch("");setStatusFilter("all");}}>Clear search and filters</button>
         <div className={`${salesFont.className} pt-5`}>
           <SalesLoading
             loading={loading}

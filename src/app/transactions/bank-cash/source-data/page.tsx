@@ -249,6 +249,7 @@ export default function BankFeedPage() {
   };
 
   const aksi = (m: BankFeedMutation) => {
+    if (m.ignoreReason?.startsWith("CROSS_MODULE_RECONCILED:")) return <Link className="text-xs text-blue-700 underline" href="/transactions/workbench">Open Workbench</Link>;
     if (m.status === 'matched') {
       return m.transaction ? (
         <Link href="/transactions/bank-cash/journal-preview" className="text-[11px] font-medium tabular-nums text-blue-700 hover:underline">
@@ -427,7 +428,7 @@ export default function BankFeedPage() {
                     {m.confidence && m.confidence !== 'high' && (
                       <span className="mt-0.5 inline-block"><ConfidenceBadge value={m.confidence} notes={m.confidenceNotes} /></span>
                     )}
-                    {m.ignoreReason && <span className="block truncate text-[11px] text-neutral-500">Ignored: {m.ignoreReason}</span>}
+                    {m.ignoreReason && <span className="block truncate text-[11px] text-neutral-500">{m.ignoreReason.startsWith("CROSS_MODULE_RECONCILED:") ? "Reconciled to existing journal" : "Ignored: "+m.ignoreReason}</span>}
                   </td>
                   <td className={`${TD_CLS} text-neutral-600`}>{m.bankAccount}</td>
                   <td className={`${TD_CLS} text-right font-semibold tabular-nums text-emerald-700`}>{m.credit ? formatIDR(m.credit, true) : '—'}</td>
@@ -436,7 +437,7 @@ export default function BankFeedPage() {
                   <td className={TD_CLS}>
                     <StatusPill
                       tone={STATUS_TONE[m.status]}
-                      label={m.status === 'matched' && m.transaction ? `${STATUS_LABEL.matched} · ${TX_STATUS_LABEL[m.transaction.status]}` : STATUS_LABEL[m.status]}
+                      label={m.ignoreReason?.startsWith("CROSS_MODULE_RECONCILED:") ? "Linked journal" : m.status === 'matched' && m.transaction ? `${STATUS_LABEL.matched} · ${TX_STATUS_LABEL[m.transaction.status]}` : STATUS_LABEL[m.status]}
                     />
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-right">{aksi(m)}</td>

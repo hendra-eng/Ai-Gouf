@@ -1,9 +1,10 @@
 'use client';
 
+import { DateRangeButton } from '@/lib/txDateRange';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CalendarDays, ChevronDown, Loader2, Plus, Upload } from 'lucide-react';
+import { Loader2, Plus, Upload } from 'lucide-react';
 import { useStatementUpload } from './useStatementUpload';
 import CashBankTransactionModal from './CashBankTransactionModal';
 import { LayoutDashboard, ArrowUpRight, ArrowDownLeft, Database, Scale, Eye, AlertTriangle, CheckCircle2 } from 'lucide-react';
@@ -88,6 +89,7 @@ const tabCls = (active: boolean) =>
 
 /** `actions` (opsional) = tombol aksi di baris tab sebelah kanan (mis. Approve All / Post All di Journal Preview). */
 export default function CashBankTabs({ actions }: { actions?: React.ReactNode } = {}) {
+  const dateTabPath = usePathname();
   const pathname = usePathname();
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/');
@@ -105,11 +107,7 @@ export default function CashBankTabs({ actions }: { actions?: React.ReactNode } 
         </div>
         <div className="flex items-center gap-2">
           {/* Tombol tanggal -- desain sama dengan header Sales */}
-          <button className="flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">
-            <CalendarDays size={14} className="text-neutral-500" />
-            <span className="font-medium text-neutral-900">{`01 Jan ${new Date().getFullYear()} – 31 Dec ${new Date().getFullYear()}`}</span>
-            <ChevronDown size={14} className="text-neutral-500" />
-          </button>
+          <DateRangeButton module="cashbank" disabled={!/\/(journal-preview|posted)$/.test(dateTabPath || '')} />
           <button
             type="button"
             onClick={openPicker}
