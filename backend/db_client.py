@@ -6883,7 +6883,7 @@ def soft_delete_je_source_file(source_file_id: str, deleted_by: Optional[str] = 
     return _je_crud_soft_delete(JournalEntrySourceFile, source_file_id, deleted_by)
 
 
-def hapus_total_je_source_file(source_file_id: str) -> Dict[str, Any]:
+def hapus_total_je_source_file(source_file_id: str, deleted_by: Optional[str] = None) -> Dict[str, Any]:
     """[BARU] Hapus PERMANEN satu source file Journal Entry beserta SEMUA turunannya: baris source, draft jurnal yang
     dibuat dari file ini (semua status, termasuk Posted -- GL/laporan membaca langsung dari draft + lines, jadi jurnalnya
     ikut hilang), baris debit/kredit draft, dan activity log. Tab Exceptions/Preview/Posted/Transactions JE diturunkan dari
@@ -6918,6 +6918,8 @@ def hapus_total_je_source_file(source_file_id: str) -> Dict[str, Any]:
             session.query(JournalEntryActivityLog).filter(
                 JournalEntryActivityLog.draft_id.in_(id_draft)).delete(synchronize_session=False)
 
+        aset = _je_bereskan_aset_file(session, sf, deleted_by)  # satu transaksi dengan penghapusan
+
         # Urutan penting: source_rows menunjuk ke draft (FK tanpa cascade) -> hapus dulu sebelum draft.
         session.query(JournalEntrySourceRow).filter(
             JournalEntrySourceRow.source_file_id == source_file_id).delete(synchronize_session=False)
@@ -6929,7 +6931,7 @@ def hapus_total_je_source_file(source_file_id: str) -> Dict[str, Any]:
         session.query(JournalEntrySourceFile).filter(
             JournalEntrySourceFile.id == source_file_id).delete(synchronize_session=False)
         session.commit()
-        return {"ok": True, "draft_dihapus": n_draft, "baris_dihapus": n_baris}
+        return {"ok": True, "draft_dihapus": n_draft, "baris_dihapus": n_baris, **aset}
     except Exception as e:
         session.rollback()
         print(f"Error hapus_total_je_source_file: {e}")
@@ -7112,9 +7114,7 @@ def peta_coa_untuk_import(client_id: Optional[str]) -> Tuple[Dict[str, Dict[str,
             if acc:
                 peta[acc.lower()] = {"acc_no": acc, "name": nama or "", "aktif": bool(aktif)}
         return peta, daftar
-    except Exception as e:
-        print(f"Error peta_coa_untuk_import: {e}")
-        return {}, []
+    # Error database SENGAJA diteruskan: COA kosong palsu membuat pengecekan akun & aset terlewati.
     finally:
         session.close()
 
@@ -7167,11 +7167,20 @@ def je_coa_cek_file(source_file_id: str) -> Optional[Dict[str, Any]]:
     agg: Dict[str, Dict[str, Any]] = {}
     baris_terdampak = 0
     baris_dicek = 0
+    applied: Dict[str, Dict[str, Any]] = {}
     for r in rows:
         if r.get("draft_id"):
             continue
         baris_dicek += 1
         lines = (r.get("payload") or {}).get("lines") or []
+        for l in lines:
+            asli = str(l.get("original_account_code") or "").strip()
+            if asli:
+                m = applied.setdefault(asli.lower(), {
+                    "code": asli, "name": str(l.get("original_account_name") or ""),
+                    "acc_no": str(l.get("account_code") or ""), "account_name": str(l.get("account_name") or ""),
+                    "line_count": 0})
+                m["line_count"] += 1
         masalah = je_akun_bermasalah(lines, peta)
         if not masalah:
             continue
@@ -7214,7 +7223,48 @@ def je_coa_cek_file(source_file_id: str) -> Optional[Dict[str, Any]]:
         "rows_checked": baris_dicek,
         "rows_affected": baris_terdampak,
         "unmatched": unmatched,
+        "applied": sorted(applied.values(), key=lambda x: x["code"]),
     }
+
+
+def je_coa_batalkan_pemetaan(source_file_id: str, codes: List[str], updated_by: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Kembalikan baris (yang belum jadi draft) ke kode akun asli file, hapus alias tersimpannya, lalu validasi ulang.
+    Keputusan aset pada baris itu ikut dihapus karena akunnya berubah. Baris yang sudah membuat aset Draft atau
+    menandai aset disposed tidak diubah (batalkan dulu di Match Assets)."""
+    f = get_je_source_file_by_id(source_file_id)
+    if f is None:
+        return None
+    kid = f.get("management_client_id")
+    kunci = {str(c).strip().lower() for c in codes or [] if str(c).strip()}
+    dikembalikan = tertahan = 0
+    for r in list_je_source_rows(source_file_id=source_file_id, dengan_payload=True):
+        if r.get("draft_id"):
+            continue
+        payload = dict(r.get("payload") or {})
+        lines = [dict(l) for l in (payload.get("lines") or [])]
+        berubah = False
+        for l in lines:
+            if str(l.get("original_account_code") or "").strip().lower() not in kunci:
+                continue
+            al = l.get("asset_link") or {}
+            if al.get("action") == "created" or al.get("disposal_effect") == "marked":
+                tertahan += 1
+                continue
+            l["account_code"] = l.pop("original_account_code")
+            l["account_name"] = l.pop("original_account_name", "")
+            l.pop("asset_link", None)
+            dikembalikan += 1
+            berubah = True
+        if berubah:
+            payload["lines"] = lines
+            if update_je_source_row(r["id"], {"payload": payload}, updated_by=updated_by) is None:
+                raise RuntimeError("Failed to restore a source row.")
+    # Alias dihapus SEBELUM validasi ulang, kalau tidak pemetaannya langsung diterapkan lagi.
+    for k, al in peta_alias_coa(kid).items():
+        if k in kunci and not hapus_alias_coa(kid, al["id"], deleted_by=updated_by):
+            raise RuntimeError("Failed to remove the saved mapping.")
+    je_coa_terapkan_pemetaan(source_file_id, [], updated_by=updated_by)
+    return {"lines_restored": dikembalikan, "lines_blocked": tertahan}
 
 
 def je_coa_terapkan_pemetaan(source_file_id: str, mappings: List[Dict[str, Any]], updated_by: Optional[str] = None,
@@ -7265,6 +7315,9 @@ def je_coa_terapkan_pemetaan(source_file_id: str, mappings: List[Dict[str, Any]]
                 a = peta.get(kode.lower()) if kode else None
                 if tujuan and (a is None or not a["aktif"]):
                     nama_di_file.setdefault(kode.lower(), str(l.get("account_name") or ""))
+                    if not l.get("original_account_code"):
+                        l["original_account_code"] = kode
+                        l["original_account_name"] = str(l.get("account_name") or "")
                     l["account_code"] = tujuan["acc_no"]
                     l["account_name"] = tujuan["name"]
                     berubah = True
@@ -7369,12 +7422,12 @@ def _je_fa_depresiasi_posted(kid: Optional[str]) -> Dict[Tuple[str, str], Dict[s
 
 
 def _je_teks_banding_depresiasi(nominal: float, fa_amount: float) -> str:
-    """Kalimat perbandingan nominal baris file vs penyusutan Fixed Assets (dipakai di peringatan & catatan)."""
+    """Kalimat perbandingan total baris file vs penyusutan Fixed Assets (dipakai di peringatan & catatan)."""
     selisih = round(nominal - fa_amount, 2)
     if abs(selisih) < 0.01:
-        return f"This line (Rp {nominal:,.0f}) has the same amount -- it is most likely the same depreciation."
+        return f"The file total (Rp {nominal:,.0f}) is the same amount -- it is most likely the same depreciation."
     arah = "higher" if selisih > 0 else "lower"
-    return f"This line (Rp {nominal:,.0f}) is Rp {abs(selisih):,.0f} {arah}."
+    return f"The file total (Rp {nominal:,.0f}) is Rp {abs(selisih):,.0f} {arah}."
 
 
 def peta_akun_aset_tetap(client_id: Optional[str]) -> Dict[str, Dict[str, Any]]:
@@ -7402,9 +7455,7 @@ def peta_akun_aset_tetap(client_id: Optional[str]) -> Dict[str, Dict[str, Any]]:
                     "category_id": str(c.id), "category_name": c.name,
                 }
         return peta
-    except Exception as e:
-        print(f"Error peta_akun_aset_tetap: {e}")
-        return {}
+    # Error database SENGAJA diteruskan: peta kosong palsu membuat Create Journal melewati cek aset.
     finally:
         session.close()
 
@@ -7449,14 +7500,30 @@ def je_aset_cek_file(source_file_id: str) -> Optional[Dict[str, Any]]:
         "source_file_id": source_file_id, "has_asset_accounts": bool(peta_aset),
         "rows_checked": 0, "rows_affected": 0, "linked_count": 0, "skipped_count": 0,
         "total_items": 0, "warning_count": 0, "items": [], "assets": [], "categories": [],
-        "linked_disposals": [], "match_required": JE_ASSET_MATCH_REQUIRED, "fa_depreciation": {},
+        "linked_disposals": [], "decisions": [], "dep_linked": {}, "match_required": JE_ASSET_MATCH_REQUIRED, "fa_depreciation": {},
     }
     if not peta_aset:
         return hasil
     rows = list_je_source_rows(source_file_id=source_file_id, dengan_payload=True)
     kandidat: List[Dict[str, Any]] = []
     baris_terdampak = 0
+    total_akun_bulan: Dict[Tuple[str, str], float] = {}  # (acc_no, 'YYYY-MM') -> total baris penyusutan di file
     for r in rows:
+        payload_t = r.get("payload") or {}
+        bulan_t = str(payload_t.get("entry_date") or r.get("tanggal") or "")[:7]
+        for l_t in payload_t.get("lines") or []:
+            al_t = l_t.get("asset_link") or {}
+            if al_t.get("action") == "skipped":
+                continue
+            for b in _je_baris_aset([{k: v for k, v in l_t.items() if k != "asset_link"}], peta_coa, peta_aset):
+                if b["type"] != "depreciation":
+                    continue
+                kunci_t = (b["info"]["acc_no"], bulan_t)
+                total_akun_bulan[kunci_t] = total_akun_bulan.get(kunci_t, 0.0) + b["amount"]
+                if al_t.get("action") == "linked":
+                    per_aset = hasil["dep_linked"].setdefault(bulan_t, {})
+                    aid = al_t.get("asset_id")
+                    per_aset[aid] = round(per_aset.get(aid, 0.0) + b["amount"], 2)
         # Disposal yang sudah menandai aset "disposed" -- ditampilkan terpisah supaya bisa dibatalkan (Undo).
         for i_l, l_d in enumerate((r.get("payload") or {}).get("lines") or []):
             al_d = l_d.get("asset_link") or {}
@@ -7473,8 +7540,17 @@ def je_aset_cek_file(source_file_id: str) -> Optional[Dict[str, Any]]:
             continue
         hasil["rows_checked"] += 1
         lines = (r.get("payload") or {}).get("lines") or []
-        for l in lines:
+        for i_k, l in enumerate(lines):
             al = l.get("asset_link") or {}
+            if al and al.get("disposal_effect") != "marked":
+                tgl_k = (r.get("payload") or {}).get("entry_date") or r.get("tanggal")
+                hasil["decisions"].append({
+                    "key": f"{r['id']}:{i_k}", "row_id": r["id"], "line_index": i_k,
+                    "je_number": str(r.get("je_number") or "-"), "date": str(tgl_k)[:10] if tgl_k else None,
+                    "account_code": str(l.get("account_code") or ""),
+                    "amount": round(float(l.get("debit") or 0) or float(l.get("credit") or 0), 2),
+                    "action": al.get("action"), "asset_code": al.get("asset_code") or "",
+                })
             if al.get("action") == "skipped":
                 hasil["skipped_count"] += 1
             elif al:
@@ -7588,7 +7664,7 @@ def je_aset_cek_file(source_file_id: str) -> Optional[Dict[str, Any]]:
                 total_fa = round(sum(e["amount"] for _, e in ada), 2)
                 peringatan.append(
                     f"Fixed Assets already posted Rp {total_fa:,.0f} depreciation for {ym} on {len(ada)} asset(s) using {it['account_code']} "
-                    f"(category {it['category_name']}). " + _je_teks_banding_depresiasi(it["amount"], total_fa)
+                    f"(category {it['category_name']}). " + _je_teks_banding_depresiasi(total_akun_bulan.get((it["account_code"], ym), it["amount"]), total_fa)
                     + " Posting both may double-count depreciation in the GL.")
             else:
                 b = fa_bulanan.get(ym)
@@ -7683,6 +7759,8 @@ def je_aset_terapkan(source_file_id: str, decisions: List[Dict[str, Any]], updat
     for d in decisions or []:
         per_baris.setdefault(str(d.get("row_id")), []).append(d)
 
+    dep_tersentuh: Dict[Tuple[str, str], str] = {}  # (asset_id, 'YYYY-MM') -> kode aset
+
     session = SessionLocal()
     try:
         FA = FixedAsset
@@ -7721,19 +7799,9 @@ def je_aset_terapkan(source_file_id: str, decisions: List[Dict[str, Any]], updat
                     lines[idx]["asset_link"] = {"action": "linked", "asset_id": str(a.id), "asset_code": a.asset_code}
                     hasil["linked"] += 1
                     if butuh and butuh[0]["type"] == "depreciation":
-                        # Nomor 4: bandingkan nominal baris dengan penyusutan Fixed Assets aset ini di bulan yang sama.
-                        ym = str(tgl)[:7] if tgl else ""
-                        fa_d = fa_dep.get((str(a.id), ym)) if ym else None
-                        if fa_d:
-                            selisih = round(butuh[0]["amount"] - fa_d["amount"], 2)
-                            lines[idx]["asset_link"]["depreciation_check"] = {
-                                "period": ym, "line_amount": round(butuh[0]["amount"], 2), "fa_amount": fa_d["amount"],
-                                "diff": selisih, "journals": fa_d["journals"][:5],
-                            }
-                            hasil["depreciation_checked"] += 1
-                            hasil["depreciation_notes"].append(
-                                f"{je_no or '-'} / {a.asset_code or a.id}: Fixed Assets already posted Rp {fa_d['amount']:,.0f} depreciation "
-                                f"for {ym} ({', '.join(fa_d['journals'][:3])}). " + _je_teks_banding_depresiasi(butuh[0]["amount"], fa_d["amount"]))
+                        # Nomor 4: dibandingkan SETELAH semua keputusan tersimpan, sebagai total per aset per bulan.
+                        if tgl:
+                            dep_tersentuh[(str(a.id), str(tgl)[:7])] = a.asset_code or str(a.id)
                     if butuh and butuh[0]["type"] == "disposal":
                         efek = _je_tandai_aset_dilepas(session, a, butuh[0]["amount"], tgl, je_no)
                         lines[idx]["asset_link"].update(efek["link"])
@@ -7783,8 +7851,98 @@ def je_aset_terapkan(source_file_id: str, decisions: List[Dict[str, Any]], updat
     finally:
         session.close()
 
+    _je_cek_total_depresiasi(source_file_id, dep_tersentuh, fa_dep, peta_coa, peta_aset, hasil, updated_by)
     sisa = je_aset_cek_file(source_file_id) or {}
     hasil["remaining"] = sisa.get("total_items", 0)
+    return hasil
+
+
+def _je_cek_total_depresiasi(source_file_id: str, pasangan: Dict[Tuple[str, str], str],
+                             fa_dep: Dict[Tuple[str, str], Dict[str, Any]], peta_coa: Dict[str, Any],
+                             peta_aset: Dict[str, Any], hasil: Dict[str, Any], updated_by: Optional[str]) -> None:
+    """Bandingkan TOTAL baris penyusutan file yang di-link ke 1 aset dalam 1 bulan dengan Depreciation Run."""
+    if not any(k in fa_dep for k in pasangan):
+        return
+    baris: Dict[Tuple[str, str], List[Tuple[Dict[str, Any], int, float]]] = {}
+    for r in list_je_source_rows(source_file_id=source_file_id, dengan_payload=True):
+        payload = r.get("payload") or {}
+        ym = str(payload.get("entry_date") or r.get("tanggal") or "")[:7]
+        for i, l in enumerate(payload.get("lines") or []):
+            al = l.get("asset_link") or {}
+            kunci = (al.get("asset_id"), ym)
+            if al.get("action") != "linked" or kunci not in pasangan or kunci not in fa_dep:
+                continue
+            for b in _je_baris_aset([{k: v for k, v in l.items() if k != "asset_link"}], peta_coa, peta_aset):
+                if b["type"] == "depreciation":
+                    baris.setdefault(kunci, []).append((r, i, b["amount"]))
+    ubah: Dict[str, Dict[str, Any]] = {}
+    for kunci, daftar in baris.items():
+        fa_d = fa_dep[kunci]
+        total = round(sum(n for _, _, n in daftar), 2)
+        for r, i, nominal in daftar:
+            payload = ubah.setdefault(r["id"], {**r["payload"], "lines": [dict(l) for l in r["payload"]["lines"]]})
+            payload["lines"][i]["asset_link"] = {**payload["lines"][i]["asset_link"], "depreciation_check": {
+                "period": kunci[1], "line_amount": round(nominal, 2), "total_amount": total,
+                "fa_amount": fa_d["amount"], "diff": round(total - fa_d["amount"], 2), "journals": fa_d["journals"][:5],
+            }}
+        hasil["depreciation_checked"] += 1
+        hasil["depreciation_notes"].append(
+            f"{pasangan[kunci]}: Fixed Assets already posted Rp {fa_d['amount']:,.0f} depreciation for {kunci[1]} "
+            f"({', '.join(fa_d['journals'][:3])}). " + _je_teks_banding_depresiasi(total, fa_d["amount"]))
+    for row_id, payload in ubah.items():
+        update_je_source_row(row_id, {"payload": payload}, updated_by=updated_by)
+
+
+def _je_pulihkan_disposal(session, kid: str, al: Dict[str, Any]) -> Tuple[str, str]:
+    """Kembalikan status aset yang ditandai disposed oleh asset_link. Return (restored|changed|none, kode aset).
+    'changed' = aset sudah diubah di modul Fixed Assets, jadi tidak ditimpa."""
+    a = session.query(FixedAsset).filter(FixedAsset.id == str(al.get("asset_id") or ""), FixedAsset.client_id == kid).first()
+    if a is None or (a.status or "") != "disposed":
+        return "none", ""
+    dsp = session.query(FixedAssetDisposal).filter(
+        FixedAssetDisposal.asset_id == a.id, FixedAssetDisposal.deleted_at.is_(None),
+        FixedAssetDisposal.status.in_(("pending", "approved", "posted")),
+    ).first()
+    if str(a.disposal_date) != str(al.get("disposal_date")) or dsp is not None:
+        return "changed", a.asset_code
+    a.status = al.get("prev_status") or "active"
+    a.disposal_date = None
+    a.disposal_value = None
+    a.updated_at = datetime.now().astimezone()
+    return "restored", a.asset_code
+
+
+def _je_bereskan_aset_file(session, sf: Any, user_id: Optional[str]) -> Dict[str, List[str]]:
+    """Sebelum file dihapus: pulihkan disposal dan hapus (soft delete) aset Draft yang dibuat dari file ini.
+    Aset yang sudah dilengkapi / punya jurnal atau disposal Fixed Assets dibiarkan dan dilaporkan."""
+    kid = sf.management_client_id
+    hasil: Dict[str, List[str]] = {"assets_restored": [], "drafts_removed": [], "assets_kept": []}
+    payloads = session.query(JournalEntrySourceRow.payload).filter(JournalEntrySourceRow.source_file_id == sf.id).all()
+    for (payload,) in payloads:
+        for line in (payload or {}).get("lines") or []:
+            al = line.get("asset_link") or {}
+            if al.get("disposal_effect") == "marked":
+                status, kode = _je_pulihkan_disposal(session, kid, al)
+                if status == "restored":
+                    hasil["assets_restored"].append(kode)
+                elif status == "changed":
+                    hasil["assets_kept"].append(kode)
+            elif al.get("action") == "created":
+                a = session.query(FixedAsset).filter(
+                    FixedAsset.id == str(al.get("asset_id") or ""), FixedAsset.client_id == kid,
+                    FixedAsset.deleted_at.is_(None)).first()
+                if a is None:
+                    continue
+                dipakai = (not a.is_draft
+                           or session.query(FixedAssetJournal).filter(FixedAssetJournal.asset_id == a.id).first() is not None
+                           or session.query(FixedAssetDisposal).filter(
+                               FixedAssetDisposal.asset_id == a.id, FixedAssetDisposal.deleted_at.is_(None)).first() is not None)
+                if dipakai:
+                    hasil["assets_kept"].append(a.asset_code)
+                else:
+                    a.deleted_at = datetime.now().astimezone()
+                    a.deleted_by = user_id
+                    hasil["drafts_removed"].append(a.asset_code)
     return hasil
 
 
@@ -7825,24 +7983,17 @@ def je_aset_batalkan(source_file_id: str, items: List[Dict[str, Any]], updated_b
                 if not al:
                     hasil["rejected"].append({"key": tag, "reason": "This line has no asset decision."})
                     continue
-                if al.get("action") == "created":
+                if al.get("action") == "created" and session.query(FA).filter(
+                        FA.id == str(al.get("asset_id") or ""), FA.client_id == kid, FA.deleted_at.is_(None)).first() is not None:
                     hasil["rejected"].append({"key": tag, "reason": "A draft asset was created from this line -- delete it in Assets > Draft instead."})
                     continue
                 if al.get("disposal_effect") == "marked":
-                    a = session.query(FA).filter(FA.id == str(al.get("asset_id") or ""), FA.client_id == kid).first()
-                    if a is not None and (a.status or "") == "disposed":
-                        dsp = session.query(FixedAssetDisposal).filter(
-                            FixedAssetDisposal.asset_id == a.id, FixedAssetDisposal.deleted_at.is_(None),
-                            FixedAssetDisposal.status.in_(("pending", "approved", "posted")),
-                        ).first()
-                        if str(a.disposal_date) != str(al.get("disposal_date")) or dsp is not None:
-                            hasil["rejected"].append({"key": tag, "reason": f"{a.asset_code} was changed in Fixed Assets after this link (disposal date differs or a disposal record exists). Fix it there."})
-                            continue
-                        a.status = al.get("prev_status") or "active"
-                        a.disposal_date = None
-                        a.disposal_value = None
-                        a.updated_at = datetime.now().astimezone()
-                        hasil["assets_restored"].append(a.asset_code)
+                    status, kode_aset = _je_pulihkan_disposal(session, kid, al)
+                    if status == "changed":
+                        hasil["rejected"].append({"key": tag, "reason": f"{kode_aset} was changed in Fixed Assets after this link (disposal date differs or a disposal record exists). Fix it there."})
+                        continue
+                    if status == "restored":
+                        hasil["assets_restored"].append(kode_aset)
                 lines[idx].pop("asset_link", None)
                 hasil["undone"] += 1
                 berubah = True

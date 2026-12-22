@@ -7,7 +7,7 @@ import React from 'react';
 // ditampilkan di bawah angka, seperti SalesKpiTile di Sales Transaction.
 export type KpiTone = 'slate' | 'amber' | 'green' | 'sky';
 
-export default function JeKpiTile({ label, count, amount, pct, pctLabel, icon: Icon }: {
+export default function JeKpiTile({ label, count, amount, pct, pctLabel, icon: Icon, active, onClick }: {
   label: string;
   count: number;
   amount: string;
@@ -15,10 +15,17 @@ export default function JeKpiTile({ label, count, amount, pct, pctLabel, icon: I
   pctLabel: string;
   tone?: KpiTone;
   icon: React.ElementType;
+  active?: boolean;
+  onClick?: () => void;
 }) {
   const p = Math.min(100, Math.max(0, Math.round(Number.isFinite(pct) ? pct : 0)));
   return (
-    <div className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
+    <div
+      role="button" tabIndex={0} aria-pressed={active} onClick={onClick}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.(); } }}
+      title={active ? 'Click to show all' : `Show ${label} only`}
+      className={`relative cursor-pointer overflow-hidden rounded-[10px] border bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 ${active ? 'border-blue-600 ring-2 ring-blue-600' : 'border-neutral-300'}`}
+    >
       <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
       <div className="relative flex items-start justify-between gap-2">
         <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-700" title={label}>{label}</p>

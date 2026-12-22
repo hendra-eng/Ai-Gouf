@@ -403,9 +403,17 @@ export async function updateJeSourceFile(id: string, payload: Partial<BackendJeS
 }
 
 /** Hapus TOTAL file sumber -- baris, draft jurnal (semua status, termasuk Posted) dan datanya di database ikut terhapus permanen. */
-export async function deleteJeSourceFile(id: string): Promise<void> {
-  await del(`${JE_BASE_URL}/source-files/${id}`);
+export interface JeSourceFileDeleteResult {
+  assets_restored?: string[];
+  drafts_removed?: string[];
+  assets_kept?: string[];
+}
+
+export async function deleteJeSourceFile(id: string): Promise<JeSourceFileDeleteResult> {
+  const res = await authenticatedFetch(`${JE_BASE_URL}/source-files/${id}`, { method: 'DELETE' });
+  const hasil = await baca<JeSourceFileDeleteResult>(res);
   notifyJeChanged();
+  return hasil;
 }
 
 export async function listJeSourceRows(sourceFileId?: string | null): Promise<BackendJeSourceRow[]> {
@@ -462,6 +470,14 @@ export interface JeCoaCheckResult {
   rows_checked: number;
   rows_affected: number;
   unmatched: JeCoaUnmatchedAccount[];
+  /** Pemetaan yang sudah diterapkan ke baris file ini (bisa di-reset). */
+  applied?: { code: string; name: string; acc_no: string; account_name: string; line_count: number }[];
+}
+
+export async function revertJeCoaMapping(sourceFileId: string, codes: string[]): Promise<{ lines_restored: number; lines_blocked: number }> {
+  const hasil = await post<{ lines_restored: number; lines_blocked: number }>(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/coa-revert`, { codes });
+  notifyJeChanged();
+  return hasil;
 }
 
 export interface JeCoaMapResult {
@@ -576,6 +592,13 @@ export interface JeAssetCheckResult {
   categories: { id: string; name: string }[];
   /** Disposal yang sudah menandai aset disposed (nomor 3) -- untuk daftar Undo. */
   linked_disposals?: JeLinkedDisposal[];
+  /** Total baris penyusutan file yang sudah di-link: bulan 'YYYY-MM' -> asset_id -> total. */
+  dep_linked?: Record<string, Record<string, number>>;
+  /** Keputusan lain (link / create / skip) pada baris yang belum jadi jurnal -- untuk daftar Undo. */
+  decisions?: {
+    key: string; row_id: string; line_index: number; je_number: string; date: string | null;
+    account_code: string; amount: number; action: 'linked' | 'created' | 'skipped'; asset_code: string;
+  }[];
   /** true = baris aset tetap WAJIB dicocokkan sebelum Create Journal (entry yang belum cocok dilewati). */
   match_required?: boolean;
   /** Penyusutan Fixed Assets (Depreciation Run) yang sudah posted: bulan 'YYYY-MM' -> asset_id -> {amount, journals}. Hanya bulan baris penyusutan di file. */
@@ -1061,4 +1084,4 @@ export function jeFlagReasons(je: JeUiEntry): string[] {
 export async function listJeImportTemplates(managementClientId: string): Promise<ImportTemplateSummary[]> {
   const res = await authenticatedFetch(`${JE_BASE_URL}/import/templates${qs({ management_client_id: managementClientId })}`);
   return baca<ImportTemplateSummary[]>(res);
-}
+}

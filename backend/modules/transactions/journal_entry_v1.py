@@ -436,7 +436,7 @@ def hapus_source_file(
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
     # [DIUBAH] Hapus TOTAL: source file + baris + semua draft jurnal turunannya (juga yang sudah Posted) di semua tab Journal Entry.
-    hasil = dbc.hapus_total_je_source_file(source_file_id)
+    hasil = dbc.hapus_total_je_source_file(source_file_id, deleted_by=current_user.get("id"))
     if not hasil.get("ok"):
         if hasil.get("kode") == "NOT_FOUND":
             return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
@@ -483,11 +483,17 @@ def promote_source_file_to_journals(
 ):
     if dbc.get_je_source_file_by_id(source_file_id) is None:
         return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
-    hasil = dbc.promote_je_rows_to_drafts(
-        source_file_id,
-        client_id=current_user.get("id"),
-        created_by_name=current_user.get("nama") or current_user.get("username"),
-    )
+    try:
+        hasil = dbc.promote_je_rows_to_drafts(
+            source_file_id,
+            client_id=current_user.get("id"),
+            created_by_name=current_user.get("nama") or current_user.get("username"),
+        )
+    except Exception as e:
+        print(f"Error promote_source_file_to_journals: {e}")
+        return gagal(
+            message="Create Journal was stopped because the account or fixed asset check failed (database error). Please try again.",
+            errors={"code": "DB_ERROR"}, status_code=500)
     return sukses(
         data=hasil,
         message=(
@@ -586,6 +592,29 @@ def hapus_alias_coa_source_file(
     return sukses(data={"id": alias_id}, message="Saved mapping removed.")
 
 
+class JeCoaRevertRequest(BaseModel):
+    codes: List[str] = Field(..., min_length=1, max_length=500, description="Kode asli di file yang pemetaannya di-reset.")
+
+
+@router.post(
+    "/source-files/{source_file_id}/coa-revert",
+    summary="Reset pemetaan akun pada file ini dan hapus pemetaan tersimpannya (khusus Supervisor ke atas)",
+    responses={200: {"description": "OK."}, 401: {"description": "Unauthorized."}, 403: {"description": "Forbidden."}, 404: {"description": "Source file tidak ditemukan."}},
+)
+def reset_coa_source_file(
+    source_file_id: str,
+    payload: JeCoaRevertRequest,
+    current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
+):
+    try:
+        hasil = dbc.je_coa_batalkan_pemetaan(source_file_id, payload.codes, updated_by=current_user.get("id"))
+    except Exception:
+        return gagal(message="Failed to reset the mapping (database error).", errors={"code": "DB_ERROR"}, status_code=500)
+    if hasil is None:
+        return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+    return sukses(data=hasil, message=f"{hasil['lines_restored']} line(s) restored to the code in the file.")
+
+
 class JeAssetDecisionItem(BaseModel):
     row_id: str = Field(..., min_length=1, max_length=64, description="ID baris staging (journal_entry_source_rows).")
     line_index: int = Field(..., ge=0, description="Urutan baris debit/kredit di dalam jurnal (mulai 0).")
@@ -641,7 +670,7 @@ def hubungkan_aset_source_file(
         message=(
             f"{hasil['linked']} linked, {hasil['created']} new draft asset(s), {hasil['skipped']} marked as not a fixed asset."
             + (f" {hasil['disposed']} asset(s) marked as disposed." if hasil.get("disposed") else "")
-            + (f" {hasil['depreciation_checked']} depreciation line(s) overlap with Fixed Assets depreciation -- see the notes." if hasil.get("depreciation_checked") else "")
+            + (f" {hasil['depreciation_checked']} asset-month depreciation total(s) overlap with Fixed Assets depreciation -- see the notes." if hasil.get("depreciation_checked") else "")
             + (f" {hasil['remaining']} line(s) still need matching." if hasil["remaining"] else "")
         ),
     )
@@ -1101,4 +1130,4 @@ def detail_activity_log(
     data = dbc.get_je_activity_log_by_id(log_id)
     if data is None:
         return gagal(message="Activity log not found.", errors={"code": "NOT_FOUND"}, status_code=404)
-    return sukses(data=data, message="OK")
+    return sukses(data=data, message="OK")

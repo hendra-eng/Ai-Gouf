@@ -145,11 +145,19 @@ export default function SourceDataPage() {
   const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
   const handleDeleteFile = async (f: BackendJeSourceFile) => {
     setMenuFileId(null);
-    if (!window.confirm(`Delete file "${f.file_name}"?\n\nPERMANENT: all journal entries from this file in every Journal Entry tab (including Posted ones), their lines, and their data in the database will be deleted and cannot be restored.`)) return;
+    if (!window.confirm(`Delete file "${f.file_name}"?\n\nAll data from this file that is not Posted yet will be permanently deleted. Posted journals are kept.\n\nAssets marked as disposed by this file will be restored, and draft assets created from it will be removed.`)) return;
     setDeletingFileId(f.id);
     try {
-      await deleteJeSourceFile(f.id);
-      toast.success('File deleted', { description: f.file_name });
+      const hasil = await deleteJeSourceFile(f.id);
+      toast.success('File deleted', {
+        description: [f.file_name,
+          hasil.assets_restored?.length ? `Restored: ${hasil.assets_restored.join(', ')}` : '',
+          hasil.drafts_removed?.length ? `Draft assets removed: ${hasil.drafts_removed.join(', ')}` : '',
+        ].filter(Boolean).join(' · '),
+      });
+      if (hasil.assets_kept?.length) {
+        toast.warning('Some assets need a manual check', { description: `${hasil.assets_kept.join(', ')} were changed in Fixed Assets, so they were left as they are.`, duration: 30000 });
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to delete file');
     } finally {
@@ -598,6 +606,17 @@ export default function SourceDataPage() {
                 >
                   Match Accounts
                 </button>
+              </div>
+            )}
+            {selectedFile && ((coaBelumCocok.length === 0 && (coaCheck?.applied?.length ?? 0) > 0)
+              || (asetBelumCocok === 0 && ((assetCheck?.decisions?.length ?? 0) + (assetCheck?.linked_disposals?.length ?? 0)) > 0)) && (
+              <div className="mb-3 flex flex-wrap gap-3 text-[11px] font-semibold text-blue-700">
+                {coaBelumCocok.length === 0 && (coaCheck?.applied?.length ?? 0) > 0 && (
+                  <button onClick={() => setShowCoaMatch(true)} className="underline">Review account mappings</button>
+                )}
+                {asetBelumCocok === 0 && ((assetCheck?.decisions?.length ?? 0) + (assetCheck?.linked_disposals?.length ?? 0)) > 0 && (
+                  <button onClick={() => setShowAssetMatch(true)} className="underline">Review asset matching</button>
+                )}
               </div>
             )}
             {selectedFile && asetBelumCocok > 0 && (

@@ -111,7 +111,7 @@ export default function AssetMatchModal({
       const catatanDep = hasil.depreciation_notes ?? [];
       if (catatanDep.length > 0) {
         // Penyusutan yang di-link ke aset yang sudah punya penyusutan Fixed Assets bulan itu -- tampil lama supaya sempat dibaca.
-        toast.warning(`${catatanDep.length} depreciation line${catatanDep.length > 1 ? 's' : ''} overlap with Fixed Assets depreciation`, {
+        toast.warning(`${catatanDep.length} depreciation total${catatanDep.length > 1 ? 's' : ''} overlap with Fixed Assets depreciation`, {
           description: catatanDep.join('\n'), duration: 30000,
         });
       }
@@ -140,19 +140,30 @@ export default function AssetMatchModal({
   const adaYangDibuat = useMemo(() => items.some(i => choices[i.key] === CREATE), [items, choices]);
   const linkedDisposals = check?.linked_disposals ?? [];
 
-  const handleUndo = async (d: JeLinkedDisposal) => {
+  // Penyusutan dibandingkan sebagai total per aset per bulan: baris yang sudah di-link + yang sedang dipilih.
+  const totalDep = (it: (typeof items)[number]) => {
+    const v = choices[it.key] ?? '';
+    const bulan = it.date?.slice(0, 7);
+    if (it.type !== 'depreciation' || !bulan || !v.startsWith('link:')) return it.amount;
+    const tersimpan = check?.dep_linked?.[bulan]?.[v.slice(5)] ?? 0;
+    return tersimpan + items
+      .filter(i => i.type === 'depreciation' && i.date?.slice(0, 7) === bulan && choices[i.key] === v)
+      .reduce((n, i) => n + i.amount, 0);
+  };
+
+  const handleUndo = async (d: Pick<JeLinkedDisposal, 'key' | 'row_id' | 'line_index' | 'je_number' | 'asset_code'>) => {
     setUndoingKey(d.key);
     try {
       const hasil = await undoJeAssetLinks(file.id, [{ row_id: d.row_id, line_index: d.line_index }]);
       onChanged?.();
       if (hasil.rejected.length > 0) {
-        toast.error('Could not undo this disposal', { description: hasil.rejected[0].reason, duration: 15000 });
+        toast.error('Could not undo this decision', { description: hasil.rejected[0].reason, duration: 15000 });
       } else {
-        toast.success(`${d.asset_code || 'Asset'} restored`, { description: `${d.je_number} is open for matching again.` });
+        toast.success('Decision undone', { description: `${d.je_number} is open for matching again.` });
       }
       await muat();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to undo the disposal');
+      toast.error(err instanceof Error ? err.message : 'Failed to undo');
     } finally {
       setUndoingKey(null);
     }
@@ -243,6 +254,7 @@ export default function AssetMatchModal({
                         value={choices[it.key] ?? ''}
                         assets={check?.assets ?? []}
                         faDep={check?.fa_depreciation}
+                        depTotal={totalDep(it)}
                         onChange={v => setChoices(c => ({ ...c, [it.key]: v }))}
                       />
                     ))}
@@ -258,6 +270,31 @@ export default function AssetMatchModal({
                 </p>
               )}
             </>
+          )}
+
+          {!loading && !error && (check?.decisions?.length ?? 0) > 0 && (
+            <div className="rounded-lg border border-neutral-300">
+              <p className="px-3 py-2 text-xs font-semibold text-neutral-900">Saved decisions ({check?.decisions?.length})</p>
+              <table className="w-full text-xs">
+                <tbody className="divide-y divide-neutral-200 border-t border-neutral-200">
+                  {check?.decisions?.map(d => (
+                    <tr key={d.key}>
+                      <td className="px-3 py-1.5 font-mono font-semibold whitespace-nowrap">{d.je_number}</td>
+                      <td className="px-3 py-1.5 whitespace-nowrap">{d.date ?? '-'}</td>
+                      <td className="px-3 py-1.5 font-mono">{d.account_code}</td>
+                      <td className="px-3 py-1.5">{d.action === 'skipped' ? 'Not a fixed asset' : `${d.action === 'created' ? 'Created' : 'Linked to'} ${d.asset_code}`}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">{fmtIDR(d.amount)}</td>
+                      <td className="px-3 py-1.5 text-right">
+                        <button onClick={() => handleUndo(d)} disabled={undoingKey !== null || saving}
+                          className="inline-flex items-center gap-1 rounded-lg border border-neutral-300 bg-white px-2 py-1 text-[11px] font-semibold hover:border-neutral-700 disabled:opacity-50">
+                          {undoingKey === d.key ? <Loader2 size={11} className="animate-spin" /> : <Undo2 size={11} />} Undo
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
 
           {!loading && !error && linkedDisposals.length > 0 && (
@@ -327,12 +364,13 @@ export default function AssetMatchModal({
 }
 
 function AssetRow({
-  it, value, assets, faDep, onChange,
+  it, value, assets, faDep, depTotal, onChange,
 }: {
   it: JeAssetItem;
   value: string;
   assets: JeAssetCheckResult['assets'];
   faDep?: JeAssetCheckResult['fa_depreciation'];
+  depTotal: number;
   onChange: (v: string) => void;
 }) {
   const saranId = new Set(it.suggestions.map(s => s.id));
@@ -351,10 +389,10 @@ function AssetRow({
   const depDipilih = asetDipilih ? depAset(asetDipilih.id) : undefined;
   let petunjukDep: { teks: string; sama: boolean } | null = null;
   if (depDipilih && asetDipilih) {
-    const selisih = Math.round((it.amount - depDipilih.amount) * 100) / 100;
+    const selisih = Math.round((depTotal - depDipilih.amount) * 100) / 100;
     petunjukDep = Math.abs(selisih) < 0.01
       ? { teks: `${asetDipilih.code} already has Fixed Assets depreciation of the same amount for ${bulan} (${depDipilih.journals.join(', ')}) — likely the same transaction.`, sama: true }
-      : { teks: `${asetDipilih.code} already has Fixed Assets depreciation of ${fmtIDR(depDipilih.amount)} for ${bulan} (${depDipilih.journals.join(', ')}). This line is ${fmtIDR(Math.abs(selisih))} ${selisih > 0 ? 'higher' : 'lower'}.`, sama: false };
+      : { teks: `${asetDipilih.code} already has Fixed Assets depreciation of ${fmtIDR(depDipilih.amount)} for ${bulan} (${depDipilih.journals.join(', ')}). The file total for this asset (${fmtIDR(depTotal)}) is ${fmtIDR(Math.abs(selisih))} ${selisih > 0 ? 'higher' : 'lower'}.`, sama: false };
   }
   const labelAset = (a: { id: string; code: string; name: string; cost: number; is_draft: boolean }) =>
     `${a.code} — ${a.name} (${fmtIDR(a.cost)})${a.is_draft ? ' [Draft]' : ''}${'fa_journals' in a && (a as { fa_journals?: string[] }).fa_journals?.length ? ' ⚠ FA journal exists' : ''}${depAset(a.id) ? ` ⚠ FA depreciation ${fmtIDR(depAset(a.id)!.amount)}` : ''}`;

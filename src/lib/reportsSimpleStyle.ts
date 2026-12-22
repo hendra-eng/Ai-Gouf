@@ -47,7 +47,7 @@ export function simplifyReportSheet(ws: Worksheet, o: SimpleStyleOptions): void 
   const headerSet = new Set(o.headerRows);
 
   // Tab tanpa warna, garis bantu (gridlines) Excel ditampilkan seperti file hasil sistem biasa.
-  ws.properties.tabColor = undefined;
+  delete (ws.properties as Partial<typeof ws.properties>).tabColor;
   ws.views = (ws.views?.length ? ws.views : [{}]).map(v => ({ ...v, showGridLines: true }));
 
   // Baris bantu rumus (nomor bulan, penghitung) di atas header: disembunyikan, bukan dihapus, jadi rumus tetap jalan.

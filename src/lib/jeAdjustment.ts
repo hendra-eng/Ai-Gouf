@@ -72,9 +72,10 @@ interface ReversalContext {
  * Dipakai: tombol "Create Reversal" di panel detail, dan opsi auto-reverse saat membuat adjustment baru.
  */
 export async function createReversalFor(
-  je: Pick<JeUiEntry, 'id' | 'jeNumber' | 'date' | 'description' | 'adjustmentCategory' | 'sourceReference'>,
+  je: Pick<JeUiEntry, 'id' | 'jeNumber' | 'date' | 'description' | 'adjustmentCategory' | 'sourceReference'> & { isAdjustment?: boolean },
   ctx: ReversalContext,
   lines?: JeDraftLineInput[],
+  reversalDate?: string,
 ): Promise<{ jeNumber: string; date: string }> {
   const srcLines: JeDraftLineInput[] = lines ?? (await listJeDraftLines(je.id)).map(l => ({
     account_code: l.account_code,
@@ -86,7 +87,7 @@ export async function createReversalFor(
   }));
   if (srcLines.length < 2) throw new Error('The journal has no lines to reverse.');
 
-  const date = firstDayNextMonth(je.date);
+  const date = reversalDate || firstDayNextMonth(je.date);
   let lastErr: unknown = null;
   // -REV, -REV2, -REV3 ... kalau nomor sudah terpakai (mis. reversal pernah dibuat).
   for (let i = 1; i <= 5; i++) {
@@ -100,8 +101,8 @@ export async function createReversalFor(
         period_label: periodLabelFromIso(date),
         description: `Reversal of ${je.jeNumber}${je.description ? ` - ${je.description}` : ''}`,
         source_type: 'Manual',
-        is_adjustment: true,
-        adjustment_category: je.adjustmentCategory || null,
+        is_adjustment: je.isAdjustment ?? true, // auto-reverse adjustment tidak mengirim flag ini
+        adjustment_category: (je.isAdjustment ?? true) ? je.adjustmentCategory || null : null,
         reversal_of: je.jeNumber,
         source_reference: je.sourceReference || undefined,
         currency: 'IDR',

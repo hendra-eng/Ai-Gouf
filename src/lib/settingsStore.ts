@@ -149,6 +149,21 @@ export async function savePurchaseSetting(clientId: string, data: PurchaseSettin
   return baca<PurchaseSetting>(res);
 }
 
+export interface JournalSetting { allow_self_approval: boolean }
+
+export async function fetchJournalSetting(clientId: string): Promise<JournalSetting> {
+  return baca<JournalSetting>(await fetch(`${SETTINGS_URL}/journal-entry?client_id=${encodeURIComponent(clientId)}`, { cache: 'no-store' }));
+}
+
+export async function saveJournalSetting(clientId: string, data: JournalSetting): Promise<JournalSetting> {
+  const res = await fetch(`${SETTINGS_URL}/journal-entry?client_id=${encodeURIComponent(clientId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  return baca<JournalSetting>(res);
+}
+
 export interface ProductSetting {
   client_id: string;
   exists: boolean;

@@ -845,7 +845,12 @@ async def upload_journal_entry_import(
 
     # Pencocokan akun ke COA company (tahap 1): kode akun yang tidak ada / nonaktif di COA -> baris TIDAK VALID
     # sampai user memetakan akunnya di tab Source Data (lihat db_client.je_coa_cek_file / je_coa_terapkan_pemetaan).
-    peta_coa, _daftar_coa = await run_in_threadpool(dbc.peta_coa_untuk_import, management_client_id)
+    try:
+        peta_coa, _daftar_coa = await run_in_threadpool(dbc.peta_coa_untuk_import, management_client_id)
+    except Exception as e:
+        print(f"Error upload journal entry (COA): {e}")
+        return gagal(message="Failed to read the Chart of Accounts (database error). Please upload the file again.",
+                     errors={"code": "DB_ERROR"}, status_code=500)
     # Pemetaan permanen (alias) yang pernah disimpan user di modal Match Accounts -> dipakai otomatis (nomor 2).
     alias_coa = await run_in_threadpool(dbc.peta_alias_coa, management_client_id)
     aktif_coa_by_acc = {a["acc_no"].lower(): a for a in _daftar_coa}
@@ -880,6 +885,8 @@ async def upload_journal_entry_import(
                     al_l = alias_coa.get(kode_l.lower())
                     tujuan_l = aktif_coa_by_acc.get(str(al_l["acc_no"]).lower()) if al_l else None
                     if tujuan_l is not None:
+                        l["original_account_code"] = kode_l  # supaya pemetaan bisa di-reset
+                        l["original_account_name"] = str(l.get("account_name") or "")
                         l["account_code"] = tujuan_l["acc_no"]
                         l["account_name"] = tujuan_l["name"]
                         akun_otomatis.add(kode_l)

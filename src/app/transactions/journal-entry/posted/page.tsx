@@ -4,12 +4,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Search, ArrowUpDown, MoreHorizontal, X, Eye, Copy, Download, Printer, ChevronLeft, ChevronRight, ChevronDown, Check,
-  FileText, FileSpreadsheet, Sheet, BookOpen, Wallet, CalendarDays, CheckCircle, LayoutGrid, Clock, ShieldCheck,
+  FileText, FileSpreadsheet, BookOpen, CalendarDays, Clock, ShieldCheck,
 } from 'lucide-react';
 import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
+import JeLinesTable from '@/app/transactions/journal-entry/components/JeLinesTable';
 import JePostedKpiTile from '@/app/transactions/journal-entry/components/JePostedKpiTile';
-import JeAdjBadge, { JeAdjToggle, JE_TYPE_OPTIONS, matchesJeType } from '@/app/transactions/journal-entry/components/JeAdjBadge';
+import JeAdjBadge, { JeAdjToggle, JeReversalButton, JE_TYPE_OPTIONS, matchesJeType } from '@/app/transactions/journal-entry/components/JeAdjBadge';
 import JePostedPanel, { jeIconBadge } from '@/app/transactions/journal-entry/components/JePostedPanel';
 import { buildJeListReport, buildJeDetailReport, type JePrintRow } from '@/app/transactions/journal-entry/components/jePrintReports';
 import { printReport, type PrintFormat } from '@/lib/printExport';
@@ -19,7 +20,7 @@ import {
   useJeDrafts, useJeDraftLines, useJeActivityLogs, listJeDraftLines,
   mapJeDraftToUi, mapJeDraftLineToUi, type JeUiEntry,
 } from '@/lib/journalEntryStore';
-import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import { useKodeAkun } from '@/lib/accountCode';
 
 const fmt = (n: number) => 'Rp ' + n.toLocaleString('id-ID');
 
@@ -44,8 +45,6 @@ const todayLocal = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-
-const isBalanced = (r: JeUiEntry) => Math.abs(r.totalDebit - r.totalCredit) < 0.01;
 
 // Gaya tombol netral -- sama dengan ACTION_BTN_* di Sales > Posted.
 const ACTION_BTN_BASE = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
@@ -184,6 +183,9 @@ export default function JournalEntryPostedPage() {
   const allEntries = useMemo(() => backendDrafts.map(mapJeDraftToUi), [backendDrafts]);
   const postedEntries = useMemo(() => allEntries.filter(e => e.status === 'posted'), [allEntries]);
 
+  // nomor jurnal asal -> nomor jurnal pembaliknya
+  const reversedBy = useMemo(() => new Map(allEntries.filter(e => e.reversalOf && e.status !== 'rejected').map(e => [e.reversalOf as string, e.jeNumber])), [allEntries]);
+
   // Filters
   const [search, setSearch] = useState('');
   const [periodFilter, setPeriodFilter] = useState('all');
@@ -198,6 +200,11 @@ export default function JournalEntryPostedPage() {
   // Selection / detail
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
+  useEffect(() => { // Esc menutup panel detail
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelectedId(null); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [showAllActivity, setShowAllActivity] = useState(false);
 
@@ -242,14 +249,9 @@ export default function JournalEntryPostedPage() {
   // KPI
   const totalPosted = postedEntries.length;
   const totalDebit = postedEntries.reduce((s, r) => s + r.totalDebit, 0);
-  const totalCredit = postedEntries.reduce((s, r) => s + r.totalCredit, 0);
   const allDebit = allEntries.reduce((s, r) => s + r.totalDebit, 0);
-  const allCredit = allEntries.reduce((s, r) => s + r.totalCredit, 0);
   const today = todayLocal();
   const postedToday = postedEntries.filter(r => (r.postingDate || '').slice(0, 10) === today).length;
-  const balancedCount = postedEntries.filter(isBalanced).length;
-  const periodsCovered = new Set(postedEntries.map(r => r.period)).size;
-  const allPeriods = new Set(allEntries.map(r => r.period)).size;
   const pctOf = (n: number, d: number) => (d > 0 ? (n / d) * 100 : 0);
 
   const goToPage = (p: number) => setCurrentPage(Math.min(Math.max(1, p), totalPages));
@@ -328,8 +330,8 @@ export default function JournalEntryPostedPage() {
   // Tombol aksi di baris tab -- gaya tombol sama dengan Sales > Posted.
   const actionBar = (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      <button onClick={() => exportEntries(filtered, 'csv', 'All data (filtered)')} className={ACTION_BTN_SECONDARY}>
-        <FileSpreadsheet size={13} /> Export
+      <button onClick={() => exportEntries(filtered, 'excel', 'All data (filtered)')} className={ACTION_BTN_SECONDARY}>
+        <FileSpreadsheet size={13} /> Export Excel
       </button>
       <button onClick={() => exportEntries(filtered, 'pdf', 'All data (filtered)')} className={ACTION_BTN_SECONDARY}>
         <Printer size={13} /> Print List
@@ -341,16 +343,6 @@ export default function JournalEntryPostedPage() {
       )}
     </div>
   );
-
-  const quickActions: { icon: React.ElementType; label: string; sub: string; onClick: () => void }[] = [
-    { icon: FileSpreadsheet, label: 'Export to Excel', sub: 'Export filtered entries (XLSX)', onClick: () => exportEntries(filtered, 'excel', 'All data (filtered)') },
-    { icon: Sheet, label: 'Export to CSV', sub: 'Export filtered entries (CSV)', onClick: () => exportEntries(filtered, 'csv', 'All data (filtered)') },
-    { icon: Printer, label: 'Print List', sub: 'Print general journal (PDF)', onClick: () => exportEntries(filtered, 'pdf', 'All data (filtered)') },
-    {
-      icon: FileText, label: 'Export Selected', sub: 'Export ticked entries (CSV)',
-      onClick: () => (selectedRows.size > 0 ? exportSelected() : toast.info('Select entries first', { description: 'Tick the checkbox on one or more rows in the table.' })),
-    },
-  ];
 
   return (
     <div className="fade-in">
@@ -365,13 +357,10 @@ export default function JournalEntryPostedPage() {
         )}
 
         {/* KPI Cards -- desain sama dengan Sales > Posted */}
-        <div className="!mt-4 grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+        <div className="!mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
           <JePostedKpiTile label="Total Posted" value={String(totalPosted)} pct={pctOf(totalPosted, allEntries.length)} pctLabel="of all entries" icon={FileText} />
-          <JePostedKpiTile label="Total Debit" value={fmt(totalDebit)} pct={pctOf(totalDebit, allDebit)} pctLabel="of all entry value" icon={BookOpen} />
-          <JePostedKpiTile label="Total Credit" value={fmt(totalCredit)} pct={pctOf(totalCredit, allCredit)} pctLabel="of all entry value" icon={Wallet} />
+          <JePostedKpiTile label="Posted Value" value={fmt(totalDebit)} pct={pctOf(totalDebit, allDebit)} pctLabel="of all entry value" icon={BookOpen} />
           <JePostedKpiTile label="Posted Today" value={String(postedToday)} pct={pctOf(postedToday, totalPosted)} pctLabel="of total posted" icon={CalendarDays} />
-          <JePostedKpiTile label="Balanced Entries" value={String(balancedCount)} pct={pctOf(balancedCount, totalPosted)} pctLabel="of total posted" icon={CheckCircle} />
-          <JePostedKpiTile label="Periods Covered" value={String(periodsCovered)} pct={pctOf(periodsCovered, allPeriods)} pctLabel="of all periods" icon={LayoutGrid} />
         </div>
 
         {/* Table + Drawer */}
@@ -492,7 +481,7 @@ export default function JournalEntryPostedPage() {
                         <input type="checkbox" checked={selectedRows.has(row.id)} onChange={() => toggleRow(row.id)} className="rounded border-neutral-400 accent-neutral-800" />
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{fmtDate(row.postingDate)}</td>
-                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.jeNumber}<JeAdjBadge show={row.isAdjustment} category={row.adjustmentCategory} reversalOf={row.reversalOf} className="ml-1.5 align-middle" /></td>
+                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.jeNumber}<JeAdjBadge show={row.isAdjustment} category={row.adjustmentCategory} reversalOf={row.reversalOf} className="ml-1.5 align-middle" />{reversedBy.has(row.jeNumber) && <span title={`Reversed by ${reversedBy.get(row.jeNumber)}`} className="ml-1.5 rounded border border-neutral-400 bg-neutral-100 px-1.5 py-px text-[10px] font-bold text-neutral-700">REVERSED</span>}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{fmtDate(row.date)}</td>
                       <td className="py-2 px-2 max-w-[200px] truncate text-neutral-600" title={row.description}>{row.description}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.sourceType}</td>
@@ -564,7 +553,6 @@ export default function JournalEntryPostedPage() {
 
           {/* Detail Drawer -- gaya panel & ringkasan seperti Sales > Posted */}
           {selected && (() => {
-            const matchPct = selected.totalDebit > 0 ? Math.min(100, Math.round((Math.min(selected.totalCredit, selected.totalDebit) / selected.totalDebit) * 100)) : 0;
             const rows: [string, React.ReactNode][] = [
               ['Posting Date', fmtDate(selected.postingDate)],
               ['Entry Date', fmtDate(selected.date)],
@@ -572,7 +560,6 @@ export default function JournalEntryPostedPage() {
               ['Source Ref', selected.sourceReference || '—'],
               ['Period', selected.period],
               ['Currency', selected.currency],
-              ['Total Credit', fmt(selected.totalCredit)],
               ['Created By', selected.createdBy],
               ['Reviewed By', selected.reviewedBy || '—'],
               ['Approved By', selected.approvedBy || '—'],
@@ -598,15 +585,8 @@ export default function JournalEntryPostedPage() {
                   <p className="truncate text-[10px] font-semibold uppercase leading-tight tracking-wide text-neutral-500">Total Debit</p>
                   <p className="mt-1.5 truncate text-lg font-semibold leading-none tabular-nums tracking-tight text-neutral-900">{fmt(selected.totalDebit)}</p>
                 </div>
-                <div className="mt-3">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
-                    <div className="h-full rounded-full bg-blue-600" style={{ width: `${matchPct > 0 ? Math.max(matchPct, 3) : 0}%` }} />
-                  </div>
-                  <p className="mt-1 text-[11px] font-medium text-neutral-600">{matchPct}% {isBalanced(selected) ? 'balanced' : 'credit matches debit'}</p>
-                </div>
-
                 <div className="mt-3 divide-y divide-neutral-200 text-xs">
-                  {rows.map(([k, v]) => (
+                  {rows.filter(([, v]) => v !== '—').map(([k, v]) => (
                     <div key={k} className="flex items-center justify-between gap-3 py-2">
                       <span className="text-neutral-500">{k}</span>
                       <span className="text-sm font-semibold tabular-nums text-neutral-900 text-right break-words">{v}</span>
@@ -615,19 +595,7 @@ export default function JournalEntryPostedPage() {
                 </div>
 
                 <p className="mt-3 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">Journal Lines</p>
-                <div className="mt-1 divide-y divide-neutral-200 text-xs">
-                  {selectedLines.length === 0 && <p className="py-3 text-center text-neutral-500">No journal lines.</p>}
-                  {selectedLines.map(line => (
-                    <div key={line.id} className="py-2 space-y-0.5">
-                      <p className="font-medium text-neutral-900">{kodeAkun(line.accountCode)} · {line.accountName}</p>
-                      {line.description && <p className="text-[11px] text-neutral-500">{line.description}</p>}
-                      <div className="flex justify-between pt-0.5">
-                        <span className="text-neutral-500">{line.debit > 0 ? 'Debit' : 'Credit'}</span>
-                        <span className="font-semibold tabular-nums text-neutral-900">{fmt(line.debit > 0 ? line.debit : line.credit)}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <div className="mt-1"><JeLinesTable lines={selectedLines} /></div>
 
                 {selected.notes && (
                   <div className="mt-3 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
@@ -641,6 +609,7 @@ export default function JournalEntryPostedPage() {
                   </button>
                 </div>
                 <div className="mt-2"><JeAdjToggle entry={selected} onChanged={() => refresh()} /></div>
+                <div className="mt-2"><JeReversalButton key={selected.id} entry={selected} all={allEntries} onCreated={() => refresh()} /></div>
                 <button onClick={() => printEntry(selected, selectedLines)} className={`${ACTION_BTN_PRIMARY} mt-2 w-full justify-center`}>
                   <Printer size={12} /> Print
                 </button>
@@ -650,7 +619,7 @@ export default function JournalEntryPostedPage() {
         </div>
 
         {/* Bottom Section -- panel sama dengan panel bawah Sales > Posted */}
-        <div className="grid grid-cols-1 items-start xl:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 items-start gap-4">
           <JePostedPanel
             title="Recent Activity"
             leading={jeIconBadge(<Clock size={17} />)}
@@ -682,25 +651,6 @@ export default function JournalEntryPostedPage() {
             </div>
           </JePostedPanel>
 
-          <JePostedPanel title="Quick Actions" leading={jeIconBadge(<LayoutGrid size={17} />)}>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {quickActions.map(a => (
-                <button
-                  key={a.label}
-                  onClick={a.onClick}
-                  className="group flex items-center gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5 text-left transition-colors hover:border-neutral-700 hover:bg-neutral-100"
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-neutral-700 ring-1 ring-neutral-200">
-                    <a.icon size={16} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-neutral-900">{a.label}</p>
-                    <p className="truncate text-xs font-medium text-neutral-500">{a.sub}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </JePostedPanel>
         </div>
       </div>
     </div>

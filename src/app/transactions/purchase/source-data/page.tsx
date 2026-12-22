@@ -265,7 +265,7 @@ export default function PurchaseSourceDataPage() {
   const handleDeleteFile = async (f: BackendPurchaseSourceFile) => {
     setMenuFileId(null);
     const ok = window.confirm(
-      `Delete file "${f.file_name}"?\n\nPERMANENT: all purchase transactions from this file in every Purchase tab (including those already Posted) and their data in the database will be deleted and cannot be restored.`
+      `Delete file "${f.file_name}"?\n\nAll data from this file that is not Posted yet will be permanently deleted. Posted transactions are kept.`
     );
     if (!ok) return;
     setDeletingFileId(f.id);

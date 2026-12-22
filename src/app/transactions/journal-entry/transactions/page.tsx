@@ -10,6 +10,7 @@ import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs'
 import JeKpiTile, { type KpiTone } from '@/app/transactions/journal-entry/components/JeKpiTile';
 import JeFilterSelect from '@/app/transactions/journal-entry/components/JeFilterSelect';
 import JeTablePagination from '@/app/transactions/journal-entry/components/JeTablePagination';
+import JeLinesTable from '@/app/transactions/journal-entry/components/JeLinesTable';
 import JeAdjBadge, { JeAdjToggle, JE_TYPE_OPTIONS, matchesJeType } from '@/app/transactions/journal-entry/components/JeAdjBadge';
 import { buildJeListReport, buildJeDetailReport, type JePrintRow } from '@/app/transactions/journal-entry/components/jePrintReports';
 import NewJournalEntryModal from '@/app/transactions/journal-entry/components/NewJournalEntryModal';
@@ -21,7 +22,7 @@ import {
   useJeDrafts, useJeDraftLines, listJeDraftLines, mapJeDraftToUi, mapJeDraftLineToUi, runJeDraftAction,
   JE_ACTION_FROM, JE_ACTION_LEVEL, jeRoleLevel, canEditJe, type JeUiLine, type JeUiEntry, type JeUiStatus, type JeStatusAction,
 } from '@/lib/journalEntryStore';
-import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import { useKodeAkun } from '@/lib/accountCode';
 
 type JEStatus = JeUiStatus;
 
@@ -273,6 +274,11 @@ export default function JournalEntryTransactionPage() {
               pctLabel="of total entries"
               tone={k.tone}
               icon={k.icon}
+              active={statusFilter === k.label.toLowerCase().replace('exceptions', 'exception')}
+              onClick={() => {
+                const v = k.label.toLowerCase().replace('exceptions', 'exception');
+                setStatusFilter(statusFilter === v ? 'All' : v); setCurrentPage(1);
+              }}
             />
           ))}
         </div>
@@ -526,22 +532,7 @@ export default function JournalEntryTransactionPage() {
 
               {drawerTab === 'lines' && (
                 <div className="text-xs">
-                  {mappedLines.length === 0 ? (
-                    <p className="text-neutral-500 text-center py-4">No journal lines.</p>
-                  ) : (
-                    <div className="divide-y divide-border">
-                      {mappedLines.map(line => (
-                        <div key={line.id} className="py-2 space-y-0.5">
-                          <p className="font-medium text-neutral-900">{kodeAkun(line.accountCode)} · {line.accountName}</p>
-                          {line.description && <p className="text-[11px] text-neutral-500">{line.description}</p>}
-                          <div className="flex justify-between pt-0.5">
-                            <span className="text-neutral-500">{line.debit > 0 ? 'Debit' : 'Credit'}</span>
-                            <span className="font-semibold tabular-nums">{fmt(line.debit > 0 ? line.debit : line.credit)}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <JeLinesTable lines={mappedLines} />
                 </div>
               )}
 

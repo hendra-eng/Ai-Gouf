@@ -55,10 +55,10 @@ function StatementList() {
   if (statements.length === 0) return null;
 
   const hapus = async (id: string, nama: string) => {
-    if (!window.confirm(`Permanently delete bank statement "${nama}" and all of its lines? This cannot be undone.`)) return;
+    if (!window.confirm(`Permanently delete bank statement "${nama}" and its unposted data? Draft/approved transactions from it are cancelled. Posted records are kept.`)) return;
     try {
       await removeStatement(id);
-      toast.success('Bank statement permanently deleted.');
+      toast.success('Bank statement deleted. Posted records were kept.');
     } catch (e: any) {
       toast.error(e?.message || 'Failed to delete the bank statement.');
     }
@@ -133,9 +133,8 @@ function StatementList() {
                 <td className="px-2 py-2 text-right">
                   <button
                     onClick={() => hapus(s.id, s.file_name)}
-                    disabled={s.matched_count > 0}
                     className={ICON_BTN_DANGER}
-                    title={s.matched_count > 0 ? 'Some lines are already matched — unmatch them first in the Reconciliation tab' : 'Permanently delete file & all its lines'}
+                    title="Delete file (posted records are kept)"
                     aria-label="Delete file"
                   >
                     <Trash2 size={14} />
