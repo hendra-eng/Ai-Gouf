@@ -442,6 +442,18 @@ from modules.transactions import settlement_v1
 app.include_router(settlement_v1.router)
 from modules.transactions import intelligence_v1
 app.include_router(intelligence_v1.router)
+from modules.transactions import import_center_v1
+app.include_router(import_center_v1.router)
+from modules.transactions import evidence_v9
+app.include_router(evidence_v9.router)
+from modules.transactions import task_hub_v10
+app.include_router(task_hub_v10.router)
+from modules.transactions import operations_v11_13
+app.include_router(operations_v11_13.router)
+from modules.transactions import analytics_v14
+app.include_router(analytics_v14.router)
+from modules.transactions import action_center_v15
+app.include_router(action_center_v15.router)
 app.include_router(je_controls.settings_router)
 app.include_router(transactions_journal_entry_v1.router)  # [BARU] /api/v1/transactions/journal-entries/... -- prefix sudah di router-nya sendiri
 app.include_router(transactions_journal_entry_import_v1.router)  # [BARU] /api/v1/transactions/journal-entries/import/upload

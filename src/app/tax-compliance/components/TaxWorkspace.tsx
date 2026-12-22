@@ -5,6 +5,7 @@
 // Saat dibuka (dan lewat tombol Sync) buku pajak disinkronkan dari transaksi
 // posted. Backend: modules/planning/tax_compliance_v1.py.
 
+import Link from 'next/link';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
@@ -100,6 +101,7 @@ function TaxWorkspace() {
           title="Tax Compliance"
           description={tab === 'reports' ? 'Generate and download tax reports for monitoring, filing, and reconciliation.' : 'Monitor tax base, tax liabilities, payments, filings, and reconciliation from posted transactions.'}
           actions={<>
+          <Link className={btnOutline} href={"/transactions/tax-tracking?month="+sampai}>Transaction tax review</Link>
           <label className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
             <CalendarDays size={14} /> Period
             <input type="month" value={dari} onChange={e => e.target.value && setDari(e.target.value)} className="bg-transparent text-xs font-medium text-foreground focus:outline-none" />

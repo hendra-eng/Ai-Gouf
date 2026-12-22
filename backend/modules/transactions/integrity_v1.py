@@ -1,4 +1,5 @@
 """V5 read-only official ledger checks, correction review workflow and mapping hints."""
+from .final_access import require_company
 from datetime import date
 from calendar import monthrange
 from decimal import Decimal
@@ -79,7 +80,7 @@ def corrections(management_client_id:UUID,user=Depends(get_current_user_v1)):
 
 @router.post("/corrections")
 def create_correction(p:CorrectionIn,user=Depends(_require_level_v1(3))):
-    cid=str(p.management_client_id);company_access(user,cid)
+    cid=str(p.management_client_id);level=require_company(user,cid,3)
     with db.SessionLocal() as s:
         obj=get_resource(s,cid,p.source_module,p.source_id,True)
         status=obj.posting_status if p.source_module=="sales" else obj.status
@@ -101,7 +102,7 @@ class ReviewIn(BaseModel):
 
 @router.put("/corrections/{ident}")
 def review_correction(ident:UUID,p:ReviewIn,user=Depends(_require_level_v1(4))):
-    cid=str(p.management_client_id);company_access(user,cid)
+    cid=str(p.management_client_id);level=require_company(user,cid,4)
     with db.SessionLocal() as s:
         x=s.query(CorrectionRequest).filter_by(id=str(ident),client_id=cid).with_for_update().first()
         if not x:raise HTTPException(404,"Correction request not found.")

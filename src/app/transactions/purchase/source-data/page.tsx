@@ -259,13 +259,13 @@ export default function PurchaseSourceDataPage() {
     }
   };
 
-  // Menu aksi "···" per baris file: hapus PERMANEN file beserta semua transaksi turunannya (pola sama dengan Source Data Sales).
+  // Menu aksi "···" per baris file: delete raw staging only.
   const [menuFileId, setMenuFileId] = useState<string | null>(null);
   const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
   const handleDeleteFile = async (f: BackendPurchaseSourceFile) => {
     setMenuFileId(null);
     const ok = window.confirm(
-      `Delete file "${f.file_name}"?\n\nAll data from this file that is not Posted yet will be permanently deleted. Posted transactions are kept.`
+      `Delete file "${f.file_name}"?\n\nOnly raw, unpromoted data may be deleted. All files linked to transactions are protected.`
     );
     if (!ok) return;
     setDeletingFileId(f.id);

@@ -1,4 +1,5 @@
 """V6 controlled financial settlements. All posting and subledger effects commit together."""
+from .final_access import require_company
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -27,8 +28,8 @@ Module=Literal["sales","purchase"]
 ZERO=Decimal("0")
 T,L,C=db.BankCashTransaction,db.BankCashTransactionLine,db.ManagementClientCoa
 def fail(msg):raise HTTPException(409,msg)
-def scope(user,id):
-    cid=str(id);company_access(user,cid);return cid
+def scope(user,id,minimum=1):
+    cid=str(id);require_company(user,cid,minimum);return cid
 def lock(s,cid):
     bc._kunci_klien(s,cid);db.je_company_lock(s,cid)
 def period(s,cid,day):
@@ -183,7 +184,7 @@ def correction(s,cid,e):
     return c
 @router.post("/events")
 def create(p:Create,user=Depends(_require_level_v1(3))):
-    cid=scope(user,p.management_client_id)
+    cid=scope(user,p.management_client_id,3)
     try:sd,td=policy.effects(p.kind,p.module,p.amount)
     except (ValueError,ArithmeticError) as exc:fail(str(exc))
     if p.kind=="return" and not p.financial_only:fail("Confirm financial-only return; no stock movement.")
@@ -199,7 +200,7 @@ def create(p:Create,user=Depends(_require_level_v1(3))):
         s.add(e);s.flush();audit(s,e,user,"DRAFT");s.commit();return sukses(data=event_dict(e))
 @router.post("/events/{ident}/evidence")
 async def upload(ident:UUID,management_client_id:UUID,file:UploadFile=File(...),user=Depends(_require_level_v1(3))):
-    cid=scope(user,management_client_id);name=Path(file.filename or "").name;content=await file.read(5*1024*1024+1)
+    cid=scope(user,management_client_id,3);name=Path(file.filename or "").name;content=await file.read(5*1024*1024+1)
     if not content or len(content)>5*1024*1024 or len(name)>255 or Path(name).suffix.lower() not in {".pdf",".png",".jpg",".jpeg",".webp",".xlsx",".docx"}:fail("Choose a supported evidence file, maximum 5 MB.")
     with db.SessionLocal() as s:
         lock(s,cid);e=event(s,cid,ident)
@@ -218,7 +219,7 @@ class Action(BaseModel):
     reversal_date:date|None=None
 @router.post("/events/{ident}/{action}")
 def review(ident:UUID,action:Literal["post","reject","reverse"],p:Action,user=Depends(_require_level_v1(4))):
-    cid=scope(user,p.management_client_id)
+    cid=scope(user,p.management_client_id,4)
     with db.SessionLocal() as s:
         lock(s,cid);e=event(s,cid,ident)
         if len(p.note.strip())<5:fail("Provide review reasoning.")

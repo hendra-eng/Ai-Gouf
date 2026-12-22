@@ -9,7 +9,7 @@ spec.loader.exec_module(policy)
 class WorkflowTests(unittest.TestCase):
     def test_status_partition(self):
         rows=policy.summarize_statuses({"draft":2,"approved":3,"Posted":4,"paid":1,"rejected":2,"cancelled":1})
-        self.assertEqual(rows,dict(total=13,review=2,ready=3,issues=2,posted=5,other=1))
+        self.assertEqual(rows,dict(total=13,review=2,ready=3,issues=2,posted=5,terminal=1,other=0))
     def test_empty(self):
         self.assertEqual(policy.summarize_statuses({})["total"],0)
     def test_exact_balance(self):

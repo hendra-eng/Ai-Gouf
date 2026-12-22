@@ -1,4 +1,5 @@
 """V4 company-scoped workbench. Existing transaction tables remain the accounting source."""
+from .final_access import require_company
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
@@ -44,7 +45,7 @@ def records(cid):
             cast(number,String).label("number"),cast(reference,String).label("reference"),
             cast(party,String).label("party"),cast(desc,String).label("description"),
             cast(amount,Numeric(24,2)).label("amount"),cast(currency,String).label("currency"),
-            func.lower(status).label("status")).where(owner(model)==cid,model.deleted_at.is_(None),*extra)
+            func.lower(func.trim(status)).label("status")).where(owner(model)==cid,model.deleted_at.is_(None),*extra)
     empty=literal(""); idr=literal("IDR")
     return union_all(
         one("sales",S,S.invoice_date,S.invoice_no,S.invoice_no,S.customer_name,S.description,S.gross_amount,idr,S.posting_status,S.is_opening_balance.is_(False)),
@@ -161,7 +162,10 @@ def detail(module:MODULE,ident:UUID,management_client_id:UUID,user=Depends(get_c
             for k in ("paid_amount","outstanding_amount","payment_status"):
                 # Keep cached header values labelled, not as an effective open-item balance.
                 if header.get(k) is not None:header["native_cache_"+k]=header.pop(k)
-        return sukses(data={"record":row,"header":header,"effective_balance":effective,"relations":rel,"links":ldata,"candidates":candidates(s,cid,row,known),
+        from .import_center_models import ImportTarget,ImportBatch
+        origin=s.query(ImportTarget,ImportBatch.filename,ImportBatch.file_sha256).join(ImportBatch,ImportBatch.id==ImportTarget.batch_id).filter(ImportTarget.client_id==cid,ImportBatch.client_id==cid,ImportTarget.module==module,ImportTarget.resource_id==str(ident)).first()
+        provenance=dict(batch_id=origin[0].batch_id,filename=origin[1],file_sha256=origin[2],row_numbers=origin[0].row_numbers) if origin else None
+        return sukses(data={"record":row,"header":header,"effective_balance":effective,"import_origin":provenance,"relations":rel,"links":ldata,"candidates":candidates(s,cid,row,known),
           "audit":[dict(event=a.event,before=a.before,after=a.after,actor_id=a.actor_id,created_at=a.created_at) for a in logs]})
 
 class LinkIn(BaseModel):
@@ -174,7 +178,7 @@ class LinkIn(BaseModel):
 
 @router.post("/links")
 def add_link(p:LinkIn,user=Depends(_require_level_v1(3))):
-    cid=str(p.management_client_id); company_access(user,cid)
+    cid=str(p.management_client_id); level=require_company(user,cid,3)
     a,b=canonical_pair(p.left_module,p.left_id,p.right_module,p.right_id)
     if a==b:raise HTTPException(422,"Cannot link a transaction to itself.")
     with db.SessionLocal() as s:
@@ -223,7 +227,7 @@ class BankLinkIn(BaseModel):
 
 @router.post("/bank-links")
 def bank_link(p:BankLinkIn,user=Depends(_require_level_v1(4))):
-    cid=str(p.management_client_id);company_access(user,cid)
+    cid=str(p.management_client_id);level=require_company(user,cid,4)
     with db.SessionLocal() as s:
         _kunci_klien(s,cid)
         m=get_resource(s,cid,"bank-feed",p.mutation_id,True)
@@ -251,13 +255,13 @@ class RemoveLinkIn(BaseModel):
 
 @router.post("/links/{ident}/remove")
 def remove_link(ident:UUID,p:RemoveLinkIn,user=Depends(_require_level_v1(3))):
-    cid=str(p.management_client_id);company_access(user,cid)
+    cid=str(p.management_client_id);level=require_company(user,cid,3)
     with db.SessionLocal() as s:
         _kunci_klien(s,cid)
         x=s.query(TransactionLink).filter_by(id=str(ident),client_id=cid,removed_at=None).with_for_update().first()
         if not x:raise HTTPException(404,"Link not found.")
         if x.kind=="bank_reconciliation":
-            if role_level(user.get("role"))<4: raise HTTPException(403,"Manager access is required.")
+            if level<4: raise HTTPException(403,"Manager access is required.")
             m=get_resource(s,cid,"bank-feed",x.left_id,True)
             obj=get_resource(s,cid,x.right_module,x.right_id,True)
             db.je_company_lock(s,cid)
@@ -293,7 +297,7 @@ def preferences(management_client_id:UUID,kind:Literal["view","je-recovery","fav
         return sukses(data=[dict(id=r.id,name=r.name,payload=r.payload,updated_at=r.updated_at) for r in rows])
 @router.put("/preferences")
 def save_preference(p:PrefIn,user=Depends(_require_level_v1(3))):
-    cid=str(p.management_client_id);company_access(user,cid)
+    cid=str(p.management_client_id);level=require_company(user,cid,3)
     if len(json.dumps(p.payload,ensure_ascii=False))>150000:raise HTTPException(413,"Preference content is too large.")
     with db.SessionLocal() as s:
         stmt=insert(WorkspacePreference).values(client_id=cid,user_id=user["id"],kind=p.kind,name=p.name,payload=p.payload,updated_at=utcnow())
@@ -301,13 +305,13 @@ def save_preference(p:PrefIn,user=Depends(_require_level_v1(3))):
         return sukses(data={"name":p.name})
 @router.delete("/preferences/{ident}")
 def delete_preference(ident:UUID,management_client_id:UUID,user=Depends(_require_level_v1(3))):
-    cid=str(management_client_id);company_access(user,cid)
+    cid=str(management_client_id);level=require_company(user,cid,3)
     with db.SessionLocal() as s:
         s.query(WorkspacePreference).filter_by(id=str(ident),client_id=cid,user_id=user["id"]).delete();s.commit()
         return sukses(data={"id":ident})
 @router.delete("/recovery")
 def clear_recovery(management_client_id:UUID,user=Depends(_require_level_v1(3))):
-    cid=str(management_client_id);company_access(user,cid)
+    cid=str(management_client_id);level=require_company(user,cid,3)
     with db.SessionLocal() as s:
         s.query(WorkspacePreference).filter_by(client_id=cid,user_id=user["id"],kind="je-recovery",name="latest").delete();s.commit()
         return sukses(data={})
@@ -323,7 +327,7 @@ def layouts(management_client_id:UUID,user=Depends(get_current_user_v1)):
         return sukses(data=[dict(id=x.id,name=x.name,accounts=x.accounts,created_by=x.created_by) for x in s.query(JournalLayout).filter_by(client_id=cid).order_by(JournalLayout.name).limit(200).all()])
 @router.post("/layouts")
 def create_layout(p:LayoutIn,user=Depends(_require_level_v1(3))):
-    cid=str(p.management_client_id);company_access(user,cid)
+    cid=str(p.management_client_id);level=require_company(user,cid,3)
     with db.SessionLocal() as s:
         db.je_company_lock(s,cid)
         codes={r[0] for r in s.query(C.acc_no).filter(C.client_id==cid,C.is_active.is_(True),C.deleted_at.is_(None),C.acc_no.in_(p.accounts)).all()}
@@ -333,11 +337,11 @@ def create_layout(p:LayoutIn,user=Depends(_require_level_v1(3))):
         return sukses(data={"id":x.id})
 @router.delete("/layouts/{ident}")
 def remove_layout(ident:UUID,management_client_id:UUID,user=Depends(_require_level_v1(3))):
-    cid=str(management_client_id);company_access(user,cid)
+    cid=str(management_client_id);level=require_company(user,cid,3)
     with db.SessionLocal() as s:
         x=s.query(JournalLayout).filter_by(id=str(ident),client_id=cid).first()
         if not x:raise HTTPException(404,"Layout not found.")
-        if str(x.created_by)!=str(user["id"]) and role_level(user.get("role"))<5:raise HTTPException(403,"Only the creator or administrator may delete this layout.")
+        if str(x.created_by)!=str(user["id"]) and level<5:raise HTTPException(403,"Only the creator or administrator may delete this layout.")
         s.delete(x);s.commit();return sukses(data={"id":ident})
 
 class EvidenceIn(BaseModel):
@@ -351,7 +355,7 @@ def evidence_policies(management_client_id:UUID,user=Depends(get_current_user_v1
         return sukses(data=[dict(source_type=r.source_type,required=r.required) for r in s.query(EvidencePolicy).filter_by(client_id=cid).all()])
 @router.put("/evidence-policy")
 def save_evidence(p:EvidenceIn,user=Depends(_require_level_v1(5))):
-    cid=str(p.management_client_id);company_access(user,cid)
+    cid=str(p.management_client_id);level=require_company(user,cid,5)
     with db.SessionLocal() as s:
         db.je_company_lock(s,cid)
         stmt=insert(EvidencePolicy).values(client_id=cid,source_type=p.source_type,required=p.required)
@@ -373,7 +377,7 @@ def closing(management_client_id:UUID,month:date,user=Depends(get_current_user_v
         return sukses(data=[dict(check_key=r.check_key,done=r.done,note=r.note,actor_id=r.actor_id,updated_at=r.updated_at) for r in rows])
 @router.put("/closing")
 def save_closing(p:ClosingIn,user=Depends(_require_level_v1(4))):
-    cid=str(p.management_client_id);company_access(user,cid)
+    cid=str(p.management_client_id);level=require_company(user,cid,4)
     if p.check_key not in CHECKS:raise HTTPException(422,"Unknown closing check.")
     with db.SessionLocal() as s:
         vals=dict(done=p.done,note=p.note,actor_id=user["id"],updated_at=utcnow())

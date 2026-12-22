@@ -1,4 +1,5 @@
 """V7 live exception scan, review triage and month-end evidence snapshots."""
+from .final_access import require_company
 from collections import defaultdict, Counter
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
@@ -35,7 +36,7 @@ CASE_LIMIT=5000
 PREFIX={"sales":"sales","purchase":"purchase","bank-cash":"cash_bank","journal-entry":"je","other":"other"}
 GL_MODULE={"sales":"sales","purchase":"purchase","cash_bank":"bank-cash","journal_entry":"journal-entry","other":"other","year_end_closing":"journal-entry"}
 ZERO=Decimal("0")
-def scope(user,id):cid=str(id);company_access(user,cid);return cid
+def scope(user,id,minimum=1):cid=str(id);require_company(user,cid,minimum);return cid
 def monthrange(month):
     try:
         start,end=p.month_bounds(month)
@@ -258,10 +259,10 @@ class ReviewIn(BaseModel):
     note:str=Field(min_length=5,max_length=2000)
 @router.post("/review")
 def review(q:ReviewIn,user=Depends(_require_level_v1(3))):
-    cid=scope(user,q.management_client_id);start,_=monthrange(q.month)
+    cid=scope(user,q.management_client_id,3);start,_=monthrange(q.month)
     try:UUID(str(user["id"]))
     except (ValueError,KeyError,TypeError):raise HTTPException(403,"Sign in with a named user to review.")
-    if q.action=="acknowledge" and role_level(user.get("role"))<4:raise HTTPException(403,"Manager review is required.")
+    if q.action=="acknowledge" and require_company(user,cid,3)<4:raise HTTPException(403,"Manager review is required.")
     note=q.note.strip()
     if len(note)<5:raise HTTPException(422,"A meaningful review note is required.")
     with db.SessionLocal() as s:
@@ -275,7 +276,7 @@ def review(q:ReviewIn,user=Depends(_require_level_v1(3))):
         old=s.query(Case).filter_by(client_id=cid,month=start,case_key=q.case_key).with_for_update().one_or_none()
         if (old.revision if old else 0)!=q.expected_revision:raise HTTPException(409,"Another reviewer updated this finding. Refresh.")
         before=data(case_dict(old)) if old else None
-        if old and old.fingerprint==f["fingerprint"] and old.handler_id and str(old.handler_id)!=str(user["id"]) and role_level(user.get("role"))<4:raise HTTPException(409,"Finding is assigned to another reviewer. A manager can reassign it.")
+        if old and old.fingerprint==f["fingerprint"] and old.handler_id and str(old.handler_id)!=str(user["id"]) and require_company(user,cid,3)<4:raise HTTPException(409,"Finding is assigned to another reviewer. A manager can reassign it.")
         if not old:
             old=Case(client_id=cid,month=start,case_key=q.case_key,revision=0);s.add(old)
         old.fingerprint=q.fingerprint;old.note=note;old.actor_id=user["id"];old.actor_name=str(user.get("nama") or user.get("username") or "")[:255];old.updated_at=utcnow();old.revision+=1
@@ -303,7 +304,7 @@ class SnapshotIn(BaseModel):
     note:str=Field(min_length=5,max_length=2000)
 @router.post("/snapshots")
 def create_snapshot(q:SnapshotIn,user=Depends(_require_level_v1(4))):
-    cid=scope(user,q.management_client_id);start,_=monthrange(q.month)
+    cid=scope(user,q.management_client_id,4);start,_=monthrange(q.month)
     try:UUID(str(user["id"]))
     except (ValueError,KeyError,TypeError):raise HTTPException(403,"Sign in with a named user to save evidence.")
     if len(q.note.strip())<5:raise HTTPException(422,"Provide a snapshot note.")

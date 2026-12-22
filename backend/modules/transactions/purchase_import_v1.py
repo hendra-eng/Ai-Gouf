@@ -68,6 +68,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 import db_client as dbc
+from .final_access import require_company, source_access, sales_row_access, source_operation
 from ..api_response import gagal, sukses
 from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
@@ -1225,6 +1226,7 @@ async def upload_purchase_import(
     management_client_id: str = Form(..., description="ID management_clients -- klien yang laporannya sedang diupload, WAJIB."),
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    require_company(current_user,management_client_id,3)
     t0 = time.perf_counter()
     content = await file.read()
     if len(content) > MAX_UPLOAD_BYTES:
@@ -1409,6 +1411,7 @@ def daftar_purchase_source_rows(
     source_file_id: str,
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    source_access(_current_user,dbc.PurchaseSourceFile,source_file_id,1)
     if dbc.get_purchase_source_file_by_id(source_file_id) is None:
         return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
     # payload (header + item lengkap) berat dan tidak dipakai preview -- dibuang; transaction_id terisi = sudah dibuat.
@@ -1429,47 +1432,49 @@ def promote_purchase_source_file_to_transactions(
     source_file_id: str,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
-    source_file = dbc.get_purchase_source_file_by_id(source_file_id)
-    if source_file is None:
-        return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+    with source_operation(source_file_id):
+        source_access(current_user,dbc.PurchaseSourceFile,source_file_id,3)
+        source_file = dbc.get_purchase_source_file_by_id(source_file_id)
+        if source_file is None:
+            return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
 
-    user_id = current_user.get("id")
-    hasil = dbc.promote_purchase_rows(source_file_id, user_id)
-    dibuat = hasil["transaksi_dibuat"]
+        user_id = current_user.get("id")
+        hasil = dbc.promote_purchase_rows(source_file_id, user_id)
+        dibuat = hasil["transaksi_dibuat"]
 
-    # status_mapping: 'Completed' kalau semua baris yang bisa dipromosikan sudah jadi transaksi, selain itu 'Needs Review'
-    # (masih ada baris gagal insert). Tidak mengubah status_ekstraksi -- itu status hasil ekstraksi file.
-    if hasil["sisa_belum_dibuat"] == 0 and hasil["dilewati_gagal_insert"] == 0:
-        status_mapping = "Completed"
-    else:
-        status_mapping = "Needs Review"
-    if dibuat > 0 or source_file.get("status_mapping") == "Processing":
-        dbc.update_purchase_source_file(source_file_id, {"status_mapping": status_mapping}, updated_by=user_id)
+        # status_mapping: 'Completed' kalau semua baris yang bisa dipromosikan sudah jadi transaksi, selain itu 'Needs Review'
+        # (masih ada baris gagal insert). Tidak mengubah status_ekstraksi -- itu status hasil ekstraksi file.
+        if hasil["sisa_belum_dibuat"] == 0 and hasil["dilewati_gagal_insert"] == 0:
+            status_mapping = "Completed"
+        else:
+            status_mapping = "Needs Review"
+        if dibuat > 0 or source_file.get("status_mapping") == "Processing":
+            dbc.update_purchase_source_file(source_file_id, {"status_mapping": status_mapping}, updated_by=user_id)
 
-    ringkasan = {
-        "total_baris": hasil["total_baris"],
-        "transaksi_dibuat": dibuat,
-        "dilewati_tidak_valid": hasil["dilewati_tidak_valid"],
-        "dilewati_duplikat": hasil["dilewati_duplikat"],
-        "dilewati_sudah_pernah_dipromosikan": hasil["dilewati_sudah_pernah_dipromosikan"],
-        "dilewati_no_bentrok": hasil["dilewati_no_bentrok"],
-        "dilewati_gagal_insert": hasil["dilewati_gagal_insert"],
-        "error_insert": hasil["error_insert"],
-        "sisa_belum_dibuat": hasil["sisa_belum_dibuat"],
-        "status_mapping": status_mapping,
-        "transactions": hasil["transaksi"],
-    }
-    return sukses(
-        data=ringkasan,
-        message=(
-            f"{dibuat} purchase transactions created as draft from {hasil['total_baris']} rows "
-            f"({hasil['dilewati_tidak_valid']} invalid, {hasil['dilewati_duplikat']} duplicate, "
-            f"{hasil['dilewati_sudah_pernah_dipromosikan']} already created, "
-            f"{hasil['dilewati_no_bentrok']} purchase number conflicts"
-            + (f", {hasil['dilewati_gagal_insert']} failed to save: {_pesan_gagal_simpan(hasil['error_insert'] or '', {})}" if hasil["dilewati_gagal_insert"] else "")
-            + ")."
-        ),
-    )
+        ringkasan = {
+            "total_baris": hasil["total_baris"],
+            "transaksi_dibuat": dibuat,
+            "dilewati_tidak_valid": hasil["dilewati_tidak_valid"],
+            "dilewati_duplikat": hasil["dilewati_duplikat"],
+            "dilewati_sudah_pernah_dipromosikan": hasil["dilewati_sudah_pernah_dipromosikan"],
+            "dilewati_no_bentrok": hasil["dilewati_no_bentrok"],
+            "dilewati_gagal_insert": hasil["dilewati_gagal_insert"],
+            "error_insert": hasil["error_insert"],
+            "sisa_belum_dibuat": hasil["sisa_belum_dibuat"],
+            "status_mapping": status_mapping,
+            "transactions": hasil["transaksi"],
+        }
+        return sukses(
+            data=ringkasan,
+            message=(
+                f"{dibuat} purchase transactions created as draft from {hasil['total_baris']} rows "
+                f"({hasil['dilewati_tidak_valid']} invalid, {hasil['dilewati_duplikat']} duplicate, "
+                f"{hasil['dilewati_sudah_pernah_dipromosikan']} already created, "
+                f"{hasil['dilewati_no_bentrok']} purchase number conflicts"
+                + (f", {hasil['dilewati_gagal_insert']} failed to save: {_pesan_gagal_simpan(hasil['error_insert'] or '', {})}" if hasil["dilewati_gagal_insert"] else "")
+                + ")."
+            ),
+        )
 
 
 @router.get(
@@ -1481,6 +1486,7 @@ def daftar_purchase_import_template(
     management_client_id: str = Query(..., description="ID management_clients -- company aktif (Switch Company)."),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    require_company(_current_user,management_client_id,1)
     data = [ringkas_import_template(t) for t in dbc.list_purchase_import_templates(client_id=management_client_id, hanya_aktif=True)]
     return sukses(data=data, message="OK")
 
@@ -1494,6 +1500,7 @@ def daftar_purchase_source_files(
     management_client_id: str = Query(..., description="ID management_clients -- company aktif (Switch Company)."),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    require_company(_current_user,management_client_id,1)
     files = dbc.list_purchase_source_files(management_client_id=management_client_id)
     # rows_pending = baris yang masih bisa dibuat jadi transaksi; frontend menyembunyikan Create All kalau semuanya 0.
     pending = dbc.hitung_purchase_baris_siap_dibuat([str(f["id"]) for f in files])
@@ -1512,8 +1519,13 @@ def hapus_purchase_source_file(
     source_file_id: str,
     _current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    source_access(_current_user,dbc.PurchaseSourceFile,source_file_id,4)
     hasil = dbc.hapus_total_purchase_source_file(source_file_id)
     if not hasil.get("ok"):
+        if hasil.get("kode") == "SOURCE_ALREADY_PROMOTED":
+            return gagal(message="This file has generated transactions. Keep the source and use the native correction/reversal workflow; no records were deleted.", errors={"code":"SOURCE_ALREADY_PROMOTED"}, status_code=409)
+        if hasil.get("kode") == "SOURCE_ASSET_LINKED":
+            return gagal(message="Resolve existing asset links in Match Assets before deleting the unpromoted file.", errors={"code":"SOURCE_ASSET_LINKED"}, status_code=409)
         if hasil.get("kode") == "NOT_FOUND":
             return gagal(message="Source file tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)
         if hasil.get("kode") == "ADA_PEMBAYARAN":

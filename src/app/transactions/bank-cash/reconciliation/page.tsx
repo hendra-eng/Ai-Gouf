@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Link2, X, Zap, EyeOff, Database, FileText, Info, Scale, Wand2, Search, Sparkles, ChevronDown, Download } from 'lucide-react';
@@ -386,6 +386,16 @@ export default function ReconciliationPage() {
     ),
     [overview?.accounts, mutations],
   );
+
+  const smartOpened = useRef<string | null>(null);
+  useEffect(() => {
+    const target = new URLSearchParams(window.location.search).get('mutation');
+    if (!activeClientId || !target || smartOpened.current === String(activeClientId)+':'+target) return;
+    const m = mutations.find(x => x.id === target && x.status === 'unmatched');
+    if (!m || !daftarAkunBank.some(a => a.id === m.bankCoaId)) return;
+    smartOpened.current = String(activeClientId)+':'+target;
+    setAkunDipilih(m.bankCoaId); setTab('unreconciled'); setSelectedMutation(m.id); setSisiInvoice(m.credit ? 'receipt' : 'payment'); setCariMutasi('');
+  }, [activeClientId, mutations, daftarAkunBank]);
 
   const akunAktif = useMemo(() => {
     if (daftarAkunBank.length === 0) return null;

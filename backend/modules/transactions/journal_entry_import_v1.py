@@ -57,6 +57,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 import db_client as dbc
+from .final_access import require_company, source_access, sales_row_access
 from ..api_response import gagal, sukses
 from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
@@ -764,6 +765,7 @@ async def upload_journal_entry_import(
     management_client_id: str = Form(..., description="ID management_clients -- klien yang laporannya sedang diupload, WAJIB."),
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    require_company(current_user,management_client_id,3)
     content = await file.read()
     if len(content) > MAX_UPLOAD_BYTES:
         return gagal(
@@ -1030,5 +1032,6 @@ def daftar_je_import_template(
     management_client_id: str = Query(..., description="ID management_clients -- company aktif (Switch Company)."),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    require_company(_current_user,management_client_id,1)
     data = [ringkas_import_template(t) for t in dbc.list_je_import_templates(client_id=management_client_id, hanya_aktif=True)]
     return sukses(data=data, message="OK")

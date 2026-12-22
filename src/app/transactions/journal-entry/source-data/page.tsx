@@ -140,12 +140,12 @@ export default function SourceDataPage() {
   const previewPageSafe = Math.min(previewPage, previewTotalPages);
   const pagedPreviewRows = previewRows.slice((previewPageSafe - 1) * PREVIEW_PAGE_SIZE, previewPageSafe * PREVIEW_PAGE_SIZE);
 
-  // Menu aksi "···" per baris file: hapus TOTAL (file + semua jurnal turunannya + data di database).
+  // Menu aksi "···" per baris file: delete raw staging only.
   const [menuFileId, setMenuFileId] = useState<string | null>(null);
   const [deletingFileId, setDeletingFileId] = useState<string | null>(null);
   const handleDeleteFile = async (f: BackendJeSourceFile) => {
     setMenuFileId(null);
-    if (!window.confirm(`Delete file "${f.file_name}"?\n\nAll data from this file that is not Posted yet will be permanently deleted. Posted journals are kept.\n\nAssets marked as disposed by this file will be restored, and draft assets created from it will be removed.`)) return;
+    if (!window.confirm(`Delete file "${f.file_name}"?\n\nOnly raw, unpromoted data may be deleted. Files linked to journals or assets are protected; use the correction or reversal workflow.`)) return;
     setDeletingFileId(f.id);
     try {
       const hasil = await deleteJeSourceFile(f.id);

@@ -40,6 +40,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel, Field
 
 import db_client as dbc
+from .final_access import require_company, source_access, sales_row_access
 from ..auth.v1 import get_current_user_v1
 from ..auth.core import role_level
 from .je_controls import company_access, allow_self
@@ -353,6 +354,8 @@ def buat_source_file(
     payload: SalesSourceFileCreateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    require_company(current_user,payload.management_client_id,3)
+    payload.client_id=payload.management_client_id
     dibuat = dbc.create_sales_source_file(payload.model_dump(), created_by=current_user.get("id"))
     if dibuat is None:
         return gagal(message="Gagal membuat source file (kesalahan database).", status_code=500)
@@ -379,7 +382,8 @@ def daftar_source_file(
     termasuk_nonaktif: bool = Query(False, description="Sertakan yang sudah di-soft-delete."),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
-    data = dbc.list_sales_source_files(client_id=client_id, termasuk_nonaktif=termasuk_nonaktif)
+    require_company(_current_user,client_id,1)
+    data = dbc.list_sales_source_files(management_client_id=client_id, termasuk_nonaktif=termasuk_nonaktif)
     # rows_pending = baris yang masih bisa dijadikan invoice; frontend menyembunyikan Buat Semua Invoice kalau semuanya 0.
     pending = dbc.hitung_sales_baris_siap_invoice([str(r["id"]) for r in data])
     for r in data:
@@ -397,6 +401,7 @@ def detail_source_file(
     termasuk_nonaktif: bool = Query(False),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    source_access(_current_user,dbc.SalesSourceFile,source_file_id,1,include_deleted=termasuk_nonaktif)
     data = dbc.get_sales_source_file_by_id(source_file_id, termasuk_nonaktif=termasuk_nonaktif)
     if data is None:
         return gagal(message="Source file tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)
@@ -413,6 +418,8 @@ def update_source_file(
     payload: SalesSourceFileUpdateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    source_access(current_user,dbc.SalesSourceFile,source_file_id,3)
+    if {"client_id","management_client_id"}.intersection(payload.model_fields_set): raise HTTPException(422,"Cannot change source company.")
     diupdate = dbc.update_sales_source_file(source_file_id, payload.model_dump(exclude_unset=True), updated_by=current_user.get("id"))
     if diupdate is None:
         return gagal(message="Source file tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)
@@ -429,8 +436,13 @@ def hapus_source_file(
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
     # [DIUBAH] Hapus TOTAL: source file + baris + semua invoice turunannya (juga yang sudah Posted) di semua tab Sales.
+    source_access(current_user,dbc.SalesSourceFile,source_file_id,4)
     hasil = dbc.hapus_total_source_file(source_file_id)
     if not hasil.get("ok"):
+        if hasil.get("kode") == "SOURCE_ALREADY_PROMOTED":
+            return gagal(message="This file has generated transactions. Keep the source and use the native correction/reversal workflow; no records were deleted.", errors={"code":"SOURCE_ALREADY_PROMOTED"}, status_code=409)
+        if hasil.get("kode") == "SOURCE_ASSET_LINKED":
+            return gagal(message="Resolve existing asset links in Match Assets before deleting the unpromoted file.", errors={"code":"SOURCE_ASSET_LINKED"}, status_code=409)
         if hasil.get("kode") == "NOT_FOUND":
             return gagal(message="Source file tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)
         if hasil.get("kode") == "ADA_PELUNASAN":
@@ -458,6 +470,7 @@ def buat_source_row(
     payload: SalesSourceRowCreateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    payload.client_id=source_access(current_user,dbc.SalesSourceFile,payload.source_file_id,3)
     dibuat = dbc.create_sales_source_row(payload.model_dump(), created_by=current_user.get("id"))
     if dibuat is None:
         return gagal(message="Gagal membuat source row (kesalahan database).", status_code=500)
@@ -475,6 +488,7 @@ def daftar_source_row(
     termasuk_nonaktif: bool = Query(False),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    source_access(_current_user,dbc.SalesSourceFile,source_file_id,1,include_deleted=termasuk_nonaktif)
     data = dbc.list_sales_source_rows(source_file_id=source_file_id, client_id=client_id, termasuk_nonaktif=termasuk_nonaktif)
     if source_file_id:  # tandai baris yang sudah jadi invoice (UI: panel "Invoice sudah dibuat")
         sudah = dbc.sales_source_row_id_sudah_jadi_invoice(source_file_id)
@@ -493,6 +507,7 @@ def detail_source_row(
     termasuk_nonaktif: bool = Query(False),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
+    sales_row_access(_current_user,source_row_id,1,include_deleted=termasuk_nonaktif)
     data = dbc.get_sales_source_row_by_id(source_row_id, termasuk_nonaktif=termasuk_nonaktif)
     if data is None:
         return gagal(message="Source row tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)
@@ -509,6 +524,8 @@ def update_source_row(
     payload: SalesSourceRowUpdateRequest,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    sales_row_access(current_user,source_row_id,3)
+    if "client_id" in payload.model_fields_set: raise HTTPException(422,"Cannot change source company.")
     diupdate = dbc.update_sales_source_row(source_row_id, payload.model_dump(exclude_unset=True), updated_by=current_user.get("id"))
     if diupdate is None:
         return gagal(message="Source row tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)
@@ -524,6 +541,7 @@ def hapus_source_row(
     source_row_id: str,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    sales_row_access(current_user,source_row_id,3)
     berhasil = dbc.soft_delete_sales_source_row(source_row_id, deleted_by=current_user.get("id"))
     if not berhasil:
         return gagal(message="Source row tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)

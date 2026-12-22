@@ -405,7 +405,7 @@ export async function updateJeSourceFile(id: string, payload: Partial<BackendJeS
   return row;
 }
 
-/** Hapus TOTAL file sumber -- baris, draft jurnal (semua status, termasuk Posted) dan datanya di database ikut terhapus permanen. */
+/** Delete raw source file only; generated journal drafts and history are protected. */
 export interface JeSourceFileDeleteResult {
   assets_restored?: string[];
   drafts_removed?: string[];
@@ -765,8 +765,8 @@ export interface BackendJeDraftLine {
 
 export type BackendJeDraftWithLines = BackendJeDraft & { lines: BackendJeDraftLine[] };
 
-export async function listJeDraftsWithLines(clientId?: string | null, sourceType?: string, status?: string): Promise<BackendJeDraftWithLines[]> {
-  const res = await authenticatedFetch(`${JE_BASE_URL}/drafts-with-lines${qs({ client_id: clientId, source_type: sourceType, status })}`);
+export async function listJeDraftsWithLines(clientId?: string | null, sourceType?: string, status?: string, managementClientId?: string): Promise<BackendJeDraftWithLines[]> {
+  const res = await authenticatedFetch(`${JE_BASE_URL}/drafts-with-lines${qs({ client_id: clientId, source_type: sourceType, status, management_client_id: managementClientId })}`);
   return baca<BackendJeDraftWithLines[]>(res);
 }
 
@@ -901,8 +901,8 @@ export interface BackendJeActivityLog {
   created_at: string;
 }
 
-export async function listJeActivityLogs(clientId?: string | null, draftId?: string): Promise<BackendJeActivityLog[]> {
-  const res = await authenticatedFetch(`${JE_BASE_URL}/activity-log${qs({ client_id: clientId, draft_id: draftId })}`);
+export async function listJeActivityLogs(clientId?: string | null, draftId?: string, companyId?: string): Promise<BackendJeActivityLog[]> {
+  const res = await authenticatedFetch(`${JE_BASE_URL}/activity-log${qs({ client_id: clientId, draft_id: draftId, management_client_id: companyId })}`);
   return baca<BackendJeActivityLog[]>(res);
 }
 
@@ -926,7 +926,7 @@ export function useJeActivityLogs(clientId: string | null | undefined): {
     if (!clientId || !activeClientId) { setLogs([]); setLoading(false); return; }
     const hit = swrGet<BackendJeActivityLog[]>(cacheKey);
     if (hit !== undefined) { setLogs(hit); setLoading(false); } else { setLoading(true); }
-    Promise.all([listJeActivityLogs(clientId), listJeDrafts(clientId)])
+    Promise.all([listJeActivityLogs(clientId, undefined, activeClientId), listJeDrafts(clientId, undefined, activeClientId)])
       .then(([semuaLog, semuaDraft]) => {
         const idDraft = new Set(semuaDraft.filter(d => d.management_client_id === activeClientId).map(d => d.id));
         const value = semuaLog.filter(l => l.draft_id != null && idDraft.has(l.draft_id));

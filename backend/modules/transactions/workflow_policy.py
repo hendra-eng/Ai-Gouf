@@ -1,13 +1,18 @@
 """Pure helpers for transaction workspace and journal entry input."""
 from decimal import Decimal, InvalidOperation
-FINAL = {"posted", "paid", "partial", "reversed"}
-REVIEW = {"draft", "review", "pending", "pending_review", "submitted"}
+FINAL = {"posted", "paid", "partial"}
+REVIEW = {"draft", "review", "pending", "pending_review", "pending_approval", "submitted"}
 READY = {"approved", "pending_posting"}
 ISSUES = {"exception", "rejected", "error"}
 
+TERMINAL = {"cancelled", "void", "reversed"}
+
 def summarize_statuses(counts):
-    groups = {"review": REVIEW, "ready": READY, "issues": ISSUES, "posted": FINAL}
-    raw = {str(k).lower(): int(v) for k,v in counts.items()}
+    groups = {"review": REVIEW, "ready": READY, "issues": ISSUES, "posted": FINAL, "terminal": TERMINAL}
+    raw = {}
+    for k,v in counts.items():
+        key=str(k or "").strip().lower()
+        raw[key]=raw.get(key,0)+int(v)
     result = {label: sum(raw.get(s,0) for s in statuses) for label,statuses in groups.items()}
     result["total"] = sum(raw.values())
     result["other"] = result["total"] - sum(result[k] for k in groups)

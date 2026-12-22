@@ -3,10 +3,10 @@ from decimal import Decimal
 from datetime import date
 from calendar import monthrange
 
-REVIEW = {"draft","review","pending","pending_review","submitted"}
+REVIEW = {"draft","review","pending","pending_review","pending_approval","submitted"}
 READY = {"approved","pending_posting"}
 ISSUES = {"exception","rejected","error"}
-POSTED = {"posted","partial","paid","reversed"}
+POSTED = {"posted","partial","paid"}
 
 def next_occurrence(day, anchor):
     year, month = day.year + (day.month == 12), day.month % 12 + 1

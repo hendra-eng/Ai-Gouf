@@ -103,6 +103,7 @@ from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 import db_client as dbc
+from .final_access import require_company, source_access, sales_row_access, source_operation
 from ..auth import core as auth
 from ..auth.v1 import get_current_user_v1
 from ..api_response import gagal, sukses
@@ -3234,6 +3235,7 @@ async def upload_source_file(
     management_client_id: str = Form(..., description="ID management_clients -- klien yang laporannya sedang diupload, WAJIB."),
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
+    require_company(current_user,management_client_id,3)
     content = await file.read()
     if len(content) > MAX_UPLOAD_BYTES:
         return gagal(
@@ -3402,53 +3404,55 @@ def promote_source_file_to_invoices(
     source_file_id: str,
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
-    source_file = dbc.get_sales_source_file_by_id(source_file_id, termasuk_nonaktif=True)
-    if source_file is None:
-        return gagal(message="Source file tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)
+    with source_operation(source_file_id):
+        source_access(current_user,dbc.SalesSourceFile,source_file_id,3)
+        source_file = dbc.get_sales_source_file_by_id(source_file_id, termasuk_nonaktif=True)
+        if source_file is None:
+            return gagal(message="Source file tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)
 
-    user_id = current_user.get("id")  # management_users.id -- untuk created_by / dibuat_oleh
-    client_id = source_file.get("management_client_id")  # FK client_id -> management_clients
-    # [DIUBAH] Promote MASSAL (dbc.promote_sales_rows_bulk): sebelumnya loop per baris (~8 query/baris) -> file ribuan
-    # baris berjam-jam. Aturan dilewati / bentrok tetap sama.
-    hasil_promote = dbc.promote_sales_rows_bulk(source_file_id, client_id, user_id)
-    dibuat = hasil_promote["invoice_dibuat"]
-    dilewati_tidak_valid = hasil_promote["dilewati_tidak_valid"]
-    dilewati_sudah_pernah = hasil_promote["dilewati_sudah_pernah_dipromosikan"]
-    dilewati_invoice_bentrok = hasil_promote["dilewati_invoice_no_bentrok"]
-    rows = [None] * hasil_promote["total_baris"]  # hanya untuk len(rows) di ringkasan di bawah
+        user_id = current_user.get("id")  # management_users.id -- untuk created_by / dibuat_oleh
+        client_id = source_file.get("management_client_id")  # FK client_id -> management_clients
+        # [DIUBAH] Promote MASSAL (dbc.promote_sales_rows_bulk): sebelumnya loop per baris (~8 query/baris) -> file ribuan
+        # baris berjam-jam. Aturan dilewati / bentrok tetap sama.
+        hasil_promote = dbc.promote_sales_rows_bulk(source_file_id, client_id, user_id)
+        dibuat = hasil_promote["invoice_dibuat"]
+        dilewati_tidak_valid = hasil_promote["dilewati_tidak_valid"]
+        dilewati_sudah_pernah = hasil_promote["dilewati_sudah_pernah_dipromosikan"]
+        dilewati_invoice_bentrok = hasil_promote["dilewati_invoice_no_bentrok"]
+        rows = [None] * hasil_promote["total_baris"]  # hanya untuk len(rows) di ringkasan di bawah
 
-    # Status file hanya jadi "Berhasil" kalau TIDAK ada baris tidak valid; kalau masih ada, tetap "Butuh Review"
-    # supaya kartu KPI Source Data dan tab Exceptions tidak menyembunyikan masalah yang belum dibereskan.
-    if dibuat > 0 and (source_file.get("rows_invalid") or 0) == 0 and dilewati_tidak_valid == 0:
-        dbc.update_sales_source_file(source_file_id, {"status_ekstraksi": "Berhasil"}, updated_by=user_id)
+        # Status file hanya jadi "Berhasil" kalau TIDAK ada baris tidak valid; kalau masih ada, tetap "Butuh Review"
+        # supaya kartu KPI Source Data dan tab Exceptions tidak menyembunyikan masalah yang belum dibereskan.
+        if dibuat > 0 and (source_file.get("rows_invalid") or 0) == 0 and dilewati_tidak_valid == 0:
+            dbc.update_sales_source_file(source_file_id, {"status_ekstraksi": "Berhasil"}, updated_by=user_id)
 
-    # [BARU] File kumulatif (mapping_rules.file_kumulatif): file terbaru menggantikan file lama -- voucher yang hilang
-    # dari file terbaru dibatalkan (kalau belum Posted) atau dijadikan Exception (kalau sudah Posted).
-    rekon = dbc.rekonsiliasi_file_kumulatif(source_file_id, client_id, user_id,
-                                            current_user.get("nama") or current_user.get("username"))
+        # [BARU] File kumulatif (mapping_rules.file_kumulatif): file terbaru menggantikan file lama -- voucher yang hilang
+        # dari file terbaru dibatalkan (kalau belum Posted) atau dijadikan Exception (kalau sudah Posted).
+        rekon = dbc.rekonsiliasi_file_kumulatif(source_file_id, client_id, user_id,
+                                                current_user.get("nama") or current_user.get("username"))
 
-    ringkasan = {
-        "total_baris": len(rows),
-        "invoice_dibuat": dibuat,
-        "dilewati_tidak_valid": dilewati_tidak_valid,
-        "dilewati_sudah_pernah_dipromosikan": dilewati_sudah_pernah,
-        "dilewati_invoice_no_bentrok": dilewati_invoice_bentrok,
-        "dilewati_gagal_insert": hasil_promote.get("dilewati_gagal_insert", 0),
-        "error_insert": hasil_promote.get("error_insert"),
-        "exception_dibuat": hasil_promote.get("exception_dibuat", 0),
-        "invoice_dibatalkan_file_baru": rekon.get("dibatalkan", 0),
-        "invoice_diperbarui_file_baru": rekon.get("diperbarui", 0),
-        "exception_perlu_reversal": rekon.get("perlu_reversal", 0),
-    }
-    catatan_rekon = ""
-    if rekon.get("aktif") and (rekon["dibatalkan"] or rekon["diperbarui"] or rekon["perlu_reversal"]):
-        catatan_rekon = (f" Sinkron dengan file terbaru: {rekon['dibatalkan']} invoice dibatalkan, "
-                         f"{rekon['diperbarui']} diperbarui, {rekon['perlu_reversal']} sudah Posted (masuk Exceptions).")
-    return sukses(
-        data=ringkasan,
-        message=(
-            f"{dibuat} invoice baru dibuat dari {len(rows)} baris "
-            f"({dilewati_tidak_valid} tidak valid, {dilewati_sudah_pernah} sudah pernah dipromosikan, "
-            f"{dilewati_invoice_bentrok} bentrok no. invoice)." + catatan_rekon
-        ),
-    )
+        ringkasan = {
+            "total_baris": len(rows),
+            "invoice_dibuat": dibuat,
+            "dilewati_tidak_valid": dilewati_tidak_valid,
+            "dilewati_sudah_pernah_dipromosikan": dilewati_sudah_pernah,
+            "dilewati_invoice_no_bentrok": dilewati_invoice_bentrok,
+            "dilewati_gagal_insert": hasil_promote.get("dilewati_gagal_insert", 0),
+            "error_insert": hasil_promote.get("error_insert"),
+            "exception_dibuat": hasil_promote.get("exception_dibuat", 0),
+            "invoice_dibatalkan_file_baru": rekon.get("dibatalkan", 0),
+            "invoice_diperbarui_file_baru": rekon.get("diperbarui", 0),
+            "exception_perlu_reversal": rekon.get("perlu_reversal", 0),
+        }
+        catatan_rekon = ""
+        if rekon.get("aktif") and (rekon["dibatalkan"] or rekon["diperbarui"] or rekon["perlu_reversal"]):
+            catatan_rekon = (f" Sinkron dengan file terbaru: {rekon['dibatalkan']} invoice dibatalkan, "
+                             f"{rekon['diperbarui']} diperbarui, {rekon['perlu_reversal']} sudah Posted (masuk Exceptions).")
+        return sukses(
+            data=ringkasan,
+            message=(
+                f"{dibuat} invoice baru dibuat dari {len(rows)} baris "
+                f"({dilewati_tidak_valid} tidak valid, {dilewati_sudah_pernah} sudah pernah dipromosikan, "
+                f"{dilewati_invoice_bentrok} bentrok no. invoice)." + catatan_rekon
+            ),
+        )

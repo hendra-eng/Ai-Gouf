@@ -202,7 +202,7 @@ export default function SalesSourceData({ actionSlot }: { actionSlot?: HTMLEleme
   const handleDeleteFile = async (f: BackendSalesSourceFile) => {
     setMenuFileId(null);
     const ok = window.confirm(
-      `${t('Hapus file')} "${f.file_name}"?\n\n${t('Semua data dari file ini yang belum Posted akan dihapus permanen. Invoice yang sudah Posted tetap disimpan.')}`
+      `${t('Hapus file')} "${f.file_name}"?\n\n${t('Hanya file mentah yang belum menghasilkan invoice yang dapat dihapus. File yang sudah menghasilkan invoice dilindungi.')}`
     );
     if (!ok) return;
     setDeletingFileId(f.id);

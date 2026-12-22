@@ -1,4 +1,5 @@
 """Journal controls. All financial writes use the existing JE draft/line ledger."""
+from .final_access import require_company
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -23,15 +24,14 @@ def today():
     return datetime.now(ZoneInfo("Asia/Makassar")).date()
 
 def company_access(user, cid):
-    if not cid or not db.user_has_client_access(user.get("id"), str(cid), user.get("role")):
-        raise HTTPException(403, "Company access denied.")
+    require_company(user,cid)
 
-def draft_access(session, did, user, lock=False):
+def draft_access(session, did, user, lock=False, minimum=1):
     q = session.query(D).filter(D.id == str(did), D.deleted_at.is_(None))
     d = (q.with_for_update() if lock else q).first()
     if not d:
         raise HTTPException(404, "Journal not found.")
-    company_access(user, d.management_client_id)
+    require_company(user, d.management_client_id,minimum,session)
     return d
 
 def allow_self(session, company):
@@ -99,7 +99,7 @@ def get_setting(client_id: UUID, user=Depends(get_current_user_v1)):
 
 @settings_router.put("/journal-entry")
 def put_setting(client_id: UUID, payload: SettingIn, user=Depends(_require_level_v1(5))):
-    company_access(user, client_id)
+    require_company(user,client_id,5)
     with db.SessionLocal() as s:
         db.je_company_lock(s, str(client_id))
         r = s.get(db.JeControlSetting, str(client_id)) or db.JeControlSetting(client_id=str(client_id))
@@ -125,7 +125,7 @@ def months(management_client_id: UUID, user=Depends(get_current_user_v1)):
 
 @router.post("/months")
 def change_month(payload: MonthIn, user=Depends(_require_level_v1(5))):
-    cid = str(payload.management_client_id); company_access(user, cid)
+    cid = str(payload.management_client_id); require_company(user,cid,5)
     m = payload.month.replace(day=1)
     with db.SessionLocal() as s:
         # Serialize month lock/unlock and database posting triggers by company.
@@ -176,7 +176,7 @@ async def upload_attachment(draft_id: UUID, file: UploadFile=File(...), user=Dep
     if not valid or len(data)>10*1024*1024:
         raise HTTPException(422,"Use a valid PDF, PNG, JPG, XLSX or DOCX up to 10 MB.")
     with db.SessionLocal() as s:
-        d=draft_access(s,draft_id,user,True)
+        d=draft_access(s,draft_id,user,True,minimum=3)
         r=db.JeAttachment(draft_id=d.id,filename=filename,size=len(data),content=data,created_by=user["id"])
         s.add(r); s.flush()
         db._log_je(s,d,"Attachment",f"Evidence attached: {filename}",user.get("nama"),user["id"])
@@ -203,7 +203,7 @@ class RecurringIn(BaseModel):
 @router.post("/recurring")
 def recurring(payload: RecurringIn,user=Depends(_require_level_v1(3))):
     with db.SessionLocal() as s:
-        d=draft_access(s,payload.draft_id,user,True)
+        d=draft_access(s,payload.draft_id,user,True,minimum=3)
         if d.status!="posted" or d.reversal_of or payload.start <= (d.posting_date or d.entry_date) or payload.end<payload.start:
             raise HTTPException(422,"Choose a posted journal and a valid later monthly date range.")
         existing=s.query(db.JeSchedule).filter_by(source_id=d.id,kind="recurring").first()
@@ -229,7 +229,7 @@ def toggle_schedule(schedule_id: UUID,payload: ScheduleIn,user=Depends(_require_
     with db.SessionLocal() as s:
         r=s.query(db.JeSchedule).filter_by(id=str(schedule_id)).with_for_update().first()
         if not r: raise HTTPException(404,"Schedule not found.")
-        company_access(user,r.client_id)
+        require_company(user,r.client_id,4,s)
         if r.kind!="recurring": raise HTTPException(409,"Automatic reversal cannot be cancelled here.")
         if r.next_date>r.end_date and payload.enabled: raise HTTPException(409,"Schedule completed.")
         r.enabled=payload.enabled
@@ -262,6 +262,11 @@ def run_due():
                     reason=lock_reason(s,r.client_id,due)
                     if reason: raise ValueError(reason)
                     rev=r.kind=="reversal"
+                    if not rev:
+                        creator=s.query(db.User).filter(db.User.id_user==r.created_by).first()
+                        if not creator: raise ValueError("Recurring creator no longer available.")
+                        try: require_company({"id":r.created_by,"role":creator.role},r.client_id,3,s)
+                        except HTTPException as exc: raise ValueError("Recurring creator no longer has input access; review schedule.") from exc
                     if rev and s.query(D).filter(D.management_client_id==r.client_id,D.reversal_of==d.je_number,D.deleted_at.is_(None),D.status!="rejected").first():
                         raise ValueError("A reversal already exists; review it to avoid duplication.")
                     number=f"{'REV' if rev else 'REC'}-{str(r.id)}-{due:%Y%m%d}"

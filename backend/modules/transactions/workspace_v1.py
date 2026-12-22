@@ -22,16 +22,16 @@ def summary(management_client_id: str, month: str = Query(..., pattern=r"^\d{4}-
         S,P,B,J,O = db.SalesInvoice,db.PurchaseTransaction,db.BankCashTransaction,db.JournalEntryDraft,db.OtherTransaction
         specs = [
             ("sales",S,S.management_client_id,S.invoice_date,S.posting_status,[S.is_opening_balance.is_(False)]),
-            ("purchase",P,P.management_client_id,P.purchase_date,P.status,[]),
+            ("purchase",P,P.management_client_id,P.purchase_date,P.status,[P.is_opening_balance.is_(False)]),
             ("bank-cash",B,B.client_id,B.tx_date,B.status,[]),
             ("journal-entry",J,J.management_client_id,J.entry_date,J.status,[]),
             ("other",O,O.client_id,O.journal_date,O.status,[]),
         ]
         modules = []
         for key,model,company,day,status,extra in specs:
-            base = session.query(func.lower(status),func.count(model.id)).filter(company==management_client_id, model.deleted_at.is_(None),*extra)
-            grouped = dict(base.filter(day>=start,day<end).group_by(func.lower(status)).all())
-            undated = dict(base.filter(day.is_(None)).group_by(func.lower(status)).all())
+            base = session.query(func.lower(func.trim(status)),func.count(model.id)).filter(company==management_client_id, model.deleted_at.is_(None),*extra)
+            grouped = dict(base.filter(day>=start,day<end).group_by(func.lower(func.trim(status))).all())
+            undated = dict(base.filter(day.is_(None)).group_by(func.lower(func.trim(status))).all())
             counts = {k: int(v) for k,v in grouped.items()}
             modules.append({"key":key,**summarize_statuses(counts),"undated":sum(undated.values()),"statuses":counts})
         M=db.BankCashMutation

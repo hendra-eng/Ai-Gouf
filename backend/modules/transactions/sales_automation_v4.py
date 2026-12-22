@@ -1,4 +1,5 @@
 """Duplicate and monthly draft invoice automation using existing AR invoice creation."""
+from .final_access import require_company
 import logging
 from datetime import date,timedelta
 from uuid import UUID,uuid4
@@ -48,7 +49,7 @@ class DuplicateIn(BaseModel):
     invoice_date:date
 @router.post("/duplicate")
 def duplicate(p:DuplicateIn,user=Depends(_require_level_v1(3))):
-    cid=str(p.management_client_id);company_access(user,cid)
+    cid=str(p.management_client_id);level=require_company(user,cid,3)
     with db.SessionLocal() as s:
         _kunci_klien(s,cid)
         source,data=snapshot(s,cid,p.source_id)
@@ -68,7 +69,7 @@ class ScheduleIn(BaseModel):
     end:date
 @router.post("/schedules")
 def create_schedule(p:ScheduleIn,user=Depends(_require_level_v1(3))):
-    cid=str(p.management_client_id);company_access(user,cid)
+    cid=str(p.management_client_id);level=require_company(user,cid,3)
     with db.SessionLocal() as s:
         _kunci_klien(s,cid)
         inv,data=snapshot(s,cid,p.source_id)
@@ -95,7 +96,7 @@ class ToggleIn(BaseModel):
     enabled:bool
 @router.put("/schedules/{ident}")
 def toggle(ident:UUID,p:ToggleIn,user=Depends(_require_level_v1(4))):
-    cid=str(p.management_client_id);company_access(user,cid)
+    cid=str(p.management_client_id);level=require_company(user,cid,4)
     with db.SessionLocal() as s:
         x=s.query(SalesSchedule).filter_by(client_id=cid,id=str(ident)).with_for_update().first()
         if not x:raise HTTPException(404,"Schedule not found.")

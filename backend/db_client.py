@@ -5564,8 +5564,8 @@ def create_sales_source_file(data: Dict[str, Any], created_by: Optional[str] = N
 def get_sales_source_file_by_id(source_file_id: str, termasuk_nonaktif: bool = False) -> Optional[Dict[str, Any]]:
     return _sales_crud_get_by_id(SalesSourceFile, CRUD_FIELDS_SALES_SOURCE_FILE, source_file_id, termasuk_nonaktif)
 
-def list_sales_source_files(client_id: Optional[str] = None, termasuk_nonaktif: bool = False) -> List[Dict[str, Any]]:
-    return _sales_crud_list(SalesSourceFile, CRUD_FIELDS_SALES_SOURCE_FILE, {"client_id": client_id}, termasuk_nonaktif)
+def list_sales_source_files(client_id: Optional[str] = None, termasuk_nonaktif: bool = False, management_client_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    return _sales_crud_list(SalesSourceFile, CRUD_FIELDS_SALES_SOURCE_FILE, {"client_id": client_id, "management_client_id": management_client_id}, termasuk_nonaktif)
 
 def update_sales_source_file(source_file_id: str, data: Dict[str, Any], updated_by: Optional[str] = None) -> Optional[Dict[str, Any]]:
     return _sales_crud_update(SalesSourceFile, CRUD_FIELDS_SALES_SOURCE_FILE, source_file_id, data, updated_by)
@@ -6297,44 +6297,27 @@ def _catat_exception_promote(masalah: List[tuple], management_client_id: Optiona
 
 
 def hapus_total_source_file(source_file_id: str) -> Dict[str, Any]:
-    """[BARU] Hapus PERMANEN satu source file Sales beserta SEMUA turunannya: baris source, invoice (termasuk yang sudah
-    Posted -- GL membaca langsung dari invoice, jadi jurnalnya ikut hilang), mapping akun, detail/line invoice, exception
-    dan activity log. Hard delete (bukan soft delete) supaya no. invoice bebas dipakai lagi saat file di-upload ulang
-    (unique constraint client_id + invoice_no tetap berlaku untuk baris soft-deleted).
-    DITOLAK kalau ada invoice yang sudah punya pelunasan di Cash & Bank (baris transaksi bank/cash menunjuk ke invoice itu):
-    batalkan dulu pelunasannya di Cash & Bank supaya data bank tidak yatim. Return {ok, ...}."""
-    session = SessionLocal()
+    """Purge raw staging only. Preserve every generated transaction and its audit history."""
+    session=SessionLocal()
     try:
-        sf = session.query(SalesSourceFile).filter(SalesSourceFile.id == source_file_id).first()
-        if sf is None:
-            return {"ok": False, "kode": "NOT_FOUND"}
-        id_baris = [r[0] for r in session.query(SalesSourceRow.id).filter(SalesSourceRow.source_file_id == source_file_id).all()]
-        id_inv = [r[0] for r in session.query(SalesInvoice.id).filter(SalesInvoice.source_row_id.in_(id_baris)).all()] if id_baris else []
-
-        if id_inv:
-            terhubung = session.query(BankCashTransactionLine.sales_invoice_id).filter(
-                BankCashTransactionLine.sales_invoice_id.in_(id_inv)).distinct().count()
-            if terhubung:
-                return {"ok": False, "kode": "ADA_PELUNASAN", "jumlah": terhubung}
-            session.query(FinanceTransactionBankCashException).filter(
-                FinanceTransactionBankCashException.linked_sales_invoice_id.in_(id_inv)
-            ).update({FinanceTransactionBankCashException.linked_sales_invoice_id: None}, synchronize_session=False)
-            session.query(SalesActivityLog).filter(SalesActivityLog.invoice_id.in_(id_inv)).delete(synchronize_session=False)
-            session.query(SalesException).filter(SalesException.invoice_id.in_(id_inv)).delete(synchronize_session=False)
-        if id_baris:
-            session.query(SalesException).filter(SalesException.source_row_id.in_(id_baris)).delete(synchronize_session=False)
-        n_inv = 0
-        if id_inv:
-            # mapping akun, detail & line invoice ikut terhapus lewat ON DELETE CASCADE
-            n_inv = session.query(SalesInvoice).filter(SalesInvoice.id.in_(id_inv)).delete(synchronize_session=False)
-        # baris source ikut terhapus lewat ON DELETE CASCADE dari source file
-        session.query(SalesSourceFile).filter(SalesSourceFile.id == source_file_id).delete(synchronize_session=False)
+        source_file_id=str(uuid.UUID(str(source_file_id)))
+        session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),{"key":"gouf-source-file:"+source_file_id})
+        sf=session.query(SalesSourceFile).filter(SalesSourceFile.id==source_file_id,SalesSourceFile.deleted_at.is_(None)).with_for_update().first()
+        if sf is None:return {"ok":False,"kode":"NOT_FOUND"}
+        baris=session.query(SalesSourceRow.id).filter(SalesSourceRow.source_file_id==source_file_id).with_for_update().all()
+        id_baris = [r[0] for r in baris]
+        linked_count = session.query(SalesInvoice.id).filter(SalesInvoice.source_row_id.in_(id_baris)).count() if id_baris else 0
+        if linked_count:
+            return {"ok":False,"kode":"SOURCE_ALREADY_PROMOTED","jumlah":linked_count}
+        if id_baris:session.query(SalesException).filter(SalesException.source_row_id.in_(id_baris),SalesException.invoice_id.is_(None)).delete(synchronize_session=False)
+        session.query(SalesSourceRow).filter(SalesSourceRow.source_file_id==source_file_id).delete(synchronize_session=False)
+        session.query(SalesSourceFile).filter(SalesSourceFile.id==source_file_id).delete(synchronize_session=False)
         session.commit()
-        return {"ok": True, "invoice_dihapus": n_inv, "baris_dihapus": len(id_baris)}
+        return {"ok":True,"invoice_dihapus":0,"baris_dihapus":len(baris)}
     except Exception as e:
         session.rollback()
         print(f"Error hapus_total_source_file: {e}")
-        return {"ok": False, "kode": "DB_ERROR", "error": str(e)[:300]}
+        return {"ok":False,"kode":"DB_ERROR"}
     finally:
         session.close()
 
@@ -6972,58 +6955,31 @@ def soft_delete_je_source_file(source_file_id: str, deleted_by: Optional[str] = 
 
 
 def hapus_total_je_source_file(source_file_id: str, deleted_by: Optional[str] = None) -> Dict[str, Any]:
-    """[BARU] Hapus PERMANEN satu source file Journal Entry beserta SEMUA turunannya: baris source, draft jurnal yang
-    dibuat dari file ini (semua status, termasuk Posted -- GL/laporan membaca langsung dari draft + lines, jadi jurnalnya
-    ikut hilang), baris debit/kredit draft, dan activity log. Tab Exceptions/Preview/Posted/Transactions JE diturunkan dari
-    status draft, jadi ikut kosong. Hard delete (bukan soft delete) supaya no. JE bebas dipakai lagi saat file di-upload
-    ulang. Pola sama dengan hapus_total_source_file (Sales) dan hapus_total_purchase_source_file.
-    DITOLAK kalau salah satu draft dipakai modul lain (opening balance COA, fiscal closing, revaluasi/transfer valas)
-    supaya data modul itu tidak yatim. Return {ok, ...}."""
-    session = SessionLocal()
+    """Purge raw staging only. Preserve every generated transaction and its audit history."""
+    session=SessionLocal()
     try:
-        sf = session.query(JournalEntrySourceFile).filter(JournalEntrySourceFile.id == source_file_id).first()
-        if sf is None:
-            return {"ok": False, "kode": "NOT_FOUND"}
-        baris = session.query(JournalEntrySourceRow.id, JournalEntrySourceRow.draft_id).filter(
-            JournalEntrySourceRow.source_file_id == source_file_id).all()
-        n_baris = len(baris)
-        id_draft = list({r[1] for r in baris if r[1]})
-
-        if id_draft:
-            dipakai = 0
-            for model, kolom in (
-                (ManagementClientCoaOpeningBalance, "journal_entry_id"),
-                (ManagementClientFiscalClosing, "journal_entry_id"),
-                (ManagementClientFiscalClosingLog, "journal_entry_id"),
-                (FxRevaluationRun, "journal_id"),
-                (FxRevaluationRun, "reversal_journal_id"),
-                (FxTransfer, "journal_id"),
-                (FxTransfer, "reversal_journal_id"),
-            ):
-                dipakai += session.query(model).filter(getattr(model, kolom).in_(id_draft)).count()
-            if dipakai:
-                return {"ok": False, "kode": "DIPAKAI_MODUL_LAIN", "jumlah": dipakai}
-            session.query(JournalEntryActivityLog).filter(
-                JournalEntryActivityLog.draft_id.in_(id_draft)).delete(synchronize_session=False)
-
-        aset = _je_bereskan_aset_file(session, sf, deleted_by)  # satu transaksi dengan penghapusan
-
-        # Urutan penting: source_rows menunjuk ke draft (FK tanpa cascade) -> hapus dulu sebelum draft.
-        session.query(JournalEntrySourceRow).filter(
-            JournalEntrySourceRow.source_file_id == source_file_id).delete(synchronize_session=False)
-        n_draft = 0
-        if id_draft:
-            # baris debit/kredit draft ikut terhapus lewat ON DELETE CASCADE
-            n_draft = session.query(JournalEntryDraft).filter(
-                JournalEntryDraft.id.in_(id_draft)).delete(synchronize_session=False)
-        session.query(JournalEntrySourceFile).filter(
-            JournalEntrySourceFile.id == source_file_id).delete(synchronize_session=False)
+        source_file_id=str(uuid.UUID(str(source_file_id)))
+        session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),{"key":"gouf-source-file:"+source_file_id})
+        sf=session.query(JournalEntrySourceFile).filter(JournalEntrySourceFile.id==source_file_id,JournalEntrySourceFile.deleted_at.is_(None)).with_for_update().first()
+        if sf is None:return {"ok":False,"kode":"NOT_FOUND"}
+        baris=session.query(JournalEntrySourceRow.id, JournalEntrySourceRow.draft_id).filter(JournalEntrySourceRow.source_file_id==source_file_id).with_for_update().all()
+        linked_count = sum(1 for r in baris if r[1] is not None)
+        if not linked_count:
+            linked_count=session.query(JournalEntryDraft.id).filter(JournalEntryDraft.management_client_id==sf.management_client_id,JournalEntryDraft.source_reference==sf.file_name).count()
+        if linked_count:
+            return {"ok":False,"kode":"SOURCE_ALREADY_PROMOTED","jumlah":linked_count}
+        # A file with asset side effects must be resolved explicitly in Match Assets.
+        payloads=session.query(JournalEntrySourceRow.payload).filter(JournalEntrySourceRow.source_file_id==source_file_id).all()
+        if any(line.get("asset_link") for (payload,) in payloads for line in (payload or {}).get("lines") or []):
+            return {"ok":False,"kode":"SOURCE_ASSET_LINKED"}
+        session.query(JournalEntrySourceRow).filter(JournalEntrySourceRow.source_file_id==source_file_id).delete(synchronize_session=False)
+        session.query(JournalEntrySourceFile).filter(JournalEntrySourceFile.id==source_file_id).delete(synchronize_session=False)
         session.commit()
-        return {"ok": True, "draft_dihapus": n_draft, "baris_dihapus": n_baris, **aset}
+        return {"ok":True,"draft_dihapus":0,"baris_dihapus":len(baris), "assets_restored": [], "drafts_removed": [], "assets_kept": []}
     except Exception as e:
         session.rollback()
         print(f"Error hapus_total_je_source_file: {e}")
-        return {"ok": False, "kode": "DB_ERROR", "error": str(e)[:300]}
+        return {"ok":False,"kode":"DB_ERROR"}
     finally:
         session.close()
 
@@ -8161,11 +8117,10 @@ def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], cre
         }
         if str(draft_data["source_type"]).strip().lower() in ("opening balance","year-end closing"):
             draft_data["source_type"]="Import"
-        draft = create_je_draft_with_lines(draft_data, lines, created_by=client_id)
+        draft = create_je_draft_with_lines(draft_data, lines, created_by=client_id, source_row_id=r["id"])
         if draft is None:
             bentrok += 1
             continue
-        update_je_source_row(r["id"], {"draft_id": draft["id"]}, updated_by=client_id)
         dibuat += 1
     return {
         "total_rows": len(rows),
@@ -8181,6 +8136,7 @@ def create_je_draft_with_lines(
     draft_data: Dict[str, Any],
     lines_data: List[Dict[str, Any]],
     created_by: Optional[str] = None,
+    source_row_id: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Buat 1 draft Journal Entry + SELURUH baris debit/kredit-nya dalam SATU
     transaksi (atomik) -- dipakai tombol "New Journal Entry" (input manual)
@@ -8196,6 +8152,11 @@ def create_je_draft_with_lines(
     dari baris aslinya."""
     session = SessionLocal()
     try:
+        source_row = None
+        if source_row_id:
+            source_row=session.query(JournalEntrySourceRow).join(JournalEntrySourceFile,JournalEntrySourceFile.id==JournalEntrySourceRow.source_file_id).filter(JournalEntrySourceRow.id==source_row_id,JournalEntrySourceRow.deleted_at.is_(None),JournalEntrySourceFile.deleted_at.is_(None),JournalEntrySourceFile.management_client_id==draft_data.get("management_client_id")).with_for_update(of=JournalEntrySourceRow).first()
+            if not source_row or source_row.draft_id:
+                raise ValueError("Source row is missing or already promoted.")
         total_debit = sum(Decimal(str(l.get("debit") or 0)) for l in lines_data)
         total_credit = sum(Decimal(str(l.get("credit") or 0)) for l in lines_data)
 
@@ -8217,10 +8178,14 @@ def create_je_draft_with_lines(
         )
         session.add(draft)
         session.flush()  # isi draft.id sebelum dipakai FK baris di bawah
+        if source_row is not None:
+            source_row.draft_id=draft.id
+            source_row.edited_by=created_by
+            source_row.edited_at=datetime.now()
 
         for idx, line in enumerate(lines_data, start=1):
             session.add(JournalEntryDraftLine(
-                **{k: v for k, v in line.items() if k in CRUD_FIELDS_JE_DRAFT_LINE and k != "line_no"},
+                **{k: v for k, v in line.items() if k in CRUD_FIELDS_JE_DRAFT_LINE and k not in ("line_no","draft_id","client_id")},
                 draft_id=draft.id,
                 client_id=draft.client_id,
                 line_no=line.get("line_no") or idx,
@@ -8986,50 +8951,25 @@ def soft_delete_purchase_source_file(source_file_id: str, deleted_by: Optional[s
 
 
 def hapus_total_purchase_source_file(source_file_id: str) -> Dict[str, Any]:
-    """[BARU] Hapus PERMANEN satu source file Purchase beserta SEMUA turunannya: baris source, transaksi purchase
-    (termasuk yang sudah Posted -- Payables/GL membaca langsung dari transaksi, jadi ikut hilang), baris/line transaksi,
-    dan exception. Hard delete (bukan soft delete) supaya no. purchase bebas dipakai lagi saat file di-upload ulang
-    (unique constraint client_id + purchase_no tetap berlaku untuk baris soft-deleted). Pola sama dengan
-    hapus_total_source_file (Sales).
-    DITOLAK kalau ada transaksi yang sudah punya pembayaran di Cash & Bank (baris bank/cash menunjuk ke transaksi itu):
-    batalkan dulu pembayarannya di Cash & Bank supaya data bank tidak yatim. Return {ok, ...}."""
-    session = SessionLocal()
+    """Purge raw staging only. Preserve every generated transaction and its audit history."""
+    session=SessionLocal()
     try:
-        sf = session.query(PurchaseSourceFile).filter(PurchaseSourceFile.id == source_file_id).first()
-        if sf is None:
-            return {"ok": False, "kode": "NOT_FOUND"}
-        baris = session.query(PurchaseSourceRow.id, PurchaseSourceRow.transaction_id).filter(
-            PurchaseSourceRow.source_file_id == source_file_id).all()
-        n_baris = len(baris)
-        id_tx = list({r[1] for r in baris if r[1]})
-
-        if id_tx:
-            terhubung = session.query(BankCashTransactionLine.purchase_transaction_id).filter(
-                BankCashTransactionLine.purchase_transaction_id.in_(id_tx)).distinct().count()
-            if terhubung:
-                return {"ok": False, "kode": "ADA_PEMBAYARAN", "jumlah": terhubung}
-            session.query(FinanceTransactionBankCashException).filter(
-                FinanceTransactionBankCashException.linked_purchase_transaction_id.in_(id_tx)
-            ).update({FinanceTransactionBankCashException.linked_purchase_transaction_id: None}, synchronize_session=False)
-            session.query(PurchaseException).filter(
-                PurchaseException.transaction_id.in_(id_tx)).delete(synchronize_session=False)
-
-        # Urutan penting: source_rows menunjuk ke transaksi (FK tanpa cascade) -> hapus dulu sebelum transaksi.
-        session.query(PurchaseSourceRow).filter(
-            PurchaseSourceRow.source_file_id == source_file_id).delete(synchronize_session=False)
-        n_tx = 0
-        if id_tx:
-            session.query(PurchaseTransactionLine).filter(
-                PurchaseTransactionLine.transaction_id.in_(id_tx)).delete(synchronize_session=False)
-            n_tx = session.query(PurchaseTransaction).filter(
-                PurchaseTransaction.id.in_(id_tx)).delete(synchronize_session=False)
-        session.query(PurchaseSourceFile).filter(PurchaseSourceFile.id == source_file_id).delete(synchronize_session=False)
+        source_file_id=str(uuid.UUID(str(source_file_id)))
+        session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),{"key":"gouf-source-file:"+source_file_id})
+        sf=session.query(PurchaseSourceFile).filter(PurchaseSourceFile.id==source_file_id,PurchaseSourceFile.deleted_at.is_(None)).with_for_update().first()
+        if sf is None:return {"ok":False,"kode":"NOT_FOUND"}
+        baris=session.query(PurchaseSourceRow.id, PurchaseSourceRow.transaction_id).filter(PurchaseSourceRow.source_file_id==source_file_id).with_for_update().all()
+        linked_count = sum(1 for r in baris if r[1] is not None)
+        if linked_count:
+            return {"ok":False,"kode":"SOURCE_ALREADY_PROMOTED","jumlah":linked_count}
+        session.query(PurchaseSourceRow).filter(PurchaseSourceRow.source_file_id==source_file_id).delete(synchronize_session=False)
+        session.query(PurchaseSourceFile).filter(PurchaseSourceFile.id==source_file_id).delete(synchronize_session=False)
         session.commit()
-        return {"ok": True, "transaksi_dihapus": n_tx, "baris_dihapus": n_baris}
+        return {"ok":True,"transaksi_dihapus":0,"baris_dihapus":len(baris)}
     except Exception as e:
         session.rollback()
         print(f"Error hapus_total_purchase_source_file: {e}")
-        return {"ok": False, "kode": "DB_ERROR", "error": str(e)[:300]}
+        return {"ok":False,"kode":"DB_ERROR"}
     finally:
         session.close()
 
