@@ -9772,14 +9772,17 @@ def _baris_gl_kas_bank(session, management_client_id: str, sampai_tanggal: Optio
             **journal_voucher_fields(tx),
             "tanggal": tx.tx_date, "pihak": tx.counterparty, "segmen": {}, "status": tx.status, "tambahan": tambahan,
         }
-        for b in jurnal:
-            hasil.append({**dasar, "keterangan": b["description"] or tx.category or tx.tx_number,
+        source_lines = sorted(baris_per_tx.get(tx.id, []), key=lambda x: x.line_no)
+        for i, b in enumerate(jurnal, 1):
+            identity = f"cash_bank:{tx.id}:bank" if i == 1 else str(source_lines[i-2].id)
+            hasil.append({**dasar, "detail_line_no": i, "detail_line_id": identity, "keterangan": b["description"] or tx.category or tx.tx_number,
                           "account_code": b["account_code"], "account_name": b["account_name"],
                           "debit": b["debit"], "kredit": b["kredit"]})
         if tx.status == "reversed" and tx.reversal_date and (not sampai_tanggal or tx.reversal_date <= sampai_tanggal):
             dasar_rv = {**dasar, **journal_voucher_fields(tx, reversal=True), "jurnal_id": f"cash_bank_rv:{tx.id}", "nomor": f"RV-{tx.tx_number}", "tanggal": tx.reversal_date}
-            for b in jurnal:
-                hasil.append({**dasar_rv, "keterangan": f"Reversal {tx.tx_number}: {tx.reversal_reason or ''}".strip(),
+            for i, b in enumerate(jurnal, 1):
+                identity = f"cash_bank:{tx.id}:bank" if i == 1 else str(source_lines[i-2].id)
+                hasil.append({**dasar_rv, "detail_line_no": i, "detail_line_id": f"reversal:{identity}", "keterangan": f"Reversal {tx.tx_number}: {tx.reversal_reason or ''}".strip(),
                               "account_code": b["account_code"], "account_name": b["account_name"],
                               "debit": b["kredit"], "kredit": b["debit"]})
     return hasil
@@ -9810,13 +9813,13 @@ def _baris_gl_jurnal_modul(session, model, model_baris, sumber: str, management_
                  # segmen_fn(j) -> dimensi (cost_center/branch/project/department) dari header jurnal; kosong kalau modul tak punya.
                  "segmen": (segmen_fn(j) if segmen_fn else {}) or {}}
         for l in baris_per_j.get(j.id, []):
-            hasil.append({**dasar, "keterangan": l.description or j.description or j.journal_no,
+            hasil.append({**dasar, "detail_line_no": l.line_no, "detail_line_id": str(l.id), "keterangan": l.description or j.description or j.journal_no,
                           "account_code": l.account_code, "account_name": l.account_name,
                           "debit": _angka_gl(l.debit), "kredit": _angka_gl(l.credit)})
         if j.status == "reversed" and j.reversal_date and (not sampai_tanggal or j.reversal_date <= sampai_tanggal):
             dasar_rv = {**dasar, **journal_voucher_fields(j, reversal=True), "jurnal_id": f"{sumber}_rv:{j.id}", "nomor": f"RV-{j.journal_no}", "tanggal": j.reversal_date}
             for l in baris_per_j.get(j.id, []):
-                hasil.append({**dasar_rv, "keterangan": f"Reversal {j.journal_no}: {j.reversal_reason or ''}".strip(),
+                hasil.append({**dasar_rv, "detail_line_no": l.line_no, "detail_line_id": f"reversal:{l.id}", "keterangan": f"Reversal {j.journal_no}: {j.reversal_reason or ''}".strip(),
                               "account_code": l.account_code, "account_name": l.account_name,
                               "debit": _angka_gl(l.credit), "kredit": _angka_gl(l.debit)})
     return hasil
@@ -9905,6 +9908,7 @@ def ambil_baris_jurnal_posted_transaksi(
             hasil.append({
                 "sumber": "year_end_closing" if draft.source_type == SOURCE_TYPE_TUTUP_BUKU else "journal_entry",
                 "jurnal_id": f"je:{draft.id}",
+                "detail_line_no": line.line_no, "detail_line_id": str(line.id),
                 "nomor": draft.je_number,
                 **journal_voucher_fields(draft),
                 "tanggal": draft.entry_date,
@@ -9962,9 +9966,9 @@ def ambil_baris_jurnal_posted_transaksi(
                 "status": inv.posting_status,
                 "tambahan": {"payment_id": ", ".join(pelunasan_sales.get(inv.id, [])), "order_id": inv.invoice_no or ""},
             }
-            for kunci, debit, kredit in (("piutang", gross, 0.0), ("pendapatan", 0.0, dpp), ("ppn", 0.0, ppn)):
+            for line_no, (kunci, debit, kredit) in enumerate((("piutang", gross, 0.0), ("pendapatan", 0.0, dpp), ("ppn", 0.0, ppn)), 1):
                 if debit or kredit:
-                    hasil.append({**dasar, "account_code": akun[kunci][0], "account_name": akun[kunci][1], "debit": debit, "kredit": kredit})
+                    hasil.append({**dasar, "detail_line_no": line_no, "detail_line_id": f"sales:{inv.id}:{kunci}", "account_code": akun[kunci][0], "account_name": akun[kunci][1], "debit": debit, "kredit": kredit})
 
         # --- 3) Purchase ---
         q = session.query(PurchaseTransaction).filter(
@@ -10002,15 +10006,19 @@ def ambil_baris_jurnal_posted_transaksi(
             for line in baris_per_tx.get(tx.id, []):
                 entri = per_akun.setdefault(line.account_code, [line.account_name, 0.0])
                 entri[1] += _angka_gl(line.subtotal) - _angka_gl(line.discount)
+            line_no = 0
             for kode, (nama, nilai) in per_akun.items():
                 if nilai:
-                    hasil.append({**dasar, "account_code": kode, "account_name": nama, "debit": nilai, "kredit": 0.0})
+                    line_no += 1
+                    hasil.append({**dasar, "detail_line_no": line_no, "detail_line_id": f"purchase:{tx.id}:expense:{kode}", "account_code": kode, "account_name": nama, "debit": nilai, "kredit": 0.0})
             if _angka_gl(tx.tax_amount) > 0:
                 kode, nama = akun_posting_purchase(tx)["tax"]
-                hasil.append({**dasar, "account_code": kode, "account_name": nama, "debit": _angka_gl(tx.tax_amount), "kredit": 0.0})
+                line_no += 1
+                hasil.append({**dasar, "detail_line_no": line_no, "detail_line_id": f"purchase:{tx.id}:tax", "account_code": kode, "account_name": nama, "debit": _angka_gl(tx.tax_amount), "kredit": 0.0})
             if _angka_gl(tx.accounts_payable):
                 kode, nama = akun_posting_purchase(tx)["ap"]
-                hasil.append({**dasar, "account_code": kode, "account_name": nama, "debit": 0.0, "kredit": _angka_gl(tx.accounts_payable)})
+                line_no += 1
+                hasil.append({**dasar, "detail_line_no": line_no, "detail_line_id": f"purchase:{tx.id}:ap", "account_code": kode, "account_name": nama, "debit": 0.0, "kredit": _angka_gl(tx.accounts_payable)})
 
         # --- 4) Cash & Bank --- client_id tabel ini = management_clients,
         # jadi hanya ikut kalau difilter per klien (management_client_id).

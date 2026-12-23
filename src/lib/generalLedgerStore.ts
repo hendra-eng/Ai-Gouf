@@ -12,6 +12,7 @@ const GL_URL = `${API_BASE_URL}/api/v1/reports/general-ledger`;
 export type GlInclude = 'with_activity' | 'non_zero' | 'all' | 'selected';
 
 export interface GlLine {
+  detail?: Record<string, string | number | null | undefined>;
   date: string;
   source: string;
   number: string;
@@ -72,6 +73,7 @@ export interface GlAccount {
 }
 
 export interface GeneralLedger {
+  detail_company?: { company_code?: string; company_name?: string };
   accounts: GlAccount[];
   totals: { accounts: number; lines: number; debit: number; credit: number };
   filter: {
@@ -86,6 +88,7 @@ export interface GeneralLedger {
 }
 
 export interface GlQuery {
+  detail?: boolean;
   managementClientId: string;
   startDate: string;
   endDate: string;
@@ -108,6 +111,7 @@ export async function fetchGeneralLedger(q: GlQuery, signal?: AbortSignal): Prom
     include: q.include,
     status_filter: q.statusFilter || "posted",
   });
+  if (q.detail) params.set('detail', 'true');
   if (q.include === 'selected' && q.accountCodes?.length) params.set('account_codes', q.accountCodes.join(','));
   const res = await fetch(`${GL_URL}?${params}`, { signal, cache: 'no-store' });
   const json = (await res.json().catch(() => null)) as ApiEnvelope<GeneralLedger> | null;

@@ -17,6 +17,7 @@ import { useClientCoa } from '@/lib/coaStore';
 import {
   fetchGeneralLedger, type GeneralLedger, type GlAccount, type GlInclude, type GlLine, type GlMonth,
 } from '@/lib/generalLedgerStore';
+import { buildGlDetailReport } from '@/lib/glDetailExport';
 import { printReport, type PrintFormat, type PrintReport, type PrintRow, type PrintRowStyle } from '@/lib/printExport';
 import { downloadReportsSheet } from '@/lib/reportsWorkbook';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
@@ -492,7 +493,7 @@ export default function GeneralLedgerClient() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
   const [downloadOpen, setDownloadOpen] = useState(false);
-  const [downloading, setDownloading] = useState<PrintFormat | null>(null);
+  const [downloading, setDownloading] = useState<PrintFormat | 'gl-detail' | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const downloadRef = useRef<HTMLDivElement>(null);
 
@@ -613,12 +614,20 @@ export default function GeneralLedgerClient() {
     return next;
   });
 
-  const download = async (format: PrintFormat) => {
+  const download = async (format: PrintFormat | 'gl-detail') => {
     if (!data) return;
     setDownloadOpen(false);
     setDownloading(format);
     try {
-      if (format === 'excel' && data.filter.status_filter !== "posted") {
+      if (format === 'gl-detail') {
+        const f = data.filter;
+        if (!f.management_client_id || f.management_client_id !== activeClientId) throw new Error('Select the company and apply the filters again.');
+        const detail = await fetchGeneralLedger({
+          managementClientId: f.management_client_id, startDate: f.start_date, endDate: f.end_date,
+          include: f.include, accountCodes: f.account_codes, statusFilter: f.status_filter, detail: true,
+        });
+        await printReport(buildGlDetailReport(detail, companyName, user?.nama || user?.username), 'excel');
+      } else if (format === 'excel' && data.filter.status_filter !== "posted") {
         // Excel = sheet "GL" saja, dengan template yang sama seperti sheet GL di workbook Financial Statement (halaman Reports).
         // Periode = Start date s.d. End date yang sedang tampil di halaman ini.
         const y = Number(data.filter.end_date.slice(0, 4));
@@ -679,10 +688,11 @@ export default function GeneralLedgerClient() {
               {([
                 ['pdf', 'PDF', FileText, 'text-neutral-600'],
                 ['csv', 'CSV', FileText, 'text-neutral-600'],
-                ['excel', 'Excel (XLSX)', FileSpreadsheet, 'text-neutral-600'],
+                ['excel', 'GL by Account', FileSpreadsheet, 'text-neutral-600'],
+                ['gl-detail', 'GL Detail', FileSpreadsheet, 'text-neutral-600'],
               ] as const).map(([fmt, label, Icon, color]) => (
                 <button
-                  key={fmt}
+                  key={label}
                   type="button"
                   onClick={() => download(fmt)}
                   className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-200"

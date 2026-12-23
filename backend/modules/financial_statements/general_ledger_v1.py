@@ -184,6 +184,7 @@ def susun_general_ledger(
         a["total_debit"] += debit
         a["total_credit"] += kredit
         a["lines"].append({
+            **({"detail": b["detail"]} if "detail" in b else {}),
             "date": tgl.isoformat(),
             "source": _LABEL_SUMBER.get(b.get("sumber"), b.get("sumber") or ""),
             "number": b.get("nomor") or "",
@@ -274,6 +275,7 @@ def general_ledger(
     account_codes: Optional[str] = Query(None, description="Kode akun dipisah koma; wajib kalau include=selected"),
     management_client_id: Optional[str] = Query(None, description="id management_clients (klien); filter utama"),
     client_id: Optional[str] = Query(None, description="id_user management_users; default user yang login kalau management_client_id kosong"),
+    detail: bool = Query(False, description="Include GL Detail export metadata"),
     current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
     if start_date > end_date:
@@ -287,15 +289,26 @@ def general_ledger(
     filter_, error = _filter_pemilik(client_id, management_client_id, current_user)
     if error is not None:
         return error
+    if detail and not filter_["management_client_id"]:
+        return gagal(message="Select a company for GL Detail.", errors={"code": "COMPANY_REQUIRED"}, status_code=400)
     try:
-        baris = dbc.ambil_baris_jurnal_posted_transaksi(sampai_tanggal=end_date, termasuk_belum_posted=status_filter != "posted",
-                                                       termasuk_penutup=True, **filter_)
-    except Exception as e:  # noqa: BLE001
-        logger.exception("Gagal membaca transaksi posted untuk general ledger: %s", e)
+        coa = dbc.list_management_client_coa(filter_["management_client_id"]) if filter_["management_client_id"] else []
+        args = dict(sampai_tanggal=end_date, termasuk_belum_posted=status_filter != "posted", termasuk_penutup=True, **filter_)
+        if detail:
+            from .gl_detail_metadata import attach_detail
+            with dbc.SessionLocal() as session:
+                session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+                baris = dbc.ambil_baris_jurnal_posted_transaksi(session_override=session, **args)
+                company_info = attach_detail(session, baris, filter_["management_client_id"], start_date, end_date, coa)
+        else:
+            baris = dbc.ambil_baris_jurnal_posted_transaksi(**args)
+    except Exception as e:
+        logger.exception("Gagal membaca transaksi general ledger: %s", e)
         return gagal(message="Gagal membaca data transaksi.", errors={"code": "DB_ERROR"}, status_code=500)
-    coa = dbc.list_management_client_coa(filter_["management_client_id"]) if filter_["management_client_id"] else []
 
     data = susun_general_ledger(baris, coa, start_date, end_date, include, kode_terpilih)
+    if detail:
+        data["detail_company"] = company_info
     data["filter"] = {
         "start_date": start_date.isoformat(),
         "end_date": end_date.isoformat(),

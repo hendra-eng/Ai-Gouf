@@ -20,7 +20,8 @@ export interface PrintColumn {
   key: string;
   header: string;
   /** money = angka rupiah (Excel #,##0.00, PDF format id-ID, rata kanan). */
-  type?: 'text' | 'money' | 'number';
+  type?: 'text' | 'money' | 'number' | 'date';
+  numberFormat?: string;
   /** Lebar kolom Excel (karakter). */
   width?: number;
   /** true = kolom hanya muncul di Excel/CSV, tidak di PDF/print (supaya PDF tetap ringkas). */
@@ -45,6 +46,10 @@ export interface PrintLetterhead {
 }
 
 export interface PrintReport {
+  /** Optional blank Excel column A for GL Detail only. */
+  excelGutter?: boolean;
+  /** GL Working exports retain the existing report workbook brand palette. */
+  excelGlWorking?: boolean;
   title: string;
   /** Nama file tanpa ekstensi & tanggal, mis. "Sales-Transactions". */
   fileBase: string;
@@ -132,13 +137,16 @@ async function buildExcel(r: PrintReport): Promise<Blob> {
   const ws = wb.addWorksheet(r.title.slice(0, 31).replace(/[\\/?*[\]:]/g, ' '));
   const cols = r.table.columns;
 
-  ws.columns = cols.map(c => ({ key: c.key, width: c.width ?? (c.type === 'money' ? 18 : 16) }));
+  const offset = r.excelGutter ? 1 : 0;
+  const working = r.excelGlWorking === true;
+  ws.columns = [...(offset ? [{ key: '__gutter', width: 3 }] : []), ...cols.map(c => ({ key: c.key, width: c.width ?? (c.type === 'money' ? 18 : 16) }))];
+  const withGutter = <T,>(values: T[]): (T | null)[] => offset ? [null, ...values] : values;
 
-  const titleRow = ws.addRow([r.companyName || r.title]);
-  titleRow.font = { bold: true, size: 13 };
-  if (r.companyName) ws.addRow([r.title]).font = { bold: true, size: 11 };
-  if (r.subtitle) ws.addRow([r.subtitle]).font = { color: { argb: 'FF6B7280' } };
-  ws.addRow([`Printed: ${printedAt()}${r.printedBy ? ` by ${r.printedBy}` : ''}`]).font = { italic: true, size: 9, color: { argb: 'FF6B7280' } };
+  const titleRow = ws.addRow(withGutter([r.companyName || r.title]));
+  titleRow.font = working ? { name: 'Calibri', bold: true, size: 16, color: { argb: 'FF000000' } } : { bold: true, size: 13 };
+  if (r.companyName) ws.addRow(withGutter([r.title])).font = working ? { name: 'Calibri', bold: true, size: 13, color: { argb: 'FF000000' } } : { bold: true, size: 11 };
+  if (r.subtitle) ws.addRow(withGutter([r.subtitle])).font = { color: { argb: 'FF6B7280' } };
+  ws.addRow(withGutter([`Printed: ${printedAt()}${r.printedBy ? ` by ${r.printedBy}` : ''}`])).font = { italic: true, size: 9, color: { argb: 'FF6B7280' } };
   ws.addRow([]);
 
   if (r.fields?.length) {
@@ -149,22 +157,26 @@ async function buildExcel(r: PrintReport): Promise<Blob> {
     ws.addRow([]);
   }
 
-  const header = ws.addRow(cols.map(c => c.header));
+  const header = ws.addRow(withGutter(cols.map(c => c.header)));
   header.eachCell(cell => {
-    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    cell.font = { ...(working ? { name: 'Calibri', size: 10 } : {}), bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: working ? 'FF0F7D4E' : 'FF1E293B' } };
     cell.alignment = { vertical: 'middle' };
   });
   const firstDataRow = header.number + 1;
 
   const addDataRow = (data: PrintRow) => {
-    const row = ws.addRow(cols.map(c => {
+    const row = ws.addRow(withGutter(cols.map(c => {
       const v = data[c.key];
+      if (c.type === 'date' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(v + 'T00:00:00Z');
       return v === undefined || v === '' ? null : v;
-    }));
+    })));
+    if (working) row.font = { name: 'Calibri', size: 10, color: { argb: 'FF000000' } };
     cols.forEach((c, i) => {
-      if (c.type === 'money') row.getCell(i + 1).numFmt = '#,##0.00';
-      else if (c.type === 'number') row.getCell(i + 1).numFmt = '#,##0.##';
+      if (c.numberFormat) row.getCell(i + 1 + offset).numFmt = c.numberFormat;
+      else if (c.type === 'money') row.getCell(i + 1 + offset).numFmt = working ? '#,##0.00;[Red](#,##0.00);"-"' : '#,##0.00';
+      else if (c.type === 'number') row.getCell(i + 1 + offset).numFmt = '#,##0.##';
+      else if (c.type === 'date') row.getCell(i + 1 + offset).numFmt = 'yyyy-mm-dd';
     });
     return row;
   };
@@ -178,10 +190,10 @@ async function buildExcel(r: PrintReport): Promise<Blob> {
   if (r.table.totals) {
     const t = addDataRow(r.table.totals);
     t.font = { bold: true };
-    t.eachCell(cell => { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } }; });
+    if (!working) t.eachCell(cell => { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } }; });
   }
   if (r.table.rows.length > 0) {
-    ws.autoFilter = { from: { row: header.number, column: 1 }, to: { row: firstDataRow + r.table.rows.length - 1, column: cols.length } };
+    ws.autoFilter = { from: { row: header.number, column: 1 + offset }, to: { row: firstDataRow + r.table.rows.length - 1, column: cols.length + offset } };
   }
   ws.views = [{ state: 'frozen', ySplit: header.number }];
 
