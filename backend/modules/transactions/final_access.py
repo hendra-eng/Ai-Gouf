@@ -5,18 +5,27 @@ from uuid import UUID
 from fastapi import HTTPException
 import db_client as db
 from ..auth.core import role_level,client_role_level
-from .final_access_policy import company_level
+from .final_access_policy import company_level, GLOBAL_ROLES
 
 def require_company(user,cid,minimum=1,session=None):
     try:uid=str(UUID(str(user["id"])));cid=str(UUID(str(cid)))
     except (KeyError,ValueError,TypeError):raise HTTPException(403,"Select a company and sign in with a named user.")
     if session is None:
         with db.SessionLocal() as s:return require_company(user,cid,minimum,s)
-    u=session.query(db.User).filter(db.User.id_user==uid,db.User.deleted_at.is_(None),db.User.is_active.is_(True)).first()
-    if not u:raise HTTPException(403,"User account is inactive or unavailable.")
-    if not session.query(db.Client.id).filter(db.Client.id==cid,db.Client.deleted_at.is_(None)).first():raise HTTPException(404,"Company unavailable.")
-    member=session.query(db.UserClientAccess).filter(db.UserClientAccess.client_id==cid,db.UserClientAccess.user_id==uid,db.UserClientAccess.active.is_(True)).first()
-    level=company_level(user.get("role"),u.role,role_level(user.get("role")),role_level(u.role),bool(member),client_role_level(member.access_role) if member else None)
+    # Only fetch columns used in authorization, not the entire user or mapping row.
+    u=session.query(db.User.role).filter(db.User.id_user==uid,db.User.deleted_at.is_(None),db.User.is_active.is_(True)).first()
+    if u is None:raise HTTPException(403,"User account is inactive or unavailable.")
+    if session.query(db.Client.id).filter(db.Client.id==cid,db.Client.deleted_at.is_(None)).first() is None:raise HTTPException(404,"Company unavailable.")
+    token_role=user.get("role")
+    live_role=u.role
+    # The existing RBAC policy grants global company access only when BOTH
+    # the signed token and live account have a global role. No per-company
+    # mapping is required or queried in that case.
+    is_global=token_role in GLOBAL_ROLES and live_role in GLOBAL_ROLES
+    member=None
+    if not is_global:
+        member=session.query(db.UserClientAccess.access_role).filter(db.UserClientAccess.client_id==cid,db.UserClientAccess.user_id==uid,db.UserClientAccess.active.is_(True)).first()
+    level=company_level(token_role, live_role, role_level(token_role), role_level(live_role), member is not None, client_role_level(member.access_role) if member is not None else None)
     if level<minimum:raise HTTPException(403,"Insufficient current company access for this operation.")
     return level
 
