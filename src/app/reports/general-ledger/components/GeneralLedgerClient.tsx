@@ -155,7 +155,7 @@ function buildPrintReport(gl: GeneralLedger, companyName: string, printedBy?: st
       if (r.kind === 'line') {
         const l = r.line;
         push({
-          date: l.date, source: l.source, number: l.number, status: statusText(l.status), description: l.description,
+          date: l.date, source: l.source, voucher: l.journal_voucher_no || '', number: l.number, status: statusText(l.status), description: l.description,
           debit: l.debit || null, credit: l.credit || null, balance: l.balance,
           cost_center: l.cost_center || '', branch: l.branch || '', project: l.project || '', department: l.department || '',
         });
@@ -180,6 +180,7 @@ function buildPrintReport(gl: GeneralLedger, companyName: string, printedBy?: st
       columns: [
         { key: 'date', header: 'Date', width: 14 },
         { key: 'source', header: 'Source', width: 14 },
+        { key: 'voucher', header: 'Journal No.', width: 26 },
         { key: 'number', header: 'Ref No.', width: 22 },
         { key: 'status', header: 'Status', width: 12 },
         { key: 'description', header: 'Description', width: 48 },
@@ -399,6 +400,7 @@ function AccountGroup({ account, expanded, onToggle }: { account: GlAccount; exp
                 <th className="text-left font-bold border-t border-b border-neutral-800 px-4 py-2.5 w-32">Date</th>
                 <th className="text-left font-bold border-t border-b border-neutral-800 px-3 py-2.5 w-32">Source</th>
                 <th className="text-left font-bold border-t border-b border-neutral-800 px-3 py-2.5 w-48">Ref No.</th>
+                <th className="text-center font-bold border-t border-b border-neutral-800 px-3 py-2.5 whitespace-nowrap">Journal No.</th>
                 <th className="text-left font-bold border-t border-b border-neutral-800 px-3 py-2.5 w-28">Status</th>
                 <th className="text-left font-bold border-t border-b border-neutral-800 px-3 py-2.5">Description</th>
                 <th className="text-right font-bold border-t border-b border-neutral-800 px-3 py-2.5 w-36">Debit</th>
@@ -408,14 +410,14 @@ function AccountGroup({ account, expanded, onToggle }: { account: GlAccount; exp
             </thead>
             <tbody>
               <tr className="border-t border-neutral-200 bg-neutral-50">
-                <td className="px-4 py-2 text-neutral-500" colSpan={7}><span className="italic">{openingLabel(account)}</span></td>
+                <td className="px-4 py-2 text-neutral-500" colSpan={8}><span className="italic">{openingLabel(account)}</span></td>
                 <td className="px-4 py-2 text-right tabular-nums font-medium">{fmtBalance(account.opening_balance)}</td>
               </tr>
               {detailRows(account).map((r, i) => {
                 if (r.kind === 'month') {
                   return (
                     <tr key={`m-${r.month.month}`} className="border-t border-neutral-300 bg-neutral-100 text-xs">
-                      <td className="px-4 py-2 font-semibold text-neutral-900" colSpan={5}>Balance end of {fmtMonth(r.month.month)}</td>
+                      <td className="px-4 py-2 font-semibold text-neutral-900" colSpan={6}>Balance end of {fmtMonth(r.month.month)}</td>
                       <td className="px-3 py-2 text-right tabular-nums text-neutral-900">{fmtAmount(r.month.debit)}</td>
                       <td className="px-3 py-2 text-right tabular-nums text-neutral-900">{fmtAmount(r.month.credit)}</td>
                       <td className="px-4 py-2 text-right tabular-nums font-semibold text-neutral-900">{fmtBalance(r.month.closing_balance)}</td>
@@ -425,7 +427,7 @@ function AccountGroup({ account, expanded, onToggle }: { account: GlAccount; exp
                 if (r.kind === 'year') {
                   return (
                     <tr key={`y-${r.year}`} className="border-t border-neutral-300 bg-neutral-200">
-                      <td className="px-4 py-2 text-xs font-semibold text-neutral-800" colSpan={8}>
+                      <td className="px-4 py-2 text-xs font-semibold text-neutral-800" colSpan={9}>
                         Fiscal year {r.year} — P&amp;L balance starts from 0
                       </td>
                     </tr>
@@ -437,6 +439,7 @@ function AccountGroup({ account, expanded, onToggle }: { account: GlAccount; exp
                     <td className="px-4 py-2 whitespace-nowrap text-neutral-900">{fmtDate(l.date)}</td>
                     <td className="px-3 py-2 whitespace-nowrap text-neutral-500">{l.source}</td>
                     <td className="px-3 py-2 whitespace-nowrap font-mono text-xs text-neutral-900">{l.number || '–'}</td>
+                    <td className="px-3 py-2 whitespace-nowrap font-medium text-blue-700">{l.journal_voucher_no || ''}</td>
                     <td className="px-3 py-2 whitespace-nowrap"><StatusBadge status={l.status} /></td>
                     <td className="px-3 py-2 text-neutral-900">{l.description || '–'}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{fmtAmount(l.debit)}</td>
@@ -446,7 +449,7 @@ function AccountGroup({ account, expanded, onToggle }: { account: GlAccount; exp
                 );
               })}
               <tr className="border-t-2 border-neutral-800 bg-neutral-50 font-semibold">
-                <td className="px-4 py-2.5 text-neutral-900" colSpan={5}>Closing Balance</td>
+                <td className="px-4 py-2.5 text-neutral-900" colSpan={6}>Closing Balance</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{fmtAmount(account.total_debit)}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{fmtAmount(account.total_credit)}</td>
                 <td className="px-4 py-2.5 text-right tabular-nums text-neutral-900">{fmtBalance(account.closing_balance)}</td>

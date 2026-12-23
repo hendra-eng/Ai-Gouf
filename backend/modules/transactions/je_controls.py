@@ -276,6 +276,7 @@ def run_due():
                         is_adjustment=d.is_adjustment,adjustment_category=d.adjustment_category,
                         reversal_of=d.je_number if rev else None,created_by=r.created_by,
                         created_by_name="System (Journal Automation)",status="draft")
+                    db.set_journal_voucher_origin(s, "AUT")
                     s.add(new);s.flush()
                     rows=[]
                     for i,x in enumerate(lines_for(s,d.id),1):

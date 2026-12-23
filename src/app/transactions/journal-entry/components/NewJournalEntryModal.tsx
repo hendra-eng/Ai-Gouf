@@ -1,5 +1,6 @@
 'use client';
 
+import JournalVoucherField from '@/components/arap/JournalVoucherField';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import { FormDocumentsHint, FORM_LINE_EDITOR, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows, TransactionEditor, FORM_BUTTON, FORM_PRIMARY } from '@/app/transactions/components/TransactionFormLayout';
 
@@ -396,6 +397,7 @@ export default function NewJournalEntryModal({
             <label className="text-sm font-medium text-foreground">Entry Date</label>
             <input type="date" value={entryDate} onChange={e => { setEntryDate(e.target.value); setPeriodLabel(periodeDariTanggal(e.target.value)); }} className={`${inputCls} mt-0.5`} />
           </div>
+          <JournalVoucherField value={editing?.entry.journalVoucherNo} />
           <div>
             <label className="text-sm font-medium text-foreground">Period</label>
             <input value={periodLabel} onChange={e => setPeriodLabel(e.target.value)} className={`${inputCls} mt-0.5`} />

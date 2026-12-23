@@ -409,6 +409,7 @@ export interface InvoiceEntryLine extends InvoiceLineInput {
 }
 
 export interface InvoiceEntry {
+  journal_voucher_no?: string | null;
   id: string;
   invoice_no: string;
   invoice_date: string;

@@ -12,6 +12,7 @@ export interface OtherJournal {
   id: string;
   /** nomor jurnal; '—' bila baris tidak punya jeId */
   jeId: string;
+  journalVoucherNo?: string | null;
   date: string;
   party: string;
   description: string;
@@ -74,6 +75,7 @@ export function buildOtherJournals(transactions: Transaction[]): OtherJournal[] 
     result.push({
       id: key,
       jeId: (first.jeId || '').trim() || '—',
+      journalVoucherNo: first.journalVoucherNo,
       date: first.date,
       party: first.party,
       description: first.description,

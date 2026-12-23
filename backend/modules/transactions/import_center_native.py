@@ -164,6 +164,7 @@ class NativeContext:
     def create(self,plan,batch_id):
         """One DB session owned by batch commit; all parents/lines are native drafts."""
         s,cid,user=self.s,self.cid,self.user
+        db.set_journal_voucher_origin(s, "IMP")
         module=plan["module"];ref=plan["reference"];day=plan["day"];v=plan["rows"][0];uid=user["id"]
         if module=="sales":
             obj=ar._simpan_invoice(s,cid,plan["payload"],user)

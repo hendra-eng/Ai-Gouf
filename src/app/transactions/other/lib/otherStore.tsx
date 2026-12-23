@@ -68,6 +68,7 @@ export function transactionsFromOtherDrafts(drafts: BackendJeDraftWithLines[]): 
         type: debit > 0 ? 'debit' : 'credit',
         status: mapOtherStatus(d.status),
         jeId: d.je_number,
+        journalVoucherNo: d.journal_voucher_no,
         notes: d.notes || undefined,
         voucherNo: d.je_number,
         saldoAkhir: 0,

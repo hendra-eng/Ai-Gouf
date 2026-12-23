@@ -1,5 +1,6 @@
 'use client';
 
+import JournalVoucherField from '@/components/arap/JournalVoucherField';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import { TransactionEditor, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows } from '@/app/transactions/components/TransactionFormLayout';
 
@@ -380,6 +381,7 @@ export default function OtherTransactionForm() {
                   <FormField label="Transaction Date" required>
                     <input type="date" value={f.journal_date} disabled={terkunci} onChange={e => set('journal_date', e.target.value)} className={`${inputCls} ${err('Transaction Date')}`} />
                   </FormField>
+                  <JournalVoucherField value={t?.journal_voucher_no} />
                   <FormField label={jenis.party_label} required>
                     <Suggest id="ot-party" value={f.counterparty || ''} disabled={terkunci} onChange={v => set('counterparty', v)}
                       options={[...(f.type_key === 'intercompany' ? (m?.entities ?? []).map(e => e.name).filter(n => n !== m?.client_name) : []), ...(m?.suggestions.counterparty ?? [])]} />

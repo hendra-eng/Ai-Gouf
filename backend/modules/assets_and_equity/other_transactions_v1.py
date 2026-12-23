@@ -497,7 +497,7 @@ def _tx_dict(t: Any, baris: List[Dict[str, Any]], isu: List[Dict[str, str]], tpl
     kurs = _d(t.exchange_rate) or Decimal("1")
     template = tpl.get(t.template_id)
     return {
-        "id": t.id, "journal_no": t.journal_no, "journal_date": t.journal_date, "type_key": t.type_key, "type_name": j.name,
+        "id": t.id, "journal_no": t.journal_no, **dbc.journal_voucher_fields(t), "journal_date": t.journal_date, "type_key": t.type_key, "type_name": j.name,
         "subtype": t.subtype, "subtype_label": s.label if s else t.subtype,
         "template_id": t.template_id, "template_name": template.name if template is not None else j.name,
         "counterparty": t.counterparty, "counterparty_code": t.counterparty_code, "reference_no": t.reference_no,
@@ -1349,6 +1349,7 @@ def impor(payload: ImportRequest, current_user: Dict[str, Any] = Depends(_requir
                                          description=b.description, amount=b.amount, extra_amount=b.extra_amount, branch=b.branch,
                                          department=b.department, project=b.project, cost_center=b.cost_center, due_date=b.due_date,
                                          notes=b.notes, **coa)
+                    dbc.set_journal_voucher_origin(session, "IMP")
                     x = _simpan(session, kid, p, current_user)
                     x.source = "import"
                     session.flush()

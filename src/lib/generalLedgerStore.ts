@@ -15,6 +15,10 @@ export interface GlLine {
   date: string;
   source: string;
   number: string;
+  journal_voucher_no?: string | null;
+  voucher_entry_method?: string | null;
+  voucher_type?: string | null;
+  voucher_posting_sequence?: number | null;
   /** Status transaksi sumber: draft / pending / approved / posted / reversed. */
   status?: string;
   /** Jurnal penyesuaian (adjusting entry). */

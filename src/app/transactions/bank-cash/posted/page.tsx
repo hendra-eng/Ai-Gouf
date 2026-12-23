@@ -36,7 +36,7 @@ import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-type SortField = 'tx_date' | 'tx_no' | 'counterparty' | 'amount';
+type SortField = 'tx_date' | 'voucherNo' | 'tx_no' | 'counterparty' | 'amount';
 type SortDir = 'asc' | 'desc';
 
 const periodeDari = (iso: string) => (iso || '').slice(0, 7); // YYYY-MM
@@ -80,11 +80,12 @@ const csvCell = (v: unknown) => {
 
 function eksporCsv(rows: CashBankTxReal[]) {
   const header = [
-    'Journal No.', 'Journal Date', 'Direction', 'Counterparty', 'Linked Invoice',
+    'Journal No.', 'Transaction No.', 'Journal Date', 'Direction', 'Counterparty', 'Linked Invoice',
     'Cash/Bank Account', 'Counter Account', 'Amount',
     'Posted By', 'Posted At', 'Bank Line Ref', 'Status', 'Reversal Journal', 'Reversal Reason',
   ];
   const lines = rows.map((r) => [
+    r.voucherNo || '',
     r.tx_no,
     r.tx_date,
     r.direction,
@@ -113,7 +114,7 @@ function eksporCsv(rows: CashBankTxReal[]) {
 }
 
 const KOLOM: { label: string; field?: SortField; align?: 'right' }[] = [
-  { label: 'Journal No.', field: 'tx_no' },
+  { label: 'Journal No.', field: 'voucherNo' },
   { label: 'Journal Date', field: 'tx_date' },
   { label: 'Direction' },
   { label: 'Counterparty', field: 'counterparty' },
@@ -181,7 +182,7 @@ export default function CashBankPostedPage() {
     try {
       await reverseBcTransaction(String(activeClientId), balikTarget.id, alasan, balikTanggal || null);
       toast.success('Journal reversed', {
-        description: `${balikTarget.tx_no} → RV-${balikTarget.tx_no}`,
+        description: `${balikTarget.tx_no} — reversal voucher is shown in the refreshed list.`,
       });
       setBalikTarget(null);
       setExpandedId(null);
@@ -209,13 +210,13 @@ export default function CashBankPostedPage() {
       if (periodeFilter !== 'all' && periodeDari(x.tx_date) !== periodeFilter) return false;
       if (bankFilter !== 'all' && x.bank_account !== bankFilter) return false;
       if (!q) return true;
-      return [x.tx_no, x.counterparty, x.linkedInvoice?.no ?? '', x.bank_account].some((v) =>
+      return [x.voucherNo || '', x.tx_no, x.counterparty, x.linkedInvoice?.no ?? '', x.bank_account].some((v) =>
         v.toLowerCase().includes(q),
       );
     });
     data.sort((a, b) => {
-      const av = a[sortField];
-      const bv = b[sortField];
+      const av = a[sortField] ?? '';
+      const bv = b[sortField] ?? '';
       if (av < bv) return sortDir === 'asc' ? -1 : 1;
       if (av > bv) return sortDir === 'asc' ? 1 : -1;
       return 0;
@@ -428,7 +429,7 @@ export default function CashBankPostedPage() {
                   return (
                     <React.Fragment key={row.id}>
                       <tr className={`${TR_CLS} ${row.reversal ? 'opacity-60' : ''}`}>
-                        <td className={`${TD_CLS} font-medium text-blue-700`}>{row.tx_no}</td>
+                        <td className={`${TD_CLS} font-medium text-blue-700`}>{row.voucherNo || ''}<div className="text-neutral-500">{row.tx_no}</div></td>
                         <td className={`${TD_CLS} text-neutral-900`}>{formatTanggal(row.tx_date)}</td>
                         <td className={TD_CLS}>
                           <StatusPill tone={isReceipt ? 'emerald' : 'red'} label={row.direction} />

@@ -67,7 +67,7 @@ function petakanDariBackend(inv: BackendSalesInvoice): TrxItem {
     dueDate: inv.due_date ? formatTanggal(inv.due_date) : '-',
     dueDateISO: inv.due_date || '',
     type: inv.transaction_type || '-',
-    journal: inv.journal_no || '',
+    journal: inv.journal_voucher_no || '',
     status: (inv.posting_status as TrxStatus) || 'Draft',
     project: inv.project_name || '-',
     taxStatus: inv.tax_invoice_status,
@@ -381,7 +381,7 @@ export default function SalesTransaction() {
     const start = dateStart ? new Date(dateStart) : null;
     const end = dateEnd ? new Date(dateEnd + 'T23:59:59') : null;
     return transactions.filter(r => {
-      if (q && !(r.id.toLowerCase().includes(q) || r.customer.toLowerCase().includes(q) || r.desc.toLowerCase().includes(q))) return false;
+      if (q && !(r.id.toLowerCase().includes(q) || r.journal.toLowerCase().includes(q) || r.customer.toLowerCase().includes(q) || r.desc.toLowerCase().includes(q))) return false;
       if (customerFilter !== 'all' && r.customer !== customerFilter) return false;
       if (branchFilter !== 'all' && r.cabang !== branchFilter) return false;
       if (taxStatusFilter !== 'all' && r.taxStatus !== taxStatusFilter) return false;
@@ -656,7 +656,7 @@ export default function SalesTransaction() {
                 {showSettings && (
                   <div className="absolute z-30 top-full mt-1 right-0 w-48 space-y-1.5 rounded-[6px] border border-neutral-300 bg-white p-3 shadow-xl">
                     <p className="text-[11px] font-semibold text-neutral-900 mb-1">{t('Tampilkan Kolom')}</p>
-                    {([['pph', 'PPh'], ['dueDate', 'Due Date'], ['journal', 'Jurnal']] as const).map(([key, label]) => (
+                    {([['pph', 'PPh'], ['dueDate', 'Due Date'], ['journal', 'No. Jurnal']] as const).map(([key, label]) => (
                       <label key={key} className="flex items-center gap-2 text-xs text-neutral-900">
                         <input type="checkbox" checked={visibleCols[key]} onChange={() => setVisibleCols(v => ({ ...v, [key]: !v[key] }))} className="rounded border-neutral-400 accent-neutral-800" />
                         {t(label)}
@@ -767,7 +767,7 @@ export default function SalesTransaction() {
                     'Gross', 'Paid', 'Outstanding',
                     ...(visibleCols.dueDate ? ['Due Date'] : []),
                     'Tipe Transaksi',
-                    ...(visibleCols.journal ? ['Jurnal'] : []),
+                    ...(visibleCols.journal ? ['Journal No.'] : []),
                     'Status', 'Aksi',
                   ].map(h => (
                     <th key={h} className={`py-2 px-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800 text-center`}>{t(h)}</th>
@@ -776,7 +776,7 @@ export default function SalesTransaction() {
               </thead>
               <tbody>
                 {!loading && paginated.length === 0 && (
-                  <tr><td colSpan={15} className="py-2 px-2 text-center text-xs text-neutral-500"><span className="inline-flex items-center gap-1.5 rounded-full border border-transparent px-2 py-0.5 text-xs">{t('Tidak ada transaksi yang cocok dengan filter.')}</span></td></tr>
+                  <tr><td colSpan={13 + Number(visibleCols.pph) + Number(visibleCols.dueDate) + Number(visibleCols.journal)} className="py-2 px-2 text-center text-xs text-neutral-500"><span className="inline-flex items-center gap-1.5 rounded-full border border-transparent px-2 py-0.5 text-xs">{t('Tidak ada transaksi yang cocok dengan filter.')}</span></td></tr>
                 )}
                 {paginated.map(row => (
                   <tr
@@ -846,7 +846,7 @@ export default function SalesTransaction() {
                 {/* Baris kosong pengisi: tinggi tabel selalu = "Baris per halaman", supaya layar tidak bergeser. */}
                 {Array.from({ length: Math.max(0, pageSize - (paginated.length > 0 ? paginated.length : (!loading ? 1 : 0))) }).map((_, i) => (
                   <tr key={`pad-${i}`} aria-hidden="true" className="invisible text-xs">
-                    <td colSpan={15} className="py-2 px-2 whitespace-nowrap">
+                    <td colSpan={13 + Number(visibleCols.pph) + Number(visibleCols.dueDate) + Number(visibleCols.journal)} className="py-2 px-2 whitespace-nowrap">
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-transparent px-2 py-0.5 text-[11px] font-medium">&nbsp;</span>
                     </td>
                   </tr>

@@ -335,6 +335,7 @@ export interface BackendSalesInvoice {
   journal_entry_id: string | number | null;
   journal_dpp?: number;
   journal_ppn?: number;
+  journal_voucher_no?: string | null;
   journal_no?: string | null; // nomor jurnal Sales (terisi hanya jika invoice sudah Posted/masuk GL)
   source_row_id: string | null;
   posted_at: string | null;

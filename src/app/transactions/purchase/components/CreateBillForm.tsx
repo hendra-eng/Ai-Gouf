@@ -1,5 +1,6 @@
 'use client';
 
+import JournalVoucherField from '@/components/arap/JournalVoucherField';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import { FormDocumentsHint, FORM_LINE_EDITOR, FORM_CONTAINER, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows } from '@/app/transactions/components/TransactionFormLayout';
 
@@ -563,6 +564,7 @@ function CreateBillInner() {
                     <input value={invoice} disabled={nonaktif} maxLength={100} onChange={e => setInvoice(e.target.value)} placeholder="Invoice number from vendor" className={inputCls} />
                     {dobel && <p className="mt-1 text-[11px] text-rose-600">Already recorded in {dobel}.</p>}
                   </div>
+                  <JournalVoucherField value={asal?.journal_voucher_no} />
                   <div>
                     <Label wajib={sumber === 'Purchase Order'}>PO Number</Label>
                     <input value={po} disabled={nonaktif} maxLength={100} onChange={e => setPo(e.target.value)} placeholder="e.g. PO-2026-0042" className={inputCls} />

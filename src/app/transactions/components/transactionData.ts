@@ -15,6 +15,7 @@ export interface Transaction {
   // koran, sebelum user menekan tombol "Posting Semua" di halaman Transaksi.
   status: 'Unposted' | 'Posted' | 'Draft' | 'Reconciled' | 'Voided';
   jeId: string;
+  journalVoucherNo?: string | null;
   notes?: string;
   // [BARU] Diadaptasi dari format rekonsiliasi rekening koran (kolom VOUCHER,
   // SALDO_AKHIR, CEK). voucherNo mengikuti pola "<KodeBank>-<MMDD>-<urutan>"

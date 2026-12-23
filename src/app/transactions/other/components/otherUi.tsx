@@ -180,7 +180,7 @@ export const createHref = (type: TypeKey, templateId?: string | null) =>
   `/transactions/other/create?type=${type}${templateId ? `&template=${templateId}` : ''}`;
 export const editHref = (id: string) => `/transactions/other/create?id=${id}`;
 
-export const cocok = (t: OtherTx, q: string) => !q || [t.journal_no, t.counterparty, t.reference_no, t.description, t.type_name, t.subtype_label,
+export const cocok = (t: OtherTx, q: string) => !q || [t.journal_no, t.journal_voucher_no, t.reversal_voucher_no, t.counterparty, t.reference_no, t.description, t.type_name, t.subtype_label,
   ...t.lines.map(l => `${l.account_code} ${kodeAkun(l.account_code)} ${l.account_name}`)].some(x => (x || '').toLowerCase().includes(q.toLowerCase()));
 
 export const EDITABLE: TxStatus[] = ['draft', 'pending_review', 'approved', 'rejected'];

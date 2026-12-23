@@ -1,5 +1,6 @@
 'use client';
 
+import JournalVoucherField from '@/components/arap/JournalVoucherField';
 import { FormDocumentsHint, FORM_LINE_EDITOR, FORM_CONTAINER, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, FORM_CARD, JournalRows } from '@/app/transactions/components/TransactionFormLayout';
 
 // Form Create Invoice (Accounts Receivable) -- layout mengikuti
@@ -607,6 +608,7 @@ function CreateInvoiceInner({ context }: { context: InvoiceFormContext }) {
                   <input type="date" value={tanggal} disabled={nonaktif} max="2999-12-31" onChange={e => setTanggal(e.target.value)} className={inputCls} />
                 </div>
               </div>
+              <JournalVoucherField value={asal?.journal_voucher_no} />
               <div>
                 <Label wajib>Due Date</Label>
                 <input type="date" value={jatuhTempo} disabled={nonaktif} min={tanggal} max="2999-12-31"

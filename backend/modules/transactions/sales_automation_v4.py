@@ -121,6 +121,7 @@ def run_due():
                 source=get_resource(s,r.client_id,"sales",r.source_id)
                 if source.posting_status.lower() not in {"posted","partial","paid"}:raise ValueError("Source invoice is no longer posted.")
                 if not s.query(SalesScheduleRun).filter_by(schedule_id=r.id,due_date=due).first():
+                    db.set_journal_voucher_origin(s, "AUT")
                     inv=new_invoice(s,r.client_id,r.snapshot,due,f"RS-{r.id}-{due:%Y%m%d}",user)
                     s.add(SalesScheduleRun(schedule_id=r.id,due_date=due,invoice_id=inv.id))
                     s.add(TransactionAudit(client_id=r.client_id,module="sales",resource_id=inv.id,event="RECURRING_DRAFT",after={"source_invoice":str(r.source_id),"schedule":str(r.id),"date":due.isoformat()},actor_id=r.created_by))

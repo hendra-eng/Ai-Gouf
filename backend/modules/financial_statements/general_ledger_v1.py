@@ -187,6 +187,10 @@ def susun_general_ledger(
             "date": tgl.isoformat(),
             "source": _LABEL_SUMBER.get(b.get("sumber"), b.get("sumber") or ""),
             "number": b.get("nomor") or "",
+            "journal_voucher_no": b.get("journal_voucher_no"),
+            "voucher_entry_method": b.get("voucher_entry_method"),
+            "voucher_type": b.get("voucher_type"),
+            "voucher_posting_sequence": b.get("voucher_posting_sequence"),
             "status": (b.get("status") or "").strip().lower(),
             # Jurnal penyesuaian (Journal Entry bertanda is_adjustment): dipakai export Reports untuk memisahkan ke sheet ADJ.
             "is_adjustment": bool(b.get("is_adjustment")),

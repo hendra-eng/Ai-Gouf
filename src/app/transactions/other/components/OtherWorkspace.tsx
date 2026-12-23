@@ -30,7 +30,7 @@ import TemplatesModal from './TemplatesModal';
 import OtherImportModal from './OtherImportModal';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 
-type Tab = 'overview' | 'categories' | 'review' | 'preview' | 'exceptions' | 'posted';
+type Tab = 'overview' | 'categories' | 'transaction' | 'review' | 'preview' | 'exceptions' | 'posted';
 // Gaya tab -- disamakan dengan halaman Sales (tema monokrom: garis bawah hitam, ikon garis tipis).
 const tabBarCls = 'flex flex-col gap-2 border-b border-neutral-300 lg:flex-row lg:items-center lg:justify-between';
 const tabListCls = '-mb-px flex gap-1 overflow-x-auto';
@@ -50,6 +50,7 @@ const HEADER_BTN_PRIMARY = 'inline-flex items-center gap-1.5 whitespace-nowrap r
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
   { id: 'categories', label: 'Categories', icon: Tag },
+  { id: 'transaction', label: 'Other Transaction', icon: FileText },
   { id: 'review', label: 'Review Queue', icon: Clock },
   { id: 'preview', label: 'Journal Preview', icon: FileText },
   { id: 'exceptions', label: 'Exceptions', icon: AlertTriangle },
@@ -102,7 +103,7 @@ export default function OtherWorkspace() {
   const templates = (meta.data?.templates ?? []).filter(t => t.is_active);
   // Upload File & Add Transaction ada di header SEMUA tab (posisi sama dgn Sales/Purchase/Journal Entry).
   // Export & Templates tetap di baris tab dan hanya tampil di tab yang relevan.
-  const showExport = tab === 'overview' || tab === 'categories' || tab === 'posted';
+  const showExport = tab === 'overview' || tab === 'categories' || tab === 'transaction' || tab === 'posted';
   const showTemplates = tab === 'overview' || tab === 'categories';
 
   return (
@@ -164,6 +165,7 @@ export default function OtherWorkspace() {
         {ctx?.error && <div className="flex items-center gap-2 rounded-[10px] border border-neutral-800 bg-neutral-100 px-4 py-3 text-sm font-semibold text-neutral-900"><XCircle size={15} className="shrink-0" /><span>{ctx.error}</span></div>}
         {ctx && tab === 'overview' && <OverviewTab {...ctx} onTemplates={() => setModal('templates')} />}
         {ctx && tab === 'categories' && <CategoriesTab {...ctx} />}
+        {ctx && tab === 'transaction' && <TransactionsTab {...ctx} />}
         {ctx && tab === 'review' && <ReviewTab {...ctx} />}
         {ctx && tab === 'preview' && <PreviewTab {...ctx} />}
         {ctx && tab === 'exceptions' && <ExceptionsTab {...ctx} />}
@@ -180,12 +182,17 @@ export default function OtherWorkspace() {
 // TABEL TRANSAKSI (dipakai beberapa tab)
 // ============================================================
 
-function TxTable({ rows, loading, open, empty, select, extra }: {
+function TxTable({ rows, loading, open, empty, select, extra, journalNo = false }: {
   rows: OtherTx[]; loading?: boolean; open: (id: string) => void; empty: string;
   select?: { ids: Set<string>; toggle: (id: string) => void; all: () => void };
   extra?: (t: OtherTx) => React.ReactNode;
+  journalNo?: boolean;
 }) {
   const cols = 8 + (select ? 1 : 0) + (extra ? 1 : 0);
+  const journalHeader = <th scope="col" className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap text-center">{journalNo ? 'Journal No.' : 'Journal Result'}</th>;
+  const journalCell = (t: OtherTx) => <td className={`${tdCls} whitespace-nowrap text-xs`}>{t.journal_voucher_no
+    ? <span className={`inline-flex items-center gap-1 ${journalNo ? "font-medium text-blue-700" : "font-mono"}`}><FileText size={13} className="text-neutral-600" />{t.journal_voucher_no}{t.reversal_voucher_no && <span className="text-neutral-600"> / {t.reversal_voucher_no}</span>}</span>
+    : <span className="text-neutral-600">—</span>}</td>;
   return (
     <div className="overflow-x-auto rounded-b-[10px]">
       <table className="w-full min-w-[900px] select-text border-separate border-spacing-0 text-sm">
@@ -193,8 +200,8 @@ function TxTable({ rows, loading, open, empty, select, extra }: {
           {select && <th className="w-8 border-b border-t border-neutral-800 px-3 py-2"><input type="checkbox" checked={!!rows.length && rows.every(r => select.ids.has(r.id))} onChange={select.all} /></th>}
           <th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Transaction ID</th><th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Date</th>
           <th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Type</th><th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Counterparty</th>
-          <th className="px-3 py-2 text-right font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Amount</th><th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Status</th>
-          <th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Journal Result</th>
+          <th className="px-3 py-2 text-right font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Amount</th>{journalNo && journalHeader}<th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Status</th>
+          {!journalNo && journalHeader}
           {extra && <th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Notes</th>}
           <th className="border-b border-t border-neutral-800 px-3 py-2" />
         </tr></thead>
@@ -207,10 +214,9 @@ function TxTable({ rows, loading, open, empty, select, extra }: {
               <td className={`${tdCls} whitespace-nowrap`}><span className="flex items-center gap-2"><MonoTypeIcon type={t.type_key} /><span className="whitespace-nowrap text-xs"><b className="font-semibold text-neutral-900">{t.type_name}</b><span className="block whitespace-nowrap text-neutral-600">{t.subtype_label}</span></span></span></td>
               <td className={`${tdCls} whitespace-nowrap text-xs`}>{t.counterparty || '—'}</td>
               <td className={`${tdCls} whitespace-nowrap text-right text-xs font-medium`}>{rupiah(t.amount_idr)}</td>
+              {journalNo && journalCell(t)}
               <td className={tdCls}><StatusPill s={t.status} /></td>
-              <td className={`${tdCls} whitespace-nowrap text-xs`}>{['posted', 'reversed'].includes(t.status)
-                ? <span className="inline-flex items-center gap-1 font-mono"><FileText size={13} className="text-neutral-600" />{t.journal_no}</span>
-                : <span className="text-neutral-600">—</span>}</td>
+              {!journalNo && journalCell(t)}
               {extra && <td className={`${tdCls} text-xs`}>{extra(t)}</td>}
               <td className={`${tdCls} text-right`}>
                 <span className="inline-flex gap-1">
@@ -491,6 +497,21 @@ function OverviewTab({ clientId, meta, open, onTemplates }: Ctx & { onTemplates:
 // CATEGORIES
 // ============================================================
 
+// Dedicated transaction list uses the same native Other data and existing actions.
+function TransactionsTab({ txs, loading, open }: Ctx) {
+  const [type, setType] = useState<'' | TypeKey>('');
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState<'' | TxStatus>('');
+  const rows = txs.filter(t => (!type || t.type_key === type) && (!status || t.status === status) && cocok(t, q));
+  return (
+    <EPanel title="Other Transaction List" subtitle={`${rows.length} transaction(s)`}>
+      <Filters q={q} setQ={setQ} type={type} setType={setType} status={status} setStatus={setStatus}
+        statuses={['draft', 'pending_review', 'approved', 'rejected', 'posted', 'reversed']} />
+      <TxTable rows={rows} loading={loading} open={open} empty="No transactions match the filter." journalNo />
+    </EPanel>
+  );
+}
+
 function CategoriesTab({ clientId, txs, loading, open }: Ctx) {
   const cat = useOtherTxData<CategoryStat[]>(`otcat:${clientId}`, s => fetchCategories(clientId, s), []);
   const [type, setType] = useState<'' | TypeKey>('');
@@ -545,7 +566,7 @@ function CategoriesTab({ clientId, txs, loading, open }: Ctx) {
       <EPanel title={type ? `${TYPE_UI[type].title} Transactions` : 'All Other Transactions'} subtitle={`${rows.length} transaction(s)`}>
         <Filters q={q} setQ={setQ} type={type} setType={setType} status={status} setStatus={setStatus}
           statuses={['draft', 'pending_review', 'approved', 'rejected', 'posted', 'reversed']} />
-        <TxTable rows={rows} loading={loading} open={open} empty="No transactions match the filter." />
+        <TxTable rows={rows} loading={loading} open={open} empty="No transactions match the filter." journalNo />
       </EPanel>
     </div>
   );

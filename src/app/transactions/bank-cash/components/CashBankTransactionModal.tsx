@@ -1,5 +1,6 @@
 'use client';
 
+import JournalVoucherField from '@/components/arap/JournalVoucherField';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import { FormDocumentsHint, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows, TransactionEditor, FORM_BUTTON, FORM_PRIMARY } from '@/app/transactions/components/TransactionFormLayout';
 
@@ -253,6 +254,7 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <JournalVoucherField value={initial?.journal_voucher_no} />
           <label className="block">
             <span className="text-[11px] text-neutral-500">Date</span>
             <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} disabled={dariBankFeed} className={`mt-1 ${input}`} />

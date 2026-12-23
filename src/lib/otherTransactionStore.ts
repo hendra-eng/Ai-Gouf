@@ -37,7 +37,7 @@ export interface Meta {
 export interface Issue { code: string; level: 'error' | 'warning'; message: string }
 export interface TxLine { role: Role | null; coa_id: string | null; account_code: string; account_name: string; description: string | null; debit: number; credit: number }
 export interface OtherTx {
-  id: string; journal_no: string; journal_date: string; type_key: TypeKey; type_name: string; subtype: string; subtype_label: string;
+  id: string; journal_no: string; journal_voucher_no?: string | null; reversal_voucher_no?: string | null; journal_date: string; type_key: TypeKey; type_name: string; subtype: string; subtype_label: string;
   template_id: string | null; template_name: string; counterparty: string | null; counterparty_code: string | null; reference_no: string | null;
   description: string | null; currency: string; exchange_rate: number; amount: number; extra_amount: number; amount_idr: number;
   accounts: Record<Role, AccountRef | null>; main_coa_id: string | null; bank_coa_id: string | null; offset_coa_id: string | null; extra_coa_id: string | null;

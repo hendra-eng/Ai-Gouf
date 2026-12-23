@@ -884,6 +884,7 @@ def _tx_dict(session, tx: Any, baris: Optional[List[Any]] = None, mutasi: Any = 
     jurnal = dbc.baris_jurnal_kas_bank(tx, baris)
     return {
         "id": tx.id, "tx_number": tx.tx_number, "direction": tx.direction, "tx_date": tx.tx_date,
+        **dbc.journal_voucher_fields(tx),
         "bank_coa_id": tx.bank_coa_id, "bank_account_code": tx.bank_account_code, "bank_account_name": tx.bank_account_name,
         "amount": _f(tx.amount), "kind": tx.kind, "category": tx.category, "counterparty": tx.counterparty,
         "description": tx.description, "reference": tx.reference, "source": tx.source,

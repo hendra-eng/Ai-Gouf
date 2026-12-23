@@ -26,6 +26,7 @@ export interface PurchaseLine {
 }
 
 export interface PurchaseTransaction {
+  journalVoucherNo?: string | null;
   id: string;
   purchaseId: string;
   purchaseDate: string;

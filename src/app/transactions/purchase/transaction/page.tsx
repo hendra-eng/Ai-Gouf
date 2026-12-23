@@ -217,6 +217,7 @@ export default function PurchaseTransactionPage() {
     let data = [...purchaseTransactions];
     if (search) data = data.filter(r =>
       r.purchaseId.toLowerCase().includes(search.toLowerCase()) ||
+      (r.journalVoucherNo || '').toLowerCase().includes(search.toLowerCase()) ||
       r.vendor.toLowerCase().includes(search.toLowerCase()) ||
       r.invoiceNumber.toLowerCase().includes(search.toLowerCase()) ||
       r.poNumber.toLowerCase().includes(search.toLowerCase()) ||
@@ -380,7 +381,7 @@ export default function PurchaseTransactionPage() {
     { label: 'Status', field: 'status' },
     { label: 'Period', field: 'period' },
   ];
-  const COL_COUNT = columns.length + 2; // + checkbox + Actions
+  const COL_COUNT = columns.length + 3; // + checkbox + Journal No. + Actions
 
   const thCls = 'py-2 px-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800';
 
@@ -556,6 +557,8 @@ export default function PurchaseTransactionPage() {
                       />
                     </th>
                     {columns.map(col => (
+                      <React.Fragment key={col.field}>
+                      {col.field === 'status' && <th scope="col" className={`${thCls} min-w-[110px] text-center`}>Journal No.</th>}
                       <th
                         key={col.field}
                         onClick={() => handleSort(col.field)}
@@ -574,6 +577,7 @@ export default function PurchaseTransactionPage() {
                           )}
                         </span>
                       </th>
+                      </React.Fragment>
                     ))}
                     <th className={`${thCls} text-left`}>Actions</th>
                   </tr>
@@ -604,6 +608,7 @@ export default function PurchaseTransactionPage() {
                         <StatusPill tone={paymentTones[row.paymentStatus]} label={paymentLabels[row.paymentStatus]} />
                       </td>
                       <td className={`py-2 px-2 whitespace-nowrap ${row.paymentStatus === 'overdue' ? 'font-semibold text-red-600' : 'text-neutral-600'}`}>{formatTanggal(row.dueDate)}</td>
+                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.journalVoucherNo || ''}</td>
                       <td className="py-2 px-2 whitespace-nowrap">
                         <StatusPill tone={statusTones[row.status]} label={statusLabels[row.status]} />
                       </td>

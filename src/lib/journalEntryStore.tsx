@@ -169,6 +169,7 @@ export function useJeSourceRecords(clientId: string | null | undefined): {
 // ============================================================
 
 export interface BackendJeDraft {
+  journal_voucher_no?: string | null;
   id: string;
   client_id: string | null;
   /** id management_clients -- klien pemilik transaksi (filter Financial Statements). */
@@ -951,6 +952,7 @@ export interface JeUiLine {
 }
 
 export interface JeUiEntry {
+  journalVoucherNo?: string | null;
   id: string; // BackendJeDraft.id (UUID)
   jeNumber: string;
   date: string;
@@ -988,6 +990,7 @@ export function mapJeDraftToUi(d: BackendJeDraft): JeUiEntry {
   return {
     id: d.id,
     jeNumber: d.je_number,
+    journalVoucherNo: d.journal_voucher_no,
     date: d.entry_date,
     postingDate: d.posting_date || '',
     period: d.period_label,

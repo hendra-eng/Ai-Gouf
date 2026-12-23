@@ -193,6 +193,7 @@ export function usePurchaseSourceRecords(companyId: string | null | undefined): 
 // ============================================================
 
 export interface BackendPurchaseTransaction {
+  journal_voucher_no?: string | null;
   id: string;
   client_id: string | null;
   /** id management_clients -- klien pemilik transaksi (filter Financial Statements). */
@@ -782,6 +783,7 @@ export function mapTransactionToUi(t: BackendPurchaseTransaction, lines: Purchas
   return {
     id: t.id,
     purchaseId: t.purchase_no,
+    journalVoucherNo: t.journal_voucher_no,
     purchaseDate: t.purchase_date,
     invoiceDate: t.invoice_date || '',
     invoiceNumber: t.invoice_number || '',

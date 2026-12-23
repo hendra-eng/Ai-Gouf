@@ -163,6 +163,8 @@ export interface BcJournalLine {
 }
 
 export interface BcTransaction {
+  journal_voucher_no?: string | null;
+  reversal_voucher_no?: string | null;
   id: string;
   tx_number: string;
   direction: Direction;

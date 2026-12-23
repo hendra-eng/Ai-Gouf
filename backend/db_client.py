@@ -18,12 +18,12 @@ from sqlalchemy import (
     Text, Boolean, ForeignKey, text, UniqueConstraint, Index, CheckConstraint,
     Numeric, Date, func, JSON, or_, select,
     Computed,  # dipakai financial_transaction_sales_invoices.outstanding_amount (GENERATED ALWAYS AS)
-    LargeBinary,  # isi lampiran asset_other_transaction_attachments
+    BigInteger, LargeBinary,  # isi lampiran asset_other_transaction_attachments
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID, JSONB
 from sqlalchemy.exc import IntegrityError  # [BARU] dipakai upsert_bank_cash_exception (tabrakan unique index)
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import sessionmaker, column_property
 
 # ============================================================
 # KONFIGURASI DATABASE
@@ -4004,6 +4004,57 @@ class OtherTransaction(Base):
     deleted_by = Column(PG_UUID(as_uuid=False), nullable=True)
 
 
+class JournalVoucher(Base):
+    """Read-only register managed by migration 80 PostgreSQL triggers."""
+    __tablename__ = "zafeb_journal_vouchers"
+    source_kind = Column(Text, primary_key=True)
+    source_id = Column(PG_UUID(as_uuid=False), primary_key=True)
+    event = Column(Text, primary_key=True)
+    company_id = Column(PG_UUID(as_uuid=False))
+    voucher_no = Column(Text)
+    entry_method = Column(Text, nullable=False)
+    voucher_type = Column(Text)
+    fiscal_year = Column(Integer)
+    seq_no = Column(BigInteger)
+    posting_sequence = Column(BigInteger)
+    original_source_id = Column(PG_UUID(as_uuid=False))
+    original_source_kind = Column(Text)
+
+
+def _voucher_field(model, source, field, event="original"):
+    return column_property(select(getattr(JournalVoucher, field)).where(
+        JournalVoucher.source_kind == source, JournalVoucher.source_id == model.id,
+        JournalVoucher.event == event,
+    ).correlate_except(JournalVoucher).scalar_subquery())
+
+
+for _voucher_model, _voucher_source in (
+    (SalesInvoice, "sales"), (PurchaseTransaction, "purchase"),
+    (JournalEntryDraft, "journal_entry"), (BankCashTransaction, "cash_bank"),
+    (OtherTransaction, "other"),
+):
+    for _field in ("voucher_no", "entry_method", "voucher_type", "posting_sequence"):
+        setattr(_voucher_model, "journal_voucher_no" if _field == "voucher_no" else "voucher_" + _field if _field in ("entry_method", "posting_sequence") else _field,
+                _voucher_field(_voucher_model, _voucher_source, _field))
+    _voucher_model.reversal_voucher_no = _voucher_field(_voucher_model, _voucher_source, "voucher_no", "reversal")
+
+
+def journal_voucher_fields(obj, reversal=False):
+    """Do not include in input allowlists; original document numbers remain intact."""
+    return {
+        "journal_voucher_no": getattr(obj, "reversal_voucher_no" if reversal else "journal_voucher_no", None),
+        "voucher_entry_method": "AUT" if reversal and getattr(obj, "reversal_voucher_no", None) else getattr(obj, "voucher_entry_method", None),
+        "voucher_type": "RJV" if reversal and getattr(obj, "reversal_voucher_no", None) else getattr(obj, "voucher_type", None),
+        "reversal_voucher_no": getattr(obj, "reversal_voucher_no", None),
+        "voucher_posting_sequence": None if reversal else getattr(obj, "voucher_posting_sequence", None),
+    }
+
+
+def set_journal_voucher_origin(session, method):
+    """Trusted backend creation path only; transaction-local, never supplied by the client."""
+    session.execute(text("SELECT set_config('zafeb.voucher_origin', :method, true)"), {"method": method})
+
+
 class OtherTransactionLine(Base):
     __tablename__ = "asset_other_transaction_lines"
     __table_args__ = (Index("idx_other_tx_lines_journal", "journal_id"),)
@@ -5677,11 +5728,10 @@ def _sales_invoice_ke_dict(obj: "SalesInvoice") -> Dict[str, Any]:
     data["outstanding_amount"] = obj.outstanding_amount
     data["journal_dpp"], data["journal_ppn"] = pecah_dpp_ppn_sales(
         float(obj.gross_amount or 0), float(obj.dpp or 0), float(obj.ppn or 0))
-    # Nomor jurnal Sales: jurnalnya TIDAK disimpan sbg Journal Entry terpisah -- GL membentuknya langsung
-    # dari invoice Posted (jurnal_id "sales:<id>"). Jadi nomor ini dihitung dari status posting, hanya
-    # untuk invoice yang benar-benar sudah masuk GL (bukan Draft/Review/Approved, bukan saldo awal).
+    # Journal voucher assigned by the database on posting; GL still derives lines from the original invoice.
     sudah_masuk_gl = (obj.posting_status in ("Posted", "Partial", "Paid")) and not obj.is_opening_balance
-    data["journal_no"] = f"SJ-{obj.invoice_no}" if sudah_masuk_gl and obj.invoice_no else None
+    data.update(journal_voucher_fields(obj))
+    data["journal_no"] = obj.journal_voucher_no if sudah_masuk_gl else None
     return data
 
 def create_sales_invoice(data: Dict[str, Any], created_by: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -6594,6 +6644,8 @@ def touch_sales_import_template_usage(template_id: str) -> bool:
 
 def _je_row_ke_dict(obj, fields: List[str]) -> Dict[str, Any]:
     data = {kolom: getattr(obj, kolom) for kolom in fields}
+    if isinstance(obj, JournalEntryDraft):
+        data.update(journal_voucher_fields(obj))
     data.update({
         "id": obj.id,
         "created_at": obj.created_at,
@@ -8188,6 +8240,8 @@ def create_je_draft_with_lines(
             total_credit=total_credit,
             created_by=created_by,
         )
+        if source_row_id:
+            set_journal_voucher_origin(session, "IMP")
         session.add(draft)
         session.flush()  # isi draft.id sebelum dipakai FK baris di bawah
         if source_row is not None:
@@ -8580,6 +8634,8 @@ def hapus_je_drafts(draft_ids: List[str], oleh_nama: Optional[str], oleh_id: Opt
 
 def _purchase_row_ke_dict(obj, fields: List[str]) -> Dict[str, Any]:
     data = {kolom: getattr(obj, kolom) for kolom in fields}
+    if isinstance(obj, PurchaseTransaction):
+        data.update(journal_voucher_fields(obj))
     data.update({
         "id": obj.id,
         "created_at": obj.created_at,
@@ -9492,6 +9548,8 @@ def create_purchase_transaction_with_lines(
             accounts_payable=accounts_payable,
             created_by=created_by,
         )
+        if source_row_id:
+            set_journal_voucher_origin(session, "IMP")
         session.add(tx)
         session.flush()  # isi tx.id sebelum dipakai FK baris di bawah
         if baris_sumber is not None:
@@ -9711,6 +9769,7 @@ def _baris_gl_kas_bank(session, management_client_id: str, sampai_tanggal: Optio
         }
         dasar = {
             "sumber": "cash_bank", "jurnal_id": f"cash_bank:{tx.id}", "nomor": tx.tx_number,
+            **journal_voucher_fields(tx),
             "tanggal": tx.tx_date, "pihak": tx.counterparty, "segmen": {}, "status": tx.status, "tambahan": tambahan,
         }
         for b in jurnal:
@@ -9718,7 +9777,7 @@ def _baris_gl_kas_bank(session, management_client_id: str, sampai_tanggal: Optio
                           "account_code": b["account_code"], "account_name": b["account_name"],
                           "debit": b["debit"], "kredit": b["kredit"]})
         if tx.status == "reversed" and tx.reversal_date and (not sampai_tanggal or tx.reversal_date <= sampai_tanggal):
-            dasar_rv = {**dasar, "jurnal_id": f"cash_bank_rv:{tx.id}", "nomor": f"RV-{tx.tx_number}", "tanggal": tx.reversal_date}
+            dasar_rv = {**dasar, **journal_voucher_fields(tx, reversal=True), "jurnal_id": f"cash_bank_rv:{tx.id}", "nomor": f"RV-{tx.tx_number}", "tanggal": tx.reversal_date}
             for b in jurnal:
                 hasil.append({**dasar_rv, "keterangan": f"Reversal {tx.tx_number}: {tx.reversal_reason or ''}".strip(),
                               "account_code": b["account_code"], "account_name": b["account_name"],
@@ -9746,6 +9805,7 @@ def _baris_gl_jurnal_modul(session, model, model_baris, sumber: str, management_
     hasil: List[Dict[str, Any]] = []
     for j in jurnal:
         dasar = {"sumber": sumber, "jurnal_id": f"{sumber}:{j.id}", "nomor": j.journal_no,
+                 **journal_voucher_fields(j),
                  "tanggal": j.journal_date, "pihak": getattr(j, kolom_pihak, None), "status": j.status,
                  # segmen_fn(j) -> dimensi (cost_center/branch/project/department) dari header jurnal; kosong kalau modul tak punya.
                  "segmen": (segmen_fn(j) if segmen_fn else {}) or {}}
@@ -9754,7 +9814,7 @@ def _baris_gl_jurnal_modul(session, model, model_baris, sumber: str, management_
                           "account_code": l.account_code, "account_name": l.account_name,
                           "debit": _angka_gl(l.debit), "kredit": _angka_gl(l.credit)})
         if j.status == "reversed" and j.reversal_date and (not sampai_tanggal or j.reversal_date <= sampai_tanggal):
-            dasar_rv = {**dasar, "jurnal_id": f"{sumber}_rv:{j.id}", "nomor": f"RV-{j.journal_no}", "tanggal": j.reversal_date}
+            dasar_rv = {**dasar, **journal_voucher_fields(j, reversal=True), "jurnal_id": f"{sumber}_rv:{j.id}", "nomor": f"RV-{j.journal_no}", "tanggal": j.reversal_date}
             for l in baris_per_j.get(j.id, []):
                 hasil.append({**dasar_rv, "keterangan": f"Reversal {j.journal_no}: {j.reversal_reason or ''}".strip(),
                               "account_code": l.account_code, "account_name": l.account_name,
@@ -9846,6 +9906,7 @@ def ambil_baris_jurnal_posted_transaksi(
                 "sumber": "year_end_closing" if draft.source_type == SOURCE_TYPE_TUTUP_BUKU else "journal_entry",
                 "jurnal_id": f"je:{draft.id}",
                 "nomor": draft.je_number,
+                **journal_voucher_fields(draft),
                 "tanggal": draft.entry_date,
                 "keterangan": line.description or draft.description,
                 "pihak": draft.source_reference,
@@ -9893,6 +9954,7 @@ def ambil_baris_jurnal_posted_transaksi(
                 "sumber": "sales",
                 "jurnal_id": f"sales:{inv.id}",
                 "nomor": inv.invoice_no,
+                **journal_voucher_fields(inv),
                 "tanggal": inv.invoice_date,
                 "keterangan": inv.description or f"Penjualan {inv.invoice_no}",
                 "pihak": inv.customer_name,
@@ -9928,6 +9990,7 @@ def ambil_baris_jurnal_posted_transaksi(
                 "sumber": "purchase",
                 "jurnal_id": f"purchase:{tx.id}",
                 "nomor": tx.purchase_no,
+                **journal_voucher_fields(tx),
                 "tanggal": tx.purchase_date,
                 "keterangan": tx.description or f"Pembelian {tx.purchase_no}",
                 "pihak": tx.vendor_name,

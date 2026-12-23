@@ -252,6 +252,7 @@ def _entry_dict(session, inv: Any, det: Any = None, baris: Optional[List[Any]] =
     status = inv.posting_status or "Draft"
     return {
         "id": inv.id, "invoice_no": inv.invoice_no, "invoice_date": inv.invoice_date, "due_date": inv.due_date,
+        **dbc.journal_voucher_fields(inv),
         "payment_terms": inv.term_of_payment, "branch": inv.cabang, "project": inv.project_name,
         "customer_id": det.customer_id if det is not None else None, "customer_code": kode,
         "customer_name": inv.customer_name, "customer_npwp": inv.customer_npwp,

@@ -107,6 +107,7 @@ export default function JournalEntryTransactionPage() {
     let data = [...journalEntries];
     if (search) data = data.filter(r =>
       r.jeNumber.toLowerCase().includes(search.toLowerCase()) ||
+      (r.journalVoucherNo || '').toLowerCase().includes(search.toLowerCase()) ||
       r.description.toLowerCase().includes(search.toLowerCase()) ||
       r.sourceReference.toLowerCase().includes(search.toLowerCase())
     );
@@ -395,6 +396,8 @@ export default function JournalEntryTransactionPage() {
                       <input type="checkbox" checked={allOnPageChecked} onChange={toggleAllOnPage} aria-label="Select all on page" className="block rounded border-neutral-400 accent-neutral-800" />
                     </th>
                     {TABLE_COLUMNS.map(col => (
+                      <React.Fragment key={col.field}>
+                      {col.field === 'status' && <th scope="col" className="py-2 px-2 min-w-[110px] text-center text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800">Journal No.</th>}
                       <th
                         key={col.field}
                         className={`py-2 px-2 ${col.align === 'right' ? 'text-right' : 'text-left'} text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800`}
@@ -408,16 +411,17 @@ export default function JournalEntryTransactionPage() {
                           <ArrowUpDown size={11} className={sortField === col.field ? 'opacity-100' : 'opacity-50'} />
                         </button>
                       </th>
+                      </React.Fragment>
                     ))}
                     <th className="text-left py-2 px-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {loading && (
-                    <tr><td colSpan={11} className="py-8 text-center text-xs text-neutral-500">Loading journal entries…</td></tr>
+                    <tr><td colSpan={TABLE_COLUMNS.length + 3} className="py-8 text-center text-xs text-neutral-500">Loading journal entries…</td></tr>
                   )}
                   {!loading && paginated.length === 0 && (
-                    <tr><td colSpan={11} className="py-8 text-center text-xs text-neutral-500">No journal entries match your filters.</td></tr>
+                    <tr><td colSpan={TABLE_COLUMNS.length + 3} className="py-8 text-center text-xs text-neutral-500">No journal entries match your filters.</td></tr>
                   )}
                   {!loading && paginated.map(row => (
                     <tr
@@ -434,6 +438,7 @@ export default function JournalEntryTransactionPage() {
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-500">{row.sourceType}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-right">{fmt(row.totalDebit)}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-right">{fmt(row.totalCredit)}</td>
+                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.journalVoucherNo || ''}</td>
                       <td className="py-2 px-2">
                         <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusColors[row.status] || 'bg-neutral-100 text-neutral-600 border-neutral-300'}`}>{statusLabels[row.status] || row.status}</span>
                       </td>
@@ -472,7 +477,7 @@ export default function JournalEntryTransactionPage() {
                   {/* Baris kosong pengisi: tinggi tabel selalu = "Rows per page", supaya footer tidak bergeser (sama dengan Purchase). */}
                   {Array.from({ length: Math.max(0, pageSize - (!loading && paginated.length > 0 ? paginated.length : 1)) }).map((_, i) => (
                     <tr key={`pad-${i}`} aria-hidden="true" className="invisible text-xs">
-                      <td colSpan={11} className="py-2 px-2 whitespace-nowrap">
+                      <td colSpan={TABLE_COLUMNS.length + 3} className="py-2 px-2 whitespace-nowrap">
                         <span className="inline-flex items-center rounded-full border border-transparent px-2 py-0.5 text-[11px] font-medium">&nbsp;</span>
                       </td>
                     </tr>

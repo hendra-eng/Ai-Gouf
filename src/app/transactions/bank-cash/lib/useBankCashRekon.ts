@@ -49,6 +49,7 @@ export interface PembalikanJurnal {
 export interface BarisJurnal { no: number; code: string; name: string; debit: number; credit: number }
 
 export type CashBankTxReal = CashBankTx & {
+  voucherNo?: string;
   realLines?: BarisJurnal[];
   postedBy?: string | null;
   postedAt?: string | null;
@@ -118,6 +119,7 @@ export function keTxPosted(t: BcTransaction): CashBankTxReal {
   return {
     id: t.id,
     tx_no: t.tx_number,
+    voucherNo: t.journal_voucher_no || '',
     counterparty: t.counterparty || t.category || '-',
     tx_date: t.tx_date,
     amount: t.amount,
@@ -146,7 +148,7 @@ export function keTxPosted(t: BcTransaction): CashBankTxReal {
     reversal: t.status === 'reversed'
       ? {
           id: t.id,
-          journalNo: `RV-${t.tx_number}`,
+          journalNo: t.reversal_voucher_no || '',
           date: t.reversal_date,
           by: t.reversed_by_name,
           at: t.reversed_at,
