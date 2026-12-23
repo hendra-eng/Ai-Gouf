@@ -4,6 +4,7 @@ import { FormDocumentsHint, FORM_LINE_EDITOR, FORM_GRID, FORM_MAIN, FORM_ASIDE, 
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { toast } from 'sonner';
+import { inputCls } from '@/components/arap/arapUi';
 import { PlusIcon, TrashIcon, PrinterIcon } from '@heroicons/react/24/outline';
 import { ADJ_CATEGORIES, createJeDraftWithLines, updateJeDraftFull, type JeDraftLineInput, type JeUiEntry, type JeUiLine } from '@/lib/journalEntryStore';
 import { ADJ_TEMPLATES, firstDayNextMonth } from '@/lib/jeAdjustment';
@@ -51,11 +52,12 @@ export default function NewJournalEntryModal({
   clientId,
   createdByName,
   onClose,
-  editing, duplicate,
+  editing, duplicate, inline = false,
 }: {
   clientId: string;
   createdByName: string;
   onClose: () => void;
+  inline?: boolean;
   /** Mode edit: isi form dari jurnal yang ada, simpan lewat PUT /drafts/{id}/full (hanya draft/pending/exception/rejected). */
   editing?: { entry: JeUiEntry; lines: JeUiLine[] };
   duplicate?: { entry: JeUiEntry; lines: JeUiLine[] };
@@ -375,7 +377,7 @@ export default function NewJournalEntryModal({
   };
 
   return (
-    <TransactionEditor label="Journal Entry" onKeyDown={e=>{if(e.altKey&&e.key==='Enter'&&!submitting){e.preventDefault();addLine();}}}>
+    <TransactionEditor inline={inline} label="Journal Entry" onKeyDown={e=>{if(e.altKey&&e.key==='Enter'&&!submitting){e.preventDefault();addLine();}}}>
         <FormHeader title={isEdit ? `Edit Journal Entry · ${editing!.entry.jeNumber}` : 'Add Journal Entry'} onBack={onClose} status={isEdit ? <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{editing!.entry.status}</span> : undefined} />
         <div className={FORM_GRID}><div className={FORM_MAIN}>
         {!editing && !duplicate && <div className="rounded-lg border p-3 text-xs flex flex-wrap gap-3 items-center">
@@ -386,31 +388,31 @@ export default function NewJournalEntryModal({
         </div>}
         <FormPanel title="Transaction Information"><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="text-[11px] text-muted-foreground">JE Number</label>
-            <input value={jeNumber} placeholder="AUTO = server assigned" onChange={e => setJeNumber(e.target.value)} className="je-input w-full mt-0.5" />
+            <label className="text-sm font-medium text-foreground">JE Number</label>
+            <input value={jeNumber} placeholder="AUTO = server assigned" onChange={e => setJeNumber(e.target.value)} className={`${inputCls} mt-0.5`} />
           </div>
           <div>
-            <label className="text-[11px] text-muted-foreground">Entry Date</label>
-            <input type="date" value={entryDate} onChange={e => { setEntryDate(e.target.value); setPeriodLabel(periodeDariTanggal(e.target.value)); }} className="je-input w-full mt-0.5" />
+            <label className="text-sm font-medium text-foreground">Entry Date</label>
+            <input type="date" value={entryDate} onChange={e => { setEntryDate(e.target.value); setPeriodLabel(periodeDariTanggal(e.target.value)); }} className={`${inputCls} mt-0.5`} />
           </div>
           <div>
-            <label className="text-[11px] text-muted-foreground">Period</label>
-            <input value={periodLabel} onChange={e => setPeriodLabel(e.target.value)} className="je-input w-full mt-0.5" />
+            <label className="text-sm font-medium text-foreground">Period</label>
+            <input value={periodLabel} onChange={e => setPeriodLabel(e.target.value)} className={`${inputCls} mt-0.5`} />
           </div>
           <div>
-            <label className="text-[11px] text-muted-foreground">Source Type</label>
-            <select value={sourceType} onChange={e => setSourceType(e.target.value)} disabled={isEdit} title={isEdit ? 'Source type cannot be changed after the journal is created' : undefined} className="je-select w-full mt-0.5 disabled:opacity-60">
+            <label className="text-sm font-medium text-foreground">Source Type</label>
+            <select value={sourceType} onChange={e => setSourceType(e.target.value)} disabled={isEdit} title={isEdit ? 'Source type cannot be changed after the journal is created' : undefined} className={`${inputCls} mt-0.5 disabled:opacity-60`}>
               {isEdit && !SOURCE_TYPES.includes(sourceType) && <option value={sourceType}>{sourceType}</option>}
               {SOURCE_TYPES.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
           <div className="sm:col-span-2">
-            <label className="text-[11px] text-muted-foreground">Description</label>
-            <input value={description} onChange={e => setDescription(e.target.value)} placeholder="Journal entry description" className="je-input w-full mt-0.5" />
+            <label className="text-sm font-medium text-foreground">Description</label>
+            <input value={description} onChange={e => setDescription(e.target.value)} placeholder="Journal entry description" className={`${inputCls} mt-0.5`} />
           </div>
           <div className="sm:col-span-2">
-            <label className="text-[11px] text-muted-foreground">Source Reference (optional)</label>
-            <input value={sourceReference} onChange={e => setSourceReference(e.target.value)} placeholder="mis. INV-2026-1847" className="je-input w-full mt-0.5" />
+            <label className="text-sm font-medium text-foreground">Source Reference (optional)</label>
+            <input value={sourceReference} onChange={e => setSourceReference(e.target.value)} placeholder="mis. INV-2026-1847" className={`${inputCls} mt-0.5`} />
           </div>
           <div className="sm:col-span-2 space-y-2">
             <label className="flex items-start gap-2 text-xs text-foreground cursor-pointer">
@@ -424,24 +426,24 @@ export default function NewJournalEntryModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-violet-200 bg-violet-50/50 p-3">
                 {!isEdit ? (
                 <div className="sm:col-span-2">
-                  <label className="text-[11px] text-muted-foreground">Template (optional)</label>
-                  <select value={templateId} onChange={e => applyTemplate(e.target.value)} className="je-select w-full mt-0.5">
+                  <label className="text-sm font-medium text-foreground">Template (optional)</label>
+                  <select value={templateId} onChange={e => applyTemplate(e.target.value)} className={`${inputCls} mt-0.5`}>
                     <option value="">— Manual entry —</option>
                     {ADJ_TEMPLATES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
                   </select>
                 </div>
                 ) : <div className="sm:col-span-2" />}
                 <div>
-                  <label className="text-[11px] text-muted-foreground">Category</label>
-                  <select value={adjCategory} onChange={e => setAdjCategory(e.target.value)} className="je-select w-full mt-0.5">
+                  <label className="text-sm font-medium text-foreground">Category</label>
+                  <select value={adjCategory} onChange={e => setAdjCategory(e.target.value)} className={`${inputCls} mt-0.5`}>
                     <option value="">— None —</option>
                     {ADJ_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
                 {templateId ? (
                   <div>
-                    <label className="text-[11px] text-muted-foreground">Amount</label>
-                    <input type="number" min="0" value={templateAmount} onChange={e => setAmount(e.target.value)} placeholder="0" className="je-input w-full mt-0.5 text-right" />
+                    <label className="text-sm font-medium text-foreground">Amount</label>
+                    <input type="number" min="0" value={templateAmount} onChange={e => setAmount(e.target.value)} placeholder="0" className={`${inputCls} mt-0.5 text-right`} />
                   </div>
                 ) : <div />}
                 {adjCategory === "Accrual" && !ed?.reversalOf && (
@@ -468,15 +470,15 @@ export default function NewJournalEntryModal({
           </div>
           <details className="rounded-lg border border-border p-3 mb-2 space-y-2 text-xs"><summary className="cursor-pointer font-medium">Journal tools · layouts, favorites, paste from Excel</summary>
             <div className="flex flex-wrap gap-2 items-center">
-              <select className="je-select" value="" onChange={e=>{const tpl=savedTemplates[e.target.value];if(tpl && window.confirm('Replace journal lines with saved account layout?')){setLines(tpl.map((l,i)=>({...l,key:nextKey+i})));setNextKey(k=>k+tpl.length);}}}><option value="">Saved account layouts</option>{Object.keys(savedTemplates).map(n=><option key={n}>{n}</option>)}</select>
-              <input className="je-input" placeholder="Template name" value={templateName} onChange={e=>setTemplateName(e.target.value)}/><button className="je-input" onClick={saveTemplate}>Save layout</button>
-              {serverReady&&<><button className="je-input" onClick={()=>void shareLayout()}>Share with company</button><select className="je-select" value="" onChange={e=>{const l=shared.find(x=>x.id===e.target.value);if(!l)return;if(l.accounts.some(c=>!coaByAccNo.has(c))){toast.error('Layout contains inactive accounts');return;}if(window.confirm('Replace current lines?')){setLines(l.accounts.map((c,i)=>({...baris_kosong(nextKey+i),account_code:c,account_name:coaByAccNo.get(c)?.account_name||''})));setNextKey(k=>k+l.accounts.length);}}}><option value="">Shared company layouts</option>{shared.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></>}
-              <select className="je-select" value={balanceKey} onChange={e=>setBalanceKey(e.target.value)}><option value="">Balance into account…</option>{lines.filter(l=>l.account_code && !l.debit && !l.credit).map(l=><option key={l.key} value={l.key}>{l.account_code} {l.account_name}</option>)}</select>
-              <button className="je-input" onClick={fillDifference} disabled={totals.balanced || !balanceKey}>Fill difference</button>
+              <select className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>{const tpl=savedTemplates[e.target.value];if(tpl && window.confirm('Replace journal lines with saved account layout?')){setLines(tpl.map((l,i)=>({...l,key:nextKey+i})));setNextKey(k=>k+tpl.length);}}}><option value="">Saved account layouts</option>{Object.keys(savedTemplates).map(n=><option key={n}>{n}</option>)}</select>
+              <input className={`${inputCls} sm:w-auto`} placeholder="Template name" value={templateName} onChange={e=>setTemplateName(e.target.value)}/><button className={FORM_BUTTON} onClick={saveTemplate}>Save layout</button>
+              {serverReady&&<><button className={FORM_BUTTON} onClick={()=>void shareLayout()}>Share with company</button><select className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>{const l=shared.find(x=>x.id===e.target.value);if(!l)return;if(l.accounts.some(c=>!coaByAccNo.has(c))){toast.error('Layout contains inactive accounts');return;}if(window.confirm('Replace current lines?')){setLines(l.accounts.map((c,i)=>({...baris_kosong(nextKey+i),account_code:c,account_name:coaByAccNo.get(c)?.account_name||''})));setNextKey(k=>k+l.accounts.length);}}}><option value="">Shared company layouts</option>{shared.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></>}
+              <select className={`${inputCls} sm:w-auto max-w-full`} value={balanceKey} onChange={e=>setBalanceKey(e.target.value)}><option value="">Balance into account…</option>{lines.filter(l=>l.account_code && !l.debit && !l.credit).map(l=><option key={l.key} value={l.key}>{l.account_code} {l.account_name}</option>)}</select>
+              <button className={FORM_BUTTON} onClick={fillDifference} disabled={totals.balanced || !balanceKey}>Fill difference</button>
               <span className="font-semibold">Difference: {fmt(Math.abs(totals.debit-totals.credit))}</span>
             </div>
-            {serverReady&&<div className="flex flex-wrap gap-2 items-center"><select className="je-select" value="" onChange={e=>useAccount(e.target.value)}><option value="">Add favorite / recent account</option><optgroup label="Favorites">{favorites.filter(c=>coaByAccNo.has(c)).map(c=><option key={c} value={c}>{c} · {coaByAccNo.get(c)?.account_name}</option>)}</optgroup><optgroup label="Recently posted">{recent.filter(r=>coaByAccNo.has(r.code)).map(r=><option key={r.code} value={r.code}>{r.code} · {coaByAccNo.get(r.code)?.account_name}</option>)}</optgroup></select><select className="je-select max-w-56" value={favoriteCode} onChange={e=>setFavoriteCode(e.target.value)}><option value="">Manage favorite account</option>{coaAccounts.map(a=><option key={a.acc_no} value={a.acc_no}>{favorites.includes(a.acc_no)?'★ ':''}{a.acc_no} {a.account_name}</option>)}</select><button className="je-input" disabled={!favoriteCode} onClick={()=>void toggleFavorite()}>{favorites.includes(favoriteCode)?'Remove favorite':'Add favorite'}</button><span className="text-muted-foreground">Alt + Enter: add line</span></div>}
-            <details><summary className="cursor-pointer font-medium">Paste rows from Excel</summary><p className="text-muted-foreground my-1">Tab-separated: Account code | Description | Debit | Credit | Cost center. No header; plain numbers.</p><textarea className="je-input w-full" rows={3} value={paste} onChange={e=>setPaste(e.target.value)} /><button onClick={importPaste} className="je-input">Append rows</button></details>
+            {serverReady&&<div className="flex flex-wrap gap-2 items-center"><select className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>useAccount(e.target.value)}><option value="">Add favorite / recent account</option><optgroup label="Favorites">{favorites.filter(c=>coaByAccNo.has(c)).map(c=><option key={c} value={c}>{c} · {coaByAccNo.get(c)?.account_name}</option>)}</optgroup><optgroup label="Recently posted">{recent.filter(r=>coaByAccNo.has(r.code)).map(r=><option key={r.code} value={r.code}>{r.code} · {coaByAccNo.get(r.code)?.account_name}</option>)}</optgroup></select><select className={`${inputCls} sm:w-auto max-w-56`} value={favoriteCode} onChange={e=>setFavoriteCode(e.target.value)}><option value="">Manage favorite account</option>{coaAccounts.map(a=><option key={a.acc_no} value={a.acc_no}>{favorites.includes(a.acc_no)?'★ ':''}{a.acc_no} {a.account_name}</option>)}</select><button className={FORM_BUTTON} disabled={!favoriteCode} onClick={()=>void toggleFavorite()}>{favorites.includes(favoriteCode)?'Remove favorite':'Add favorite'}</button><span className="text-muted-foreground">Alt + Enter: add line</span></div>}
+            <details><summary className="cursor-pointer font-medium">Paste rows from Excel</summary><p className="text-muted-foreground my-1">Tab-separated: Account code | Description | Debit | Credit | Cost center. No header; plain numbers.</p><textarea className={`${inputCls}`} rows={3} value={paste} onChange={e=>setPaste(e.target.value)} /><button onClick={importPaste} className={FORM_BUTTON}>Append rows</button></details>
           </details>
           <div className={FORM_LINE_EDITOR} data-journal-lines="true">
 <table className="w-full min-w-[800px] text-xs">
@@ -494,7 +496,7 @@ export default function NewJournalEntryModal({
               <tbody className="divide-y divide-border">
                 {lines.map((l, idx) => (
                   <tr key={l.key} className={lineError(l) ? 'bg-amber-50/60' : ''} title={lineError(l)}>
-                    <td data-label="Account Code" className="px-2 py-1.5"><input value={kodeAkun(l.account_code)} onChange={e => updateLine(l.key, 'account_code', e.target.value)} onBlur={e => lengkapiDariKode(l.key, e.target.value)} placeholder="1100" className="je-input w-full text-xs font-mono" /></td>
+                    <td data-label="Account Code" className="px-2 py-1.5"><input value={kodeAkun(l.account_code)} onChange={e => updateLine(l.key, 'account_code', e.target.value)} onBlur={e => lengkapiDariKode(l.key, e.target.value)} placeholder="1100" className={`${inputCls} text-xs font-mono`} /></td>
                     <td data-label="Account Name" className="px-2 py-1.5">
                       <AccountNameAutocomplete
                         value={l.account_name}
@@ -504,13 +506,13 @@ export default function NewJournalEntryModal({
                         onChange={v => updateLine(l.key, 'account_name', v)}
                         onSelect={akun => pilihAkun(l.key, akun)}
                         placeholder="Type to search account…"
-                        className="je-input w-full text-xs"
+                        className={`${inputCls} text-xs`}
                       />
                     </td>
-                    <td data-label="Description" data-wide="true" className="px-2 py-1.5"><input value={l.description} onChange={e => updateLine(l.key, 'description', e.target.value)} className="je-input w-full text-xs" /></td>
-                    <td data-label="Cost Center" className="px-2 py-1.5"><input value={l.cost_center} onChange={e => updateLine(l.key, 'cost_center', e.target.value)} className="je-input w-full text-xs" /></td>
-                    <td data-label="Debit" className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.debit} onChange={e => updateLine(l.key, 'debit', e.target.value)} placeholder="0.00" className="je-input w-full text-xs text-right" /></td>
-                    <td data-label="Credit" className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.credit} onChange={e => updateLine(l.key, 'credit', e.target.value)} placeholder="0.00" className="je-input w-full text-xs text-right" /></td>
+                    <td data-label="Description" data-wide="true" className="px-2 py-1.5"><input value={l.description} onChange={e => updateLine(l.key, 'description', e.target.value)} className={`${inputCls} text-xs`} /></td>
+                    <td data-label="Cost Center" className="px-2 py-1.5"><input value={l.cost_center} onChange={e => updateLine(l.key, 'cost_center', e.target.value)} className={`${inputCls} text-xs`} /></td>
+                    <td data-label="Debit" className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.debit} onChange={e => updateLine(l.key, 'debit', e.target.value)} placeholder="0.00" className={`${inputCls} text-xs text-right`} /></td>
+                    <td data-label="Credit" className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.credit} onChange={e => updateLine(l.key, 'credit', e.target.value)} placeholder="0.00" className={`${inputCls} text-xs text-right`} /></td>
                     <td data-label="Remove" data-action="true" className="px-2 py-1.5 text-center">
                       <button onClick={() => removeLine(l.key)} type="button" disabled={lines.length <= MIN_LINE_COUNT} className="text-muted-foreground hover:text-red-600 disabled:opacity-30 disabled:cursor-not-allowed">
                         <TrashIcon className="w-3.5 h-3.5" />
@@ -537,7 +539,7 @@ export default function NewJournalEntryModal({
         <FormDocumentsHint nativeJournal />
         <FormPanel title="Notes">
           <label className="sr-only">Notes (optional)</label>
-          <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="je-input w-full mt-0.5" />
+          <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className={`${inputCls} mt-0.5`} />
         </FormPanel>
         </div><aside className={FORM_ASIDE}>
           <FormPanel title="Summary">

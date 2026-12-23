@@ -1,12 +1,12 @@
 'use client';
 
 import { DateRangeButton } from '@/lib/txDateRange';
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Loader2, Plus, Upload } from 'lucide-react';
 import { useStatementUpload } from './useStatementUpload';
-import CashBankTransactionModal from './CashBankTransactionModal';
+import { useActiveClient } from '@/lib/activeClient';
 import { LayoutDashboard, ArrowUpRight, ArrowDownLeft, Database, Scale, Eye, AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 interface Tab {
@@ -19,7 +19,7 @@ interface Tab {
 
 // Tab Cash & Bank + header: [tanggal] [Upload File] [Add Cash/Bank Transaction] -- sama dengan
 // Sales/Purchase/Journal Entry/Other, tampil di SEMUA tab. Add Cash/Bank Transaction = input manual
-// kas/bank tanpa rekening koran (CashBankTransactionModal.tsx); Upload File = import rekening koran
+// kas/bank tanpa rekening koran melalui halaman /new; Upload File = import rekening koran
 // (useStatementUpload.tsx).
 const tabs: Tab[] = [
   {
@@ -95,7 +95,7 @@ export default function CashBankTabs({ actions }: { actions?: React.ReactNode } 
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/');
 
   const activeTab = tabs.find((tab) => isActive(tab.href)) ?? tabs[0];
-  const [formBaru, setFormBaru] = useState(false);
+  const { activeClientId } = useActiveClient();
   const { openPicker, importing, progressLabel, canUpload, ui: uploadUi } = useStatementUpload();
 
   return (
@@ -116,17 +116,19 @@ export default function CashBankTabs({ actions }: { actions?: React.ReactNode } 
           >
             {importing ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} {importing ? (progressLabel ?? 'Reading...') : 'Upload File'}
           </button>
-          <button
-            type="button"
-            onClick={() => setFormBaru(true)}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-blue-600 bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
-          >
-            <Plus size={14} /> Add Cash/Bank Transaction
-          </button>
+          {activeClientId ? (
+            <Link href={`/transactions/bank-cash/new?from=${activeTab.href.split('/').pop()}`}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0F7D4E] px-3 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0B653E]">
+              <Plus size={14} /> Add Cash/Bank Transaction
+            </Link>
+          ) : (
+            <button type="button" disabled className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0F7D4E] px-3 py-2 text-sm font-semibold text-white opacity-50">
+              <Plus size={14} /> Add Cash/Bank Transaction
+            </button>
+          )}
         </div>
       </div>
       {uploadUi}
-      <CashBankTransactionModal open={formBaru} onClose={() => setFormBaru(false)} />
 
       <div className={tabBarCls}>
         <nav className={tabListCls}>

@@ -11,6 +11,7 @@ import { FormDocumentsHint, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPa
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { inputCls } from '@/components/arap/arapUi';
 import { PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { formatIDR } from '../lib/formatMoney';
 import { useActiveClient } from '@/lib/activeClient';
@@ -61,8 +62,9 @@ export interface BcPreset {
   party?: string;
 }
 
-export default function CashBankTransactionModal({ open, onClose, initial, preset, onSaved }: {
+export default function CashBankTransactionModal({ open, onClose, initial, preset, onSaved, inline = false }: {
   open: boolean;
+  inline?: boolean;
   onClose: () => void;
   /** Transaksi baru dengan invoice, arah, dan nominal sudah terisi (abaikan kalau `initial` ada). */
   preset?: BcPreset | null;
@@ -201,10 +203,10 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
   };
 
   if (!open) return null;
-  const input = 'w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground disabled:bg-muted/40 disabled:text-neutral-500';
+  const input = inputCls;
 
   return (
-    <TransactionEditor label="Cash & Bank Transaction">
+    <TransactionEditor inline={inline} label="Cash & Bank Transaction">
         <FormHeader title={initial ? `Edit ${initial.tx_number}` : 'Add Cash & Bank Transaction'} onBack={onClose} status={initial ? <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{initial.status.replace(/_/g, " ")}</span> : undefined} subtitle={dariBankFeed ? 'From Source Data: direction, date and bank account follow the selected line.' : undefined} />
         <div className={FORM_GRID}><div className={FORM_MAIN}>
         <FormPanel title="Transaction Information">

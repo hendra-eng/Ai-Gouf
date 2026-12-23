@@ -1,6 +1,6 @@
 'use client';
 
-import { FORM_CONTAINER, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows } from '@/app/transactions/components/TransactionFormLayout';
+import { TransactionEditor, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows } from '@/app/transactions/components/TransactionFormLayout';
 
 // Form Create / Edit Other Transaction (dataset/picture/Template UI/other/2-8.jpeg):
 // single-page Transaction Information, Supporting Documents, Notes and Review,
@@ -217,7 +217,7 @@ export default function OtherTransactionForm() {
     if (!kid) return;
     if (action === 'submit' && wajibKosong.length) {
       setTampilErr(true);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' });
       toast.error(`Complete the required fields: ${wajibKosong.join(', ')}.`);
       return;
     }
@@ -356,8 +356,7 @@ export default function OtherTransactionForm() {
   );
 
   return (
-    <div className="min-h-screen bg-background pb-16">
-      <div className={FORM_CONTAINER}>
+    <TransactionEditor inline label="Other Transaction">
         <FormHeader title={editId ? `${t?.journal_no ?? ''} · ${ui.title}` : ui.title} backHref="/transactions/other" status={<StatusPill s={statusTx} />} subtitle={ui.subtitle} />
         {terkunci && t && (
           <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
@@ -521,7 +520,6 @@ export default function OtherTransactionForm() {
             {bolehPost && <button type="button" disabled={!!busy} onClick={post} className={btnPrimary}>{busy === 'post' ? 'Posting…' : 'Post to GL'}</button>}
           </>}
         </FormActions>
-      </div>
-    </div>
+    </TransactionEditor>
   );
 }

@@ -57,8 +57,34 @@ export function JournalRows({ rows }: { rows: { label: string; description?: str
   </div>)}</div>;
 }
 
-/** Full-screen editor for modules whose original form was modal. Keep existing callbacks. */
-export function TransactionEditor({ children, label, onKeyDown }: { children: React.ReactNode; label: string; onKeyDown?: React.KeyboardEventHandler<HTMLDivElement> }) {
+type TransactionEditorProps = {
+  children: React.ReactNode;
+  label: string;
+  onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
+  /** Render in the ordinary dashboard content slot, like Sales/Purchase. */
+  inline?: boolean;
+};
+
+export function TransactionEditor({ inline = false, ...props }: TransactionEditorProps) {
+  return inline ? <TransactionPageEditor {...props} /> : <TransactionModalEditor {...props} />;
+}
+
+function TransactionPageEditor({ children, label, onKeyDown }: TransactionEditorProps) {
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // AppLayout scrolls its main element, not the window.
+    const main = root.current?.closest('main');
+    if (main) main.scrollTop = 0;
+    root.current?.focus({ preventScroll: true });
+  }, []);
+  return <div ref={root} tabIndex={-1} role="region" aria-label={label}
+    onKeyDown={onKeyDown} className="min-w-0 min-h-screen bg-background pb-16 outline-none">
+    <div className={FORM_CONTAINER}>{children}</div>
+  </div>;
+}
+
+/** Existing detail/edit dialogs keep their original focus and close behaviour. */
+function TransactionModalEditor({ children, label, onKeyDown }: TransactionEditorProps) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;

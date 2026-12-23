@@ -13,7 +13,6 @@ import { useAuth } from '@/lib/auth';
 import { useActiveClient } from '@/lib/activeClient';
 import { mulaiBatch, useProgresBatch } from '@/lib/uploadBatch';
 import { buatHandlerJournal } from '@/lib/uploadBatchHandlers';
-import NewJournalEntryModal from '@/app/transactions/journal-entry/components/NewJournalEntryModal';
 import { jeFlagReasons, mapJeDraftToUi, useJeDrafts } from '@/lib/journalEntryStore';
 
 type TabKey = 'overview' | 'source' | 'transaction' | 'preview' | 'exceptions' | 'posted' | 'controls';
@@ -72,12 +71,10 @@ export function JournalEntryShell({ children }: { children: React.ReactNode }) {
   const { activeClientId } = useActiveClient();
   // Upload File & Add Transaction -- tampil di header SEMUA tab Journal Entry (posisi sama dgn Sales/Purchase).
   // Upload File = langsung membuka dialog pilih file (tanpa modal), file dikirim lewat engine batch global
-  // (lib/uploadBatch.ts) persis seperti Sales. Add Transaction = NewJournalEntryModal (ex "New Journal Entry").
+  // (lib/uploadBatch.ts) persis seperti Sales. Add Transaction = halaman /new dalam dashboard.
   // uploadJeSourceFile() memanggil notifyJeChanged(), jadi daftar Source Data ter-refresh otomatis.
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [showNew, setShowNew] = useState(false);
   const userId = user?.id ?? null;
-  const createdByName = user?.nama || user?.username || 'System';
 
   const uploadProgres = useProgresBatch('journal', activeClientId ?? null);
   const isUploading = !!uploadProgres;
@@ -133,19 +130,18 @@ export function JournalEntryShell({ children }: { children: React.ReactNode }) {
           >
             <Upload size={14} /> {isUploading ? (uploadProgres ? `${t('Mengunggah')} ${uploadProgres.berhasil}/${uploadProgres.total}...` : t('Mengunggah...')) : 'Upload File'}
           </button>
-          <button
-            type="button"
-            onClick={() => setShowNew(true)}
-            disabled={!userId}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-blue-600 bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Plus size={14} /> Add Journal Entry
-          </button>
+          {userId && activeClientId ? (
+            <Link href={`/transactions/journal-entry/new?from=${activeTab}`}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0F7D4E] px-3 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0B653E]">
+              <Plus size={14} /> Add Journal Entry
+            </Link>
+          ) : (
+            <button type="button" disabled className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0F7D4E] px-3 py-2 text-sm font-semibold text-white opacity-50">
+              <Plus size={14} /> Add Journal Entry
+            </button>
+          )}
         </div>
       </div>
-      {showNew && userId && (
-        <NewJournalEntryModal clientId={userId} createdByName={createdByName} onClose={() => setShowNew(false)} />
-      )}
 
       {/* Tabs -- sama dengan halaman Sales */}
       <div className={tabBarCls}>

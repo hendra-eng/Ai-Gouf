@@ -7,7 +7,7 @@ import { downloadCsv } from '@/app/transactions/purchase/purchaseExport';
 import { useLanguage } from '@/lib/language';
 import { formatTanggalSingkat } from '@/lib/salesStore';
 import CashBankTabs from '../components/CashBankTabs';
-import CashBankTransactionModal, { type BcPreset } from '../components/CashBankTransactionModal';
+import { useRouter } from 'next/navigation';
 import { MutasiBankCell, JurnalCell, DalamProsesBadge, PaidNote } from '../components/RekonInfoCells';
 import CashReceiptTrendChart from '../components/CashReceiptTrendChart';
 import {
@@ -44,7 +44,7 @@ export default function CashReceiptPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [preset, setPreset] = useState<BcPreset | null>(null);
+  const router = useRouter();
 
   const totalInvoiced = useMemo(() => rows.reduce((s, r) => s + r.total, 0), [rows]);
   const totalReceived = useMemo(() => rows.reduce((s, r) => s + r.received, 0), [rows]);
@@ -93,7 +93,6 @@ export default function CashReceiptPage() {
   return (
     <div className="space-y-6">
       <CashBankTabs />
-      <CashBankTransactionModal open={!!preset} onClose={() => setPreset(null)} preset={preset} onSaved={() => { setPreset(null); refresh(); }} />
 
       {error && (
         <div className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
@@ -266,7 +265,7 @@ export default function CashReceiptPage() {
                         const sisa = Math.max(r.outstanding - r.dalamProses, 0);
                         return sisa > 0.005 ? (
                           <button
-                            onClick={() => setPreset({ direction: 'receipt', invoiceId: r.id, amount: sisa, party: r.customer })}
+                            onClick={() => router.push('/transactions/bank-cash/new?' + new URLSearchParams({ from: 'cash-receipt', direction: 'receipt', invoice: r.id }).toString())}
                             className="rounded-lg border border-neutral-800 bg-white px-2 py-1 text-[11px] font-semibold text-neutral-900 transition-colors hover:bg-neutral-900 hover:text-white"
                           >
                             {t('Record Receipt')}
