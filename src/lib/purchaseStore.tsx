@@ -881,7 +881,7 @@ export interface BillFormOptions {
 
 export interface BillLineInput {
   item_code: string | null; description: string; account_code: string; quantity: number; unit: string | null;
-  unit_price: number; discount_type: BillDiscountType; discount_value: number; tax_type: BillTaxType;
+  unit_price: number; discount_type: BillDiscountType; discount_value: number; tax_code: BillTaxType;
 }
 export interface BillInput {
   management_client_id: string; purchase_no: string | null; vendor_name: string; vendor_code: string | null;
@@ -894,7 +894,7 @@ export interface BillEntry extends BackendPurchaseTransaction {
   tax_type: BillTaxType | null;
   tax_inclusive: boolean;
   editable: boolean;
-  lines: (BackendPurchaseTransactionLine & { discount_type: BillDiscountType | null; discount_value: number | null; foreign_unit_price?: number | null; foreign_discount?: number | null })[];
+  lines: (BackendPurchaseTransactionLine & { discount_type: BillDiscountType | null; discount_value: number | null; foreign_unit_price?: number | null; foreign_discount?: number | null; input_unit_price?: number | null })[];
 }
 
 export async function fetchBillFormOptions(managementClientId: string, purchaseDate: string, signal?: AbortSignal): Promise<BillFormOptions> {

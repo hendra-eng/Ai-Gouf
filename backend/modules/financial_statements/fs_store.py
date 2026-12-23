@@ -72,7 +72,7 @@ def _bangun_buku(client_id: str, sampai: Optional[date], belum_posted: bool) -> 
 
 def buat_buku(client_id: str, sampai: Optional[date] = None, pakai_cache: bool = False) -> mapped.Buku:
     """Buku besar klien s.d. `sampai` + peta akun COA ter-mapping. Sumber jurnal: lihat sumber_jurnal.py
-    (default = semua status Journal Preview, sama dengan General Ledger).
+    (Actual: hanya posting final, sama dengan General Ledger mode Actual).
 
     pakai_cache=True (laporan baca-saja: Balance Sheet, P&L, dst.): hasil dipakai ulang selama tidak ada
     penulisan ke database dari proses ini dan umurnya di bawah FS_CACHE_DETIK (lihat fs_cache.py). Default

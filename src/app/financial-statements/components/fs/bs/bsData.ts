@@ -164,10 +164,12 @@ export function useBsSeries(clientId: string | null, dates: string[], enabled = 
     fetchBalanceSheetSeries(clientId, Array.from(new Set(dates)), ctrl.signal)
       .then(data => {
         const byDate = new Map(data.snapshots.map(s => [s.as_of, s]));
-        const ordered = dates.map(d => byDate.get(d)!).filter(Boolean);
+        if (dates.some(d => !byDate.has(d))) throw new Error("Missing balance sheet snapshot for the requested date.");
+        const ordered = dates.map(d => byDate.get(d)!);
+        if (ctrl.signal.aborted) return;
         setState({ key, data, merged: mergeSnapshots(ordered), error: null });
       })
-      .catch(e => { if ((e as Error).name !== 'AbortError') setState({ key, data: null, merged: null, error: (e as Error).message }); })
+      .catch(e => { if (!ctrl.signal.aborted && (e as Error).name !== 'AbortError') setState({ key, data: null, merged: null, error: (e as Error).message }); })
       .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -175,5 +177,5 @@ export function useBsSeries(clientId: string | null, dates: string[], enabled = 
 
   // Selama fetch untuk key baru (tanggal / klien berubah), jangan tampilkan data atau error milik key lama.
   const fresh = state.key === key;
-  return { key: state.key, data: fresh ? state.data : null, merged: fresh ? state.merged : null, error: fresh ? state.error : null, loading };
+  return { key: state.key, data: fresh ? state.data : null, merged: fresh ? state.merged : null, error: fresh ? state.error : null, loading: enabled && !!clientId && dates.length > 0 && (!fresh || loading) };
 }

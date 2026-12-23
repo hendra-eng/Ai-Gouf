@@ -265,7 +265,7 @@ def general_ledger(
     start_date: date = Query(..., description="Awal periode (inklusif)"),
     end_date: date = Query(..., description="Akhir periode (inklusif)"),
     include: str = Query("with_activity", description="with_activity | non_zero | all | selected"),
-    status_filter: str = Query("all", pattern="^(all|posted)$"),
+    status_filter: str = Query("posted", pattern="^(all|posted)$"),
     account_codes: Optional[str] = Query(None, description="Kode akun dipisah koma; wajib kalau include=selected"),
     management_client_id: Optional[str] = Query(None, description="id management_clients (klien); filter utama"),
     client_id: Optional[str] = Query(None, description="id_user management_users; default user yang login kalau management_client_id kosong"),

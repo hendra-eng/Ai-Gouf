@@ -6,13 +6,14 @@ import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveConta
 import { AlertTriangle, ArrowLeftRight, BarChart3, CalendarDays, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ExternalLink, FileText, Wallet } from 'lucide-react';
 import { CheckBanner } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
-import { fmtAmount, glHref, todayIso } from '../fsFormat';
+import { fmtAmount, glHref } from '../fsFormat';
 import { fmtCompact, iso, monthEnd, pctChange } from '../bs/bsData';
 import { BsDropdown, BsToolbar, Delta, KpiCard, KpiRow, Panel, Segmented, inputCls, thCls, thRowCls, trCls } from '../bs/BsMono';
 import { MAX_COLUMNS, cfReport, fmtRange, mergeSeries, splitRange, useCfSeries, type CfMerged, type CfRow, type Granularity, type Method, type Tone } from './cfData';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import InteractiveDonutChart, { type DonutLivePreview } from '@/components/shared/InteractiveDonutChart';
 import { fetchCashFlowSeries } from '@/lib/fsStore';
+import { useActivePeriod } from '@/lib/activePeriod';
 
 // Cash Flow Statement -- satu layout untuk metode langsung & tidak langsung:
 // filter periode (bulanan / kuartalan / tahunan + rentang), 4 KPI vs periode
@@ -47,11 +48,11 @@ const METHOD_OPTS = [['direct', 'Direct Method'], ['indirect', 'Indirect Method'
 
 export default function CashFlowView({ clientId, method, onMethod, printedBy }: CfViewProps) {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
-  const today = todayIso();
-  const y = Number(today.slice(0, 4));
+  const { period, setCustom } = useActivePeriod();
   const [gran, setGran] = useState<Granularity>('monthly');
-  const [from, setFrom] = useState(`${y}-01-01`);
-  const [to, setTo] = useState(`${y}-12-31`);
+  const { start: from, end: to } = period;
+  const setFrom = (value: string) => setCustom(value, value > to ? value : to);
+  const setTo = (value: string) => setCustom(value < from ? value : from, value);
   const columns = useMemo(() => (from && to && from <= to ? splitRange(from, to, gran) : []), [from, to, gran]);
   const tooMany = columns.length > MAX_COLUMNS;
   const valid = columns.length > 0 && !tooMany;
@@ -128,18 +129,21 @@ function Body({ clientId, m, method, labels, totalLabel, range, showCmp, setShow
 }) {
   const T = m.TOTAL, P = m.PREV;
   const op = m.operating[method];
+  const investing = m.rows[method].find(r => r.key === "t-inv")!.v;
+  const financing = m.rows[method].find(r => r.key === "t-fin")!.v;
+  const net = m.rows[method].find(r => r.key === "net")!.v;
   const ind = m.data.periods.find(p => p.period.start === range.start && p.period.end === range.end)?.indirect;
   const unmappedMoving = m.data.unmapped_accounts.filter(a => a.has_movement);
   const trendYear = Number(range.start.slice(0, 4));
-  const trendLast = Math.max(new Date().getFullYear(), Number(range.end.slice(0, 4)), trendYear);
+  const trendLast = Number(range.end.slice(0, 4));
 
   return (
     <>
       <KpiRow>
         <CfKpi label="Operating Cash Flow" icon={FileText} v={op[T]} prev={op[P]} />
-        <CfKpi label="Investing Cash Flow" icon={BarChart3} v={m.investing[T]} prev={m.investing[P]} />
-        <CfKpi label="Financing Cash Flow" icon={ArrowLeftRight} v={m.financing[T]} prev={m.financing[P]} />
-        <CfKpi label="Net Cash Change" icon={Wallet} v={m.net[T]} prev={m.net[P]} />
+        <CfKpi label="Investing Cash Flow" icon={BarChart3} v={investing[T]} prev={investing[P]} />
+        <CfKpi label="Financing Cash Flow" icon={ArrowLeftRight} v={financing[T]} prev={financing[P]} />
+        <CfKpi label="Net Cash Change" icon={Wallet} v={net[T]} prev={net[P]} />
       </KpiRow>
 
       {ind && (
@@ -170,11 +174,11 @@ function Body({ clientId, m, method, labels, totalLabel, range, showCmp, setShow
 
       {method === 'indirect' ? (
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-5 items-stretch">
-          <TrendChart clientId={clientId} method={method} defaultYear={trendYear} lastYear={trendLast} />
+          <TrendChart clientId={clientId} method={method} key={range.start + range.end} defaultYear={trendYear} lastYear={trendLast} range={range} />
           <Composition m={m} method={method} />
         </div>
       ) : (
-        <TrendChart clientId={clientId} method={method} defaultYear={trendYear} lastYear={trendLast} withType />
+        <TrendChart clientId={clientId} method={method} key={range.start + range.end} defaultYear={trendYear} lastYear={trendLast} range={range} withType />
       )}
 
       <CfTable m={m} method={method} labels={labels} totalLabel={totalLabel} range={range}
@@ -224,9 +228,9 @@ function cfNiceTicks(lo: number, hi: number, target = 5): number[] {
 const CF_XAXIS_H = 44;
 const CF_PLOT_H = 288 - CF_XAXIS_H - 8; // tinggi chart (h-72) - sumbu X - margin atas
 
-interface CfYearData { opDirect: number[]; opIndirect: number[]; investing: number[]; financing: number[]; net: number[] }
+interface CfYearData { opDirect: number[]; opIndirect: number[]; investing: number[]; financing: number[]; net: number[]; directInvesting: number[]; directFinancing: number[]; directNet: number[] }
 
-function useCfYearCache(clientId: string) {
+function useCfYearCache(clientId: string, range: { start: string; end: string }) {
   const cacheRef = useRef<Record<number, CfYearData>>({});
   const inflight = useRef(new Set<number>());
   const [cache, setCache] = useState<Record<number, CfYearData>>({});
@@ -238,11 +242,17 @@ function useCfYearCache(clientId: string) {
     todo.forEach(y => inflight.current.add(y));
     setPending(n => n + todo.length);
     return Promise.all(todo.map(async y => {
-      const periods = Array.from({ length: 12 }, (_, i) => ({ start: iso(y, i + 1, 1), end: monthEnd(y, i + 1) }));
+      const months = Array.from({ length: 12 }, (_, i) => ({ start: iso(y, i + 1, 1), end: monthEnd(y, i + 1) }));
+      const periods = months.map(p => ({
+        start: p.start < range.start ? range.start : p.start,
+        end: p.end > range.end ? range.end : p.end,
+      })).filter(p => p.start <= p.end);
+      if (!periods.length) { inflight.current.delete(y); setPending(n => n - 1); return; }
       try {
         const data = await fetchCashFlowSeries(clientId, periods);
-        const mm = mergeSeries(data, periods, 12);
-        cacheRef.current = { ...cacheRef.current, [y]: { opDirect: mm.operating.direct, opIndirect: mm.operating.indirect, investing: mm.investing, financing: mm.financing, net: mm.net } };
+        const mm = mergeSeries(data, periods, periods.length);
+        const align = (v: number[]) => months.map(p => { const i = periods.findIndex(q => q.start.slice(0,7) === p.start.slice(0,7)); return i < 0 ? 0 : v[i]; });
+        cacheRef.current = { ...cacheRef.current, [y]: { opDirect: align(mm.operating.direct), opIndirect: align(mm.operating.indirect), investing: align(mm.investing), financing: align(mm.financing), net: align(mm.net), directInvesting: align(mm.rows.direct.find(r => r.key === "t-inv")!.v), directFinancing: align(mm.rows.direct.find(r => r.key === "t-fin")!.v), directNet: align(mm.rows.direct.find(r => r.key === "net")!.v) } };
         setCache(cacheRef.current);
         setError(null);
       } catch (e) {
@@ -252,7 +262,7 @@ function useCfYearCache(clientId: string) {
         setPending(n => n - 1);
       }
     })).then(() => undefined);
-  }, [clientId]);
+  }, [clientId, range.start, range.end]);
   return { cache, load, loading: pending > 0, error };
 }
 
@@ -318,7 +328,7 @@ function CfCrosshair({ wrapRef, plotLeft, plotTop, winFrom, yMin, yMax, maxIdx, 
   }, [wrapRef, plotLeft, plotTop]);
   // Bulan terdekat dari kursor -> dikirim ke header (hanya berubah saat pindah bulan).
   const hoverRow = pos
-    ? data.find(d => d.x === Math.min(maxIdx, Math.max(0, Math.round(winFrom + ((pos.x - plotLeft) / Math.max(1, pos.w - CF_PLOT_RIGHT - plotLeft)) * CF_WINDOW))))
+    ? data.find(d => d.x === Math.min(maxIdx, Math.max(0, Math.round(winFrom - 0.5 + ((pos.x - plotLeft) / Math.max(1, pos.w - CF_PLOT_RIGHT - plotLeft)) * (CF_WINDOW + 1)))))
     : undefined;
   useEffect(() => { onHover(hoverRow ?? null); }, [hoverRow, onHover]);
   useEffect(() => () => onHover(null), [onHover]);
@@ -329,7 +339,7 @@ function CfCrosshair({ wrapRef, plotLeft, plotTop, winFrom, yMin, yMax, maxIdx, 
   const plotH = Math.max(1, plotBottom - plotTop);
   // Garis mengikuti kursor persis; tanggal dihitung dengan interpolasi di dalam bulan
   // (tengah antara tick Jun dan Jul = pertengahan Juni).
-  const t = Math.min(maxIdx, Math.max(0, winFrom + ((pos.x - plotLeft) / plotW) * CF_WINDOW));
+  const t = Math.min(maxIdx, Math.max(0, winFrom - 0.5 + ((pos.x - plotLeft) / plotW) * (CF_WINDOW + 1)));
   const mi = Math.floor(t);
   const yr = CF_FIRST_YEAR + Math.floor(mi / 12);
   const mo = mi % 12;
@@ -363,12 +373,13 @@ function CfXTick({ x, y, payload, info }: { x?: number; y?: number; payload?: { 
   );
 }
 
-function TrendChart({ clientId, method, defaultYear, lastYear, withType }: { clientId: string; method: Method; defaultYear: number; lastYear: number; withType?: boolean }) {
+function TrendChart({ clientId, method, defaultYear, lastYear, withType, range }: { clientId: string; method: Method; defaultYear: number; lastYear: number; withType?: boolean; range: { start: string; end: string } }) {
   const [type, setType] = useState<ChartType>('column_line');
   const [hover, setHover] = useState<CfPoint | null>(null);
   const div = 1; // grafik memakai nominal Rupiah penuh
   const maxIdx = (lastYear - CF_FIRST_YEAR) * 12 + 11;
-  const maxFrom = maxIdx - CF_WINDOW;
+  const minFrom = Math.max(0, (defaultYear - CF_FIRST_YEAR) * 12);
+  const maxFrom = Math.max(minFrom, maxIdx - CF_WINDOW);
   const defFrom = Math.min(maxFrom, Math.max(0, (defaultYear - CF_FIRST_YEAR) * 12));
   const [winFrom, setWinFrom] = useState(defFrom);
   useEffect(() => { setWinFrom(defFrom); }, [defFrom]);
@@ -376,7 +387,7 @@ function TrendChart({ clientId, method, defaultYear, lastYear, withType }: { cli
   fromRef.current = winFrom;
   const wrapRef = useRef<HTMLDivElement>(null);
   const [panning, setPanning] = useState(false);
-  const { cache, load, loading, error } = useCfYearCache(clientId);
+  const { cache, load, loading, error } = useCfYearCache(clientId, range);
   // Zoom skala harga: tarik sumbu Y naik/turun (naik = zoom in). Tarik grafik juga menggeser skala.
   const [yZoom, setYZoom] = useState(1);
   const [yShift, setYShift] = useState(0);
@@ -403,10 +414,12 @@ function TrendChart({ clientId, method, defaultYear, lastYear, withType }: { cli
       const c = cache[CF_FIRST_YEAR + Math.floor(i / 12)];
       if (!c) continue;
       const mo = i % 12;
-      out.push({ x: i, Operating: (method === 'direct' ? c.opDirect : c.opIndirect)[mo] / div, Investing: c.investing[mo] / div, Financing: c.financing[mo] / div, Net: c.net[mo] / div });
+      const month = iso(CF_FIRST_YEAR + Math.floor(i / 12), mo + 1, 1).slice(0, 7);
+      if (month < range.start.slice(0, 7) || month > range.end.slice(0, 7)) continue;
+      out.push({ x: i, Operating: (method === 'direct' ? c.opDirect : c.opIndirect)[mo] / div, Investing: (method === "direct" ? c.directInvesting : c.investing)[mo] / div, Financing: (method === "direct" ? c.directFinancing : c.financing)[mo] / div, Net: (method === "direct" ? c.directNet : c.net)[mo] / div });
     }
     return out;
-  }, [cache, iFrom, iTo, maxIdx, method, div]);
+  }, [cache, iFrom, iTo, maxIdx, method, div, range.start, range.end]);
 
   const ticks = useMemo(() => {
     const out: number[] = [];
@@ -470,7 +483,7 @@ function TrendChart({ clientId, method, defaultYear, lastYear, withType }: { cli
     const [yLo, yHi] = yDomainRef.current;
     setPanning(true);
     const onMove = (ev: PointerEvent) => {
-      setWinFrom(Math.min(maxFrom, Math.max(0, start - ((ev.clientX - startX) / plotW) * CF_WINDOW)));
+      setWinFrom(Math.min(maxFrom, Math.max(minFrom, start - ((ev.clientX - startX) / plotW) * CF_WINDOW)));
       if (withY) setYShift(startShift + ((ev.clientY - startY) / CF_PLOT_H) * (yHi - yLo));
     };
     const onUp = () => {
@@ -490,7 +503,7 @@ function TrendChart({ clientId, method, defaultYear, lastYear, withType }: { cli
     { key: 'Financing', name: 'Financing Cash Flow', color: CF_MONO.financing },
   ];
   return (
-    <Panel title="Cash Flow Trend" className="relative min-w-0"
+    <Panel title="Cash Flow Trend · selected period" className="relative min-w-0"
       right={
         <>
           {withType && (
@@ -513,15 +526,15 @@ function TrendChart({ clientId, method, defaultYear, lastYear, withType }: { cli
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 8, right: CF_PLOT_RIGHT, left: CF_MARGIN_LEFT, bottom: 0 }}>
             <CartesianGrid stroke="#E5E5E5" vertical={false} />
-            <XAxis dataKey="x" type="number" scale="linear" domain={[winFrom, winFrom + CF_WINDOW]} allowDataOverflow ticks={ticks} interval={0}
+            <XAxis dataKey="x" type="number" scale="linear" domain={[winFrom - 0.5, winFrom + CF_WINDOW + 0.5]} allowDataOverflow ticks={ticks} interval={0}
               tick={(p: any) => <CfXTick {...p} info={tickInfo} />} tickLine={false} axisLine={CF_AXIS_LINE} height={CF_XAXIS_H} />
             <YAxis tick={{ fontSize: 11, fill: '#737373' }} tickLine={false} axisLine={CF_AXIS_LINE} width={yAxisW} tickFormatter={fmtAxisFull}
               domain={yDomain} ticks={yTicks} allowDataOverflow />
             <ReferenceLine y={0} stroke="#A3A3A3" />
             {series.map(s => type === 'column_line'
               ? <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} barSize={10} radius={[2, 2, 0, 0]} isAnimationActive={false} />
-              : <Line key={s.key} type="natural" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" dot={false} activeDot={false} isAnimationActive={false} />)}
-            <Line type="natural" dataKey="Net" name="Net Cash Change" stroke={CF_MONO.net} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" dot={false} activeDot={false} isAnimationActive={false} />
+              : <Line key={s.key} type="linear" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" dot={false} activeDot={false} isAnimationActive={false} />)}
+            <Line type="linear" dataKey="Net" name="Net Cash Change" stroke={CF_MONO.net} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" dot={false} activeDot={false} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
         <div

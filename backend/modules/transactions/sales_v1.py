@@ -33,7 +33,7 @@ ada update/soft-delete -- jejak aktivitas tidak boleh diubah).
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query, HTTPException
@@ -651,7 +651,7 @@ def update_invoice(
             raise HTTPException(422,"Save invoice changes before approving or posting.")
         _sales_transition(lama,data["posting_status"],current_user)
         if data["posting_status"] == "Posted":
-            data.update(posted_at=datetime.now(),posted_by=current_user.get("id"),journal_sync_status="Synced")
+            data.update(posted_at=datetime.now(timezone.utc),posted_by=current_user.get("id"),journal_sync_status="Synced")
     elif old_status == "approved" and any(k in data and data[k] != lama.get(k) for k in ("invoice_no","invoice_date","dpp","ppn","pph","gross_amount","customer_name")):
         data["posting_status"] = "Draft"
     status_baru = data.get("posting_status")
@@ -730,7 +730,7 @@ def bulk_post_invoices(
                 continue
             diupdate = dbc.update_sales_invoice(invoice_id, {
                 "posting_status": "Posted", "journal_sync_status": "Synced",
-                "posted_at": datetime.now(), "posted_by": uid,
+                "posted_at": datetime.now(timezone.utc), "posted_by": uid,
             }, updated_by=uid, expected_status=lama.get("posting_status"))
             if diupdate is None:
                 failed.append({"id": invoice_id, "invoice_no": no, "reason": "Failed to update the invoice."})

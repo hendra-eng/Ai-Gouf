@@ -370,7 +370,7 @@ function CreateBillInner() {
       setPajak(e.tax_type ?? pajakBaris.find(t => t !== 'non_ppn') ?? 'non_ppn');
       setBaris(e.lines.length ? e.lines.map((l, i) => ({
         key: kunciBaru(), item_code: l.item_code ?? '', description: l.description, account_code: l.account_code, quantity: Number(l.quantity),
-        unit: l.unit ?? '', unit_price: l.foreign_unit_price != null ? Number(l.foreign_unit_price) : Number(l.unit_price), tax_type: pajakBaris[i],
+        unit: l.unit ?? '', unit_price: Number(l.input_unit_price ?? l.foreign_unit_price ?? l.unit_price), tax_type: pajakBaris[i],
         // Bill hasil import tidak menyimpan input diskon -- tampilkan nominalnya.
         discount_type: l.discount_type ?? 'amount', discount_value: l.discount_value != null ? Number(l.discount_value) : Number(l.foreign_discount ?? l.discount),
       })) : [barisKosong(e.tax_type ?? 'ppn_11')]);
@@ -433,13 +433,13 @@ function CreateBillInner() {
   // Jurnal saat diposting: Dr akun item (DPP) + Dr PPN Masukan = Cr Hutang Usaha.
   const jurnal = useMemo<BarisJurnal[]>(() => {
     const perAkun = new Map<string, number>();
-    ring.isi.forEach(x => { if (x.b.account_code) perAkun.set(x.b.account_code, (perAkun.get(x.b.account_code) ?? 0) + x.dpp); });
+    const idr = (n: number) => Math.round((n * skala + Number.EPSILON) * 100) / 100;
+    ring.isi.forEach(x => { if (x.b.account_code) perAkun.set(x.b.account_code, (perAkun.get(x.b.account_code) ?? 0) + idr(x.dpp)); });
     if (!perAkun.size) return [];
     const nama = (k: string) => petaAkun.get(k)?.name ?? (k ? '(not in chart of accounts)' : 'Not chosen');
-    const idr = (n: number) => Math.round(n * skala * 100) / 100;
-    const hasil: BarisJurnal[] = Array.from(perAkun.entries()).map(([code, debit]) => ({ code, name: nama(code), debit: idr(debit), credit: 0 }));
-    if (ring.tax > 0) hasil.push({ code: akunVat || '—', name: akunVat ? nama(akunVat) : 'Input VAT account not chosen', debit: idr(ring.tax), credit: 0 });
-    hasil.push({ code: akunAp || '—', name: akunAp ? nama(akunAp) : 'Accounts Payable account not chosen', debit: 0, credit: idr(ring.total) });
+    const hasil: BarisJurnal[] = Array.from(perAkun.entries()).map(([code, debit]) => ({ code, name: nama(code), debit: Math.round(debit * 100) / 100, credit: 0 }));
+    if (ring.tax > 0) hasil.push({ code: akunVat || '—', name: akunVat ? nama(akunVat) : 'Input VAT account not chosen', debit: Math.round(ring.isi.reduce((sum, x) => sum + idr(x.tax), 0) * 100) / 100, credit: 0 });
+    hasil.push({ code: akunAp || '—', name: akunAp ? nama(akunAp) : 'Accounts Payable account not chosen', debit: 0, credit: Math.round(ring.isi.reduce((sum, x) => sum + idr(x.dpp) + idr(x.tax), 0) * 100) / 100 });
     return hasil;
   }, [ring, akunAp, akunVat, petaAkun, skala]);
 
@@ -474,7 +474,7 @@ function CreateBillInner() {
       notes: catatan.trim() || null, submit,
       lines: baris.filter(isiBaris).map(b => ({
         item_code: b.item_code.trim() || null, description: b.description.trim(), account_code: b.account_code, quantity: b.quantity,
-        unit: b.unit.trim() || null, unit_price: b.unit_price, discount_type: b.discount_type, discount_value: b.discount_value, tax_type: b.tax_type,
+        unit: b.unit.trim() || null, unit_price: b.unit_price, discount_type: b.discount_type, discount_value: b.discount_value, tax_code: b.tax_type,
       })),
     };
     setBusy(submit ? 'submit' : 'draft');

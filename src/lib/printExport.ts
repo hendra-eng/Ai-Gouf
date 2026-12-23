@@ -1,3 +1,4 @@
+import { formatAuditTime } from './transactionTime';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import ExcelJS from 'exceljs';
@@ -90,7 +91,7 @@ function safeFileBase(s: string): string {
 }
 
 function printedAt(): string {
-  return new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return formatAuditTime(new Date().toISOString());
 }
 
 // ── CSV ──────────────────────────────────────────────────────────────
@@ -222,8 +223,9 @@ function buildPdf(r: PrintReport): jsPDF {
   if (r.companyName) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(13);
-    doc.text(r.companyName, MARGIN, y);
-    y += 6;
+    const nameLines=doc.splitTextToSize(r.companyName,pageWidth-2*MARGIN) as string[];
+    doc.text(nameLines,MARGIN,y);
+    y += Math.max(6,nameLines.length*5);
   }
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(r.companyName ? 11 : 13);
@@ -233,8 +235,9 @@ function buildPdf(r: PrintReport): jsPDF {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(...GRAY);
-    doc.text(r.subtitle, MARGIN, y);
-    y += 5;
+    const subtitleLines=doc.splitTextToSize(r.subtitle,pageWidth-2*MARGIN) as string[];
+    doc.text(subtitleLines,MARGIN,y);
+    y += Math.max(5,subtitleLines.length*4);
   }
   doc.setDrawColor(...BORDER);
   doc.setLineWidth(0.3);
@@ -251,7 +254,7 @@ function buildPdf(r: PrintReport): jsPDF {
     }
     autoTable(doc, {
       startY: y,
-      margin: { left: MARGIN, right: MARGIN },
+      margin: { left: MARGIN, right: MARGIN, top: MARGIN, bottom: 16 },
       theme: 'plain',
       body: pairs,
       styles: { fontSize: 8.5, cellPadding: 1.2, textColor: DARK, overflow: 'linebreak' },
@@ -267,6 +270,7 @@ function buildPdf(r: PrintReport): jsPDF {
   }
 
   // Tabel utama
+  if(y > pageHeight-35){doc.addPage();y=MARGIN;}
   const moneyIdx = cols.map((c, i) => (c.type === 'money' || c.type === 'number' ? i : -1)).filter(i => i >= 0);
   autoTable(doc, {
     startY: y,
@@ -311,15 +315,7 @@ function buildPdf(r: PrintReport): jsPDF {
   }
 
   if (r.notes) {
-    doc.setFontSize(8.5);
-    const lines: string[] = doc.splitTextToSize(r.notes, pageWidth - MARGIN * 2);
-    if (y + lines.length * 4 + 8 > pageHeight - 16) { doc.addPage(); y = MARGIN + 4; }
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(...GRAY);
-    doc.text('Notes', MARGIN, y + 2);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(...DARK);
-    doc.text(lines, MARGIN, y + 7);
+    autoTable(doc,{startY:y,margin:{left:MARGIN,right:MARGIN,top:MARGIN,bottom:16},theme:'grid',head:[['Notes']],body:[[r.notes]],styles:{fontSize:8.5,cellPadding:2,overflow:'linebreak',textColor:DARK},headStyles:{fillColor:[243,244,246],textColor:GRAY}});
   }
 
   // Footer tiap halaman

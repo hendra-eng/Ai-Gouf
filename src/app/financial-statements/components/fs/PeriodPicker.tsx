@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Filter, Loader2 } from 'lucide-react';
 import { inputCls as monoInputCls, Select as BsSelect } from './bs/BsMono';
 import type { CompareMode, PeriodQuery, PeriodType } from '@/lib/fsStore';
@@ -64,6 +64,7 @@ export default function PeriodPicker({ value, onApply, loading, hideCompare, ext
 }) {
   const ic = mono ? monoInputCls : salesFont ? salesInputCls : inputCls;
   const [q, setQ] = useState<PeriodQuery>(value);
+  useEffect(() => setQ(value), [value]);
   const set = (patch: Partial<PeriodQuery>) => setQ(prev => ({ ...prev, ...patch }));
   const thisYear = new Date().getFullYear();
   const years = Array.from({ length: 6 }, (_, i) => thisYear + 1 - i);

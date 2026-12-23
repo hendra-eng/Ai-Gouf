@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { ChevronDown, ChevronRight, ExternalLink, Printer } from 'lucide-react';
+import { useActivePeriod } from "@/lib/activePeriod";
 import { useActiveClient } from '@/lib/activeClient';
 import { useAuth } from '@/lib/auth';
 import { fetchChangesInEquity, type ChangesInEquity, type PeriodQuery } from '@/lib/fsStore';
@@ -11,7 +12,7 @@ import type { PrintColumn, PrintReport, PrintRow, PrintRowStyle } from '@/lib/pr
 import FsShell, { ErrorBlock, LoadingBlock, NoClient } from './FsShell';
 import DownloadMenu from './DownloadMenu';
 import { CheckBanner, WarningsPanel } from './CheckBanner';
-import PeriodPicker, { defaultPeriod } from './PeriodPicker';
+import PeriodPicker from './PeriodPicker';
 import { fmtAmount, fmtDate, glHref } from './fsFormat';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
@@ -48,7 +49,9 @@ export default function EquityClient() {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   const { activeClientId, hydrated } = useActiveClient();
   const { user } = useAuth();
-  const [period, setPeriod] = useState<PeriodQuery>(() => ({ ...defaultPeriod(), compare: 'none' }));
+  const { period: globalPeriod } = useActivePeriod();
+  const [period, setPeriod] = useState<PeriodQuery>(() => ({ period_type: "custom", start_date: globalPeriod.start, end_date: globalPeriod.end, compare: "none" }));
+  useEffect(() => { setPeriod(p => ({ ...p, period_type: "custom", start_date: globalPeriod.start, end_date: globalPeriod.end })); }, [globalPeriod.start, globalPeriod.end]);
   const [open, setOpen] = useState<Set<string>>(new Set());
 
   const fsQuery = useQuery({
@@ -70,7 +73,7 @@ export default function EquityClient() {
   return (
     <FsShell
       title="Statement of Changes in Equity"
-      subtitle={<>Movement of each equity component from opening to closing balance{company ? ` · ${company}` : ''}</>}
+      subtitle={<>Actual · posted only · Movement of each equity component from opening to closing balance{company ? ` · ${company}` : ''}</>}
     >
       {!hydrated ? <LoadingBlock /> : !activeClientId ? <NoClient /> : (
         <>

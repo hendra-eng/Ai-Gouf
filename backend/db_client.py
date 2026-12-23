@@ -8,7 +8,7 @@ Client database untuk menyimpan hasil analisis per client.
 import os
 import re
 import uuid
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from decimal import Decimal
 from typing import Optional, List, Dict, Any, Tuple
 
@@ -1236,7 +1236,7 @@ class PurchaseTransaction(Base):
     Purchase Transaction, Purchase Preview, dan Posted."""
     __tablename__ = "financial_transaction_purchase_transactions"
     __table_args__ = (
-        UniqueConstraint("client_id", "purchase_no", name="uq_purchase_transactions_client_no"),
+        Index("uq_purchase_transactions_client_no", "client_id", "purchase_no", unique=True, postgresql_where=text("NOT (deleted_at IS NOT NULL AND status = 'draft' AND posted_at IS NULL AND posting_date IS NULL AND journal_entry_id IS NULL AND approved_at IS NULL AND is_opening_balance IS FALSE)")),
         Index("idx_purchase_transactions_client_status", "client_id", "status"),
         Index("idx_purchase_transactions_client_date", "client_id", "purchase_date"),
         Index("idx_purchase_transactions_client_vendor", "client_id", "vendor_name"),
@@ -1337,6 +1337,7 @@ class PurchaseTransactionLine(Base):
     account_name = Column(String(200), nullable=True)
     discount_type = Column(String(10), nullable=True)  # [BARU] Create Bill: percent/amount (migration 44)
     discount_value = Column(Numeric(24, 4), nullable=True)
+    input_unit_price = Column(Numeric(24, 6), nullable=True)  # original entered price, includes VAT if selected
     created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
     created_by = Column(PG_UUID(as_uuid=False), nullable=True)
     edited_at = Column(DateTime(timezone=True), nullable=True)
@@ -5517,7 +5518,7 @@ def _sales_crud_update(model, fields: List[str], row_id: str, data: Dict[str, An
         for kolom, nilai in data.items():
             if kolom in fields:
                 setattr(obj, kolom, nilai)
-        obj.edited_at = datetime.now()
+        obj.edited_at = datetime.now(timezone.utc)
         obj.edited_by = updated_by
         hasil = _sales_row_ke_dict(obj, fields)
         session.commit()
@@ -5536,7 +5537,7 @@ def _sales_crud_soft_delete(model, row_id: str, deleted_by: Optional[str] = None
         obj = session.query(model).filter(model.id == row_id, model.deleted_at.is_(None)).first()
         if not obj:
             return False
-        obj.deleted_at = datetime.now()
+        obj.deleted_at = datetime.now(timezone.utc)
         obj.deleted_by = deleted_by
         session.commit()
         return True
@@ -5813,7 +5814,7 @@ def update_sales_invoice(invoice_id: str, data: Dict[str, Any], updated_by: Opti
         for kolom, nilai in data.items():
             if kolom in CRUD_FIELDS_SALES_INVOICE:
                 setattr(invoice, kolom, nilai)
-        invoice.edited_at = datetime.now()
+        invoice.edited_at = datetime.now(timezone.utc)
         invoice.edited_by = updated_by
         if old_status == "draft" and (invoice.posting_status or "").lower() == "review":
             detail = session.query(SalesInvoiceDetail).filter(
@@ -6375,7 +6376,7 @@ def rekonsiliasi_file_kumulatif(source_file_id: str, management_client_id: Optio
             SalesInvoice.management_client_id == management_client_id,
             SalesInvoice.deleted_at.is_(None), SalesInvoice.is_opening_balance.is_(False)).all()
 
-        sekarang = datetime.now()
+        sekarang = datetime.now(timezone.utc)
         oleh = nama_user or "System"
 
         def _log(inv, tipe, teks):
@@ -6571,7 +6572,7 @@ def touch_sales_import_template_usage(template_id: str) -> bool:
         if not obj:
             return False
         obj.usage_count = (obj.usage_count or 0) + 1
-        obj.last_used_at = datetime.now()
+        obj.last_used_at = datetime.now(timezone.utc)
         session.commit()
         return True
     except Exception as e:
@@ -6672,7 +6673,7 @@ def _je_crud_update(model, fields: List[str], row_id: str, data: Dict[str, Any],
         for kolom, nilai in data.items():
             if kolom in fields:
                 setattr(obj, kolom, nilai)
-        obj.edited_at = datetime.now()
+        obj.edited_at = datetime.now(timezone.utc)
         obj.edited_by = updated_by
         hasil = _je_row_ke_dict(obj, fields)
         session.commit()
@@ -6697,7 +6698,7 @@ def _je_crud_soft_delete(model, row_id: str, deleted_by: Optional[str] = None) -
             parent=session.query(JournalEntryDraft).filter_by(id=obj.draft_id).with_for_update().first()
             if not parent or parent.deleted_at or parent.status not in JE_STATUS_BISA_EDIT:
                 return False
-        obj.deleted_at = datetime.now()
+        obj.deleted_at = datetime.now(timezone.utc)
         obj.deleted_by = deleted_by
         session.commit()
         return True
@@ -6904,7 +6905,7 @@ def touch_je_import_template_usage(template_id: str) -> bool:
         if not obj:
             return False
         obj.usage_count = (obj.usage_count or 0) + 1
-        obj.last_used_at = datetime.now()
+        obj.last_used_at = datetime.now(timezone.utc)
         session.commit()
         return True
     except Exception as e:
@@ -7092,7 +7093,7 @@ def simpan_alias_coa(client_id: Optional[str], pasangan: List[Dict[str, Any]], u
     session = SessionLocal()
     try:
         A = JournalEntryCoaAlias
-        sekarang = datetime.now().astimezone()
+        sekarang = datetime.now(timezone.utc)
         n = 0
         for p in pasangan:
             kode = str(p.get("code") or "").strip()[:100]
@@ -7130,7 +7131,7 @@ def hapus_alias_coa(client_id: Optional[str], alias_id: str, deleted_by: Optiona
         r = session.query(A).filter(A.id == alias_id, A.management_client_id == client_id, A.deleted_at.is_(None)).first()
         if r is None:
             return False
-        r.deleted_at, r.deleted_by = datetime.now().astimezone(), deleted_by
+        r.deleted_at, r.deleted_by = datetime.now(timezone.utc), deleted_by
         session.commit()
         return True
     except Exception as e:
@@ -7781,7 +7782,7 @@ def _je_tandai_aset_dilepas(session, a: Any, nominal: float, tgl: Any, je_no: st
     a.status = "disposed"
     a.disposal_date = tgl_lepas
     a.disposal_value = None
-    a.updated_at = datetime.now().astimezone()
+    a.updated_at = datetime.now(timezone.utc)
     lebih_baru = session.query(FixedAssetJournal).filter(
         FixedAssetJournal.asset_id == a.id, FixedAssetJournal.status == "posted", FixedAssetJournal.journal_date > tgl_lepas,
     ).first()
@@ -7963,7 +7964,7 @@ def _je_pulihkan_disposal(session, kid: str, al: Dict[str, Any]) -> Tuple[str, s
     a.status = al.get("prev_status") or "active"
     a.disposal_date = None
     a.disposal_value = None
-    a.updated_at = datetime.now().astimezone()
+    a.updated_at = datetime.now(timezone.utc)
     return "restored", a.asset_code
 
 
@@ -7995,7 +7996,7 @@ def _je_bereskan_aset_file(session, sf: Any, user_id: Optional[str]) -> Dict[str
                 if dipakai:
                     hasil["assets_kept"].append(a.asset_code)
                 else:
-                    a.deleted_at = datetime.now().astimezone()
+                    a.deleted_at = datetime.now(timezone.utc)
                     a.deleted_by = user_id
                     hasil["drafts_removed"].append(a.asset_code)
     return hasil
@@ -8192,7 +8193,7 @@ def create_je_draft_with_lines(
         if source_row is not None:
             source_row.draft_id=draft.id
             source_row.edited_by=created_by
-            source_row.edited_at=datetime.now()
+            source_row.edited_at=datetime.now(timezone.utc)
 
         for idx, line in enumerate(lines_data, start=1):
             session.add(JournalEntryDraftLine(
@@ -8387,7 +8388,7 @@ def ubah_status_je_drafts(
             ).order_by(JournalEntryDraftLine.line_no).all():
                 lines_per.setdefault(l.draft_id, []).append(l)
 
-        sekarang = datetime.now()
+        sekarang = datetime.now(timezone.utc)
         for draft_id in dict.fromkeys(draft_ids):
             d = drafts.get(draft_id)
             if d is None:
@@ -8518,7 +8519,7 @@ def update_je_draft_with_lines(
             d.total_debit = sum((Decimal(str(l.get("debit") or 0)) for l in lines_data), Decimal(0))
             d.total_credit = sum((Decimal(str(l.get("credit") or 0)) for l in lines_data), Decimal(0))
 
-        d.edited_at = datetime.now()
+        d.edited_at = datetime.now(timezone.utc)
         d.edited_by = updated_by
         _log_je(session, d, "Edited", f"Journal {d.je_number} edited.", oleh_nama, updated_by)
         session.commit()
@@ -8547,7 +8548,7 @@ def hapus_je_drafts(draft_ids: List[str], oleh_nama: Optional[str], oleh_id: Opt
     session = SessionLocal()
     hasil: Dict[str, List[Dict[str, Any]]] = {"done": [], "skipped": []}
     try:
-        sekarang = datetime.now()
+        sekarang = datetime.now(timezone.utc)
         for d in session.query(JournalEntryDraft).filter(
             JournalEntryDraft.id.in_(draft_ids), JournalEntryDraft.deleted_at.is_(None)
         ).order_by(JournalEntryDraft.id).with_for_update().all():
@@ -8651,7 +8652,7 @@ def _purchase_crud_update(model, fields: List[str], row_id: str, data: Dict[str,
         for kolom, nilai in data.items():
             if kolom in fields:
                 setattr(obj, kolom, nilai)
-        obj.edited_at = datetime.now()
+        obj.edited_at = datetime.now(timezone.utc)
         obj.edited_by = updated_by
         hasil = _purchase_row_ke_dict(obj, fields)
         session.commit()
@@ -8670,7 +8671,7 @@ def _purchase_crud_soft_delete(model, row_id: str, deleted_by: Optional[str] = N
         obj = session.query(model).filter(model.id == row_id, model.deleted_at.is_(None)).first()
         if not obj:
             return False
-        obj.deleted_at = datetime.now()
+        obj.deleted_at = datetime.now(timezone.utc)
         obj.deleted_by = deleted_by
         session.commit()
         return True
@@ -8791,6 +8792,14 @@ def create_purchase_transaction(data: Dict[str, Any], created_by: Optional[str] 
 def get_purchase_transaction_by_id(transaction_id: str, termasuk_nonaktif: bool = False) -> Optional[Dict[str, Any]]:
     return _purchase_crud_get_by_id(PurchaseTransaction, CRUD_FIELDS_PURCHASE_TRANSACTION, transaction_id, termasuk_nonaktif)
 
+def purchase_number_reserved():
+    """Same predicate as the partial unique index: only never-finalized deleted drafts release numbers."""
+    P = PurchaseTransaction
+    return ~(P.deleted_at.is_not(None) & (P.status == "draft") & P.posted_at.is_(None)
+             & P.posting_date.is_(None) & P.journal_entry_id.is_(None)
+             & P.approved_at.is_(None) & P.is_opening_balance.is_(False))
+
+
 def get_purchase_transaction_by_client_and_no(client_id: Optional[str], purchase_no: str) -> Optional[Dict[str, Any]]:
     """Pre-check UniqueConstraint(client_id, purchase_no) sebelum insert,
     pola sama seperti get_sales_invoice_by_client_and_no()."""
@@ -8799,7 +8808,7 @@ def get_purchase_transaction_by_client_and_no(client_id: Optional[str], purchase
         obj = session.query(PurchaseTransaction).filter(
             PurchaseTransaction.client_id == client_id,
             PurchaseTransaction.purchase_no == purchase_no,
-            PurchaseTransaction.deleted_at.is_(None),
+            purchase_number_reserved(),
         ).first()
         return _purchase_row_ke_dict(obj, CRUD_FIELDS_PURCHASE_TRANSACTION) if obj else None
     except Exception:
@@ -8837,13 +8846,13 @@ def soft_delete_purchase_transaction_checked(transaction_id: str, deleted_by: Op
     try:
         obj = session.query(PurchaseTransaction).filter(
             PurchaseTransaction.id == transaction_id, PurchaseTransaction.deleted_at.is_(None)
-        ).first()
+        ).with_for_update().first()
         if not obj:
             return {"ok": False, "reason": "NOT_FOUND", "status": None}
         status = (obj.status or "").lower()
         if status not in PURCHASE_STATUS_BISA_HAPUS:
             return {"ok": False, "reason": "INVALID_STATUS", "status": obj.status}
-        obj.deleted_at = datetime.now()
+        obj.deleted_at = datetime.now(timezone.utc)
         obj.deleted_by = deleted_by
         session.commit()
         return {"ok": True, "reason": None, "status": obj.status}
@@ -8861,7 +8870,7 @@ CRUD_FIELDS_PURCHASE_TRANSACTION_LINE = [
     "transaction_id", "client_id", "line_no", "item_code", "description",
     "quantity", "unit", "unit_price", "discount", "tax_rate", "tax_amount",
     "subtotal", "total", "account_code", "account_name",
-    "discount_type", "discount_value",
+    "discount_type", "discount_value", "input_unit_price",
 ]
 
 def create_purchase_transaction_line(data: Dict[str, Any], created_by: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -9190,7 +9199,7 @@ def touch_purchase_import_template_usage(template_id: str) -> bool:
         if not obj:
             return False
         obj.usage_count = (obj.usage_count or 0) + 1
-        obj.last_used_at = datetime.now()
+        obj.last_used_at = datetime.now(timezone.utc)
         session.commit()
         return True
     except Exception as e:
@@ -9212,7 +9221,7 @@ def list_purchase_nos_by_client(client_id: str, purchase_nos: List[str]) -> set:
         rows = session.query(PurchaseTransaction.purchase_no).filter(
             PurchaseTransaction.client_id == client_id,
             PurchaseTransaction.purchase_no.in_(list(purchase_nos)),
-            PurchaseTransaction.deleted_at.is_(None),
+            purchase_number_reserved(),
         ).all()
         return {r[0] for r in rows}
     except Exception as e:
@@ -9360,7 +9369,7 @@ def ubah_status_purchase_transactions(
             ).order_by(PurchaseTransactionLine.line_no).all():
                 lines_per_tx.setdefault(l.transaction_id, []).append(l)
 
-        sekarang = datetime.now()
+        sekarang = datetime.now(timezone.utc)
         akun_setting_per_klien: Dict[str, Dict[str, Any]] = {}
         peta_coa_per_klien: Dict[str, Dict[str, Tuple[str, str]]] = {}
         for tx_id in dict.fromkeys(transaction_ids):
@@ -9487,7 +9496,7 @@ def create_purchase_transaction_with_lines(
         session.flush()  # isi tx.id sebelum dipakai FK baris di bawah
         if baris_sumber is not None:
             baris_sumber.transaction_id = tx.id
-            baris_sumber.edited_at = datetime.now()
+            baris_sumber.edited_at = datetime.now(timezone.utc)
             baris_sumber.edited_by = created_by
 
         for idx, line in enumerate(lines_data, start=1):

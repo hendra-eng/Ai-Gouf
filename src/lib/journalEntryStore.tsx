@@ -18,7 +18,7 @@
 // menyaring hasilnya ke perusahaan aktif ("Switch Company") lewat management_client_id.
 
 import { useInDateScope } from '@/lib/txDateRange';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { swrClear, swrGet, swrSet } from './swrCache';
 import type { ImportTemplateSummary } from '@/lib/importTemplates';
 import { useActiveClient } from '@/lib/activeClient';
@@ -709,34 +709,25 @@ export function useJeSourceRows(sourceFileId: string | null | undefined): {
 export function useJeDrafts(clientId: string | null | undefined, status?: string): {
   drafts: BackendJeDraft[]; allDrafts: BackendJeDraft[]; loading: boolean; error: string | null; refresh: () => void;
 } {
-  // Perusahaan aktif (Switch Company): jurnal HANYA yang management_client_id-nya sama.
-  const { activeClientId } = useActiveClient();
-  const cacheKey = `je:useJeDrafts:${clientId ?? ''}:${activeClientId ?? ''}:${status ?? ''}`;
-  const [drafts, setDrafts] = useState<BackendJeDraft[]>(() => swrGet<BackendJeDraft[]>(cacheKey) ?? []);
-  const [loading, setLoading] = useState(() => swrGet(cacheKey) === undefined);
-  const [error, setError] = useState<string | null>(null);
-
-  const muatUlang = useCallback(() => {
-    if (!clientId || !activeClientId) { setDrafts([]); setLoading(false); return; }
-    const hit = swrGet<BackendJeDraft[]>(cacheKey);
-    if (hit !== undefined) { setDrafts(hit); setLoading(false); } else { setLoading(true); }
-    listJeDrafts(clientId, status, activeClientId)
-      .then(data => {
-        const value = data.filter(d => d.management_client_id === activeClientId);
-        swrSet(cacheKey, value); setDrafts(value); setError(null);
-      })
-      .catch(err => setError(err instanceof Error ? err.message : 'Gagal memuat journal entry'))
-      .finally(() => setLoading(false));
-  }, [clientId, activeClientId, status, cacheKey]);
-
-  useEffect(() => {
-    muatUlang();
-    window.addEventListener(JE_CHANGED_EVENT, muatUlang);
-    return () => window.removeEventListener(JE_CHANGED_EVENT, muatUlang);
-  }, [muatUlang]);
-
-  const scoped = useInDateScope(drafts, r => r.entry_date);
-  return { drafts: scoped, allDrafts: drafts, loading, error, refresh: muatUlang };
+  const {activeClientId}=useActiveClient();
+  const key=`je:useJeDrafts:${clientId??''}:${activeClientId??''}:${status??''}`;
+  const enabled=!!clientId&&!!activeClientId;
+  const [state,setState]=useState<{key:string;data:BackendJeDraft[];loading:boolean;error:string|null}>({key:'',data:[],loading:true,error:null});
+  const generation=useRef(0);
+  const refresh=useCallback(()=>{
+    const id=++generation.current;
+    if(!clientId||!activeClientId){setState({key,data:[],loading:false,error:null});return;}
+    setState({key,data:swrGet<BackendJeDraft[]>(key)??[],loading:true,error:null});
+    listJeDrafts(clientId,status,activeClientId).then(rows=>{
+      if(id!==generation.current)return;
+      const data=rows.filter(d=>String(d.management_client_id)===String(activeClientId));
+      swrSet(key,data);setState({key,data,loading:false,error:null});
+    }).catch(err=>{if(id===generation.current)setState({key,data:[],loading:false,error:err instanceof Error?err.message:'Unable to load journal entries'});});
+  },[clientId,activeClientId,status,key]);
+  useEffect(()=>{refresh();window.addEventListener(JE_CHANGED_EVENT,refresh);return()=>{++generation.current;window.removeEventListener(JE_CHANGED_EVENT,refresh);};},[refresh]);
+  const data=enabled&&state.key===key?state.data:[];
+  const scoped=useInDateScope(data,r=>r.entry_date);
+  return {drafts:scoped,allDrafts:data,loading:enabled&&(state.key!==key||state.loading),error:state.key===key?state.error:null,refresh};
 }
 
 // ============================================================
@@ -861,28 +852,21 @@ export async function deleteJeDraftLine(id: string): Promise<void> {
 export function useJeDraftLines(draftId: string | null | undefined): {
   lines: BackendJeDraftLine[]; loading: boolean; error: string | null; refresh: () => void;
 } {
-  const cacheKey = `je:useJeDraftLines:${draftId ?? ''}`;
-  const [lines, setLines] = useState<BackendJeDraftLine[]>(() => swrGet<BackendJeDraftLine[]>(cacheKey) ?? []);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const muatUlang = useCallback(() => {
-    if (!draftId) { setLines([]); setLoading(false); return; }
-    const hit = swrGet<typeof lines>(cacheKey);
-    if (hit !== undefined) { setLines(hit); setLoading(false); } else { setLoading(true); }
-    listJeDraftLines(draftId)
-      .then(data => { const value = [...data].sort((a, b) => a.line_no - b.line_no); swrSet(cacheKey, value); setLines(value); setError(null); })
-      .catch(err => setError(err instanceof Error ? err.message : 'Gagal memuat baris jurnal'))
-      .finally(() => setLoading(false));
-  }, [draftId, cacheKey]);
-
-  useEffect(() => {
-    muatUlang();
-    window.addEventListener(JE_CHANGED_EVENT, muatUlang);
-    return () => window.removeEventListener(JE_CHANGED_EVENT, muatUlang);
-  }, [muatUlang]);
-
-  return { lines, loading, error, refresh: muatUlang };
+  const key=`je:useJeDraftLines:${draftId??''}`;
+  const [state,setState]=useState<{key:string;lines:BackendJeDraftLine[];loading:boolean;error:string|null}>({key:'',lines:[],loading:true,error:null});
+  const generation=useRef(0);
+  const refresh=useCallback(()=>{
+    const id=++generation.current;
+    if(!draftId){setState({key,lines:[],loading:false,error:null});return;}
+    setState({key,lines:[],loading:true,error:null});
+    listJeDraftLines(draftId).then(data=>{
+      if(id!==generation.current)return;
+      const lines=data.filter(l=>l.draft_id===draftId).sort((a,b)=>a.line_no-b.line_no);
+      swrSet(key,lines);setState({key,lines,loading:false,error:null});
+    }).catch(err=>{if(id===generation.current)setState({key,lines:[],loading:false,error:err instanceof Error?err.message:'Unable to load journal lines'});});
+  },[draftId,key]);
+  useEffect(()=>{refresh();window.addEventListener(JE_CHANGED_EVENT,refresh);return()=>{++generation.current;window.removeEventListener(JE_CHANGED_EVENT,refresh);};},[refresh]);
+  return {lines:state.key===key?state.lines:[],loading:!!draftId&&(state.key!==key||state.loading),error:state.key===key?state.error:null,refresh};
 }
 
 // ============================================================
@@ -983,6 +967,10 @@ export interface JeUiEntry {
   reviewedBy?: string;
   approvedBy?: string;
   createdDate: string;
+  createdAt?: string;
+  updatedAt?: string;
+  creatorId?: string;
+  postedBy?: string;
   lastUpdated: string;
   /** Tanggal posting ke buku besar (BackendJeDraft.posted_at, 'YYYY-MM-DD'); kosong kalau belum diposting. */
   postedAt?: string;
@@ -1014,8 +1002,12 @@ export function mapJeDraftToUi(d: BackendJeDraft): JeUiEntry {
     reviewedBy: d.reviewed_by_name || undefined,
     approvedBy: d.approved_by_name || undefined,
     createdDate: (d.created_at || '').slice(0, 10),
+    createdAt: d.created_at,
+    updatedAt: d.edited_at || d.created_at,
+    creatorId: d.created_by || undefined,
+    postedBy: d.posted_by || undefined,
     lastUpdated: (d.edited_at || d.created_at || '').slice(0, 10),
-    postedAt: d.posted_at ? d.posted_at.slice(0, 10) : undefined,
+    postedAt: d.posted_at || undefined,
     notes: d.notes || undefined,
     isAdjustment: !!d.is_adjustment,
     adjustmentCategory: d.adjustment_category || '',

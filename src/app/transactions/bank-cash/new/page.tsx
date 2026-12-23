@@ -9,7 +9,7 @@ import { FormHeader, TransactionEditor } from '../../components/TransactionFormL
 import CashBankTransactionModal, { type BcPreset } from '../components/CashBankTransactionModal';
 
 const BASE = '/transactions/bank-cash';
-const TABS = ['overview', 'source-data', 'cash-payment', 'cash-receipt', 'reconciliation', 'journal-preview', 'exceptions', 'posted'];
+const TABS = ['overview', 'transactions', 'source-data', 'cash-payment', 'cash-receipt', 'reconciliation', 'journal-preview', 'exceptions', 'posted'];
 
 function InvoiceEntry({ clientId, invoiceId, direction, close }: { clientId: string; invoiceId: string; direction: 'receipt' | 'payment'; close: () => void }) {
   const [preset, setPreset] = useState<BcPreset | null>(null);

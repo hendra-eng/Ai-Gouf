@@ -1,6 +1,11 @@
 'use client';
 import JeEvidence from '../components/JeEvidence';
 import JeRiskReview from '../components/JeRiskReview';
+import JeFixActions from '../components/JeFixActions';
+import JeWorkflow from '../components/JeWorkflow';
+import { formatAuditTime, formatAccountingDate } from '@/lib/transactionTime';
+import { Trash2 } from 'lucide-react';
+import Link from 'next/link';
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
@@ -12,7 +17,7 @@ import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs'
 import { useAuth } from '@/lib/auth';
 import { useLanguage } from '@/lib/language';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
-import { useJeDrafts, useJeDraftLines, mapJeDraftToUi, mapJeDraftLineToUi, runJeDraftAction, JE_ACTION_FROM, type JeUiStatus, type JeStatusAction } from '@/lib/journalEntryStore';
+import { useJeDrafts, useJeDraftLines, mapJeDraftToUi, mapJeDraftLineToUi, runJeDraftAction, JE_ACTION_FROM, JE_ACTION_LEVEL, jeRoleLevel, type JeUiStatus, type JeStatusAction } from '@/lib/journalEntryStore';
 import { PickerPagination } from '@/app/transactions/components/PreviewLayout';
 import { JE_PAGE_SIZE } from '@/app/transactions/journal-entry/components/JePagination';
 import SalesLoading from '@/app/transactions/sales/components/SalesLoading';
@@ -37,7 +42,7 @@ const STATUS_BADGE: Record<JEStatus, string> = {
 const STATUS_DOT: Record<JEStatus, string> = {
   draft: 'bg-neutral-500',
   pending: 'bg-amber-600',
-  approved: 'bg-blue-600',
+  approved: 'bg-[#0F7D4E]',
   posted: 'bg-teal-600',
   rejected: 'bg-red-600',
   exception: 'bg-orange-600',
@@ -100,7 +105,7 @@ function KpiTile({ label, value, pct, pctLabel, icon: Icon }: {
   const p = Math.min(100, Math.max(0, Math.round(Number.isFinite(pct) ? pct : 0)));
   return (
     <div className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
-      <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
+      <span className="absolute inset-x-0 top-0 h-0.5 bg-[#0F7D4E]" />
       <div className="relative flex items-start justify-between gap-2">
         <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-700" title={label}>{label}</p>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-neutral-50">
@@ -109,7 +114,7 @@ function KpiTile({ label, value, pct, pctLabel, icon: Icon }: {
       </div>
       <p className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{value}</p>
       <div className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
-        <div className="h-full rounded-full bg-blue-600" style={{ width: `${p > 0 ? Math.max(p, 3) : 0}%` }} />
+        <div className="h-full rounded-full bg-[#0F7D4E]" style={{ width: `${p > 0 ? Math.max(p, 3) : 0}%` }} />
       </div>
       <p className="relative mt-1 truncate text-[11px] font-semibold text-neutral-700">{p}% {pctLabel}</p>
     </div>
@@ -166,7 +171,7 @@ type StatusFilter = 'all' | JEStatus;
 // (outline = Approve All, primary = Post All).
 const ACTION_BTN_BASE = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
 const ACTION_BTN_SECONDARY = `${ACTION_BTN_BASE} border border-neutral-300 bg-white text-neutral-800 hover:border-neutral-700 hover:bg-neutral-50`;
-const ACTION_BTN_PRIMARY = `${ACTION_BTN_BASE} border border-blue-600 bg-blue-600 text-white hover:bg-blue-700`;
+const ACTION_BTN_PRIMARY = `${ACTION_BTN_BASE} border border-[#0F7D4E] bg-[#0F7D4E] text-white hover:bg-[#0B653E]`;
 
 export default function JournalPreviewPage() {
   const { t } = useLanguage();
@@ -174,7 +179,9 @@ export default function JournalPreviewPage() {
   const { user } = useAuth();
   const clientId = user?.id ?? null;
   const { drafts: backendDrafts, loading, error, refresh } = useJeDrafts(clientId);
-  const journalEntries = useMemo(() => backendDrafts.map(mapJeDraftToUi), [backendDrafts]);
+  const journalEntries = useMemo(() => backendDrafts.map(mapJeDraftToUi).filter(e=>e.status!=='posted'), [backendDrafts]);
+  const postedCount=backendDrafts.filter(e=>e.status==='posted').length;
+  const role=jeRoleLevel(user?.role);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   useEffect(() => {
@@ -204,7 +211,8 @@ export default function JournalPreviewPage() {
     { key: 'draft', label: 'Draft', count: stats.draft },
     { key: 'pending', label: 'Pending', count: stats.pending },
     { key: 'approved', label: 'Approved', count: stats.approved },
-    { key: 'posted', label: 'Posted', count: stats.posted },
+    { key: 'rejected', label: 'Rejected', count: journalEntries.filter(e=>e.status==='rejected').length },
+    { key: 'exception', label: 'Exception', count: journalEntries.filter(e=>e.status==='exception').length },
   ];
 
   const filteredEntries = useMemo(() => {
@@ -225,11 +233,11 @@ export default function JournalPreviewPage() {
   const paginatedEntries = filteredEntries.slice((selectorPageSafe - 1) * JE_PAGE_SIZE, selectorPageSafe * JE_PAGE_SIZE);
 
   const je = filteredEntries.find(e => e.id === selectedId) || filteredEntries[0];
-  const { lines: backendLines } = useJeDraftLines(je?.id);
+  const { lines: backendLines, loading: linesLoading, error: linesError, refresh: refreshLines } = useJeDraftLines(je?.id);
   const lines = useMemo(() => backendLines.map(mapJeDraftLineToUi), [backendLines]);
   const totalDebit = lines.reduce((s, l) => s + l.debit, 0);
   const totalCredit = lines.reduce((s, l) => s + l.credit, 0);
-  const isBalanced = Math.abs(totalDebit - totalCredit) < 0.01;
+  const isBalanced = !linesLoading && !linesError && lines.length>=2 && totalDebit>0 && lines.every(l=>!!l.accountCode && ((l.debit>0&&l.credit===0)||(l.credit>0&&l.debit===0))) && Math.abs(totalDebit-totalCredit)<0.01;
 
   const persen = (n: number, d: number) => (d > 0 ? (n / d) * 100 : 0);
 
@@ -240,8 +248,8 @@ export default function JournalPreviewPage() {
   // Syarat lengkap (role, jurnal seimbang, akun ada di COA, dst) tetap diputuskan backend; JE yang tidak lolos
   // dikembalikan sebagai "skipped" lengkap dengan alasannya.
   const [bulkBusy, setBulkBusy] = useState<'approve' | 'post' | null>(null);
-  const bisaDiapprove = useMemo(() => filteredEntries.filter(e => JE_ACTION_FROM.approve.includes(e.status)), [filteredEntries]);
-  const bisaDipost = useMemo(() => filteredEntries.filter(e => JE_ACTION_FROM.post.includes(e.status)), [filteredEntries]);
+  const bisaDiapprove = useMemo(() => filteredEntries.filter(e => role>=JE_ACTION_LEVEL.approve && JE_ACTION_FROM.approve.includes(e.status)), [filteredEntries,role]);
+  const bisaDipost = useMemo(() => filteredEntries.filter(e => role>=JE_ACTION_LEVEL.post && JE_ACTION_FROM.post.includes(e.status)), [filteredEntries,role]);
 
   // t() tidak punya parameter: kalimat utuh dengan placeholder {n} diterjemahkan dulu, baru diisi.
   const isi = (kunci: string, nilai: Record<string, number>) =>
@@ -251,8 +259,8 @@ export default function JournalPreviewPage() {
     skipped.slice(0, 3).map(f => `${f.je_number ?? f.id}: ${f.reason}`).join('\n') +
     (skipped.length > 3 ? `\n${isi('…dan {n} lainnya', { n: skipped.length - 3 })}` : '');
 
-  const jalankanBulk = async (aksi: Extract<JeStatusAction, 'approve' | 'post'>) => {
-    const target = aksi === 'approve' ? bisaDiapprove : bisaDipost;
+  const jalankanBulk = async (aksi: Extract<JeStatusAction, 'approve' | 'post'>, ids?: string[]) => {
+    const target = (aksi === 'approve' ? bisaDiapprove : bisaDipost).filter(e=>!ids||ids.includes(e.id));
     if (target.length === 0 || bulkBusy) return;
     const konfirmasi = aksi === 'approve'
       ? isi('Setujui {n} journal entry sekaligus?', { n: target.length })
@@ -281,6 +289,10 @@ export default function JournalPreviewPage() {
     }
   };
 
+  const deleteOne=async()=>{
+    if(!je||!window.confirm('Delete this unposted journal draft?'))return;
+    try{const res=await runJeDraftAction('bulk-delete',[je.id]);if(res.done.length)toast.success('Draft deleted');if(res.skipped.length)toast.error(res.skipped[0].reason);}catch(err){toast.error(err instanceof Error?err.message:'Delete failed');}
+  };
   const actionBar = bisaDiapprove.length === 0 && bisaDipost.length === 0 ? null : (
     <div className={`${salesFont.className} flex flex-wrap items-center justify-end gap-2`}>
       {bisaDiapprove.length > 0 && (
@@ -323,17 +335,17 @@ export default function JournalPreviewPage() {
 
       {/* KPI -- desain sama dengan Sales Preview */}
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <KpiTile label={t('Total Journal Entry')} value={String(stats.total)} pct={100} pctLabel={t('dari seluruh jurnal')} icon={FileText} />
+        <KpiTile label={t('Review Queue')} value={String(stats.total)} pct={100} pctLabel={t('dari seluruh jurnal')} icon={FileText} />
         <KpiTile label={t('Menunggu Review')} value={String(stats.draft + stats.pending)} pct={persen(stats.draft + stats.pending, stats.total)} pctLabel={t('dari seluruh jurnal')} icon={Clock} />
         <KpiTile label={t('Siap Posting')} value={String(stats.approved)} pct={persen(stats.approved, stats.total)} pctLabel={t('dari seluruh jurnal')} icon={ShieldCheck} />
-        <KpiTile label={t('Diposting')} value={String(stats.posted)} pct={persen(stats.posted, stats.total)} pctLabel={t('dari seluruh jurnal')} icon={BookOpen} />
+        <KpiTile label={t('Diposting')} value={String(postedCount)} pct={persen(postedCount, stats.total+postedCount)} pctLabel={t('dari seluruh jurnal')} icon={BookOpen} />
       </div>
 
       <div className="flex flex-col items-start gap-4 lg:flex-row">
         {/* Kiri: daftar journal entry */}
         <JPanel
           className="w-full flex-shrink-0 lg:sticky lg:top-4 lg:w-80"
-          title={t('Daftar Journal Entry')}
+          title="Awaiting Approve / Post"
           leading={iconBadge(<FileSpreadsheet size={17} />)}
           flush
         >
@@ -389,7 +401,7 @@ export default function JournalPreviewPage() {
                 >
                   <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[10px] font-semibold ${aktif ? 'bg-neutral-200 text-neutral-700' : 'bg-neutral-100 text-neutral-600'}`}>JE</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words text-xs font-semibold leading-snug text-blue-700">{e.jeNumber}<JeAdjBadge show={e.isAdjustment} category={e.adjustmentCategory} reversalOf={e.reversalOf} className="ml-1.5 align-middle" /></span>
+                    <span className="block break-words text-xs font-semibold leading-snug text-[#0F7D4E]">{e.jeNumber}<JeAdjBadge show={e.isAdjustment} category={e.adjustmentCategory} reversalOf={e.reversalOf} className="ml-1.5 align-middle" /></span>
                     <span className="mt-0.5 block truncate text-[11px] font-semibold text-neutral-800">{e.description}</span>
                     <span className="mt-1.5 flex items-center justify-between gap-2">
                       <span className="text-[11px] font-medium text-neutral-700">{e.date || '—'}</span>
@@ -416,7 +428,7 @@ export default function JournalPreviewPage() {
         <div className="min-w-0 flex-1 space-y-4">
           {/* Header: ringkasan journal entry */}
           <JPanel
-            title={t('Detail Journal Preview')}
+            title={t('Journal Preview Detail')}
             subtitle={t('Tinjau journal entry sebelum diposting ke buku besar')}
             leading={iconBadge(<Eye size={17} />)}
             action={<StatusPill status={je.status} label={t(STATUS_LABEL[je.status])} />}
@@ -425,7 +437,7 @@ export default function JournalPreviewPage() {
               <div className="flex min-w-0 items-center gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-[11px] font-semibold text-neutral-600 ring-1 ring-neutral-200">JE</span>
                 <div className="min-w-0">
-                  <p className="break-words text-sm font-semibold text-blue-700">{je.jeNumber} <JeAdjBadge show={je.isAdjustment} category={je.adjustmentCategory} reversalOf={je.reversalOf} className="ml-1 align-middle" /></p>
+                  <p className="break-words text-sm font-semibold text-[#0F7D4E]">{je.jeNumber} <JeAdjBadge show={je.isAdjustment} category={je.adjustmentCategory} reversalOf={je.reversalOf} className="ml-1 align-middle" /></p>
                   <p className="truncate text-xs font-semibold text-neutral-700">{je.description}</p>
                 </div>
               </div>
@@ -434,29 +446,30 @@ export default function JournalPreviewPage() {
                 <p className="mt-1 text-xl font-semibold leading-none tabular-nums tracking-tight text-neutral-900">{fmt(totalDebit || je.totalDebit)}</p>
               </div>
             </div>
+            <JeWorkflow entry={je} balanced={isBalanced} />
           </JPanel>
 
           {/* 1-3. Reference, Dates, Workflow */}
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-            <StepCard step={1} icon={Hash} title={t('Reference')}>
+          <div className="grid grid-cols-1 gap-4">
+            <StepCard step={1} icon={Hash} title="Transaction Information">
               <Rows rows={[
                 { label: t('JE Number'), value: <span className="font-mono">{je.jeNumber}</span> },
                 { label: t('Source Type'), value: je.sourceType || '—' },
                 { label: t('Source Reference'), value: je.sourceReference || '—' },
                 { label: t('Type'), value: je.isAdjustment ? `${t('Adjusting entry')}${je.adjustmentCategory ? ` · ${je.adjustmentCategory}` : ''}` : t('Regular') },
               ]} />
-              <div className="mt-3"><JeAdjToggle entry={je} /></div>
+              <div className="mt-3">{JE_ACTION_FROM.approve.includes(je.status)&&<JeAdjToggle entry={je} /> }</div>
             </StepCard>
-            <StepCard step={2} icon={CalendarDays} title={t('Dates')}>
+            <StepCard step={2} icon={CalendarDays} title="Accounting Dates">
               <Rows rows={[
-                { label: t('Entry Date'), value: je.date || '—' },
-                { label: t('Posting Date'), value: je.postingDate || '—' },
+                { label: t('Entry Date'), value: formatAccountingDate(je.date) },
+                { label: t('Posting Date'), value: formatAccountingDate(je.postingDate) },
                 { label: t('Period'), value: je.period || '—' },
               ]} />
             </StepCard>
             <StepCard step={3} icon={Workflow} title={t('Workflow')}>
               <Rows rows={[
-                { label: t('Created by'), value: je.createdBy || '—' },
+                { label: t('Created by'), value: <>{je.createdBy || '—'} · {formatAuditTime(je.createdAt)}</> },
                 { label: t('Reviewed by'), value: je.reviewedBy || t('— Pending —') },
                 { label: t('Approved by'), value: je.approvedBy || t('— Pending —') },
               ]} />
@@ -473,11 +486,12 @@ export default function JournalPreviewPage() {
             flush
             aside={
               <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${isBalanced ? 'border-neutral-200 bg-neutral-50 text-neutral-700' : 'border-red-300 bg-red-100 text-red-700'}`}>
-                {isBalanced ? <Check size={12} strokeWidth={3} /> : <X size={12} />} {isBalanced ? t('Seimbang') : t('Tidak seimbang')}
+                {isBalanced ? <Check size={12} strokeWidth={3} /> : <X size={12} />} {linesLoading?'Loading…':isBalanced?'Balanced':'Needs review'}
               </span>
             }
           >
-            <div className="scrollbar-thin overflow-x-auto">
+            {linesError&&<JeErrorBanner message={linesError} onRetry={refreshLines}/>}
+            {linesLoading?<p className="p-4 text-xs text-neutral-500">Loading journal lines…</p>:<div className="scrollbar-thin overflow-x-auto">
               <table className="w-full min-w-[720px] select-text border-separate border-spacing-0">
                 <thead>
                   <tr className="bg-neutral-300">
@@ -515,9 +529,17 @@ export default function JournalPreviewPage() {
                   </tr>
                 </tfoot>
               </table>
-            </div>
+            </div>}
           </StepCard>
 
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-neutral-200 bg-white p-3 shadow-md">
+            <div className="flex-1 min-w-[170px] text-xs text-neutral-600">{je.status==='approved'?'Approved · ready to post.':'Review the journal before approval. Maker-checker and period policy are enforced by the server.'}</div>
+            <JeFixActions key={je.id} entry={je}/>
+            {role>=JE_ACTION_LEVEL['bulk-delete']&&JE_ACTION_FROM['bulk-delete'].includes(je.status)&&<button type="button" disabled={!!bulkBusy} onClick={deleteOne} className={ACTION_BTN_SECONDARY}><Trash2 size={14}/>Delete</button>}
+            {role>=JE_ACTION_LEVEL.approve&&JE_ACTION_FROM.approve.includes(je.status)&&<button type="button" disabled={!isBalanced||!!bulkBusy} onClick={()=>jalankanBulk('approve',[je.id])} className={ACTION_BTN_SECONDARY}><CheckCircle size={14}/>Approve</button>}
+            {role>=JE_ACTION_LEVEL.post&&je.status==='approved'&&<button type="button" disabled={!isBalanced||!!bulkBusy} onClick={()=>jalankanBulk('post',[je.id])} className={ACTION_BTN_PRIMARY}><Send size={14}/>Post to Ledger</button>}
+            <Link href="/transactions/journal-entry/posted" className={ACTION_BTN_SECONDARY}>Posted</Link>
+          </div>
           {je.notes && (
             <div className="flex items-start gap-2.5 rounded-[10px] border border-neutral-200 bg-neutral-50 p-3">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center text-neutral-600"><Info size={15} /></span>

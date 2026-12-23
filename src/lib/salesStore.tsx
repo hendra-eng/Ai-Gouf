@@ -1,4 +1,5 @@
 'use client';
+import { formatAuditTime, formatAccountingDate } from '@/lib/transactionTime';
 
 // Data layer untuk fitur "Transactions > Sales" (src/app/transactions/sales/
 // components/*), terhubung ke backend/modules/transactions/sales_v1.py:
@@ -655,17 +656,11 @@ const MONTH_NAMES_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 
 /** "02 Jan 2024" -- English month names, independent of the browser locale. */
 export function formatTanggalSingkat(iso: string | null): string {
   if (!iso) return '-';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '-';
-  return `${String(d.getDate()).padStart(2, '0')} ${MONTH_NAMES_EN[d.getMonth()]} ${d.getFullYear()}`;
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? formatAccountingDate(iso) : formatAuditTime(iso);
 }
 
 /** "2 Jan 2024, 14:30" -- English month names, independent of the browser locale. */
 export function formatTanggalWaktu(iso: string | null): string {
   if (!iso) return '-';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '-';
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${d.getDate()} ${MONTH_NAMES_EN[d.getMonth()]} ${d.getFullYear()}, ${hh}:${mm}`;
+  return formatAuditTime(iso);
 }

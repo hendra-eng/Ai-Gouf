@@ -49,7 +49,7 @@ class Tests(unittest.TestCase):
         db = SimpleNamespace(SessionLocal=lambda: session, PurchaseTransaction=SimpleNamespace(**fields),
             akun_purchase_setting=lambda *a,**kw: {"ap":{"account_code":"210001","account_name":"AP"}, "line":None})
         ns = dict(dbc=db, date=date, Optional=Optional, Dict=Dict, Any=Any, Query=lambda x:x, Depends=lambda x:x,
-                  get_current_user_v1=None, sukses=lambda **kw:kw["data"],
+                  get_current_user_v1=None, require_company=lambda *a: 5, HTTPException=HttpError, sukses=lambda **kw:kw["data"],
                   gagal=lambda **kw: self.fail(str(kw)), logger=SimpleNamespace(exception=lambda *a:None),
                   _nomor_berikut=lambda *a:"PUR-TEST", _coa_aktif=lambda *a:{
                     "210001":{"acc_no":"210001","account_name":"AP","account_classification":"Liability","is_active":True},

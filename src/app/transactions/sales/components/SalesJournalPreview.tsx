@@ -534,8 +534,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
         posting_status: 'Posted',
         // Invoice Posted langsung terbaca GL/Financial Statements (ambil_baris_jurnal_posted_transaksi).
         journal_sync_status: 'Synced',
-        posted_at: new Date().toISOString(),
-        posted_by: clientId ?? undefined,
+        // The server stamps posted_at and posted_by from the authenticated request.
       });
       await createSalesActivityLog({
         client_id: clientId ?? undefined,

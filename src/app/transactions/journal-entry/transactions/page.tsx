@@ -1,4 +1,5 @@
 'use client';
+import { formatAuditTime } from '@/lib/transactionTime';
 import JeEvidence from '../components/JeEvidence';
 
 import JeFixActions, { rejectOrReopen } from '@/app/transactions/journal-entry/components/JeFixActions';
@@ -138,6 +139,7 @@ export default function JournalEntryTransactionPage() {
     return data;
   }, [journalEntries, search, statusFilter, sourceFilter, periodFilter, typeFilter, dateFrom, dateTo, sortField, sortDir]);
 
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageSafe = Math.min(currentPage, totalPages);
   const paginated = filtered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
@@ -159,7 +161,6 @@ export default function JournalEntryTransactionPage() {
   // ── Pilih baris + aksi (Approve / Post / Delete), sama dengan Sales Transaction ──
   // Syarat lengkap (role, jurnal seimbang, akun ada di COA, dst) tetap diputuskan backend: JE yang tidak lolos
   // dikembalikan sebagai "skipped" beserta alasannya.
-  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState<JeStatusAction | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   useEffect(() => {
@@ -522,8 +523,8 @@ export default function JournalEntryTransactionPage() {
                     ['Created By', selectedRow.createdBy],
                     ['Reviewed By', selectedRow.reviewedBy || '—'],
                     ['Approved By', selectedRow.approvedBy || '—'],
-                    ['Created Date', selectedRow.createdDate || '—'],
-                    ['Last Updated', selectedRow.lastUpdated || '—'],
+                    ['Created Date', formatAuditTime(selectedRow.createdAt)],
+                    ['Last Updated', formatAuditTime(selectedRow.updatedAt)],
                   ].map(([k, v]) => (
                     <div key={k} className="flex justify-between gap-3">
                       <span className="text-neutral-500">{k}</span>

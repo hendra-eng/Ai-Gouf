@@ -1,4 +1,5 @@
 'use client';
+import { formatAuditTime } from '@/lib/transactionTime';
 
 // Tab Journal Preview (Cash & Bank): antrean transaksi DRAFT / APPROVED dari
 // Reconciliation maupun input manual, beserta jurnalnya (dihitung backend dari
@@ -233,16 +234,17 @@ function ringkasHasil(r: BcBulkResult, label: string) {
   }
 }
 
-export default function CashBankJournalPreview() {
+export default function CashBankJournalPreview({initialId=null}:{initialId?:string|null}={}) {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   const { activeClientId } = useActiveClient();
   const clientId = activeClientId ? String(activeClientId) : null;
   const { user } = useAuth();
   const bisaPost = levelDariRole(user?.role) >= LEVEL_POST;
+  const canApprove = levelDariRole(user?.role) >= 3;
   const { transactions: allTx, loading, error } = useBcTransactions(clientId, { status: ['draft', 'approved'] });
   const transactions = useInDateScope(allTx, t => t.tx_date);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialId);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'approved'>('all');
@@ -261,7 +263,7 @@ export default function CashBankJournalPreview() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
   const paged = filtered.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE);
-  const selected = filtered.find((t) => t.id === selectedId) ?? filtered[0] ?? null;
+  const selected = filtered.find((t) => t.id === selectedId) ?? (initialId && selectedId === initialId ? null : filtered[0]) ?? null;
 
   useEffect(() => {
     setChecked((prev) => new Set(Array.from(prev).filter((id) => transactions.some((t) => t.id === id))));
@@ -317,7 +319,7 @@ export default function CashBankJournalPreview() {
   //   Approve All -> yang masih Draft;  Post All -> yang sudah Approved (Ready to Post).
   // Tiap tombol hanya dirender kalau masih ada transaksi yang bisa diproses; kalau sudah habis, tombolnya hilang.
   const [bulkBusy, setBulkBusy] = useState<'approve' | 'post' | null>(null);
-  const bisaDiapprove = useMemo(() => filtered.filter((t) => t.status === 'draft'), [filtered]);
+  const bisaDiapprove = useMemo(() => filtered.filter((t) => canApprove && t.status === 'draft'), [filtered, canApprove]);
   const bisaDipost = useMemo(() => filtered.filter((t) => t.status === 'approved'), [filtered]);
 
   const ringkasDilewati = (gagal: BcBulkResult['failed']) =>
@@ -445,12 +447,12 @@ export default function CashBankJournalPreview() {
       <div className="space-y-5">
         <CashBankTabs actions={actionBar} />
         {kpiRow}
-        <button className="text-sm underline" onClick={()=>{setSearch("");setStatusFilter("all");}}>Clear search and filters</button>
+        <button className="text-sm underline" onClick={()=>{setSearch("");setStatusFilter("all");setSelectedId(null);}}>Clear search and filters / show queue</button>
         {error && <p className="text-xs font-medium text-red-600">{error}</p>}
         <SalesLoading
           loading={loading}
           emptyIcon={Inbox}
-          message={loading ? 'Loading...' : 'No pending transactions. They appear here after a line is matched in Reconciliation or created with New Transaction.'}
+          message={loading ? 'Loading...' : initialId && selectedId === initialId ? 'Requested transaction is not in this queue or date scope. Clear filters to view the queue.' : 'No pending transactions match the filters.'}
         />
       </div>
     );
@@ -458,7 +460,7 @@ export default function CashBankJournalPreview() {
 
   const totalDebit = selected.journal.reduce((n, j) => n + j.debit, 0);
   const totalKredit = selected.journal.reduce((n, j) => n + j.credit, 0);
-  const seimbang = Math.abs(totalDebit - totalKredit) < 0.01;
+  const seimbang = selected.journal.length >= 2 && totalDebit > 0 && Math.abs(totalDebit - totalKredit) < 0.01;
   const receipt = selected.direction === 'receipt';
   const kode = receipt ? 'CR' : 'CP';
   const bisaApprove = selected.status === 'draft';
@@ -518,7 +520,7 @@ export default function CashBankJournalPreview() {
             {pilihan.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
                 {pilihanDraft.length > 0 && (
-                  <button disabled={busy} onClick={() => aksiMassal(pilihanDraft, 'approve')} className={BTN_PRIMARY}>
+                  <button disabled={busy || !canApprove} onClick={() => aksiMassal(pilihanDraft, 'approve')} className={BTN_PRIMARY}>
                     <CheckCircle size={13} /> Approve {pilihanDraft.length}
                   </button>
                 )}
@@ -675,8 +677,8 @@ export default function CashBankJournalPreview() {
                   label: 'Source Data line',
                   value: `${formatTanggal(selected.mutation.date)} · ${selected.mutation.description || '—'} · ${formatIDR(selected.mutation.credit || selected.mutation.debit)}`,
                 },
-                { label: 'Created by', value: `${selected.created_by_name || '—'} · ${formatTanggal(selected.created_at)}` },
-                { label: 'Approved by', value: selected.approved_at ? `${selected.approved_by_name || '—'} · ${formatTanggal(selected.approved_at)}` : '— Pending —' },
+                { label: 'Created by', value: `${selected.created_by_name || '—'} · ${formatAuditTime(selected.created_at)}` },
+                { label: 'Approved by', value: selected.approved_at ? `${selected.approved_by_name || '—'} · ${formatAuditTime(selected.approved_at)}` : '— Pending —' },
               ]} />
             </div>
           </StepCard>
@@ -778,28 +780,28 @@ export default function CashBankJournalPreview() {
               <div className="min-w-0">
                 <span className="font-medium leading-snug">{footerMessage}</span>
                 <p className="mt-1 text-[11px] font-medium text-neutral-600">
-                  Created {formatTanggal(selected.created_at)}{selected.approved_at ? ` · Approved ${formatTanggal(selected.approved_at)}` : ''}
+                  Created {formatAuditTime(selected.created_at)}{selected.approved_at ? ` · Approved ${formatAuditTime(selected.approved_at)}` : ''}
                 </p>
               </div>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               {bisaApprove && (
-                <button disabled={busy} onClick={() => setEditing(selected)} className={BTN_SECONDARY}>
+                <button disabled={busy || !canApprove} onClick={() => setEditing(selected)} className={BTN_SECONDARY}>
                   <Pencil size={12} /> Edit
                 </button>
               )}
               {bisaPostIni && (
-                <button disabled={busy} onClick={() => aksiMassal([selected.id], 'draft')} className={BTN_SECONDARY}>
+                <button disabled={busy || !canApprove} onClick={() => aksiMassal([selected.id], 'draft')} className={BTN_SECONDARY}>
                   <Undo2 size={12} /> Return to Draft
                 </button>
               )}
-              <button disabled={busy} onClick={() => hapus(selected)} className={`${BTN_SECONDARY} !text-red-700`}>
+              <button disabled={busy || !canApprove} onClick={() => hapus(selected)} className={`${BTN_SECONDARY} !text-red-700`}>
                 <Trash2 size={12} /> Delete
               </button>
               <button
-                disabled={busy || !bisaApprove || !seimbang}
+                disabled={busy || !bisaApprove || !seimbang || !canApprove}
                 title={seimbang ? undefined : 'Journal is not balanced'}
-                onClick={() => aksiMassal([selected.id], 'approve')}
+                onClick={() => canApprove && aksiMassal([selected.id], 'approve')}
                 className={BTN_SECONDARY}
               >
                 <CheckCircle size={13} /> Approve

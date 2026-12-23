@@ -197,8 +197,8 @@ export function mergeSeries(data: CashFlowSeries, periods: { start: string; end:
 /** Kolom periode + TOTAL + PREV + LY. Hasil `merged` index = urutan itu. */
 export function useCfSeries(clientId: string, columns: Period[], from: string, to: string, enabled = true) {
   const all = [...columns.map(c => ({ start: c.start, end: c.end })), { start: from, end: to }, previousRange(from, to), { start: shiftYear(from), end: shiftYear(to) }];
-  const key = all.map(p => `${p.start}:${p.end}`).join(',');
-  const [state, setState] = useState<{ merged: CfMerged | null; error: string | null }>({ merged: null, error: null });
+  const key = clientId + '|' + all.map(p => `${p.start}:${p.end}`).join(',');
+  const [state, setState] = useState<{ key: string; merged: CfMerged | null; error: string | null }>({ key: "", merged: null, error: null });
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -207,14 +207,15 @@ export function useCfSeries(clientId: string, columns: Period[], from: string, t
     setLoading(true);
     const uniq = Array.from(new Map(all.map(p => [`${p.start}:${p.end}`, p])).values());
     fetchCashFlowSeries(clientId, uniq, ctrl.signal)
-      .then(data => setState({ merged: mergeSeries(data, all, columns.length), error: null }))
-      .catch(e => { if ((e as Error).name !== 'AbortError') setState({ merged: null, error: (e as Error).message }); })
+      .then(data => setState({ key, merged: mergeSeries(data, all, columns.length), error: null }))
+      .catch(e => { if ((e as Error).name !== 'AbortError') setState({ key, merged: null, error: (e as Error).message }); })
       .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId, key, enabled]);
 
-  return { ...state, loading };
+  const fresh = enabled && state.key === key;
+  return { merged: fresh ? state.merged : null, error: fresh ? state.error : null, loading: enabled && (!fresh || loading) };
 }
 
 // ── Export ───────────────────────────────────────────────────────────

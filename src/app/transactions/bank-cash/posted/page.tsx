@@ -1,4 +1,5 @@
 'use client';
+import { formatAuditTime } from '@/lib/transactionTime';
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -437,7 +438,7 @@ export default function CashBankPostedPage() {
                         <td className={`${TD_CLS} max-w-[200px] truncate text-neutral-600`}>{row.bank_account || '—'}</td>
                         <td className={`${TD_CLS} text-right font-semibold tabular-nums text-neutral-900`}>{formatIDR(row.amount)}</td>
                         <td className={`${TD_CLS} text-neutral-900`}>{row.postedBy || '—'}</td>
-                        <td className={`${TD_CLS} text-neutral-600`}>{formatWaktu(row.postedAt)}</td>
+                        <td className={`${TD_CLS} text-neutral-600`}>{formatAuditTime(row.postedAt)}</td>
                         <td className={TD_CLS}>
                           <StatusPill tone={row.reversal ? 'amber' : 'emerald'} label={row.reversal ? 'Reversed' : 'Posted'} />
                         </td>
@@ -539,7 +540,7 @@ export default function CashBankPostedPage() {
                                       This journal was reversed by <span className="tabular-nums">{row.reversal.journalNo}</span>
                                       {row.reversal.date ? ` (dated ${formatTanggal(row.reversal.date)})` : ''}.
                                     </p>
-                                    <p>Reversed by {row.reversal.by || '—'} on {formatWaktu(row.reversal.at)}.</p>
+                                    <p>Reversed by {row.reversal.by || '—'} on {formatAuditTime(row.reversal.at)}.</p>
                                     {row.reversal.reason && <p>Reason: {row.reversal.reason}</p>}
                                     <p>
                                       The payment was cancelled and the invoice outstanding has been restored. The bank line can be

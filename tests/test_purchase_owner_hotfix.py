@@ -41,7 +41,7 @@ class Tests(unittest.TestCase):
     def setUp(self):
         pt = SimpleNamespace(**{k: Field(k) for k in ["id","client_id","management_client_id","purchase_no"]})
         db = SimpleNamespace(PurchaseTransaction=pt, akun_purchase_setting=lambda *a, **kw: {},
-                             lengkapi_akun_purchase=lambda *a: None)
+                             lengkapi_akun_purchase=lambda *a: None, purchase_number_reserved=lambda: lambda r: not r.get("released",False))
         self.ns = dict(dbc=db, Decimal=Decimal, date=date, Any=Any, Dict=Dict, List=List,
              Optional=Optional, BillIn=object, or_=lambda *preds: lambda r: any(p(r) for p in preds),
              _duplikat_invoice=lambda *a:False, _period_label=lambda d:"Dec 2026",
@@ -55,10 +55,10 @@ class Tests(unittest.TestCase):
         self.p = SimpleNamespace(management_client_id="company-rji",vendor_name="TEST",
             invoice_number="BILL-TEST-001",purchase_no="PUR-2026-12-0001", invoice_date=d,
             purchase_date=d,due_date=date(2027,1,22),source_doc_type="Manual",po_number=None,
-            currency="IDR",tax_inclusive=False,ap_account_code="210001",tax_account_code=None,
+            currency="IDR",tax_type="non_ppn",tax_inclusive=False,ap_account_code="210001",tax_account_code=None,
             vendor_code=None,source_ref=None,category="Other",description="Test",
             payment_terms="Net 30",notes=None,lines=[SimpleNamespace(description="Test",
-            unit_price=2000000,quantity=1,discount_type="percent",discount_value=0)])
+            unit_price=2000000,quantity=1,discount_type="percent",discount_value=0,tax_code="non_ppn")])
     def test_header_owner_is_user_company_unchanged(self):
         result = self.build(Session([]), self.p, None, "admin-user")
         self.assertEqual(result["header"]["client_id"], "admin-user")

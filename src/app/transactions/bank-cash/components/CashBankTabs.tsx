@@ -4,7 +4,7 @@ import { DateRangeButton } from '@/lib/txDateRange';
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Loader2, Plus, Upload } from 'lucide-react';
+import { Loader2, Plus, Upload, List } from 'lucide-react';
 import { useStatementUpload } from './useStatementUpload';
 import { useActiveClient } from '@/lib/activeClient';
 import { LayoutDashboard, ArrowUpRight, ArrowDownLeft, Database, Scale, Eye, AlertTriangle, CheckCircle2 } from 'lucide-react';
@@ -35,6 +35,13 @@ const tabs: Tab[] = [
     label: 'Source Data',
     href: '/transactions/bank-cash/source-data',
     description: 'Import bank statements (saved permanently) to match against the books',
+  },
+  {
+    id: 'tab-transactions',
+    icon: List,
+    label: 'Cash & Bank Transaction',
+    href: '/transactions/bank-cash/transactions',
+    description: 'All cash receipts and payments, including draft, approved, posted and reversed',
   },
   {
     id: 'tab-cash-payment',
@@ -100,14 +107,14 @@ export default function CashBankTabs({ actions }: { actions?: React.ReactNode } 
 
   return (
     <div className="mb-4">
-      <div className="mb-4 flex items-start justify-between">
+      <div className="mb-4 flex flex-wrap gap-3 items-start justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">Cash & Bank</h1>
           <p className="mt-1 text-sm font-medium text-neutral-500">{activeTab.description}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Tombol tanggal -- desain sama dengan header Sales */}
-          <DateRangeButton module="cashbank" disabled={!/\/(journal-preview|posted)$/.test(dateTabPath || '')} />
+          <DateRangeButton module="cashbank" disabled={!/\/(transactions|journal-preview|posted)$/.test(dateTabPath || '')} />
           <button
             type="button"
             onClick={openPicker}

@@ -146,6 +146,9 @@ export interface BcTxLine {
   amount: number;
   /** true = baris penyeimbang selisih kecil (biaya admin / diskon / pembulatan). */
   is_adjustment?: boolean;
+  fx_amount?: number | null;
+  fx_rate?: number | null;
+  is_fx_difference?: boolean;
   adjustment_category?: AdjustmentCategory | null;
   adjustment_type?: AdjustmentType | null;
 }
@@ -891,6 +894,11 @@ export const updateBcAdjustmentSettings = (clientId: string, input: { enabled: b
 export const applyBcAdjustments = (clientId: string, items: BcApplyAdjustmentItem[]) =>
   kirim<BcApplyAdjustmentResult>('POST', '/mutations/apply-adjustments', { client_id: clientId, items });
 
+export const previewBcTransaction = async (input: BcTxInput, id?: string) =>
+  (await baca<{amount: number; journal: BcJournalLine[]}>(await fetch(
+    `${BC_URL}/transactions/preview${qs({tx_id: id})}`,
+    {method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(input), cache:'no-store'}
+  ))).data;
 export const createBcTransaction = (input: BcTxInput) => kirim<BcTransaction>('POST', '/transactions', input);
 export const updateBcTransaction = (id: string, input: BcTxInput) => kirim<BcTransaction>('PUT', `/transactions/${id}`, input);
 export const deleteBcTransaction = (clientId: string, id: string) =>
@@ -914,6 +922,7 @@ export const reverseBcTransaction = (clientId: string, id: string, reason: strin
  */
 function useBcData<T>(key: string | null, fn: (signal: AbortSignal) => Promise<T>, awal: T) {
   const [data, setData] = useState<T>(awal);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [versi, setVersi] = useState(0);
@@ -931,6 +940,7 @@ function useBcData<T>(key: string | null, fn: (signal: AbortSignal) => Promise<T
   useEffect(() => {
     if (!key) {
       setData(awalRef.current);
+      setLoadedKey(null);
       setError(null);
       setLoading(false);
       return;
@@ -938,13 +948,13 @@ function useBcData<T>(key: string | null, fn: (signal: AbortSignal) => Promise<T
     const ctrl = new AbortController();
     setLoading(true);
     fnRef.current(ctrl.signal)
-      .then(d => { setData(d); setError(null); })
-      .catch(e => { if ((e as Error).name !== 'AbortError') setError((e as Error).message || 'Failed to load data.'); })
+      .then(d => { if (!ctrl.signal.aborted) { setData(d); setLoadedKey(key); setError(null); } })
+      .catch(e => { if (!ctrl.signal.aborted && (e as Error).name !== 'AbortError') { setLoadedKey(key); setData(awalRef.current); setError((e as Error).message || 'Failed to load data.'); } })
       .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
     return () => ctrl.abort();
   }, [key, versi]);
 
-  return { data, loading, error, refresh };
+  return { data: loadedKey === key ? data : awal, loading: !!key && (loading || loadedKey !== key), error: loadedKey === key ? error : null, refresh };
 }
 
 const KOSONG: never[] = [];

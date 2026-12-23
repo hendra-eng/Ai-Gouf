@@ -35,13 +35,16 @@ jadi seluruh baris di DB selalu dalam bentuk exclusive.
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
-from sqlalchemy import func, or_
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import func, or_, text
+from sqlalchemy.exc import IntegrityError
+from fastapi import HTTPException
+from .final_access import require_company
 
 import db_client as dbc
 from ..auth.v1 import get_current_user_v1
@@ -67,12 +70,24 @@ class BillLineIn(BaseModel):
     item_code: Optional[str] = Field(None, max_length=50)
     description: str = Field("", max_length=2000)
     account_code: Optional[str] = Field(None, max_length=50)
-    quantity: float = 0
+    quantity: float = Field(0, ge=0, allow_inf_nan=False)
     unit: Optional[str] = Field(None, max_length=20)
-    unit_price: float = 0
+    unit_price: float = Field(0, ge=0, allow_inf_nan=False)
     discount_type: str = Field("percent", pattern="^(percent|amount)$")
-    discount_value: float = 0
+    discount_value: float = Field(0, ge=0, allow_inf_nan=False)
     tax_code: str = Field("ppn_11", pattern="^(ppn_11|ppn_12|non_ppn)$")
+
+    @model_validator(mode="before")
+    @classmethod
+    def resolve_tax_alias(cls, data):
+        # Older forms sent tax_type instead of tax_code. Never silently replace it with 11%.
+        if isinstance(data, dict) and "tax_type" in data:
+            data = dict(data)
+            alias = data.pop("tax_type")
+            if "tax_code" in data and data["tax_code"] != alias:
+                raise ValueError("Conflicting tax_code and tax_type")
+            data["tax_code"] = alias
+        return data
 
 
 class BillIn(BaseModel):
@@ -94,12 +109,25 @@ class BillIn(BaseModel):
     exchange_rate: Optional[float] = Field(None, gt=0)
     payment_terms: Optional[str] = Field(None, max_length=50)
     due_date: Optional[date] = None
+    tax_type: Optional[str] = Field(None, pattern="^(ppn_11|ppn_12|non_ppn)$")
     tax_inclusive: bool = False
     ap_account_code: Optional[str] = Field(None, max_length=50)
     tax_account_code: Optional[str] = Field(None, max_length=50)
     notes: Optional[str] = Field(None, max_length=500)
     submit: bool = Field(False, description="False = Save Draft ('draft'); True = Submit for Approval ('pending_review').")
     lines: List[BillLineIn] = Field(..., min_length=1)
+
+    @model_validator(mode="before")
+    @classmethod
+    def inherit_header_tax(cls, data):
+        if isinstance(data, dict) and data.get("tax_type") and isinstance(data.get("lines"), list):
+            data = dict(data)
+            data["lines"] = [
+                {**line, "tax_code": data["tax_type"]}
+                if isinstance(line, dict) and "tax_code" not in line and "tax_type" not in line else line
+                for line in data["lines"]
+            ]
+        return data
 
 
 # ============================================================
@@ -125,11 +153,12 @@ def _nama_user(u: Dict[str, Any]) -> Optional[str]:
 def hitung_baris(line: BillLineIn, inklusif: bool) -> Dict[str, Any]:
     """Angka 1 baris -> dict siap simpan (bentuk exclusive)."""
     qty, harga = _d(line.quantity), _d(line.unit_price)
-    kotor = qty * harga
+    kotor = _q(qty * harga)
     if line.discount_type == "percent":
         diskon = kotor * min(_d(line.discount_value), Decimal(100)) / Decimal(100)
     else:
         diskon = min(_d(line.discount_value), kotor)
+    diskon = _q(diskon)
     bersih = kotor - diskon
     tarif = TARIF_PAJAK[line.tax_code]
     if inklusif and tarif > 0:
@@ -138,7 +167,7 @@ def hitung_baris(line: BillLineIn, inklusif: bool) -> Dict[str, Any]:
     else:
         dpp, diskon_dpp = bersih, diskon
     dpp, diskon_dpp = _q(dpp), _q(diskon_dpp)
-    pajak = _q(dpp * tarif)
+    pajak = _q(bersih - dpp) if inklusif and tarif > 0 else _q(dpp * tarif)
     subtotal = dpp + diskon_dpp
     return {
         "item_code": (line.item_code or "").strip() or None,
@@ -147,6 +176,9 @@ def hitung_baris(line: BillLineIn, inklusif: bool) -> Dict[str, Any]:
         "unit": (line.unit or "").strip() or None,
         "unit_price": _q(subtotal / qty) if qty > 0 else _q(harga),
         "discount": diskon_dpp,
+        "discount_type": line.discount_type,
+        "discount_value": _d(line.discount_value),
+        "input_unit_price": harga,
         "tax_rate": _q(tarif * 100),
         "tax_amount": pajak,
         "subtotal": subtotal,
@@ -185,6 +217,12 @@ def _duplikat_invoice(session, management_client_id: str, vendor: str, invoice_n
     return q.first()
 
 
+def _lock_bill_company(session, management_client_id: str):
+    # Serialize manual creates/edits per company; DB unique index covers legacy owner collisions.
+    session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+                    {"key": "gouf-purchase-bill:" + management_client_id})
+
+
 def _nomor_berikut(session, management_client_id: str, tanggal: date, owner_id: Optional[str] = None) -> str:
     """PUR-YYYY-MM-#### -- urutan berikutnya per klien & bulan."""
     prefix = f"PUR-{tanggal.year}-{tanggal.month:02d}-"
@@ -195,7 +233,7 @@ def _nomor_berikut(session, management_client_id: str, tanggal: date, owner_id: 
         scope = or_(scope, PT.client_id == owner_id)
     nomor = [
         r[0] for r in session.query(PT.purchase_no).filter(
-            scope, PT.purchase_no.like(f"{prefix}%"),  # termasuk yang soft-deleted
+            scope, PT.purchase_no.like(f"{prefix}%"),  # auto number tetap monoton (termasuk histori)
         ).all()
     ]
     terbesar = 0
@@ -222,11 +260,11 @@ def _validasi_dan_susun(session, payload: BillIn, exclude_id: Optional[str], own
         err("invoice_number", f"Invoice {invoice_no} from {vendor} already exists for this company.")
 
     PT = dbc.PurchaseTransaction
-    # Constraint unik (client_id, purchase_no) di DB tidak peduli soft-delete -> nomor milik bill terhapus tetap terpakai.
+    # Nomor draft yang dihapus secara aman boleh dipakai ulang; histori tetap disimpan.
     scope = PT.management_client_id == mcid
     if owner_id:
         scope = or_(scope, PT.client_id == owner_id)
-    q = session.query(PT.id).filter(scope, PT.purchase_no == payload.purchase_no.strip())
+    q = session.query(PT.id).filter(scope, PT.purchase_no == payload.purchase_no.strip(), dbc.purchase_number_reserved())
     if exclude_id:
         q = q.filter(PT.id != exclude_id)
     if q.first():
@@ -346,6 +384,8 @@ def _validasi_dan_susun(session, payload: BillIn, exclude_id: Optional[str], own
         "due_date": payload.due_date,
         "period_label": _period_label(payload.purchase_date),
         "notes": (payload.notes or "").strip() or None,
+        "tax_type": payload.tax_type or next((l.tax_code for l in isi if l.tax_code != "non_ppn"), "non_ppn"),
+        "tax_inclusive": payload.tax_inclusive,
         "ap_account_code": header_akun.get("ap_account_code"),
         "ap_account_name": header_akun.get("ap_account_name"),
         "tax_account_code": header_akun.get("tax_account_code"),
@@ -361,6 +401,7 @@ def _ke_dict(obj: Any, fields: List[str]) -> Dict[str, Any]:
 def _detail(session, tx: Any) -> Dict[str, Any]:
     hasil = _ke_dict(tx, dbc.CRUD_FIELDS_PURCHASE_TRANSACTION)
     PL = dbc.PurchaseTransactionLine
+    hasil["editable"] = (tx.status or "").lower() in STATUS_BISA_DIEDIT
     hasil["lines"] = [
         _ke_dict(l, dbc.CRUD_FIELDS_PURCHASE_TRANSACTION_LINE)
         for l in session.query(PL).filter(PL.transaction_id == tx.id, PL.deleted_at.is_(None)).order_by(PL.line_no).all()
@@ -371,6 +412,16 @@ def _detail(session, tx: Any) -> Dict[str, Any]:
         for l in hasil["lines"]:
             l["foreign_unit_price"] = float(_q(_d(l.get("unit_price")) / kurs))
             l["foreign_discount"] = float(_q(_d(l.get("discount")) / kurs))
+    for l in hasil["lines"]:
+        # New records retain the original entered price, even with inclusive VAT or FX.
+        if l.get("input_unit_price") is None:
+            price = _d(l.get("foreign_unit_price", l.get("unit_price")))
+            discount = _d(l.get("foreign_discount", l.get("discount")))
+            factor = 1 + _d(l.get("tax_rate")) / 100 if tx.tax_inclusive else Decimal(1)
+            l["input_unit_price"] = float(_q(price * factor))
+            if l.get("discount_value") is None:
+                l["discount_type"] = "amount"
+                l["discount_value"] = float(_q(discount * factor))
     return hasil
 
 
@@ -391,6 +442,7 @@ def form_options(
     tanggal = purchase_date or date.today()
     session = dbc.SessionLocal()
     try:
+        require_company(_user, management_client_id, 1, session)
         PT = dbc.PurchaseTransaction
         baris = session.query(PT.vendor_name, PT.vendor_code, PT.payment_terms, PT.category, PT.purchase_date).filter(
             PT.management_client_id == management_client_id, PT.deleted_at.is_(None),
@@ -417,6 +469,8 @@ def form_options(
                 for k in ("ap", "tax", "line", "biaya")
             },
         }, message="OK")
+    except HTTPException:
+        raise
     except Exception:  # noqa: BLE001
         logger.exception("Gagal memuat form-options Create Bill")
         return gagal(message="Failed to load form options (database error).", status_code=500)
@@ -435,6 +489,7 @@ def check_invoice(
 ):
     session = dbc.SessionLocal()
     try:
+        require_company(_user, management_client_id, 1, session)
         ada = _duplikat_invoice(session, management_client_id, vendor_name, invoice_number, exclude_id)
         return sukses(data={"duplicate": bool(ada), "purchase_no": ada.purchase_no if ada else None}, message="OK")
     finally:
@@ -445,6 +500,8 @@ def check_invoice(
 def buat_bill(payload: BillIn, current_user: Dict[str, Any] = Depends(_require_level_v1(3))):
     session = dbc.SessionLocal()
     try:
+        require_company(current_user, payload.management_client_id, 3, session)
+        _lock_bill_company(session, payload.management_client_id)
         hasil = _validasi_dan_susun(session, payload, exclude_id=None, owner_id=current_user.get("id"))
         if "errors" in hasil:
             return _gagal_validasi(hasil["errors"])
@@ -469,6 +526,15 @@ def buat_bill(payload: BillIn, current_user: Dict[str, Any] = Depends(_require_l
             message="Bill submitted for approval." if payload.submit else "Bill saved as draft.",
             status_code=201,
         )
+    except HTTPException:
+        session.rollback()
+        raise
+    except IntegrityError as exc:
+        session.rollback()
+        if getattr(getattr(exc.orig, "diag", None), "constraint_name", "") in ("uq_purchase_transactions_client_no", "uq_purchase_transactions_company_no"):
+            return gagal(message="Purchase number already used. Refresh form options and retry.", status_code=409)
+        logger.exception("Gagal membuat bill (integrity)")
+        return gagal(message="Failed to create bill (database integrity error).", status_code=500)
     except Exception:  # noqa: BLE001
         session.rollback()
         logger.exception("Gagal membuat bill")
@@ -486,7 +552,10 @@ def detail_bill(transaction_id: str, _user: Dict[str, Any] = Depends(get_current
         ).first()
         if tx is None:
             return gagal(message="Bill not found.", errors={"code": "NOT_FOUND"}, status_code=404)
-        return sukses(data=_detail(session, tx), message="OK")
+        level = require_company(_user, tx.management_client_id, 1, session)
+        detail = _detail(session, tx)
+        detail["editable"] = detail["editable"] and level >= 3
+        return sukses(data=detail, message="OK")
     finally:
         session.close()
 
@@ -500,6 +569,7 @@ def edit_bill(transaction_id: str, payload: BillIn, current_user: Dict[str, Any]
         ).with_for_update().first()
         if tx is None:
             return gagal(message="Bill not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+        require_company(current_user, tx.management_client_id, 3, session)
         if (tx.status or "").lower() not in STATUS_BISA_DIEDIT:
             return gagal(
                 message=f"A bill with status '{tx.status}' can no longer be edited.",
@@ -508,6 +578,7 @@ def edit_bill(transaction_id: str, payload: BillIn, current_user: Dict[str, Any]
         if tx.management_client_id and tx.management_client_id != payload.management_client_id:
             return gagal(message="This bill belongs to another company.", errors={"code": "WRONG_COMPANY"}, status_code=409)
 
+        _lock_bill_company(session, payload.management_client_id)
         hasil = _validasi_dan_susun(session, payload, exclude_id=tx.id, owner_id=tx.client_id)
         if "errors" in hasil:
             return _gagal_validasi(hasil["errors"])
@@ -516,7 +587,7 @@ def edit_bill(transaction_id: str, payload: BillIn, current_user: Dict[str, Any]
         for kolom, nilai in header.items():
             setattr(tx, kolom, nilai)
         tx.status = "pending_review" if payload.submit else "draft"
-        tx.edited_at = datetime.now()
+        tx.edited_at = datetime.now(timezone.utc)
         tx.edited_by = current_user.get("id")
 
         # Baris lama diganti seluruhnya. HARD delete (bukan soft-delete): constraint unik
@@ -532,6 +603,15 @@ def edit_bill(transaction_id: str, payload: BillIn, current_user: Dict[str, Any]
             data=_detail(session, tx),
             message="Bill submitted for approval." if payload.submit else "Bill saved as draft.",
         )
+    except HTTPException:
+        session.rollback()
+        raise
+    except IntegrityError as exc:
+        session.rollback()
+        if getattr(getattr(exc.orig, "diag", None), "constraint_name", "") in ("uq_purchase_transactions_client_no", "uq_purchase_transactions_company_no"):
+            return gagal(message="Purchase number already used. Refresh form options and retry.", status_code=409)
+        logger.exception("Gagal mengedit bill (integrity)")
+        return gagal(message="Failed to update bill (database integrity error).", status_code=500)
     except Exception:  # noqa: BLE001
         session.rollback()
         logger.exception("Gagal mengedit bill")

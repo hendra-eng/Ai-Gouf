@@ -1,3 +1,4 @@
+import { formatAuditTime } from '@/lib/transactionTime';
 import type { PrintColumn, PrintReport, PrintRow } from '@/lib/printExport';
 import type { JeUiEntry, JeUiLine } from '@/lib/journalEntryStore';
 import { kodeAkun } from '@/lib/accountCode';
@@ -91,7 +92,9 @@ export function buildJeDetailReport(je: JeUiEntry, lines: JeUiLine[], companyNam
       ['Created By', je.createdBy],
       ['Reviewed By', je.reviewedBy || '—'],
       ['Approved By', je.approvedBy || '—'],
-      ['Last Updated', je.lastUpdated],
+      ['Created At', formatAuditTime(je.createdAt)],
+      ['Posted At', formatAuditTime(je.postedAt)],
+      ['Last Updated', formatAuditTime(je.updatedAt)],
       ['Description', je.description],
     ],
     table: {

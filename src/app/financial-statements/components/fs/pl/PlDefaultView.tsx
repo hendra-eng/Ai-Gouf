@@ -37,7 +37,7 @@ export default function PlDefaultView({ clientId, segment, printedBy, onSegmentC
     const cur = { start: from, end: to };
     const { prev, ly } = comparePeriods(cur);
     const [y, mo] = ym(to);
-    return [cur, prev, ly, ...Array.from({ length: 12 }, (_, i) => monthPeriod(y, mo - 11 + i))];
+    return [cur, prev, ly, ...Array.from({ length: 12 }, (_, i) => { const p = monthPeriod(y, mo - 11 + i); return { ...p, end: p.end > to ? to : p.end }; })];
   }, [from, to]);
   const { data, merged: m, loading, error } = usePlSeries(clientId, periods, segment, rangeValid);
   const company = data?.client.company_name ?? '';
@@ -50,7 +50,7 @@ export default function PlDefaultView({ clientId, segment, printedBy, onSegmentC
       <BsFilterCard
         p={period}
         loading={loading}
-        hint="Profit & loss covers the whole period from Start Date to End Date, compared with the previous period of the same length and with the same dates last year. Unposted journals are included."
+        hint="Profit & loss covers the whole period from Start Date to End Date, compared with the immediately preceding equal-length period and separately with the same calendar dates last year. Actual: finalized postings only."
         extra={<SegmentFilter key={clientId} variant="card" clientId={clientId} value={segment} onChange={s => onSegmentChange?.(s)} />}
       />
       <BsToolbar

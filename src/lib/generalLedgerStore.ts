@@ -101,7 +101,7 @@ export async function fetchGeneralLedger(q: GlQuery, signal?: AbortSignal): Prom
     start_date: q.startDate,
     end_date: q.endDate,
     include: q.include,
-    status_filter: q.statusFilter || "all",
+    status_filter: q.statusFilter || "posted",
   });
   if (q.include === 'selected' && q.accountCodes?.length) params.set('account_codes', q.accountCodes.join(','));
   const res = await fetch(`${GL_URL}?${params}`, { signal, cache: 'no-store' });

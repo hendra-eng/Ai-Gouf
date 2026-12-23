@@ -479,7 +479,7 @@ export default function GeneralLedgerClient() {
   const [startDate, setStartDate] = useState(initial.start);
   const [endDate, setEndDate] = useState(initial.end);
   const [include, setInclude] = useState<GlInclude>('with_activity');
-  const [statusFilter,setStatusFilter]=useState<"all"|"posted">("all");
+  const [statusFilter,setStatusFilter]=useState<"all"|"posted">("posted");
   const [accountCodes, setAccountCodes] = useState<string[]>([]);
 
   const [data, setData] = useState<GeneralLedger | null>(null);
@@ -563,7 +563,7 @@ export default function GeneralLedgerClient() {
   useEffect(() => {
     if (drillDone.current || !hydrated || !activeClientId) return;
     const acc = searchParams.get('account');
-    const mode = searchParams.get('status_filter') === 'posted' ? 'posted' : 'all';
+    const mode = searchParams.get('status_filter') === 'all' ? 'all' : 'posted';
     const s = searchParams.get('start');
     const e = searchParams.get('end');
     if (!s || !e || !/^\d{4}-\d{2}-\d{2}$/.test(s) || !/^\d{4}-\d{2}-\d{2}$/.test(e) || s > e) return;
@@ -587,7 +587,7 @@ export default function GeneralLedgerClient() {
     setLoading(false);
     changePeriod('this_month');
     setInclude('with_activity');
-    setStatusFilter('all');
+    setStatusFilter('posted');
     setAccountCodes([]);
     setData(null);
     setError(null);

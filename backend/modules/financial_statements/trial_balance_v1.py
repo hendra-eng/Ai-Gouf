@@ -54,7 +54,7 @@ def trial_balance(
     year: Optional[int] = Query(None, ge=1900, le=9999, description="Tahun buku. Default: tahun terbaru yang punya transaksi."),
     end_month: Optional[int] = Query(None, ge=1, le=12, description="Bulan terakhir. Default: bulan terakhir yang ada transaksi di tahun itu."),
     include: str = Query("non_zero", description="non_zero | with_activity | all"),
-    status_filter: str = Query("all", description="all (semua yang ada di Journal Preview) | posted (hanya posted)"),
+    status_filter: str = Query("posted", description="all (semua yang ada di Journal Preview) | posted (hanya posted)"),
     management_client_id: Optional[str] = Query(None, description="id management_clients (klien); filter utama"),
     client_id: Optional[str] = Query(None, description="id_user management_users; default user yang login kalau management_client_id kosong"),
     current_user: Dict[str, Any] = Depends(get_current_user_v1),
@@ -88,7 +88,7 @@ def trial_balance(
 
 @router.get("/periods", summary="Tahun yang punya transaksi (semua status kecuali rejected/void/cancelled)")
 def periode_trial_balance(
-    status_filter: str = Query("all", description="all | posted"),
+    status_filter: str = Query("posted", description="all | posted"),
     management_client_id: Optional[str] = Query(None),
     client_id: Optional[str] = Query(None),
     current_user: Dict[str, Any] = Depends(get_current_user_v1),

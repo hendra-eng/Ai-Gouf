@@ -1,4 +1,5 @@
 'use client';
+import { formatAuditTime } from '@/lib/transactionTime';
 
 // Tab Overview halaman Transactions > Journal Entry.
 // Seluruh tampilan (kartu KPI, chart tren, donut, kartu peringkat, tabel, font, warna)
@@ -512,7 +513,7 @@ export default function JournalEntryOverview() {
                   const st = STATUS_STYLE[statusLabel] || STATUS_STYLE_FALLBACK;
                   return (
                     <tr key={r.id} className="[&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200 text-xs">
-                      <td className="py-2 px-2 text-foreground whitespace-nowrap tabular-nums">{formatWaktu(r.created_at)}</td>
+                      <td className="py-2 px-2 text-foreground whitespace-nowrap tabular-nums">{formatAuditTime(r.created_at)}</td>
                       <td className="py-2 px-2 font-medium text-blue-700 whitespace-nowrap">{r.je_number ?? '—'}</td>
                       <td className="py-2 px-2 font-medium text-neutral-900 whitespace-nowrap">{r.event_type}</td>
                       <td className="py-2 px-2 text-neutral-600 max-w-[360px] truncate" title={r.description}>{r.description}</td>

@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Filter, Loader2, RotateCcw } from 'lucide-react';
 import { KpiSectionLabel } from '@/app/transactions/purchase/components/PurchaseKpiTile';
 import { iso, monthEnd } from './bsData';
+import { useActivePeriod } from '@/lib/activePeriod';
 
 // Filter Balance Sheet dengan desain yang sama seperti General Ledger / Trial Balance:
 // Period (dropdown) + Start Date + End Date (kalender) + tombol Reset / Apply Filter.
@@ -40,11 +41,14 @@ function presetRange(p: BsPeriodId, today: string): { start: string; end: string
 }
 
 export function useBsPeriod(today: string) {
-  const init = presetRange('ytd', today)!;
-  const [period, setPeriod] = useState<BsPeriodId>('ytd');
+  const { period: globalPeriod, setPreset, setCustom } = useActivePeriod();
+  const init = { start: globalPeriod.start, end: globalPeriod.end };
+  const globalPreset = (PERIODS.some(p => p.id === globalPeriod.preset) ? globalPeriod.preset : 'custom') as BsPeriodId;
+  const [period, setPeriod] = useState<BsPeriodId>(globalPreset);
   const [startDate, setStartDate] = useState(init.start);
   const [endDate, setEndDate] = useState(init.end);
-  const [applied, setApplied] = useState(init); // yang dipakai laporan (hasil Apply Filter terakhir)
+  const applied = init;
+  useEffect(() => { setPeriod(globalPreset); setStartDate(globalPeriod.start); setEndDate(globalPeriod.end); }, [globalPreset, globalPeriod.start, globalPeriod.end]);
 
   const validation = !startDate || !endDate
     ? 'Start date and end date are required.'
@@ -55,10 +59,10 @@ export function useBsPeriod(today: string) {
     const r = presetRange(p, today);
     if (r) { setStartDate(r.start); setEndDate(r.end); }
   };
-  const apply = () => { if (!validation) setApplied({ start: startDate, end: endDate }); };
+  const apply = () => { if (!validation) { if (period === "custom") setCustom(startDate, endDate); else setPreset(period); } };
   const reset = () => {
     const r = presetRange('ytd', today)!;
-    setPeriod('ytd'); setStartDate(r.start); setEndDate(r.end); setApplied(r);
+    setPeriod('ytd'); setStartDate(r.start); setEndDate(r.end); setPreset("ytd");
   };
 
   return {
@@ -140,7 +144,7 @@ export function BsFilterCard({ p, loading, extra, hint }: {
       </div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
         <p className={`text-xs font-medium ${p.validation ? 'text-amber-700' : 'text-neutral-500'}`}>
-          {p.validation ?? hint ?? 'The balance sheet is a position at a date: Start Date gives the opening balance (the day before), End Date gives the closing position. Unposted journals are included.'}
+          {p.validation ?? hint ?? 'The balance sheet is a position at a date: Start Date gives the opening balance (the day before), End Date gives the closing position. Actual: finalized postings only.'}
         </p>
         <div className="flex items-center gap-2">
           <button type="button" onClick={p.reset} className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">

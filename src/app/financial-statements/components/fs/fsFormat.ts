@@ -33,7 +33,7 @@ export function fmtPct(p: number | null): string {
 
 /** Drill-down akun -> halaman General Ledger (auto-apply filter akun & tanggal). */
 export function glHref(code: string, start: string, end: string): string {
-  const p = new URLSearchParams({ account: code, start, end });
+  const p = new URLSearchParams({ account: code, start, end, status_filter: "posted" });
   return `/reports/general-ledger?${p}`;
 }
 

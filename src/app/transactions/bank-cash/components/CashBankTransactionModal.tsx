@@ -14,9 +14,13 @@ import { toast } from 'sonner';
 import { inputCls } from '@/components/arap/arapUi';
 import { PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { formatIDR } from '../lib/formatMoney';
+import { parseCashAmount } from '../lib/cashAmount';
 import { useActiveClient } from '@/lib/activeClient';
 import {
   createBcTransaction,
+  previewBcTransaction,
+  type BcJournalLine,
+  type BcTxInput,
   updateBcTransaction,
   useBcAccounts,
   useBcOpenInvoices,
@@ -24,6 +28,8 @@ import {
   type BcTransaction,
   type Direction,
 } from '@/lib/bankCashStore';
+import { Eye, X } from 'lucide-react';
+import { JournalTable } from '@/app/transactions/components/PreviewLayout';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 
 const KATEGORI: Record<Direction, string[]> = {
@@ -87,6 +93,8 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
   const [keterangan, setKeterangan] = useState('');
   const [baris, setBaris] = useState<Baris[]>([barisKosong('receipt')]);
   const [menyimpan, setMenyimpan] = useState(false);
+  const [review, setReview] = useState<{amount:number; journal:BcJournalLine[]} | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const [pesan, setPesan] = useState<string | null>(null);
 
   const invSales = useBcOpenInvoices(open && direction === 'receipt' ? clientId : null, 'sales');
@@ -97,6 +105,7 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
   useEffect(() => {
     if (!open) return;
     setPesan(null);
+    setReview(null);
     if (initial) {
       setDirection(initial.direction);
       setTanggal(initial.tx_date);
@@ -152,7 +161,7 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
   }, [invoices, initial]);
 
   const nominal = useMemo(() => baris.reduce((n, b) => {
-    const v = Number(b.amount) || 0;
+    const v = parseCashAmount(b.amount) || 0;
     if (b.type === 'invoice') return n + v;
     return n + (b.side === sisiLawan(direction) ? v : -v);
   }, 0), [baris, direction]);
@@ -160,23 +169,26 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
   const ubah = (key: number, patch: Partial<Baris>) => setBaris((prev) => prev.map((b) => (b.key === key ? { ...b, ...patch } : b)));
 
   const gantiArah = (d: Direction) => {
-    if (dariBankFeed) return;
+    if (dariBankFeed || d === direction) return;
     setDirection(d);
     setKategori('');
     setBaris([barisKosong(d)]);
   };
 
-  const simpan = async () => {
-    setPesan(null);
-    if (!clientId) return setPesan('Select an active company first.');
-    if (!bankCoaId) return setPesan('Select a cash/bank account.');
-    if (baris.some((b) => (b.type === 'invoice' ? !b.invoiceId : !b.coaId))) return setPesan('Fill in the invoice / account on every line.');
-    if (baris.some((b) => !(Number(b.amount) > 0))) return setPesan('Every line amount must be greater than 0.');
-    if (nominal <= 0) return setPesan('The transaction total must be greater than 0 — check the debit/credit side of account lines.');
-    if (dariBankFeed && Math.abs(nominal - initial!.amount) > 0.5) {
-      return setPesan(`Line total must equal the bank line amount (${formatIDR(initial!.amount)}).`);
+  const prepare = (): BcTxInput | undefined => {
+    if (initial && (initial.adjustment || initial.lines.some(l => l.is_adjustment || l.fx_amount != null || l.is_fx_difference))) {
+      return void setPesan("This draft contains FX or reconciliation adjustments. Amend it through the original settlement/reconciliation workflow to preserve those details.");
     }
-    const input = {
+    setPesan(null);
+    if (!clientId) return void setPesan('Select an active company first.');
+    if (!bankCoaId) return void setPesan('Select a cash/bank account.');
+    if (baris.some((b) => (b.type === 'invoice' ? !b.invoiceId : !b.coaId))) return void setPesan('Fill in the invoice / account on every line.');
+    if (baris.some((b) => !(parseCashAmount(b.amount) > 0))) return void setPesan('Enter a valid positive amount (e.g. 10.000.000 or 10000000).');
+    if (nominal <= 0) return void setPesan('The transaction total must be greater than 0 — check the debit/credit side of account lines.');
+    if (dariBankFeed && Math.abs(nominal - initial!.amount) > 0.5) {
+      return void setPesan(`Line total must equal the bank line amount (${formatIDR(initial!.amount)}).`);
+    }
+    return {
       client_id: clientId,
       direction,
       tx_date: tanggal,
@@ -186,9 +198,14 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
       reference: referensi || null,
       description: keterangan || null,
       lines: baris.map((b) => b.type === 'invoice'
-        ? { type: direction === 'receipt' ? 'sales_invoice' as const : 'purchase' as const, invoice_id: b.invoiceId, amount: Number(b.amount), description: b.description || null }
-        : { type: 'account' as const, coa_id: b.coaId, side: b.side, amount: Number(b.amount), description: b.description || null }),
+        ? { type: direction === 'receipt' ? 'sales_invoice' as const : 'purchase' as const, invoice_id: b.invoiceId, amount: parseCashAmount(b.amount), description: b.description || null }
+        : { type: 'account' as const, coa_id: b.coaId, side: b.side, amount: parseCashAmount(b.amount), description: b.description || null }),
     };
+  };
+
+  const simpan = async () => {
+    const input = prepare();
+    if (!input || menyimpan || previewing) return;
     setMenyimpan(true);
     try {
       const { data, message } = initial ? await updateBcTransaction(initial.id, input) : await createBcTransaction(input);
@@ -202,13 +219,22 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
     }
   };
 
+  const preview = async () => {
+    const input = prepare();
+    if (!input || previewing || menyimpan) return;
+    setPreviewing(true);
+    try { setReview(await previewBcTransaction(input, initial?.id)); }
+    catch (e) { setPesan(e instanceof Error ? e.message : 'Unable to validate journal.'); }
+    finally { setPreviewing(false); }
+  };
+
   if (!open) return null;
   const input = inputCls;
 
   return (
     <TransactionEditor inline={inline} label="Cash & Bank Transaction">
         <FormHeader title={initial ? `Edit ${initial.tx_number}` : 'Add Cash & Bank Transaction'} onBack={onClose} status={initial ? <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{initial.status.replace(/_/g, " ")}</span> : undefined} subtitle={dariBankFeed ? 'From Source Data: direction, date and bank account follow the selected line.' : undefined} />
-        <div className={FORM_GRID}><div className={FORM_MAIN}>
+        <div className={FORM_GRID} inert={previewing || menyimpan}><div className={FORM_MAIN}>
         <FormPanel title="Transaction Information">
         <div className="mb-4 flex flex-wrap items-center gap-1 bg-muted rounded-lg p-1 border border-border w-fit">
           {(['receipt', 'payment'] as const).map((d) => (
@@ -320,14 +346,15 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
                     </select>
                   )}
                   <input
-                    type="number" min="0" step="0.01" value={b.amount}
+                    type="text" inputMode="decimal" value={b.amount} aria-label="Amount (IDR)"
                     onChange={(e) => ubah(b.key, { amount: e.target.value })}
-                    placeholder="Amount"
+                    placeholder="e.g. 10.000.000"
                     className="min-w-0 w-32 sm:w-44 shrink-0 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs tabular-nums text-right"
                   />
                   <input value={b.description} onChange={(e) => ubah(b.key, { description: e.target.value })} placeholder="Line description (optional)" className={input} />
                 </div>
-                {inv && Number(b.amount) > (sisaInvoice.get(inv.id) ?? 0) + 0.5 && (
+                {b.amount && !Number.isFinite(parseCashAmount(b.amount)) && <p className="text-[11px] text-rose-700">Invalid amount. Use 10000000 or 10.000.000,00.</p>}
+                {inv && parseCashAmount(b.amount) > (sisaInvoice.get(inv.id) ?? 0) + 0.5 && (
                   <p className="text-[11px] text-rose-700">Exceeds the outstanding amount {formatIDR(sisaInvoice.get(inv.id) ?? 0)}.</p>
                 )}
               </div>
@@ -354,10 +381,10 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
           <FormPanel title="Journal Preview" subtitle="Estimated allocation. Invoice account mapping is confirmed when saved.">
             <JournalRows rows={[
               ...(nominal > 0 ? [{label:akunKas.find(a=>a.id===bankCoaId)?.name || 'Cash / bank account', debit: direction === 'receipt' ? formatIDR(nominal) : undefined, credit: direction === 'payment' ? formatIDR(nominal) : undefined}] : []),
-              ...baris.filter(b=>Number(b.amount)>0).map(b=>{
+              ...baris.filter(b=>parseCashAmount(b.amount)>0).map(b=>{
                 const side = b.type === 'invoice' ? sisiLawan(direction) : b.side;
                 const label = b.type === 'invoice' ? `${direction === 'receipt' ? 'Accounts Receivable' : 'Accounts Payable'} · ${invoices.find(i=>i.id===b.invoiceId)?.no || 'Select invoice'}` : akunLawan.find(a=>a.id===b.coaId)?.name || 'Select account';
-                return {label, description:b.description, debit:side==='debit'?formatIDR(Number(b.amount)):undefined, credit:side==='credit'?formatIDR(Number(b.amount)):undefined};
+                return {label, description:b.description, debit:side==='debit'?formatIDR(parseCashAmount(b.amount)):undefined, credit:side==='credit'?formatIDR(parseCashAmount(b.amount)):undefined};
               }),
             ]} />
           </FormPanel>
@@ -365,15 +392,30 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
         {pesan && <p className="text-xs text-rose-700">{pesan}</p>}
 
         <FormActions>
-          <button onClick={onClose} className={FORM_BUTTON}>Cancel</button>
+          <button onClick={onClose} disabled={menyimpan || previewing} className={FORM_BUTTON}>Cancel</button>
+          <button type="button" onClick={preview} disabled={menyimpan || previewing} className={FORM_BUTTON}><Eye size={16} /> {previewing ? 'Validating…' : 'Journal Preview'}</button>
           <button
             onClick={simpan}
-            disabled={menyimpan}
+            disabled={menyimpan || previewing}
             className={FORM_PRIMARY}
           >
             {menyimpan ? 'Saving…' : initial ? 'Save changes' : 'Save Draft'}
           </button>
         </FormActions>
+        {review && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-3" onClick={() => setReview(null)}>
+          <section role="dialog" aria-modal="true" aria-label="Validated journal preview" onClick={e=>e.stopPropagation()} className="w-full max-w-4xl max-h-[90vh] overflow-auto rounded-xl bg-card border border-border shadow-xl">
+            <div className="sticky top-0 bg-card z-10 border-b border-border p-4 flex items-center justify-between">
+              <div><h2 className="font-semibold">Journal Preview · Draft</h2><p className="text-xs text-muted-foreground">Validated by server · no transaction saved or posted.</p></div>
+              <button type="button" autoFocus onClick={()=>setReview(null)} aria-label="Close preview" className={FORM_BUTTON}><X size={16}/></button>
+            </div>
+            <div className="p-4 space-y-3"><p className="text-sm font-semibold">{direction === 'receipt' ? 'Total received' : 'Total paid'}: {formatIDR(review.amount)}</p>
+              <JournalTable lines={review.journal.map(j=>({key:j.line_no,code:j.account_code,name:j.account_name,description:j.description,debit:j.debit,credit:j.credit}))}
+                totalDebit={review.journal.reduce((n,j)=>n+j.debit,0)} totalCredit={review.journal.reduce((n,j)=>n+j.credit,0)} formatAmount={formatIDR} showDescription />
+              <p className="text-xs text-muted-foreground">Save Draft will validate the current invoice balances again.</p>
+              <button type="button" className={FORM_BUTTON} onClick={()=>setReview(null)}>Back to form</button>
+            </div>
+          </section>
+        </div>}
     </TransactionEditor>
   );
 }

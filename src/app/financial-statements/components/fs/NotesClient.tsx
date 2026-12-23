@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
   AlertTriangle, CheckCircle2, Download, ExternalLink, FileText, History, Loader2, Pencil, Plus, RotateCcw, Trash2, X,
 } from 'lucide-react';
+import { useActivePeriod } from "@/lib/activePeriod";
 import { useActiveClient } from '@/lib/activeClient';
 import { useAuth } from '@/lib/auth';
 import {
@@ -14,7 +15,7 @@ import {
   type FsNote, type FsNotes, type NoteAudit, type NoteRow, type PeriodQuery,
 } from '@/lib/fsStore';
 import FsShell, { ErrorBlock, LoadingBlock, NoClient } from './FsShell';
-import PeriodPicker, { Field, Select, defaultPeriod } from './PeriodPicker';
+import PeriodPicker, { Field, Select } from './PeriodPicker';
 import { inputCls as monoInputCls, thCls, thRowCls, trCls } from './bs/BsMono';
 
 // Font gaya Sales: input teks text-xs neutral-900 (tanpa medium), label kecil neutral-500, tabel text-xs.
@@ -351,14 +352,15 @@ export default function NotesClient() {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   const { activeClientId, hydrated } = useActiveClient();
   const { user } = useAuth();
-  const [period, setPeriod] = useState<PeriodQuery>(defaultPeriod);
+  const { period: globalPeriod } = useActivePeriod();
+  const [period, setPeriod] = useState<PeriodQuery>(() => ({ period_type: "custom", start_date: globalPeriod.start, end_date: globalPeriod.end, compare: "previous_year" }));
+  useEffect(() => { setPeriod(p => ({ ...p, period_type: "custom", start_date: globalPeriod.start, end_date: globalPeriod.end })); }, [globalPeriod.start, globalPeriod.end]);
   const queryClient = useQueryClient();
 
   const notesQuery = useQuery({
     queryKey: ['fs', 'notes', activeClientId, period],
     queryFn: ({ signal }) => fetchNotes(activeClientId!, period, signal),
     enabled: hydrated && !!activeClientId,
-    placeholderData: keepPreviousData,
   });
   const data: FsNotes | null = notesQuery.data ?? null;
   const loading = notesQuery.isFetching && (notesQuery.isPlaceholderData || !notesQuery.data);
@@ -382,7 +384,7 @@ export default function NotesClient() {
   return (
     <FsShell
       title="Notes to Financial Statements"
-      subtitle={<>CALK framework — template, client and period-specific notes with GL-linked tables{company ? ` · ${company}` : ''}</>}
+      subtitle={<>Actual · posted only · CALK framework — template, client and period-specific notes with GL-linked tables{company ? ` · ${company}` : ''}</>}
     >
       {!hydrated ? <LoadingBlock /> : !activeClientId ? <NoClient /> : (
         <>

@@ -86,7 +86,7 @@ class NativeContext:
             plan=dict(payload=payload,ar=ar_account,revenue=revenue,tax=tax,total=total)
         elif module=="purchase":
             Q=db.PurchaseTransaction
-            if duplicate(s,Q,Q.management_client_id,cid,Q.purchase_no,ref):fail("Purchase number already exists (including removed documents).")
+            if s.query(Q.id).filter(Q.management_client_id==cid,Q.purchase_no==ref,db.purchase_number_reserved()).first():fail("Purchase number already exists.")
             if purchase._duplikat_invoice(s,cid,v["vendor"],v["invoice_number"],None):fail("Vendor invoice number already exists.")
             ap=self.control(v["ap_account"],"ap",warnings);tax=self.account(v["tax_account"],{"ASSET"}) if v["tax_account"] else None
             if tax and (tax.id==ap.id or bc._jenis_kas(tax)):fail("Use a distinct input tax asset account.")
@@ -172,6 +172,12 @@ class NativeContext:
             if obj.gross_amount!=plan["total"]:fail("Sales native total differs from validated preview.")
             number=obj.invoice_no
         elif module=="purchase":
+            purchase._lock_bill_company(s,cid)
+            Q=db.PurchaseTransaction
+            if s.query(Q.id).filter(Q.management_client_id==cid,Q.purchase_no==ref,db.purchase_number_reserved()).first():
+                fail("Purchase number already exists. Refresh validation and retry.")
+            if purchase._duplikat_invoice(s,cid,v["vendor"],v["invoice_number"],None):
+                fail("Vendor invoice number already exists. Refresh validation and retry.")
             obj=db.PurchaseTransaction(**plan["header"],status="draft",payment_status="unpaid",created_by_name=user_name(user),created_by=uid)
             s.add(obj);s.flush()
             for i,b in enumerate(plan["lines"],1):s.add(db.PurchaseTransactionLine(**b,transaction_id=obj.id,client_id=obj.client_id,line_no=i,created_by=uid))

@@ -205,7 +205,7 @@ export const margin = (part: number, revenue: number): number | null => (Math.ab
  * mengikuti urutan `periods` persis, jadi index kolom = index periode.
  */
 export function usePlSeries(clientId: string | null, periods: Period[], segment: Segment | null, enabled = true) {
-  const key = `${periods.map(p => `${p.start}:${p.end}`).join(',')}|${segment?.type ?? ''}=${segment?.value ?? ''}`;
+  const key = `${clientId ?? ""}|${periods.map(p => `${p.start}:${p.end}`).join(',')}|${segment?.type ?? ''}=${segment?.value ?? ''}`;
   const [state, setState] = useState<{ key: string; data: ProfitLossSeries | null; merged: PlMerged | null; error: string | null }>({ key: '', data: null, merged: null, error: null });
   const [loading, setLoading] = useState(false);
 
@@ -227,5 +227,6 @@ export function usePlSeries(clientId: string | null, periods: Period[], segment:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId, key, enabled]);
 
-  return { ...state, loading };
+  const fresh = enabled && state.key === key;
+  return { key: state.key, data: fresh ? state.data : null, merged: fresh ? state.merged : null, error: fresh ? state.error : null, loading: enabled && (!fresh || loading) };
 }

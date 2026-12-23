@@ -1,5 +1,8 @@
 'use client';
 import JeEvidence from '../components/JeEvidence';
+import JeWorkflow from '../components/JeWorkflow';
+import { JournalTable } from '../../components/PreviewLayout';
+import { formatAuditTime, formatAccountingDate } from '@/lib/transactionTime';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -50,7 +53,7 @@ const todayLocal = () => {
 // Gaya tombol netral -- sama dengan ACTION_BTN_* di Sales > Posted.
 const ACTION_BTN_BASE = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
 const ACTION_BTN_SECONDARY = `${ACTION_BTN_BASE} border border-neutral-300 bg-white text-neutral-800 hover:border-neutral-700 hover:bg-neutral-50`;
-const ACTION_BTN_PRIMARY = `${ACTION_BTN_BASE} border border-blue-600 bg-blue-600 text-white hover:bg-blue-700`;
+const ACTION_BTN_PRIMARY = `${ACTION_BTN_BASE} border border-[#0F7D4E] bg-[#0F7D4E] text-white hover:bg-[#0B653E]`;
 const NAV_BTN = 'flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-card';
 
 // Pill bergaris + titik berwarna -- sama dengan Pill di Sales > Posted.
@@ -243,8 +246,8 @@ export default function JournalEntryPostedPage() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageSafe = Math.min(currentPage, totalPages);
   const paginated = filtered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
-  const selected = postedEntries.find(r => r.id === selectedId) || null;
-  const { lines: selectedBackendLines } = useJeDraftLines(selectedId);
+  const selected = filtered.find(r => r.id === selectedId) || null;
+  const { lines: selectedBackendLines, loading: linesLoading, error: linesError, refresh: refreshLines } = useJeDraftLines(selected?.id);
   const selectedLines = useMemo(() => selectedBackendLines.map(mapJeDraftLineToUi), [selectedBackendLines]);
 
   // KPI
@@ -365,8 +368,8 @@ export default function JournalEntryPostedPage() {
         </div>
 
         {/* Table + Drawer */}
-        <div className="flex gap-4 items-start !mt-1">
-          <div className="card flex-1 min-w-0">
+        <div className="flex flex-col gap-4 items-start !mt-1">
+          <div className="card w-full flex-1 min-w-0">
             {/* Header + filter bar -- sama dengan Journal Entry Transactions / Purchase: judul kiri, Reset kanan; filter kiri, kolom cari (400px) kanan */}
             <div className="flex flex-col gap-3 px-0 py-3 border-b border-border">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -404,7 +407,7 @@ export default function JournalEntryPostedPage() {
                         <label className="text-[11px] font-medium text-neutral-500">To</label>
                         <input type="date" value={dateEnd} onChange={ev => setDateEnd(ev.target.value)} className="w-full text-xs border border-neutral-300 rounded-[6px] px-2 py-1.5 bg-white text-neutral-900 mt-0.5 focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300" />
                       </div>
-                      <button onClick={() => { setCurrentPage(1); setShowDatePicker(false); }} className="w-full rounded-[6px] bg-blue-600 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700">
+                      <button onClick={() => { setCurrentPage(1); setShowDatePicker(false); }} className="w-full rounded-[6px] bg-[#0F7D4E] py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700">
                         Apply
                       </button>
                     </div>
@@ -482,7 +485,7 @@ export default function JournalEntryPostedPage() {
                         <input type="checkbox" checked={selectedRows.has(row.id)} onChange={() => toggleRow(row.id)} className="rounded border-neutral-400 accent-neutral-800" />
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{fmtDate(row.postingDate)}</td>
-                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.jeNumber}<JeAdjBadge show={row.isAdjustment} category={row.adjustmentCategory} reversalOf={row.reversalOf} className="ml-1.5 align-middle" />{reversedBy.has(row.jeNumber) && <span title={`Reversed by ${reversedBy.get(row.jeNumber)}`} className="ml-1.5 rounded border border-neutral-400 bg-neutral-100 px-1.5 py-px text-[10px] font-bold text-neutral-700">REVERSED</span>}</td>
+                      <td className="py-2 px-2 whitespace-nowrap font-medium text-[#0F7D4E]">{row.jeNumber}<JeAdjBadge show={row.isAdjustment} category={row.adjustmentCategory} reversalOf={row.reversalOf} className="ml-1.5 align-middle" />{reversedBy.has(row.jeNumber) && <span title={`Reversed by ${reversedBy.get(row.jeNumber)}`} className="ml-1.5 rounded border border-neutral-400 bg-neutral-100 px-1.5 py-px text-[10px] font-bold text-neutral-700">REVERSED</span>}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{fmtDate(row.date)}</td>
                       <td className="py-2 px-2 max-w-[200px] truncate text-neutral-600" title={row.description}>{row.description}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.sourceType}</td>
@@ -544,7 +547,7 @@ export default function JournalEntryPostedPage() {
                   p === '…' ? (
                     <span key={`gap-${idx}`} className="flex h-8 w-6 items-center justify-center text-slate-400">…</span>
                   ) : (
-                    <button key={p} onClick={() => goToPage(p)} aria-current={p === pageSafe ? 'page' : undefined} className={`h-8 min-w-[2rem] rounded-lg px-2 text-sm transition-colors ${p === pageSafe ? 'bg-blue-600 font-semibold text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-100'}`}>{p}</button>
+                    <button key={p} onClick={() => goToPage(p)} aria-current={p === pageSafe ? 'page' : undefined} className={`h-8 min-w-[2rem] rounded-lg px-2 text-sm transition-colors ${p === pageSafe ? 'bg-[#0F7D4E] font-semibold text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-100'}`}>{p}</button>
                   )
                 )}
                 <button onClick={() => goToPage(pageSafe + 1)} disabled={pageSafe >= totalPages} aria-label="Next page" className={NAV_BTN}><ChevronRight size={16} /></button>
@@ -562,19 +565,21 @@ export default function JournalEntryPostedPage() {
               ['Period', selected.period],
               ['Currency', selected.currency],
               ['Created By', selected.createdBy],
+              ['Created At', formatAuditTime(selected.createdAt)],
+              ['Posted At', formatAuditTime(selected.postedAt)],
               ['Reviewed By', selected.reviewedBy || '—'],
               ['Approved By', selected.approvedBy || '—'],
-              ['Last Updated', fmtDate(selected.lastUpdated)],
+              ['Last Updated', formatAuditTime(selected.updatedAt)],
             ];
             return (
               <JePostedPanel
-                className="w-80 flex-shrink-0 sticky top-4"
+                className="w-full min-w-0"
                 title="Entry Detail"
                 leading={jeIconBadge(<FileText size={17} />)}
                 action={<button onClick={() => setSelectedId(null)} aria-label="Close" className="p-1 hover:bg-neutral-100 rounded transition-colors"><X size={16} className="text-neutral-500" /></button>}
               >
                 <div className="mb-3 flex items-center gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-[11px] font-bold uppercase tracking-wider text-white">JE</div>
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0F7D4E] text-[11px] font-bold uppercase tracking-wider text-white">JE</div>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-neutral-900">{selected.jeNumber} <JeAdjBadge show={selected.isAdjustment} category={selected.adjustmentCategory} reversalOf={selected.reversalOf} className="ml-1 align-middle" /></p>
                     <p className="truncate text-xs font-medium text-neutral-500">{selected.description || selected.sourceType}</p>
@@ -595,8 +600,12 @@ export default function JournalEntryPostedPage() {
                   ))}
                 </div>
 
-                <p className="mt-3 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">Journal Lines</p>
-                <div className="mt-1"><JeLinesTable lines={selectedLines} /></div>
+                <JeWorkflow entry={selected} balanced={!linesLoading&&!linesError&&selectedLines.length>=2&&selected.totalDebit>0&&Math.abs(selected.totalDebit-selected.totalCredit)<0.01}/>
+                <p className="mt-4 text-sm font-semibold">Journal Lines</p>
+                {linesError?<div role="alert" className="text-red-700 text-xs">{linesError} <button onClick={refreshLines} className="underline">Retry</button></div>:linesLoading?<p className="text-xs">Loading journal lines…</p>:
+                <JournalTable lines={selectedLines.map(l=>({key:l.id,code:l.accountCode,name:l.accountName,description:l.description,costCenter:l.costCenter,debit:l.debit,credit:l.credit}))}
+                  totalDebit={selectedLines.reduce((n,l)=>n+l.debit,0)} totalCredit={selectedLines.reduce((n,l)=>n+l.credit,0)} showDescription showCostCenter formatAmount={fmt}/>}
+
 
                 {selected.notes && (
                   <div className="mt-3 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
@@ -610,9 +619,9 @@ export default function JournalEntryPostedPage() {
                   </button>
                 </div>
                 <JeEvidence key={selected.id} id={selected.id} />
-                <div className="mt-2"><JeAdjToggle entry={selected} onChanged={() => refresh()} /></div>
+                
                 <div className="mt-2">{selected.autoReverse ? <p className="text-xs text-neutral-600">Auto-reversal scheduled. Check Automation &amp; Controls.</p> : <JeReversalButton key={selected.id} entry={selected} all={allDrafts.map(mapJeDraftToUi)} onCreated={() => refresh()} />}</div>
-                <button onClick={() => printEntry(selected, selectedLines)} className={`${ACTION_BTN_PRIMARY} mt-2 w-full justify-center`}>
+                <button disabled={linesLoading||!!linesError||!selectedLines.length} onClick={() => printEntry(selected, selectedLines)} className={`${ACTION_BTN_PRIMARY} mt-2 w-full justify-center`}>
                   <Printer size={12} /> Print
                 </button>
               </JePostedPanel>
@@ -640,11 +649,11 @@ export default function JournalEntryPostedPage() {
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200">
                     {a.performed_by === 'System' ? <ShieldCheck size={15} /> : <FileText size={15} />}
                   </div>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 w-full flex-1">
                     <p className="text-xs font-semibold text-neutral-900">{a.description}</p>
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-neutral-500">
-                      <span>{fmtDateTime(a.created_at)}</span>
-                      {a.je_number && <span className="font-semibold text-blue-700">{a.je_number}</span>}
+                      <span>{formatAuditTime(a.created_at)}</span>
+                      {a.je_number && <span className="font-semibold text-[#0F7D4E]">{a.je_number}</span>}
                       <span>{a.performed_by}</span>
                     </div>
                   </div>

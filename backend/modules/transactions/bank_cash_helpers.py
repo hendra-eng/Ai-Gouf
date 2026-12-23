@@ -5,7 +5,7 @@ dan modul lain memakainya lewat `bc`.
 """
 from __future__ import annotations
 import math
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Tuple
 from uuid import UUID
@@ -112,7 +112,7 @@ def _nama(user: Dict[str, Any]) -> str:
 
 
 def _sekarang() -> datetime:
-    return datetime.now().astimezone()
+    return datetime.now(timezone.utc)
 
 
 def _wajib_klien(client_id: str) -> None:

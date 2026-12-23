@@ -981,7 +981,7 @@ def _terapkan_pelunasan(session, client_id: str, tx: Any, tanda: int) -> None:
                 raise _Gagal(f"Posting would overpay sales invoice {inv.invoice_no}.")
             inv.paid_amount = max(baru, NOL)
             inv.reconcile_status = "Reconciled" if total - inv.paid_amount <= TOLERANSI else "Unreconciled"
-            inv.edited_at = datetime.now()
+            inv.edited_at = datetime.now(timezone.utc)
     # Purchase: status bayar dihitung ulang dari alokasi posted (session sudah flush status baru tx).
     session.flush()
     pid = list({b.purchase_transaction_id for b in baris if b.purchase_transaction_id})
@@ -1004,7 +1004,7 @@ def _terapkan_pelunasan(session, client_id: str, tx: Any, tanda: int) -> None:
                 p.payment_status = "partially_paid"
             elif (p.payment_status or "").lower() in ("paid", "partially_paid"):
                 p.payment_status = "unpaid"
-            p.edited_at = datetime.now()
+            p.edited_at = datetime.now(timezone.utc)
 
 
 # ============================================================
@@ -3209,6 +3209,8 @@ def daftar_transaksi(
     kid = str(client_id)
 
     def aksi(session):
+        from .final_access import require_company
+        require_company(_u, kid, 1, session)
         q = session.query(TX).filter(TX.client_id == kid, TX.deleted_at.is_(None))
         if status:
             q = q.filter(TX.status.in_([s.strip() for s in status.split(",") if s.strip()]))
@@ -3234,7 +3236,11 @@ def daftar_transaksi(
 @router.get("/transactions/{tx_id}", summary="Detail 1 transaksi Cash & Bank + jurnalnya")
 def detail_transaksi(tx_id: UUID, client_id: UUID = Query(...), _u: Dict[str, Any] = Depends(get_current_user_v1)):
     kid = str(client_id)
-    return _respon(lambda s: _tx_dict(s, _ambil_tx(s, kid, tx_id)))
+    def aksi(session):
+        from .final_access import require_company
+        require_company(_u, kid, 1, session)
+        return _tx_dict(session, _ambil_tx(session, kid, tx_id))
+    return _respon(aksi)
 
 
 class TransaksiRequest(BaseModel):
@@ -3251,17 +3257,61 @@ class TransaksiRequest(BaseModel):
     adjustment: Optional[AdjustmentIn] = None
 
 
+@router.post("/transactions/preview", summary="Validate and preview a cash/bank journal without saving")
+def preview_transaksi(payload: TransaksiRequest, tx_id: Optional[UUID] = Query(None),
+                      current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_INPUT))):
+    from types import SimpleNamespace
+    from .final_access import require_company
+    kid = str(payload.client_id)
+    session = dbc.SessionLocal()
+    try:
+        require_company(current_user, kid, LEVEL_INPUT, session)
+        tx = _ambil_tx(session, kid, tx_id) if tx_id else None
+        if tx and tx.status != "draft":
+            raise _Gagal("Only draft transactions can be edited.", kode="CONFLICT", status_code=409)
+        bank = _akun_kas(session, kid, str(payload.bank_coa_id))
+        if tx and tx.source == "bank_feed" and (
+            payload.direction != tx.direction or payload.tx_date != tx.tx_date or str(payload.bank_coa_id) != tx.bank_coa_id
+        ):
+            raise _Gagal("Direction, date and account follow the bank mutation.")
+        lines, amount, kind, party = _susun_baris(session, kid, payload.direction, payload.lines,
+                                                  kecuali_tx=tx.id if tx else None, tgl=payload.tx_date)
+        if any(str(b.get("coa_id")) == str(bank.id) for b in lines):
+            raise _Gagal("The cash/bank account cannot also be its own counter account.")
+        if tx and tx.source == "bank_feed":
+            lines = _tambah_adjustment(session, kid, payload.direction, lines, amount, _dec(tx.amount), payload.adjustment, kind)
+            amount = _dec(tx.amount)
+        elif payload.adjustment is not None:
+            raise _Gagal("Adjustments only apply to bank-feed matches.", kode="ADJUSTMENT_NOT_ALLOWED", status_code=422)
+        header = SimpleNamespace(amount=amount, direction=payload.direction, bank_account_code=bank.acc_no,
+                                 bank_account_name=bank.account_name, description=payload.description)
+        journal = dbc.baris_jurnal_kas_bank(header, [SimpleNamespace(line_no=i, **b) for i,b in enumerate(lines,1)])
+        return sukses(data={"amount": _f(amount), "journal": [
+            {"line_no": i, "account_code": b["account_code"], "account_name": b["account_name"],
+             "description": b["description"], "debit": b["debit"], "credit": b["kredit"]}
+            for i,b in enumerate(journal,1)]}, message="Preview only — no transaction saved.")
+    except _Gagal as e:
+        return _respon_gagal(e)
+    finally:
+        session.rollback()
+        session.close()
+
+
 @router.post("/transactions", summary="Buat transaksi Cash Receipt / Cash Payment manual (DRAFT)")
 def buat_transaksi(payload: TransaksiRequest, current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_INPUT))):
     kid = str(payload.client_id)
 
     def aksi(session):
+        from .final_access import require_company
+        require_company(current_user, kid, LEVEL_INPUT, session)
         _wajib_klien(kid)
         _kunci_klien(session, kid)
         if payload.adjustment is not None:
             raise _Gagal("Adjustments only apply to bank-feed matches.", kode="ADJUSTMENT_NOT_ALLOWED", status_code=422)
         akun_bank = _akun_kas(session, kid, str(payload.bank_coa_id))
         baris, nominal, jenis, pihak = _susun_baris(session, kid, payload.direction, payload.lines, tgl=payload.tx_date)
+        if any(str(b.get("coa_id")) == str(akun_bank.id) for b in baris):
+            raise _Gagal("The cash/bank account cannot also be its own counter account.")
         tx = TX(
             client_id=kid, tx_number=_nomor_baru(session, kid, payload.direction, payload.tx_date),
             direction=payload.direction, tx_date=payload.tx_date, bank_coa_id=akun_bank.id,
@@ -3288,6 +3338,8 @@ def ubah_transaksi(tx_id: UUID, payload: TransaksiRequest, current_user: Dict[st
     kid = str(payload.client_id)
 
     def aksi(session):
+        from .final_access import require_company
+        require_company(current_user, kid, LEVEL_INPUT, session)
         _kunci_klien(session, kid)
         tx = _ambil_tx(session, kid, tx_id)
         if tx.status != "draft":
@@ -3298,6 +3350,8 @@ def ubah_transaksi(tx_id: UUID, payload: TransaksiRequest, current_user: Dict[st
         akun_bank = _akun_kas(session, kid, str(payload.bank_coa_id))
         baris, nominal, jenis, pihak = _susun_baris(session, kid, payload.direction, payload.lines, kecuali_tx=tx.id,
                                                     tgl=payload.tx_date)
+        if any(str(b.get("coa_id")) == str(akun_bank.id) for b in baris):
+            raise _Gagal("The cash/bank account cannot also be its own counter account.")
         tx.currency = mata_uang_transaksi(session, baris)
         if tx.source == "bank_feed":
             baris = _tambah_adjustment(session, kid, payload.direction, baris, nominal, _dec(tx.amount), payload.adjustment, jenis)
@@ -3324,6 +3378,8 @@ def hapus_transaksi(tx_id: UUID, client_id: UUID = Query(...), current_user: Dic
     kid = str(client_id)
 
     def aksi(session):
+        from .final_access import require_company
+        require_company(current_user, kid, LEVEL_INPUT, session)
         tx = _ambil_tx(session, kid, tx_id)
         if tx.status not in ("draft", "approved"):
             raise _Gagal(f"{tx.tx_number} is {tx.status}; reverse it instead of deleting.", kode="CONFLICT", status_code=409)

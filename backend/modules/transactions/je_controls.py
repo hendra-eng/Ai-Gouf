@@ -1,6 +1,6 @@
 """Journal controls. All financial writes use the existing JE draft/line ledger."""
 from .final_access import require_company
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timezone, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 from uuid import UUID
@@ -104,7 +104,7 @@ def put_setting(client_id: UUID, payload: SettingIn, user=Depends(_require_level
         db.je_company_lock(s, str(client_id))
         r = s.get(db.JeControlSetting, str(client_id)) or db.JeControlSetting(client_id=str(client_id))
         r.allow_self_approval = payload.allow_self_approval
-        r.updated_by = user["id"]; r.updated_at = datetime.now()
+        r.updated_by = user["id"]; r.updated_at = datetime.now(timezone.utc)
         s.add(r)
         s.add(db.JeControlAudit(client_id=str(client_id),action="APPROVAL_POLICY",detail=f"allow_self_approval={payload.allow_self_approval}",actor_id=user["id"]))
         s.commit()
@@ -131,7 +131,7 @@ def change_month(payload: MonthIn, user=Depends(_require_level_v1(5))):
         # Serialize month lock/unlock and database posting triggers by company.
         db.je_company_lock(s, cid)
         r = s.get(db.JeMonthLock, (cid,m)) or db.JeMonthLock(client_id=cid,month=m)
-        r.locked=payload.locked; r.reason=payload.reason; r.updated_by=user["id"]; r.updated_at=datetime.now()
+        r.locked=payload.locked; r.reason=payload.reason; r.updated_by=user["id"]; r.updated_at=datetime.now(timezone.utc)
         s.add(r)
         s.add(db.JeControlAudit(client_id=cid, action="MONTH_LOCK" if r.locked else "MONTH_UNLOCK",
             detail=f"{m:%Y-%m}: {payload.reason}", actor_id=user["id"]))
@@ -289,7 +289,7 @@ def run_due():
                     if errors: raise ValueError(" ".join(errors))
                     s.flush() # lines inserted before marking posted
                     if rev:
-                        new.status="posted";new.posting_date=due;new.posted_at=datetime.now()
+                        new.status="posted";new.posting_date=due;new.posted_at=datetime.now(timezone.utc)
                         new.approved_by_name="System (approved source)";new.posted_by=None
                     db._log_je(s,new,"Posted" if rev else "Created",f"Automated {r.kind} of {d.je_number} on {due}.","System",None)
                     r.next_date=next_month(due,r.day_of_month);r.enabled=not rev and r.next_date<=r.end_date;r.error=None

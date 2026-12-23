@@ -365,7 +365,7 @@ export default function TrialBalanceClient() {
   const [period, setPeriod] = useState<TbPeriodId>('latest');
   const [viewFrom, setViewFrom] = useState<number>(1); // bulan awal yang sedang tampil (hasil Apply Filter terakhir)
   const [include, setInclude] = useState<TbInclude>('non_zero');
-  const [statusFilter, setStatusFilter] = useState<TbStatusFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<TbStatusFilter>('posted');
   const year = Number(startDate.slice(0, 4)) || new Date().getFullYear();
   const startMonth = Number(startDate.slice(5, 7)) || 1;
   const endMonth = endAuto ? 'auto' : String(Number(endDate.slice(5, 7)) || 12);
@@ -470,8 +470,8 @@ export default function TrialBalanceClient() {
   const apply = () => { if (!validation) runQuery({ year, endMonth, include, statusFilter, from: startMonth }); };
   const reset = () => {
     const y = periods?.default_year ?? new Date().getFullYear();
-    setStartDate(`${y}-01-01`); setEndAuto(true); setEndDate(''); setPeriod('latest'); setInclude('non_zero'); setStatusFilter('all');
-    runQuery({ year: y, endMonth: 'auto', include: 'non_zero', statusFilter: 'all', from: 1 });
+    setStartDate(`${y}-01-01`); setEndAuto(true); setEndDate(''); setPeriod('latest'); setInclude('non_zero'); setStatusFilter('posted');
+    runQuery({ year: y, endMonth: 'auto', include: 'non_zero', statusFilter: 'posted', from: 1 });
   };
 
   const download = async (format: PrintFormat) => {

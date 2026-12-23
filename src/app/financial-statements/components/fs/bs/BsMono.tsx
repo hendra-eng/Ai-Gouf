@@ -7,7 +7,6 @@ import type { PrintReport } from '@/lib/printExport';
 import { useActiveClient } from '@/lib/activeClient';
 import { clientLetterhead } from '../statementTemplate';
 import { fmtCompact } from './bsData';
-import { downloadReportsSheet } from '@/lib/reportsWorkbook';
 
 // Komponen UI halaman Balance Sheet bertema "elegant hitam putih" -- disamakan
 // dengan halaman Sales (Inter, neutral-*, kartu bergaris atas hitam, tabel
@@ -110,14 +109,13 @@ export function yearAsOf(year: number): string {
   return `${year}-${String(month).padStart(2, '0')}-01`;
 }
 
-const MON_LABEL = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** Label kecil di toolbar. */
 export const filterLabelCls = 'flex items-center gap-2 text-xs font-medium text-neutral-600';
 
 // ── Toolbar (Print + Download) ───────────────────────────────────────
 
-export function BsToolbar({ filters, loading, exportReady, buildExport, templateSheet }: {
+export function BsToolbar({ filters, loading, exportReady, buildExport }: {
   filters: React.ReactNode;
   loading?: boolean;
   exportReady: boolean;
@@ -126,27 +124,6 @@ export function BsToolbar({ filters, loading, exportReady, buildExport, template
   templateSheet?: { sheet: string; asOf: string; /** Start Date filter (yyyy-mm-dd). Diisi = Excel BS hanya memuat bulan dalam rentang from..asOf, seperti TB/GL. */ from?: string };
 }) {
   const { clients, activeClientId } = useActiveClient();
-  const excelOverride = templateSheet
-    ? async () => {
-        const y = Number(templateSheet.asOf.slice(0, 4));
-        const m = Number(templateSheet.asOf.slice(5, 7));
-        const name = clients.find(c => c.id === activeClientId)?.companyName ?? '';
-        const from = templateSheet.from;
-        if (from) {
-          // Excel mengikuti periode yang sedang tampil: Start Date s.d. End Date (as of). Sheet BS per tahun buku (= tahun End Date),
-          // jadi Start Date di tahun sebelumnya dipotong ke 1 Januari.
-          const startDate = from < `${y}-01-01` ? `${y}-01-01` : from;
-          const startMonth = Number(startDate.slice(5, 7));
-          await downloadReportsSheet({
-            companyName: name, periodLabel: `${startDate} – ${templateSheet.asOf}`, year: y, endMonth: m,
-            startMonth, titleStartDate: startDate, titleEndDate: templateSheet.asOf, managementClientId: activeClientId ?? null,
-          }, templateSheet.sheet);
-          return;
-        }
-        const label = `${m === 1 ? 'Jan' : `Jan – ${MON_LABEL[m - 1]}`} ${y}`;
-        await downloadReportsSheet({ companyName: name, periodLabel: label, year: y, endMonth: m, managementClientId: activeClientId ?? null }, templateSheet.sheet);
-      }
-    : undefined;
   const build = () => {
     const r = buildExport();
     if (r.template !== 'statement' || r.letterhead) return r;
@@ -161,7 +138,7 @@ export function BsToolbar({ filters, loading, exportReady, buildExport, template
           className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">
           <Printer size={14} className="text-neutral-500" /> Print
         </button>
-        <DownloadMenu disabled={!exportReady} build={build} variant="mono" excelOverride={excelOverride} />
+        <DownloadMenu disabled={!exportReady || loading} build={build} variant="mono" />
       </div>
     </div>
   );
