@@ -189,3 +189,27 @@ export function searchNavEntries(
   scored.sort((a, b) => a.score - b.score);
   return scored.slice(0, limit).map((s) => s.entry);
 }
+
+import { Activity as TxActivity, ArrowLeftRight as TxArrowLeftRight, BarChart3 as TxBarChart3, Building2 as TxBuilding2, ClipboardList as TxClipboardList, FileCheck2 as TxFileCheck2, ListChecks as TxListChecks, ListFilter as TxListFilter, ReceiptText as TxReceiptText, ShieldCheck as TxShieldCheck, Upload as TxUpload, Wand2 as TxWand2 } from 'lucide-react';
+
+// Panel di samping menu Transaction Center (dibuka lewat tombol panah).
+export const transactionPanel = [
+  { title: 'Daily Work', items: [
+    { label: 'Action Center', href: '/transactions/action-center', icon: TxListChecks },
+    { label: 'Task Hub', href: '/transactions/tasks', icon: TxClipboardList },
+    { label: 'Workbench', href: '/transactions/workbench', icon: TxListFilter },
+    { label: 'Import Center', href: '/transactions/import-center', icon: TxUpload },
+  ] },
+  { title: 'Processing', items: [
+    { label: 'Settlement', href: '/transactions/settlement', icon: TxArrowLeftRight },
+    { label: 'Intercompany', href: '/transactions/intercompany', icon: TxBuilding2 },
+    { label: 'Smart Automation', href: '/transactions/smart-automation', icon: TxWand2 },
+  ] },
+  { title: 'Review & Reports', items: [
+    { label: 'Smart Review', href: '/transactions/intelligence', icon: TxActivity },
+    { label: 'Integrity', href: '/transactions/integrity', icon: TxShieldCheck },
+    { label: 'Evidence & Audit', href: '/transactions/evidence', icon: TxFileCheck2 },
+    { label: 'Tax Tracking', href: '/transactions/tax-tracking', icon: TxReceiptText },
+    { label: 'Analytics', href: '/transactions/analytics', icon: TxBarChart3 },
+  ] },
+];

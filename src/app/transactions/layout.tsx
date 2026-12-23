@@ -1,5 +1,5 @@
 import React from 'react';
-import TransactionNavigation, {CompanyTransactionScope} from './components/TransactionNavigation';
+import {CompanyTransactionScope} from './components/TransactionNavigation';
 
 // [DIUBAH] TransactionsProvider TIDAK lagi dipasang di sini — sudah
 // dinaikkan ke src/components/AppLayout.tsx (bungkus seluruh aplikasi),
@@ -11,5 +11,5 @@ import TransactionNavigation, {CompanyTransactionScope} from './components/Trans
 // supaya struktur folder Next.js (dan kemungkinan config per-route lain di
 // masa depan) tetap utuh.
 export default function TransactionsLayout({ children }: { children: React.ReactNode }) {
-  return <><TransactionNavigation /><CompanyTransactionScope>{children}</CompanyTransactionScope></>;
+  return <CompanyTransactionScope>{children}</CompanyTransactionScope>;
 }

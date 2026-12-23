@@ -5,7 +5,7 @@ import BrandMark from '@/components/ui/BrandMark';
 import { ChevronLeft, ChevronRight, ChevronDown, X } from 'lucide-react';
 import { useLanguage } from '@/lib/language';
 import { useNavBadges } from '@/lib/navBadges';
-import { navGroups, settingsItem, type NavItem } from '@/components/navConfig';
+import { navGroups, settingsItem, transactionPanel, type NavItem } from '@/components/navConfig';
 
 // Struktur menu (grup, ikon, href) ada di navConfig.ts -- file ini hanya urusan tampilan.
 // Identitas user & tombol Log out sekarang hanya ada di Topbar (tidak lagi dobel di sini);
@@ -62,6 +62,66 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
       });
     });
   }, [currentPath]);
+
+  // ---- Panel Transaction Center --------------------------------------------
+  // Dibuka hanya lewat klik tombol panah. Desktop lebar: panel di kanan sidebar.
+  // Drawer mobile & flyout collapsed: daftar muncul di bawah menunya.
+  const [txPanel, setTxPanel] = useState<{ top: number; left: number; inline: boolean } | null>(null);
+
+  useEffect(() => { setTxPanel(null); }, [currentPath, collapsed, mobileOpen]);
+
+  useEffect(() => {
+    if (!txPanel) return;
+    const onDown = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest('[data-tx-panel]')) setTxPanel(null);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setTxPanel(null); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [txPanel]);
+
+  const renderTxArrow = (inline: boolean) => (
+    <button
+      type="button"
+      data-tx-panel
+      aria-expanded={!!txPanel}
+      aria-label={t('Transaction Center menu')}
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        const top = Math.max(8, Math.min(r.top - 8, window.innerHeight - 260));
+        setTxPanel((p) => (p ? null : { top, left: r.right + 16, inline }));
+      }}
+      className="p-2 flex-shrink-0 rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
+    >
+      <ChevronRight size={14} className={`transition-transform ${txPanel ? (inline ? 'rotate-90' : 'rotate-180') : ''}`} />
+    </button>
+  );
+
+  const renderTxLinks = () => transactionPanel.map((group) => (
+    <div key={group.title} className="min-w-0">
+      <p className="nav-group-label">{t(group.title)}</p>
+      {group.items.map((entry) => {
+        const EntryIcon = entry.icon;
+        const on = pathMatches(entry.href, currentPath, true);
+        return (
+          <Link
+            key={entry.href}
+            href={entry.href}
+            aria-current={on ? 'page' : undefined}
+            onClick={() => { setTxPanel(null); setFlyout(null); onMobileClose(); }}
+            className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[12.5px] font-medium ${on ? 'nav-sub-active' : 'nav-item-inactive'}`}
+          >
+            <EntryIcon size={15} className="flex-shrink-0" />
+            <span className="truncate">{t(entry.label)}</span>
+          </Link>
+        );
+      })}
+    </div>
+  ));
 
   const toggleExpand = (id: string) => {
     setExpandedItems((prev) => {
@@ -282,6 +342,21 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
 
     // Menu biasa / submenu, sidebar lebar.
     const isSub = depth > 0;
+    if (item.id === 'nav-tx-center') {
+      const inline = !!onNavigate; // hanya drawer mobile yang punya onNavigate
+      return (
+        <div key={item.id}>
+          <div className={`flex items-center rounded-xl text-[12.5px] font-medium ${active ? 'nav-sub-active' : 'nav-item-inactive'}`}>
+            <Link href={item.href!} onClick={onNavigate} aria-current={active ? 'page' : undefined} className="flex-1 flex items-center gap-3 px-2.5 py-1.5 min-w-0">
+              <Icon size={15} className="flex-shrink-0" />
+              <span className="flex-1 truncate">{t(item.label)}</span>
+            </Link>
+            {renderTxArrow(inline)}
+          </div>
+          {inline && txPanel?.inline && <div data-tx-panel className="pl-3">{renderTxLinks()}</div>}
+        </div>
+      );
+    }
     return (
       <Link
         key={item.id}
@@ -420,6 +495,20 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
             {flyout.item.children!.map((child) => {
               const ChildIcon = child.icon;
               const childOn = pathMatches(child.href, currentPath, true);
+              if (child.id === 'nav-tx-center') {
+                return (
+                  <div key={child.id}>
+                    <div className="flex items-center">
+                      <Link href={child.href!} role="menuitem" onClick={() => setFlyout(null)} className={`flex-1 flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium ${childOn ? 'nav-sub-active' : 'nav-item-inactive'}`}>
+                        <ChildIcon size={15} className="flex-shrink-0" />
+                        <span className="flex-1 truncate">{t(child.label)}</span>
+                      </Link>
+                      {renderTxArrow(true)}
+                    </div>
+                    {txPanel?.inline && <div data-tx-panel className="pl-3 max-h-[50vh] overflow-y-auto">{renderTxLinks()}</div>}
+                  </div>
+                );
+              }
               return (
                 <Link
                   key={child.id}
@@ -438,6 +527,17 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
               );
             })}
           </div>
+        </div>
+      )}
+
+      {txPanel && !txPanel.inline && (
+        <div
+          data-tx-panel
+          aria-label={t('Transaction Center menu')}
+          className="hidden lg:grid grid-cols-3 gap-3 fixed z-[60] nav-flyout fade-in"
+          style={{ top: txPanel.top, left: txPanel.left, width: 580, maxWidth: `calc(100vw - ${txPanel.left + 8}px)` }}
+        >
+          {renderTxLinks()}
         </div>
       )}
 
