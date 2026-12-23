@@ -32,10 +32,10 @@ export default function AnalyticsHeader() {
   };
 
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div data-zafeb-header="true" className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className={salesFont.className}>
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">Financial Analytics</h1>
+          <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Financial Analytics</h1>
           {isSampleData && (
             <span className="text-2xs font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
               Sample data

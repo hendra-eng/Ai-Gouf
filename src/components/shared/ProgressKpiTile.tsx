@@ -42,8 +42,8 @@ export default function ProgressKpiTile({
       <span className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${c.strip}`} />
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className={`truncate font-extrabold uppercase text-slate-600 ${sm ? 'text-[11px] tracking-wide' : 'text-[13px] tracking-wider'}`}>{label}</p>
-          <p className={`${sm ? 'mt-1.5' : 'mt-2'} truncate font-extrabold leading-none tabular-nums text-[#064E3B] ${sm ? (compactValue ? 'text-base' : 'text-2xl') : compactValue ? 'text-2xl xl:text-[26px]' : 'text-4xl'}`} title={shownValue}>
+          <p data-zafeb-type="kpi-label" className={`truncate font-extrabold uppercase text-slate-600 ${sm ? 'text-[11px] tracking-wide' : 'text-[13px] tracking-wider'}`}>{label}</p>
+          <p data-zafeb-type={sm ? (compactValue ? "kpi-compact" : "kpi-value") : compactValue ? "kpi-value" : "kpi-hero"} className={`${sm ? 'mt-1.5' : 'mt-2'} truncate font-extrabold leading-none tabular-nums text-[#064E3B] ${sm ? (compactValue ? 'text-base' : 'text-2xl') : compactValue ? 'text-2xl xl:text-[26px]' : 'text-4xl'}`} title={shownValue}>
             {shownValue}
           </p>
         </div>

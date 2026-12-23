@@ -158,7 +158,7 @@ export default function DocumentFormDrawer({ clientId, docType, doc, presetItemI
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <h4 className="text-sm font-semibold">Items</h4>
+          <h4 data-zafeb-type="subsection-title" className="text-sm font-semibold">Items</h4>
           <button type="button" onClick={() => setBaris(b => [...b, barisBaru()])} className={btnSmall}><Plus size={13} /> Add Line</button>
         </div>
         {baris.map(b => {

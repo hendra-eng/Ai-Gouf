@@ -31,8 +31,8 @@ export default function VarianceAnalysis() {
     <div className="card-base p-5">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h3 className="text-lg font-semibold text-foreground">Budget Variance Analysis</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">Favorable and unfavorable variances by category</p>
+          <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-foreground">Budget Variance Analysis</h3>
+          <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mt-0.5">Favorable and unfavorable variances by category</p>
         </div>
         <div className="flex items-center gap-1 bg-muted border border-border rounded-lg p-0.5">
           {(['impact', 'variance'] as const).map((s) => (

@@ -37,13 +37,13 @@ export default function ProductSettings() {
       <div className="flex items-center gap-3">
         <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-300"><Package size={18} /></span>
         <div>
-          <h2 className="text-base font-bold text-neutral-900">Goods &amp; Services</h2>
+          <h2 data-zafeb-type="card-title" className="text-base font-bold text-neutral-900">Goods &amp; Services</h2>
           <p className="text-xs text-neutral-500">Master data and optional features for products.</p>
         </div>
       </div>
 
       <div>
-        <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Basic setting</h3>
+        <h3 data-zafeb-type="subsection-title" className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Basic setting</h3>
         <div className="grid grid-cols-1 gap-5">
           <MasterTable key={`cat-${activeClientId}`} clientId={activeClientId} kind="categories" title="Product category" column="Product category" icon={Tags} />
           <MasterTable key={`unit-${activeClientId}`} clientId={activeClientId} kind="units" title="Product unit" column="Unit" icon={Ruler} />
@@ -51,7 +51,7 @@ export default function ProductSettings() {
       </div>
 
       <div>
-        <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Subfeature settings</h3>
+        <h3 data-zafeb-type="subsection-title" className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Subfeature settings</h3>
         <SubfeatureSettings clientId={activeClientId} />
       </div>
     </div>
@@ -107,7 +107,7 @@ function MasterTable({ clientId, kind, title, column, icon: Icon }: {
         <div className="flex items-center gap-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-300"><Icon size={16} /></span>
           <div>
-            <h4 className="text-sm font-semibold text-neutral-900">{title}</h4>
+            <h4 data-zafeb-type="subsection-title" className="text-sm font-semibold text-neutral-900">{title}</h4>
             <p className="text-xs text-neutral-500">{total} {total === 1 ? 'entry' : 'entries'}</p>
           </div>
         </div>
@@ -256,7 +256,7 @@ function FormModal({ title, column, awal, onClose, onSubmit }: {
     <Overlay onClose={onClose}>
       <form onSubmit={kirim}>
         <div className="flex items-center justify-between rounded-t-lg border-b border-neutral-400 bg-neutral-50 px-5 py-3.5">
-          <h3 className="text-sm font-semibold text-neutral-900">{title}</h3>
+          <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">{title}</h3>
           <button type="button" onClick={onClose} className="rounded-lg p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-900" aria-label="Close"><X size={16} /></button>
         </div>
         <div className="space-y-4 px-5 py-5">
@@ -295,7 +295,7 @@ function DeleteModal({ title, name, onClose, onConfirm }: { title: string; name:
   return (
     <Overlay onClose={onClose}>
       <div className="px-5 py-5">
-        <h3 className="text-sm font-semibold text-neutral-900">{title}</h3>
+        <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">{title}</h3>
         <p className="mt-1.5 text-sm text-neutral-500"><span className="font-medium text-neutral-900">{name}</span> will be removed from this company.</p>
       </div>
       <div className="flex justify-end gap-2 rounded-b-lg border-t border-neutral-400 bg-neutral-50 px-5 py-3">
@@ -344,7 +344,7 @@ function SubfeatureSettings({ clientId }: { clientId: string }) {
       <header className="flex items-start gap-3 rounded-t-lg border-b border-neutral-400 bg-neutral-50 px-5 py-3.5">
         <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-300"><ToggleLeft size={16} /></span>
         <div>
-          <h4 className="text-sm font-semibold text-neutral-900">Product features</h4>
+          <h4 data-zafeb-type="subsection-title" className="text-sm font-semibold text-neutral-900">Product features</h4>
           <p className="text-xs text-neutral-500">Turn optional product features on or off.</p>
         </div>
       </header>

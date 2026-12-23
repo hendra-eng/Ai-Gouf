@@ -92,10 +92,10 @@ export default function SalesClient() {
   return (
     <div className="px-6 py-5 lg:px-8 xl:px-10 max-w-screen-2xl mx-auto space-y-0">
       {/* Header */}
-      <div className={`${salesFont.className} flex items-start justify-between mb-4`}>
+      <div data-zafeb-header="true" className={`${salesFont.className} flex items-start justify-between mb-4`}>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">{t('Sales')}</h1>
-          <p className="mt-1 text-sm font-medium text-neutral-500">
+          <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">{t('Sales')}</h1>
+          <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">
             {activeTab === 'overview' && t('Ringkasan performa penjualan dan metrik utama.')}
             {activeTab === 'source-data' && t('Kelola dan proses data sumber penjualan sebelum dilakukan penjurnalan.')}
             {activeTab === 'sales-transaction' && t('Workspace transaksi penjualan yang detail dan terintegrasi dengan jurnal akuntansi.')}

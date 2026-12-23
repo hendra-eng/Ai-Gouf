@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { X, AlertTriangle, CheckCircle, RefreshCw, ExternalLink, Loader2, Bookmark, Trash2, ChevronDown } from 'lucide-react';
@@ -156,7 +157,7 @@ export default function CoaMatchModal({
         <div className="relative flex items-start justify-between gap-3 border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-5">
           <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
           <div className="min-w-0">
-            <h3 className="text-base font-semibold text-neutral-900">Match Accounts to Chart of Accounts</h3>
+            <h3 data-zafeb-type="card-title" className="text-base font-semibold text-neutral-900">Match Accounts to Chart of Accounts</h3>
             <p className="mt-0.5 truncate text-xs text-neutral-500">{file.file_name}</p>
           </div>
           <button onClick={onClose} className="rounded p-1 hover:bg-neutral-200" aria-label="Close"><X size={16} /></button>
@@ -243,7 +244,7 @@ export default function CoaMatchModal({
                   <p className="px-3 py-2 text-[11px] text-neutral-500">
                     Applied automatically to new files (upload, Re-check, Create Journal) for codes that are not in the COA. Removing one does not change journals that were already matched.
                   </p>
-                  <table className="w-full text-xs">
+                  <table data-zafeb-table="data" className="w-full text-xs">
                     <tbody className="divide-y divide-neutral-200">
                       {aliases.map(a => (
                         <tr key={a.id}>
@@ -337,7 +338,7 @@ function UnmatchedRow({
       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{fmtIDR(u.debit)}</td>
       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{fmtIDR(u.credit)}</td>
       <td className="px-3 py-2">
-        <select
+        <ZafebSelect
           value={value}
           onChange={e => onChange(e.target.value)}
           className="w-full rounded-lg border border-neutral-300 bg-white px-2 py-1.5 text-xs text-neutral-900 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
@@ -360,7 +361,7 @@ function UnmatchedRow({
               <option key={a.acc_no} value={a.acc_no}>{a.source_acc_no || a.acc_no} — {a.account_name}</option>
             ))}
           </optgroup>
-        </select>
+        </ZafebSelect>
       </td>
     </tr>
   );

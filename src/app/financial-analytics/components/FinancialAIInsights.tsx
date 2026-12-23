@@ -61,8 +61,8 @@ export default function FinancialAIInsights() {
           <Icon name="SparklesIcon" size={16} className="text-chart-4" />
         </div>
         <div>
-          <h3 className="text-lg font-semibold text-foreground">AI Financial Insights</h3>
-          <p className="text-xs text-muted-foreground">{generatedLabel}</p>
+          <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-foreground">AI Financial Insights</h3>
+          <p data-zafeb-type="section-description" className="text-xs text-muted-foreground">{generatedLabel}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
           <button

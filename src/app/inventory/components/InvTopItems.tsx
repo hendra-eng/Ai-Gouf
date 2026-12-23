@@ -39,7 +39,7 @@ function Hero({ item, total, onOpen }: { item: Item; total: number; onOpen: () =
         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white">
           <Crown size={12} /> Highest value
         </span>
-        <h4 className="mt-4 text-xl font-semibold tracking-tight text-neutral-900">{item.name}</h4>
+        <h4 data-zafeb-type="section-title" className="mt-4 text-xl font-semibold tracking-tight text-neutral-900">{item.name}</h4>
         <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-neutral-500">
           <span className="font-semibold text-emerald-700">{item.code}</span>
           {item.category && <><span>·</span><span>{item.category}</span></>}
@@ -65,7 +65,7 @@ function Card({ item, rank, total, onOpen }: { item: Item; rank: number; total: 
       <span aria-hidden className="pointer-events-none absolute -right-1 -top-3 select-none text-[84px] font-bold leading-none tracking-tighter text-neutral-900/[0.05]">{rank}</span>
       <div className="relative min-w-0">
         <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-emerald-50 px-1.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-100">#{rank}</span>
-        <h4 className="mt-2 truncate text-sm font-semibold text-neutral-900" title={item.name}>{item.name}</h4>
+        <h4 data-zafeb-type="subsection-title" className="mt-2 truncate text-sm font-semibold text-neutral-900" title={item.name}>{item.name}</h4>
         <p className="truncate text-[11px] text-neutral-500">{item.code}{item.category ? ` · ${item.category}` : ''}</p>
       </div>
       <div className="relative mt-4 space-y-2.5">

@@ -19,7 +19,7 @@ export default function EmptyState({ icon: Icon, title, description, action }: E
       <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center mb-4">
         <Icon size={24} className="text-muted-foreground" />
       </div>
-      <h3 className="text-base font-semibold text-foreground mb-2">{title}</h3>
+      <h3 data-zafeb-type="card-title" className="text-base font-semibold text-foreground mb-2">{title}</h3>
       <p className="text-sm text-muted-foreground max-w-sm leading-relaxed">{description}</p>
       {action && (
         <button onClick={action.onClick} className="btn-primary mt-5">

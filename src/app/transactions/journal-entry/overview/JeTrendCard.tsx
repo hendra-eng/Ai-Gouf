@@ -449,7 +449,7 @@ export default function JeTrendCard({ drafts, loading }: { drafts: BackendJeDraf
     <div className="lg:col-span-2 card-elevated-md rounded-xl p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-neutral-900">Journal Entry Volume</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Journal Entry Volume</h2>
           <p className="text-xs text-neutral-500 mt-0.5">{SERIES_SUBTITLE[seriesId]}</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">

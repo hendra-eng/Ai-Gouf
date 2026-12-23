@@ -241,7 +241,7 @@ export default function QuarterComparison() {
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center gap-2 mb-3">
           <Icon name="DocumentTextIcon" size={16} className="text-ai-purple" />
-          <h3 className="text-md font-semibold text-foreground">Executive Summary</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">Executive Summary</h3>
         </div>
         <p className="text-sm text-foreground/80 leading-relaxed">
           Q2 2026 showed <strong>revenue growth of +6.9%</strong> vs Q1, driven by new contract wins. However, gross margin contracted 1.5pp to 41.6%
@@ -253,7 +253,7 @@ export default function QuarterComparison() {
 
       {/* Side-by-side comparison table */}
       <div className="bg-card border border-border rounded-lg p-5 shadow-card overflow-x-auto">
-        <h3 className="text-md font-semibold text-foreground mb-4">Q1 vs Q2 2026 — Detailed Comparison</h3>
+        <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground mb-4">Q1 vs Q2 2026 — Detailed Comparison</h3>
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border">
@@ -301,14 +301,14 @@ export default function QuarterComparison() {
 
       {/* Chart */}
       <div className="card-elevated-md rounded-xl p-5">
-        <h3 className="text-md font-semibold text-foreground mb-4">Key Metrics — Q1 vs Q2 (Rp Million)</h3>
+        <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground mb-4">Key Metrics — Q1 vs Q2 (Rp Million)</h3>
         <QuarterComparisonChart />
       </div>
 
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center gap-2 mb-4">
           <Icon name="LightBulbIcon" size={16} className="text-warning" />
-          <h3 className="text-md font-semibold text-foreground">AI Interpretation</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">AI Interpretation</h3>
         </div>
         <div className="space-y-3">
           {[

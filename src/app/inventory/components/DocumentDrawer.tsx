@@ -66,7 +66,7 @@ export default function DocumentDrawer({ clientId, docId, actions, onClose }: { 
         </table>
         {x.journal ? (
           <div>
-            <h4 className="mb-2 text-sm font-semibold">Journal {x.journal.journal_no} {x.journal.status === 'reversed' && <span className="text-xs font-normal text-rose-600">(reversed {fmtDate(x.journal.reversal_date)})</span>}</h4>
+            <h4 data-zafeb-type="subsection-title" className="mb-2 text-sm font-semibold">Journal {x.journal.journal_no} {x.journal.status === 'reversed' && <span className="text-xs font-normal text-rose-600">(reversed {fmtDate(x.journal.reversal_date)})</span>}</h4>
             <JournalLines lines={x.journal.lines ?? []} />
           </div>
         ) : x.status === 'posted' && <p className="text-xs text-muted-foreground">No journal for this document (stock only).</p>}

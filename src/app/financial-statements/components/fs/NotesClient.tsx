@@ -112,7 +112,7 @@ function NoteCard({ note, d, clientId, onChanged }: { note: FsNote; d: FsNotes; 
               <button type="button" onClick={() => { setRenaming(false); setTitle(note.title); }} className="p-2 text-neutral-500"><X size={14} /></button>
             </div>
           ) : (
-            <h2 className="text-base font-semibold tracking-tight text-neutral-900">{note.no}. {note.title}</h2>
+            <h2 data-zafeb-type="card-title" className="text-base font-semibold tracking-tight text-neutral-900">{note.no}. {note.title}</h2>
           )}
           <div className="flex flex-wrap items-center gap-1.5 mt-1">
             <span className="text-[10px] font-semibold uppercase tracking-wide bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200 rounded px-1.5 py-0.5">{STATEMENT_LABEL[note.statement] ?? note.statement}</span>

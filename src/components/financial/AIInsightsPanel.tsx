@@ -76,7 +76,7 @@ export default function AIInsightsPanel({ title = 'AI Insights', insights, onAna
         <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-teal-500 to-indigo-600 flex items-center justify-center">
           <SparklesIcon className="w-4 h-4 text-white" />
         </div>
-        <h3 className="font-semibold text-slate-800 text-sm">{t(title)}</h3>
+        <h3 data-zafeb-type="card-title" className="font-semibold text-slate-800 text-sm">{t(title)}</h3>
         <span className="ml-auto text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">{t('AI Generated')}</span>
       </div>
       <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -89,7 +89,7 @@ export default function AIInsightsPanel({ title = 'AI Insights', insights, onAna
                 <Icon className={`w-4 h-4 mt-0.5 flex-shrink-0 ${cfg.iconColor}`} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
-                    <h4 className="text-slate-800 text-sm font-semibold">{t(insight.title)}</h4>
+                    <h4 data-zafeb-type="subsection-title" className="text-slate-800 text-sm font-semibold">{t(insight.title)}</h4>
                     <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${cfg.badge}`}>
                       {t(cfg.label)}
                     </span>

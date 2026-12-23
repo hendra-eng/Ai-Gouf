@@ -21,8 +21,8 @@ export default function BudgetVsActualChart() {
     <div className="card-base p-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h3 className="text-xl font-semibold text-foreground">Financial Performance: Budget vs Actual vs Forecast</h3>
-          <p className="text-sm text-muted-foreground mt-0.5">
+          <h3 data-zafeb-type="section-title" className="text-xl font-semibold text-foreground">Financial Performance: Budget vs Actual vs Forecast</h3>
+          <p data-zafeb-type="section-description" className="text-sm text-muted-foreground mt-0.5">
             {periodLabel || 'FY 2026'} · {activeClientName || 'No active client'}{isSampleData ? ' · Sample data' : ''}
           </p>
         </div>

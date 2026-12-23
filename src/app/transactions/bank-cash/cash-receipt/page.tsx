@@ -181,8 +181,8 @@ export default function CashReceiptPage() {
       {/* Tabel invoice -- desain sama dengan tabel di Sales Overview */}
       <div className="card overflow-hidden">
         <div className="border-b border-border px-0 py-3">
-          <h3 className="text-2xl font-semibold tracking-tight text-neutral-900">{t('Customer Invoices (from Sales)')}</h3>
-          <p className="mt-0.5 text-sm text-neutral-500">
+          <h3 data-zafeb-type="section-title" className="text-2xl font-semibold tracking-tight text-neutral-900">{t('Customer Invoices (from Sales)')}</h3>
+          <p data-zafeb-type="section-description" className="mt-0.5 text-sm text-neutral-500">
             {filtered.length === 0
               ? t('Showing 0 of 0 invoices')
               : `${t('Showing')} ${(pageSafe - 1) * pageSize + 1} - ${Math.min(pageSafe * pageSize, filtered.length)} ${t('of')} ${filtered.length} ${t('invoices')}`}

@@ -114,8 +114,8 @@ export default function OpeningBalanceImportTab({ ob, clientName, onGantiClient,
       {/* Judul + konteks client/period (terkunci ke set saldo awal ini) */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-neutral-900">Opening Balance</h2>
-          <p className="mt-1 text-sm font-medium text-neutral-500">Import opening data and templates for new client onboarding.</p>
+          <h2 data-zafeb-type="section-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Opening Balance</h2>
+          <p data-zafeb-type="section-description" className="mt-1 text-sm font-medium text-neutral-500">Import opening data and templates for new client onboarding.</p>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(240px,1fr)_180px]">
           <div>
@@ -236,7 +236,7 @@ export default function OpeningBalanceImportTab({ ob, clientName, onGantiClient,
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600"><AlertTriangle size={18} /></div>
               <div className="min-w-0 flex-1">
-                <h3 className="text-sm font-semibold text-foreground">Setup required</h3>
+                <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-foreground">Setup required</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Before using <span className="font-medium text-foreground">{infoMapping.mod.title}</span>, complete the following in{' '}
                   <span className="font-medium text-foreground">{infoMapping.setup.label}</span>:

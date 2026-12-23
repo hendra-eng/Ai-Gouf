@@ -299,8 +299,8 @@ export default function JournalEntryTransactionPage() {
             <div className="flex flex-col gap-3 px-0 py-3 border-b border-border">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-2xl font-semibold tracking-tight text-neutral-900">Journal Entry Transactions</h3>
-                  <p className="text-sm text-neutral-500 mt-0.5">
+                  <h3 data-zafeb-type="section-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Journal Entry Transactions</h3>
+                  <p data-zafeb-type="section-description" className="text-sm text-neutral-500 mt-0.5">
                     {loading
                       ? 'Loading…'
                       : filtered.length === 0

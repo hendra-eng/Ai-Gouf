@@ -87,7 +87,7 @@ export default function ReportsTab({ clientId, clientName, range }: TaxTabProps)
 
       <section className="rounded-2xl border border-border bg-card shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
-          <div><h2 className="text-base font-bold">Report Preview</h2><p className="text-xs text-muted-foreground">{meta.title}</p></div>
+          <div><h2 data-zafeb-type="card-title" className="text-base font-bold">Report Preview</h2><p className="text-xs text-muted-foreground">{meta.title}</p></div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => (data ? ekspor('pdf') : generate())} disabled={busy} className={btnOutline}><FileText size={15} className="text-rose-600" /> Export PDF</button>
             <button type="button" onClick={() => ekspor('xlsx')} disabled={!data} className={btnOutline}><FileSpreadsheet size={15} className="text-emerald-600" /> Export Excel</button>

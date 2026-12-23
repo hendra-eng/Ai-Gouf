@@ -39,8 +39,8 @@ export default function PlanningStatusHero() {
               <Icon name="FlagIcon" size={20} className="text-primary" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-foreground">Financial Plan</h2>
-              <p className="text-xs text-muted-foreground">
+              <h2 data-zafeb-type="section-title" className="text-xl font-bold text-foreground">Financial Plan</h2>
+              <p data-zafeb-type="section-description" className="text-xs text-muted-foreground">
                 {activeClientName || 'No active client'} · {periodLabel || 'Year to date'}
                 {isSampleData ? ' · Sample data' : ''}
               </p>

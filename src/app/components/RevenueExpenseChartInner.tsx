@@ -250,7 +250,7 @@ export default function RevenueExpenseChartInner() {
     <div className="card-elevated-md rounded-xl p-5">
       <div className="flex items-start justify-between gap-4 mb-5">
         <div>
-          <h2 className="text-base font-bold text-foreground">{t('Revenue vs Expenses vs Net Profit')}</h2>
+          <h2 data-zafeb-type="card-title" className="text-base font-bold text-foreground">{t('Revenue vs Expenses vs Net Profit')}</h2>
           <p className="text-xs text-muted-foreground mt-0.5">{activeClientName ?? t('No client selected')}</p>
         </div>
         <div className="flex items-center bg-muted rounded-lg p-0.5 border border-border flex-shrink-0">

@@ -49,8 +49,8 @@ export default function CustomerModal({ clientId, customer, terms, onClose, onSa
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-card p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-lg font-bold text-foreground">{customer?.id ? 'Customer Details' : 'New Customer'}</h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">Used on invoices and customer statements.</p>
+            <h3 data-zafeb-type="section-heading" className="text-lg font-bold text-foreground">{customer?.id ? 'Customer Details' : 'New Customer'}</h3>
+            <p data-zafeb-type="section-description" className="mt-0.5 text-xs text-muted-foreground">Used on invoices and customer statements.</p>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:bg-slate-100" aria-label="Close"><X size={18} /></button>
         </div>

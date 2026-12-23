@@ -28,12 +28,12 @@ export default function JeKpiTile({ label, count, amount, pct, pctLabel, icon: I
     >
       <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
       <div className="relative flex items-start justify-between gap-2">
-        <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-700" title={label}>{label}</p>
+        <p data-zafeb-type="kpi-label" className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-700" title={label}>{label}</p>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-neutral-50">
           <Icon size={16} className="text-neutral-600" />
         </span>
       </div>
-      <p className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{count.toLocaleString('id-ID')}</p>
+      <p data-zafeb-type="kpi-compact" className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{count.toLocaleString('id-ID')}</p>
       <p className="relative h-4 truncate text-[11px] font-medium text-neutral-500">{amount}</p>
       <div className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
         <div className="h-full rounded-full bg-blue-600" style={{ width: `${p > 0 ? Math.max(p, 3) : 0}%` }} />

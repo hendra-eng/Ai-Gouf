@@ -117,7 +117,7 @@ export default function OtherSourceDataPage() {
         <div className="xl:col-span-2 card-elevated-md rounded-xl p-5">
           <div className="flex items-start justify-between mb-4">
             <div>
-              <h2 className="text-sm font-bold text-foreground">Kualitas Data Sumber</h2>
+              <h2 data-zafeb-type="card-title" className="text-sm font-bold text-foreground">Kualitas Data Sumber</h2>
               <p className="text-xs text-muted-foreground mt-0.5">Seberapa siap data ini untuk dijurnal</p>
             </div>
             <div className="text-right">
@@ -132,7 +132,7 @@ export default function OtherSourceDataPage() {
         </div>
 
         <div className="card-elevated-md rounded-xl p-5">
-          <h2 className="text-sm font-bold text-foreground">Komposisi Sumber</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-bold text-foreground">Komposisi Sumber</h2>
           <p className="text-xs text-muted-foreground mt-0.5 mb-4">Klik untuk memfilter tabel</p>
           {bySource.length === 0 ? (
             <p className="text-xs text-muted-foreground py-6 text-center">Belum ada data sumber.</p>

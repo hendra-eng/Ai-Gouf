@@ -130,7 +130,7 @@ export default function OpeningBalanceNewClient() {
         <form onSubmit={simpan} className="mx-auto grid max-w-screen-2xl grid-cols-1 gap-6 px-6 pt-5 pb-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:px-8 xl:px-10">
           <div className="space-y-5">
             <section className={`${cardCls} p-6`}>
-              <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-neutral-900"><CalendarDays size={16} className="text-neutral-700" /> Period</h2>
+              <h2 data-zafeb-type="card-title" className="mb-4 flex items-center gap-2 text-sm font-semibold text-neutral-900"><CalendarDays size={16} className="text-neutral-700" /> Period</h2>
               <label className={labelCls}>Fiscal year</label>
               <div className="inline-flex items-center rounded-lg border border-neutral-500 bg-white">
                 <button type="button" onClick={() => setTahun(t => t - 1)} className="flex h-10 w-10 items-center justify-center text-neutral-500 hover:text-neutral-900"><Minus size={15} /></button>
@@ -165,7 +165,7 @@ export default function OpeningBalanceNewClient() {
             </section>
 
             <section className={`${cardCls} p-6`}>
-              <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-neutral-900"><GitBranch size={16} className="text-neutral-700" /> Branch</h2>
+              <h2 data-zafeb-type="card-title" className="mb-4 flex items-center gap-2 text-sm font-semibold text-neutral-900"><GitBranch size={16} className="text-neutral-700" /> Branch</h2>
               <div className="inline-flex rounded-lg border border-neutral-500 bg-white p-0.5">
                 {([[false, 'No branch'], [true, 'Specific branch']] as const).map(([v, label]) => (
                   <button
@@ -196,7 +196,7 @@ export default function OpeningBalanceNewClient() {
             </section>
 
             <section className={`${cardCls} p-6`}>
-              <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-neutral-900"><Scale size={16} className="text-neutral-700" /> Suspense &amp; reference</h2>
+              <h2 data-zafeb-type="card-title" className="mb-4 flex items-center gap-2 text-sm font-semibold text-neutral-900"><Scale size={16} className="text-neutral-700" /> Suspense &amp; reference</h2>
               <label className={labelCls}>Suspense account <span className="font-normal text-neutral-500">(optional now)</span></label>
               <SuspenseSelect accounts={accounts} value={suspenseId} onChange={setSuspenseId} className={inputCls} />
               <p className="mt-1 text-[11px] text-neutral-500">If total debit ≠ total credit when posting, the difference is parked here for you to resolve later.</p>

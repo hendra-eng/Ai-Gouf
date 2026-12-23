@@ -76,7 +76,7 @@ function SectionTitle({ icon: Ikon, title, subtitle, tone = 'bg-sky-50 text-sky-
     <div className="mb-4 flex items-start gap-3">
       <span className={`mt-0.5 rounded p-1 ${tone}`}><Ikon size={16} /></span>
       <div className="min-w-0">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-[#0B5E5C]">{title}{extra}</h2>
+        <h2 data-zafeb-type="card-title" className="flex items-center gap-2 text-base font-semibold text-[#0B5E5C]">{title}{extra}</h2>
         {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
       </div>
     </div>
@@ -175,8 +175,8 @@ function ImportProductModal({ products, onClose, onAdd }: {
       <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl bg-card shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div>
-            <h3 className="text-lg font-bold text-foreground">Import from Product</h3>
-            <p className="text-xs text-muted-foreground">Products and services used on previous invoices, with their last price.</p>
+            <h3 data-zafeb-type="section-heading" className="text-lg font-bold text-foreground">Import from Product</h3>
+            <p data-zafeb-type="section-description" className="text-xs text-muted-foreground">Products and services used on previous invoices, with their last price.</p>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:bg-slate-100" aria-label="Close"><X size={18} /></button>
         </div>
@@ -263,7 +263,7 @@ function PreviewModal({ data, ring, clientName, onClose }: {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose}>
       <div className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-2xl bg-card shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-border px-5 py-3">
-          <h3 className="text-base font-bold text-foreground">Invoice Preview</h3>
+          <h3 data-zafeb-type="card-title" className="text-base font-bold text-foreground">Invoice Preview</h3>
           <div className="flex gap-2">
             <button type="button" onClick={cetak} className={btnSmall}><Printer size={13} /> Print</button>
             <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:bg-slate-100" aria-label="Close"><X size={18} /></button>

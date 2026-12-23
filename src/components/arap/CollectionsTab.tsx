@@ -479,7 +479,7 @@ function CollectionDrawer({ cfg, clientId, akun, docs, collectors, logOpen, onLo
 
       {logOpen && (
         <div className="space-y-3 rounded-lg border border-neutral-300 bg-neutral-100/40 p-4">
-          <h4 className="text-sm font-semibold text-neutral-900">Log Follow-up</h4>
+          <h4 data-zafeb-type="subsection-title" className="text-sm font-semibold text-neutral-900">Log Follow-up</h4>
           <div className="grid grid-cols-2 gap-3 text-xs">
             <label className="text-neutral-500">Contact date
               <input type="date" value={tgl} max={todayIso()} onChange={e => setTgl(e.target.value)} className={`${inputCls} mt-1 py-2`} />
@@ -530,7 +530,7 @@ function CollectionDrawer({ cfg, clientId, akun, docs, collectors, logOpen, onLo
       )}
 
       <div>
-        <h4 className="mb-2 text-sm font-semibold text-neutral-900">Open Invoices ({docs.length})</h4>
+        <h4 data-zafeb-type="subsection-title" className="mb-2 text-sm font-semibold text-neutral-900">Open Invoices ({docs.length})</h4>
         {docs.length === 0 ? <p className="text-xs text-neutral-500">None.</p> : (
           <div className="divide-y divide-neutral-300 rounded-lg border border-neutral-300">
             {docs.map(d => (
@@ -550,7 +550,7 @@ function CollectionDrawer({ cfg, clientId, akun, docs, collectors, logOpen, onLo
       </div>
 
       <div>
-        <h4 className="mb-2 text-sm font-semibold text-neutral-900">Follow-up History</h4>
+        <h4 data-zafeb-type="subsection-title" className="mb-2 text-sm font-semibold text-neutral-900">Follow-up History</h4>
         {riwayat.loading && !riwayat.data.length ? <div className="h-10 animate-pulse rounded-lg bg-neutral-100" />
           : riwayat.data.length === 0 ? (
             <p className="rounded-lg border border-dashed border-neutral-300 px-4 py-6 text-center text-xs text-neutral-500">No follow-ups recorded yet.</p>

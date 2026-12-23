@@ -130,7 +130,7 @@ export default function AccountMappingSettings() {
         <div className="flex items-center gap-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-300"><Waypoints size={18} /></span>
           <div>
-            <h2 className="text-base font-bold text-neutral-900">Account mapping</h2>
+            <h2 data-zafeb-type="card-title" className="text-base font-bold text-neutral-900">Account mapping</h2>
             <p className="text-xs text-neutral-500">
               Default accounts used when posting transactions · <span className="font-medium text-neutral-900">{terisi}/{mapping.total}</span> mapped
               {' '}· <span className="font-medium text-neutral-900">{mapping.locked}</span> locked
@@ -182,7 +182,7 @@ export default function AccountMappingSettings() {
             >
               <div className="flex items-center gap-3">
                 <ChevronDown size={16} className={`text-neutral-400 transition-transform ${tertutup ? '-rotate-90' : ''}`} />
-                <h3 className="text-sm font-semibold text-neutral-900">{g.label}</h3>
+                <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">{g.label}</h3>
               </div>
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${isi === g.items.length ? 'bg-emerald-50 text-emerald-700' : 'bg-neutral-100 text-neutral-600'}`}>
                 {isi}/{g.items.length} mapped

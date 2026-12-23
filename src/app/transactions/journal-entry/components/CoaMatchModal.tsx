@@ -146,7 +146,7 @@ export default function CoaMatchModal({
         <div className="relative flex items-start justify-between gap-3 border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-5">
           <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
           <div className="min-w-0">
-            <h3 className="text-base font-semibold text-neutral-900">Match Accounts to Chart of Accounts</h3>
+            <h3 data-zafeb-type="card-title" className="text-base font-semibold text-neutral-900">Match Accounts to Chart of Accounts</h3>
             <p className="mt-0.5 truncate text-xs text-neutral-500">{file.file_name}</p>
           </div>
           <button onClick={onClose} className="rounded p-1 hover:bg-neutral-200" aria-label="Close"><X size={16} /></button>

@@ -57,8 +57,8 @@ export default function CustomerAnalytics() {
     <div className="card-base">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-b border-border">
         <div>
-          <h3 className="text-lg font-semibold text-foreground">Customer Financial Analysis</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">Revenue contribution, AR health, and collection performance</p>
+          <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-foreground">Customer Financial Analysis</h3>
+          <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mt-0.5">Revenue contribution, AR health, and collection performance</p>
         </div>
         <div className="flex items-center gap-2">
           {/* Highlight badges (muncul kalau ada data top/high-AR) */}

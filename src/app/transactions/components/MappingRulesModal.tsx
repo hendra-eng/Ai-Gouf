@@ -42,7 +42,7 @@ export default function MappingRulesModal({
       <div className="je-card bg-card w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div>
-            <h3 className="text-sm font-bold text-foreground">Mapping Rules</h3>
+            <h3 data-zafeb-type="card-title" className="text-sm font-bold text-foreground">Mapping Rules</h3>
             <p className="text-xs text-muted-foreground mt-0.5">How source file columns map to system fields for the active company.</p>
           </div>
           <button onClick={onClose} className="p-1 hover:bg-muted rounded"><XMarkIcon className="w-4 h-4 text-muted-foreground" /></button>
@@ -50,7 +50,7 @@ export default function MappingRulesModal({
         <div className="px-5 py-4 space-y-5 overflow-y-auto scrollbar-thin">
           {loadTemplates && (
             <section className="space-y-3">
-              <h4 className="text-xs font-semibold text-foreground uppercase tracking-wide">Import Templates</h4>
+              <h4 data-zafeb-type="subsection-title" className="text-xs font-semibold text-foreground uppercase tracking-wide">Import Templates</h4>
               {loading && <p className="text-xs text-muted-foreground text-center py-4">Loading templates…</p>}
               {error && <p className="text-xs text-red-700 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
               {!loading && !error && templates.length === 0 && (
@@ -104,7 +104,7 @@ export default function MappingRulesModal({
 
           {columns && (
             <section className="space-y-2">
-              <h4 className="text-xs font-semibold text-foreground uppercase tracking-wide">Generic Column Mapping</h4>
+              <h4 data-zafeb-type="subsection-title" className="text-xs font-semibold text-foreground uppercase tracking-wide">Generic Column Mapping</h4>
               {columnsNote && <p className="text-xs text-muted-foreground">{columnsNote}</p>}
               <table className="w-full text-xs">
                 <thead>

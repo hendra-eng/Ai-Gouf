@@ -44,8 +44,8 @@ export default function NewAnalysisModal({ onClose, onStart }: Props) {
         {/* Header */}
         <div className="flex items-start justify-between p-6 border-b border-border">
           <div>
-            <h2 className="text-xl font-bold text-foreground">New Financial Analysis</h2>
-            <p className="text-sm text-muted-foreground mt-0.5">Ask a financial question or choose an analysis template.</p>
+            <h2 data-zafeb-type="section-title" className="text-xl font-bold text-foreground">New Financial Analysis</h2>
+            <p data-zafeb-type="section-description" className="text-sm text-muted-foreground mt-0.5">Ask a financial question or choose an analysis template.</p>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground transition-colors">
             <Icon name="XMarkIcon" size={18} />

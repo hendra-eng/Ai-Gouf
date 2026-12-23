@@ -263,8 +263,8 @@ export default function TransactionEditModal({ transaction, onClose, onSave, isN
         {/* Header */}
         <div className="flex items-start justify-between p-6 border-b border-border flex-shrink-0">
           <div>
-            <h2 className="text-xl font-bold text-foreground">{isNew ? 'Tambah Jurnal Baru' : 'Edit Transaksi'}</h2>
-            <p className="text-sm text-muted-foreground mt-0.5">
+            <h2 data-zafeb-type="section-title" className="text-xl font-bold text-foreground">{isNew ? 'Tambah Jurnal Baru' : 'Edit Transaksi'}</h2>
+            <p data-zafeb-type="section-description" className="text-sm text-muted-foreground mt-0.5">
               {isNew ? 'Isi detail transaksi di bawah, lalu simpan.' : `${form.txId} · ${form.jeId}`}
             </p>
           </div>

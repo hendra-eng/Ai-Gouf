@@ -98,8 +98,8 @@ export default function PerformanceMatrix() {
     <div className="card-base">
       <div className="flex items-center justify-between px-5 py-4 border-b border-border">
         <div>
-          <h3 className="text-lg font-semibold text-foreground">Financial Performance Matrix</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-foreground">Financial Performance Matrix</h3>
+          <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mt-0.5">
             Key metrics with conditional formatting · {isSampleData ? 'FY 2026 YTD (sample)' : 'Current Month'}
           </p>
         </div>

@@ -49,7 +49,7 @@ export default function AIInsightsPanel() {
             <Sparkles size={16} className="text-ai" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-foreground">{t('AI Financial Insights')}</h2>
+            <h2 data-zafeb-type="card-title" className="text-base font-bold text-foreground">{t('AI Financial Insights')}</h2>
           </div>
         </div>
         <span className="badge-ai">{insights.length} {t(insights.length > 1 ? 'insights' : 'insight')}</span>

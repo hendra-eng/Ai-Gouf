@@ -29,7 +29,7 @@ export default function JeEvidence({id}:{id:string}) {
   }
   return <section className="mt-3 rounded-lg border border-neutral-200 bg-white p-3 text-xs">
     <div className="flex items-center justify-between gap-2">
-      <h4 className="flex items-center gap-1.5 font-semibold text-neutral-900"><Paperclip size={14}/> Supporting evidence ({rows.length})</h4>
+      <h4 data-zafeb-type="subsection-title" className="flex items-center gap-1.5 font-semibold text-neutral-900"><Paperclip size={14}/> Supporting evidence ({rows.length})</h4>
       {jeRoleLevel(user?.role)>=3 && <button disabled={busy} onClick={()=>fileRef.current?.click()} className="rounded border px-2 py-1 font-semibold hover:bg-neutral-100 disabled:opacity-50">{busy?'Uploading…':'Attach file'}</button>}
       <input ref={fileRef} type="file" className="hidden" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx" onChange={e=>{const f=e.target.files?.[0];if(f)void upload(f);}}/>
     </div>

@@ -96,7 +96,7 @@ function Section({ icon: Icon, title, subtitle, children }: {
           <Icon size={16} />
         </span>
         <div>
-          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-foreground">{title}</h2>
           <p className="text-xs text-muted-foreground">{subtitle}</p>
         </div>
       </header>
@@ -199,7 +199,7 @@ export default function CoaFormPage({ mode }: { mode: 'create' | 'edit' }) {
           ) : (
             <div className="mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
               <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-red-50 text-red-600"><Inbox size={18} /></div>
-              <h2 className="text-sm font-semibold text-foreground">Account not found</h2>
+              <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-foreground">Account not found</h2>
               <p className="mt-1 text-xs text-muted-foreground">{loadError}</p>
               <Link href={backHref} className="mt-5 inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-slate-50">
                 <ArrowLeft size={14} /> Back to Chart of Accounts
@@ -227,8 +227,8 @@ export default function CoaFormPage({ mode }: { mode: 'create' | 'edit' }) {
               <ArrowLeft size={16} />
             </Link>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">{judul}</h1>
-              <p className="text-sm text-muted-foreground mt-0.5">
+              <h1 data-zafeb-type="page-title" className="text-2xl font-bold tracking-tight text-foreground">{judul}</h1>
+              <p data-zafeb-type="page-description" className="text-sm text-muted-foreground mt-0.5">
                 {isEdit
                   ? original?.client_id ? `Linked to ${original.client_code ?? activeClientName ?? 'client'}` : 'Unassigned — not linked to any client'
                   : 'Create an account and map it to the IFRS-aligned standard layer.'}

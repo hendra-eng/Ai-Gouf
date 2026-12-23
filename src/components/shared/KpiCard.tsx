@@ -113,10 +113,10 @@ export default function KpiCard({
               <Icon name={icon} size={18} className={iconColor} />
             </div>
           )}
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 truncate">
+          <p data-zafeb-type="kpi-label" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 truncate">
             {displayTitle}
           </p>
-          <p className={`number-display font-bold leading-none text-xl ${valueColor || 'text-foreground'}`}>
+          <p data-zafeb-type="kpi-value" className={`number-display font-bold leading-none text-xl ${valueColor || 'text-foreground'}`}>
             {prefix}{formattedValue}{suffix}
           </p>
           {subLabel && <p className="text-xs text-muted-foreground mt-1">{subLabel}</p>}

@@ -29,8 +29,8 @@ export default function ProfitabilityAnalytics() {
     <div className="card-base p-5">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-lg font-semibold text-foreground">Profitability Analysis</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-foreground">Profitability Analysis</h3>
+          <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mt-0.5">
             {isSampleData ? 'Monthly trend · FY 2026 (sample data)' : `Monthly trend · ${periodLabel}`}
           </p>
         </div>

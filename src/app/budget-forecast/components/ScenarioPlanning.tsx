@@ -71,8 +71,8 @@ export default function ScenarioPlanning() {
     <div className="card-base p-6">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h3 className="text-xl font-semibold text-foreground">Scenario Planning</h3>
-          <p className="text-sm text-muted-foreground mt-0.5">Compare financial outcomes under different assumptions</p>
+          <h3 data-zafeb-type="section-title" className="text-xl font-semibold text-foreground">Scenario Planning</h3>
+          <p data-zafeb-type="section-description" className="text-sm text-muted-foreground mt-0.5">Compare financial outcomes under different assumptions</p>
         </div>
         <button
           onClick={() => setShowForm((v) => !v)}

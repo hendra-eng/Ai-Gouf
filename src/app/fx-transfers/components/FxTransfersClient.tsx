@@ -153,7 +153,7 @@ export default function FxTransfersClient() {
         <section className="relative rounded-xl border border-neutral-300 bg-white before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-4">
             <div>
-              <h2 className="text-sm font-semibold text-neutral-900">Cash and bank accounts</h2>
+              <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Cash and bank accounts</h2>
               <p className="text-xs text-neutral-500">Foreign balance is tracked from the tracking start date; the book value is the ledger balance in IDR.</p>
             </div>
             <div className="flex items-end gap-2">
@@ -230,7 +230,7 @@ export default function FxTransfersClient() {
         {belumDikonversi.length > 0 && (
           <section className="rounded-xl border border-amber-200 bg-white shadow-sm">
             <div className="rounded-t-xl border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-4">
-              <h2 className="text-sm font-semibold text-neutral-900">Transactions without a foreign amount</h2>
+              <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Transactions without a foreign amount</h2>
               <p className="text-xs text-neutral-500">These Cash &amp; Bank transactions are on a foreign-currency account but carry no foreign amount. Enter it so the balance, transfers and revaluation are reliable.</p>
             </div>
             <div className="overflow-x-auto px-5 pb-4">
@@ -267,7 +267,7 @@ export default function FxTransfersClient() {
         {/* ---------- Transfer baru ---------- */}
         <section className="relative rounded-xl border border-neutral-300 bg-white before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 shadow-sm">
           <div className="rounded-t-xl border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-4">
-            <h2 className="text-sm font-semibold text-neutral-900">New currency transfer</h2>
+            <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">New currency transfer</h2>
             <p className="mt-0.5 text-xs text-neutral-500">
               Money leaving a foreign-currency account is valued at its average cost. Any difference against the value received is booked as a realized FX gain or loss.
             </p>
@@ -370,7 +370,7 @@ export default function FxTransfersClient() {
         {/* ---------- Riwayat ---------- */}
         <section className="relative rounded-xl border border-neutral-300 bg-white before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 shadow-sm">
           <div className="flex items-center justify-between rounded-t-xl border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-4">
-            <h2 className="text-sm font-semibold text-neutral-900">Transfer history</h2>
+            <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Transfer history</h2>
             <button onClick={riwayat.refresh} className={btnOutline} aria-label="Refresh history"><RefreshCcw size={14} className={riwayat.loading ? 'animate-spin' : ''} /> Refresh</button>
           </div>
           {riwayat.error && (

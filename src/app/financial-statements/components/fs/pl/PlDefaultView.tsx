@@ -90,7 +90,7 @@ export default function PlDefaultView({ clientId, segment, printedBy, onSegmentC
           <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
             <PlTable
               m={m}
-              title={<h2 className="text-sm font-semibold text-neutral-900">Profit &amp; Loss</h2>}
+              title={<h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Profit &amp; Loss</h2>}
               colCount={7}
               glRange={periods[CUR]}
               head={

@@ -18,10 +18,10 @@ export default function BudgetHeader() {
   const [showBranch, setShowBranch] = useState(false);
 
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div data-zafeb-header="true" className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className={salesFont.className}>
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">Budget &amp; Forecast</h1>
+          <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Budget &amp; Forecast</h1>
           <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-semibold border border-primary/20">
             FY 2026
           </span>

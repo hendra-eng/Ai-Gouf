@@ -1,0 +1,194 @@
+/* Zafeb Accounting UI typography — screen only.
+   Shared semantic roles, separate from the Sales table/dropdown patches.
+   Exclude document canvases, logos and intentionally independent experiences. */
+@media screen {
+  body.zafeb-ui {
+    --zafeb-page-title: 22px;
+    --zafeb-page-title-line: 30px;
+    --zafeb-section-title: 18px;
+    --zafeb-section-title-line: 26px;
+    --zafeb-section-heading: 16px;
+    --zafeb-section-heading-line: 24px;
+    --zafeb-body: 14px;
+    --zafeb-body-line: 20px;
+    --zafeb-control: 13px;
+    --zafeb-control-line: 18px;
+    --zafeb-compact: 12px;
+    --zafeb-compact-line: 16px;
+    --zafeb-caption: 11px;
+    --zafeb-caption-line: 16px;
+    --zafeb-kpi: 20px;
+    --zafeb-kpi-line: 28px;
+    --zafeb-kpi-compact: 18px;
+    --zafeb-kpi-compact-line: 26px;
+    --zafeb-kpi-hero: 24px;
+    --zafeb-kpi-hero-line: 32px;
+    --zafeb-gutter: 16px;
+    --zafeb-page-spacing: 24px;
+    font-size: var(--zafeb-body);
+    line-height: var(--zafeb-body-line);
+  }
+
+  /* Text roles are deliberately specified on actual headings, not all bold
+     elements. Colors, statuses, alignment and original data stay intact. */
+  body.zafeb-ui [data-zafeb-type="page-title"] {
+    font-size: var(--zafeb-page-title) !important;
+    line-height: var(--zafeb-page-title-line) !important;
+    font-weight: 650 !important;
+    letter-spacing: -.025em;
+    overflow-wrap: break-word;
+  }
+  body.zafeb-ui [data-zafeb-type="page-description"] {
+    font-size: var(--zafeb-control) !important;
+    line-height: var(--zafeb-body-line) !important;
+    font-weight: 400 !important;
+    margin-block-start: 4px;
+    max-inline-size: 75ch;
+  }
+  body.zafeb-ui [data-zafeb-type="section-title"] {
+    font-size: var(--zafeb-section-title) !important;
+    line-height: var(--zafeb-section-title-line) !important;
+    font-weight: 600 !important;
+    letter-spacing: -.015em;
+  }
+  body.zafeb-ui [data-zafeb-type="section-heading"] {
+    font-size: var(--zafeb-section-heading) !important;
+    line-height: var(--zafeb-section-heading-line) !important;
+    font-weight: 600 !important;
+    letter-spacing: -.01em;
+  }
+  body.zafeb-ui [data-zafeb-type="card-title"] {
+    font-size: var(--zafeb-body) !important;
+    line-height: var(--zafeb-body-line) !important;
+    font-weight: 600 !important;
+  }
+  body.zafeb-ui [data-zafeb-type="subsection-title"] {
+    font-size: var(--zafeb-control) !important;
+    line-height: var(--zafeb-control-line) !important;
+    font-weight: 600 !important;
+  }
+  body.zafeb-ui [data-zafeb-type="section-description"] {
+    font-size: var(--zafeb-compact) !important;
+    line-height: 18px !important;
+    font-weight: 400 !important;
+    max-inline-size: 75ch;
+  }
+  body.zafeb-ui [data-zafeb-type="kpi-label"] {
+    font-size: var(--zafeb-compact) !important;
+    line-height: 18px !important;
+    font-weight: 600 !important;
+    letter-spacing: .04em;
+  }
+  body.zafeb-ui :is([data-zafeb-type="kpi-value"], [data-zafeb-type="kpi-compact"], [data-zafeb-type="kpi-hero"]) {
+    font-family: var(--font-sans) !important;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650 !important;
+    letter-spacing: -.025em;
+    /* Do not silently hide digits of a large financial amount. */
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
+  body.zafeb-ui [data-zafeb-type="kpi-value"] {
+    font-size: var(--zafeb-kpi) !important;
+    line-height: var(--zafeb-kpi-line) !important;
+  }
+  body.zafeb-ui [data-zafeb-type="kpi-compact"] {
+    font-size: var(--zafeb-kpi-compact) !important;
+    line-height: var(--zafeb-kpi-compact-line) !important;
+  }
+  body.zafeb-ui [data-zafeb-type="kpi-hero"] {
+    font-size: var(--zafeb-kpi-hero) !important;
+    line-height: var(--zafeb-kpi-hero-line) !important;
+  }
+  /* Monospaced type is still available for actual code/technical IDs.
+     Financial numbers use Inter's tabular figures instead. */
+  body.zafeb-ui :where(.number-display, .font-mono-nums) {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Standardize legacy arbitrary small sizes without modifying Tailwind's
+     spacing utilities or exports. Semantic roles take precedence. */
+  body.zafeb-ui :where(div,span,p,small,label,a,button,input,select,textarea,li,dt,dd,strong,b,h1,h2,h3,h4,h5,h6):not(:where([data-zafeb-type], thead *, table :is(td,th), [role="listbox"], [role="listbox"] *, [data-zafeb-dropdown-panel] *, .zafeb-native-popup *, #invoice-preview-doc, #invoice-preview-doc *, #bill-preview-doc, #bill-preview-doc *, .nav-wordmark, .nav-wordmark *, .nav-tagline, .nav-tagline *, [data-zafeb-typography="preserve"], [data-zafeb-typography="preserve"] *)):is([class~="text-2xs"], [class~="text-[8px]"], [class~="text-[9px]"], [class~="text-[9.5px]"], [class~="text-[10px]"], [class~="text-[10.5px]"], [class~="text-[11px]"]) {
+    font-size: var(--zafeb-caption) !important;
+    line-height: var(--zafeb-caption-line) !important;
+  }
+  body.zafeb-ui :where(div,span,p,small,label,a,button,input,select,textarea,li,dt,dd,strong,b,h1,h2,h3,h4,h5,h6):not(:where([data-zafeb-type], thead *, table :is(td,th), [role="listbox"], [role="listbox"] *, [data-zafeb-dropdown-panel] *, .zafeb-native-popup *, #invoice-preview-doc, #invoice-preview-doc *, #bill-preview-doc, #bill-preview-doc *, .nav-wordmark, .nav-wordmark *, .nav-tagline, .nav-tagline *, [data-zafeb-typography="preserve"], [data-zafeb-typography="preserve"] *)):is([class~="text-[11.5px]"], [class~="text-[12px]"], [class~="text-[12.5px]"]) {
+    font-size: var(--zafeb-compact) !important;
+    line-height: var(--zafeb-compact-line) !important;
+  }
+  body.zafeb-ui :where(div,span,p,small,label,a,button,input,select,textarea,li,dt,dd,strong,b,h1,h2,h3,h4,h5,h6):not(:where([data-zafeb-type], thead *, table :is(td,th), [role="listbox"], [role="listbox"] *, [data-zafeb-dropdown-panel] *, .zafeb-native-popup *, #invoice-preview-doc, #invoice-preview-doc *, #bill-preview-doc, #bill-preview-doc *, .nav-wordmark, .nav-wordmark *, .nav-tagline, .nav-tagline *, [data-zafeb-typography="preserve"], [data-zafeb-typography="preserve"] *)):is([class~="text-[13px]"], [class~="text-[13.5px]"]) {
+    font-size: var(--zafeb-control) !important;
+    line-height: var(--zafeb-control-line) !important;
+  }
+  body.zafeb-ui :where(div,span,p,small,label,a,button,input,select,textarea,li,dt,dd,strong,b,h1,h2,h3,h4,h5,h6):not(:where([data-zafeb-type], thead *, table :is(td,th), [role="listbox"], [role="listbox"] *, [data-zafeb-dropdown-panel] *, .zafeb-native-popup *, #invoice-preview-doc, #invoice-preview-doc *, #bill-preview-doc, #bill-preview-doc *, .nav-wordmark, .nav-wordmark *, .nav-tagline, .nav-tagline *, [data-zafeb-typography="preserve"], [data-zafeb-typography="preserve"] *)):is([class~="text-[14px]"], [class~="text-[14.5px]"], [class~="text-[15px]"], [class~="text-md"]) {
+    font-size: var(--zafeb-body) !important;
+    line-height: var(--zafeb-body-line) !important;
+  }
+  body.zafeb-ui :where(div,span,p,small,label,a,button,input,select,textarea,li,dt,dd,strong,b,h1,h2,h3,h4,h5,h6):not(:where([data-zafeb-type], thead *, table :is(td,th), [role="listbox"], [role="listbox"] *, [data-zafeb-dropdown-panel] *, .zafeb-native-popup *, #invoice-preview-doc, #invoice-preview-doc *, #bill-preview-doc, #bill-preview-doc *, .nav-wordmark, .nav-wordmark *, .nav-tagline, .nav-tagline *, [data-zafeb-typography="preserve"], [data-zafeb-typography="preserve"] *)):is([class~="text-[19px]"]) {
+    font-size: var(--zafeb-section-title) !important;
+    line-height: var(--zafeb-section-title-line) !important;
+  }
+
+  /* Keep existing table and dropdown option metrics, including compact
+     inline table controls. Form controls elsewhere use the shared size. */
+  body.zafeb-ui :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"]), select, textarea):not(:where(table *, [role="grid"] *, [role="listbox"] *, [data-zafeb-dropdown-panel] *, .zafeb-native-popup *, #invoice-preview-doc *, #bill-preview-doc *, [data-zafeb-typography="preserve"] *)) {
+    font-size: var(--zafeb-control) !important;
+    line-height: var(--zafeb-body-line) !important;
+  }
+  body.zafeb-ui :where(label):not(:where(table *, [role="grid"] *, [role="listbox"] *, [data-zafeb-dropdown-panel] *, #invoice-preview-doc *, #bill-preview-doc *, [data-zafeb-typography="preserve"] *)) {
+    font-size: var(--zafeb-control);
+    line-height: var(--zafeb-control-line);
+  }
+  body.zafeb-ui :where(.nav-item, .fin-btn-primary, .fin-btn-secondary) {
+    font-size: var(--zafeb-control);
+    line-height: var(--zafeb-control-line);
+  }
+  body.zafeb-ui :where(.section-label, .nav-group-label, .nav-chip-label, .nav-kbd, .nav-kbd-light, .fin-badge) {
+    font-size: var(--zafeb-caption);
+    line-height: var(--zafeb-caption-line);
+  }
+  body.zafeb-ui .recharts-cartesian-axis-tick-value { font-size: 11px !important; }
+  body.zafeb-ui :where(.recharts-legend-item-text, .recharts-default-tooltip) { font-size: 12px; }
+
+  /* One content gutter for the application shell. Nested full-width shells
+     no longer double the page padding. Modal and document layouts are not reset. */
+  body.zafeb-ui .zafeb-workspace {
+    width: 100%;
+    min-width: 0;
+    max-width: 1536px;
+    padding-inline: var(--zafeb-gutter) !important;
+    padding-block: var(--zafeb-page-spacing) !important;
+  }
+  body.zafeb-ui .zafeb-workspace :where(main,section,div,form).max-w-screen-2xl.mx-auto:not(:where([role="dialog"] *, [aria-modal="true"] *, .fixed *, #invoice-preview-doc *, #bill-preview-doc *, [data-zafeb-typography="preserve"] *)) {
+    padding-inline: 0 !important;
+    min-width: 0;
+  }
+  body.zafeb-ui .zafeb-workspace > .max-w-screen-2xl,
+  body.zafeb-ui .zafeb-workspace > :where(main,div,section):not(.max-w-screen-2xl) > .max-w-screen-2xl:first-child {
+    padding-block-start: 0 !important;
+  }
+  body.zafeb-ui [data-zafeb-header] {
+    flex-wrap: wrap;
+    column-gap: 16px;
+    row-gap: 12px;
+    align-items: flex-start;
+  }
+  body.zafeb-ui [data-zafeb-header] > :first-child { min-width: 0; }
+  body.zafeb-ui [data-zafeb-header] > div.flex:last-child { flex-wrap: wrap; }
+  body.zafeb-ui :where([data-zafeb-type="page-title"], [data-zafeb-type="page-description"], [data-zafeb-type="section-title"], [data-zafeb-type="section-heading"], [data-zafeb-type="card-title"]) { min-width: 0; }
+}
+@media screen and (max-width: 639px) {
+  body.zafeb-ui {
+    --zafeb-page-title: 20px;
+    --zafeb-page-title-line: 28px;
+    --zafeb-page-spacing: 16px;
+  }
+}
+@media screen and (min-width: 768px) {
+  body.zafeb-ui { --zafeb-gutter: 24px; }
+}
+@media screen and (min-width: 1280px) {
+  body.zafeb-ui { --zafeb-gutter: 32px; }
+}

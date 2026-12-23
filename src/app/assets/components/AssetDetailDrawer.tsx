@@ -69,7 +69,7 @@ export default function AssetDetailDrawer({ clientId, assetId, asOf, actions, on
         {a.description && <Field label="Description"><span className="whitespace-pre-line text-muted-foreground">{a.description}</span></Field>}
 
         <div>
-          <h4 className="mb-2 text-sm font-semibold text-foreground">Journal History</h4>
+          <h4 data-zafeb-type="subsection-title" className="mb-2 text-sm font-semibold text-foreground">Journal History</h4>
           {a.journals.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border px-4 py-5 text-center text-xs text-muted-foreground">No journals posted for this asset yet.</p>
           ) : (
@@ -95,7 +95,7 @@ export default function AssetDetailDrawer({ clientId, assetId, asOf, actions, on
 
         {a.schedule.length > 0 && (
           <div>
-            <h4 className="mb-2 text-sm font-semibold text-foreground">Projected Depreciation <span className="font-normal text-muted-foreground">({a.schedule.length} months remaining)</span></h4>
+            <h4 data-zafeb-type="subsection-title" className="mb-2 text-sm font-semibold text-foreground">Projected Depreciation <span className="font-normal text-muted-foreground">({a.schedule.length} months remaining)</span></h4>
             <div className="overflow-x-auto scrollbar-thin">
             <table className={faTableCls}>
               <thead><tr className={tableHeadRow}>

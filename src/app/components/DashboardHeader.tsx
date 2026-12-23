@@ -18,10 +18,10 @@ export default function DashboardHeader() {
   const [view, setView] = useState('Actual');
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+    <div data-zafeb-header="true" className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">{t('Financial Overview')}</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">
+        <h1 data-zafeb-type="page-title" className="text-2xl font-bold tracking-tight text-foreground">{t('Financial Overview')}</h1>
+        <p data-zafeb-type="page-description" className="text-sm text-muted-foreground mt-0.5">
           {t('Comprehensive financial performance and business health')}
           {activeClientName ? ` — ${activeClientName}` : ''}
         </p>

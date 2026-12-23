@@ -129,7 +129,7 @@ export function useOtherWorkspace() {
       {confirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-card w-full max-w-md rounded-xl p-5 space-y-3 shadow-xl">
-            <h3 className="text-base font-semibold text-foreground">{CONFIRM_TEXT[confirm.action].title}</h3>
+            <h3 data-zafeb-type="card-title" className="text-base font-semibold text-foreground">{CONFIRM_TEXT[confirm.action].title}</h3>
             <p className="text-sm text-muted-foreground">
               {confirm.journals.length} jurnal akan {ACTION_LABEL[confirm.action].toLowerCase()}:{' '}
               <span className="font-mono text-xs">{confirm.journals.slice(0, 3).map((j) => j.jeId).join(', ')}{confirm.journals.length > 3 ? ` +${confirm.journals.length - 3} lagi` : ''}</span>

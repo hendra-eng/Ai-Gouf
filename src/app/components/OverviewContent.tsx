@@ -159,10 +159,10 @@ export default function OverviewContent() {
   return (
     <div className={`${salesFont.className} px-6 py-5 lg:px-8 xl:px-10 max-w-screen-2xl mx-auto space-y-0`}>
       {/* Header — gaya sama dengan header halaman Sales */}
-      <div className="flex flex-col gap-3 border-b border-neutral-300 pb-4 lg:flex-row lg:items-end lg:justify-between">
+      <div data-zafeb-header="true" className="flex flex-col gap-3 border-b border-neutral-300 pb-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">{t('Financial Overview')}</h1>
-          <p className="mt-1 text-sm font-medium text-neutral-500">{t('Comprehensive financial performance and business health')} — {companyName}</p>
+          <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">{t('Financial Overview')}</h1>
+          <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">{t('Comprehensive financial performance and business health')} — {companyName}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-neutral-900">Jan 2026 – Aug 2026</span>
             <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-neutral-700 ring-1 ring-neutral-300">YTD</span>

@@ -111,7 +111,7 @@ export default function ExpenseAnomalyAnalysis() {
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center gap-2 mb-3">
           <Icon name="DocumentTextIcon" size={16} className="text-ai-purple" />
-          <h3 className="text-md font-semibold text-foreground">Executive Summary</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">Executive Summary</h3>
         </div>
         {anomalies.length === 0 ? (
           <p className="text-sm text-foreground/80 leading-relaxed">
@@ -149,9 +149,9 @@ export default function ExpenseAnomalyAnalysis() {
       </div>
 
       <div className="card-elevated-md rounded-xl p-5">
-        <h3 className="text-md font-semibold text-foreground mb-4">Detected Anomalies</h3>
+        <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground mb-4">Detected Anomalies</h3>
         {anomalies.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p data-zafeb-type="section-description" className="text-sm text-muted-foreground">
             Belum cukup data historis per kategori, atau tidak ada penyimpangan signifikan (≥ {ANOMALY_THRESHOLD_PCT}%) untuk ditampilkan.
           </p>
         ) : (
@@ -239,7 +239,7 @@ export default function ExpenseAnomalyAnalysis() {
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center gap-2 mb-4">
           <Icon name="LightBulbIcon" size={16} className="text-warning" />
-          <h3 className="text-md font-semibold text-foreground">AI Recommendations</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">AI Recommendations</h3>
         </div>
         <div className="space-y-3">
           {(anomalies.length === 0

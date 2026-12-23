@@ -40,8 +40,8 @@ export default function LiquidityAnalytics() {
     <div className="card-base p-5">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-lg font-semibold text-foreground">Liquidity Analysis</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-foreground">Liquidity Analysis</h3>
+          <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mt-0.5">
             {isSampleData ? 'Thresholds are internal targets, not universal financial advice (sample data)' : 'Thresholds are internal targets, not universal financial advice'}
           </p>
         </div>

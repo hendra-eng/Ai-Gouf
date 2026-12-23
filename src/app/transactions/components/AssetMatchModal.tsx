@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { X, Info, CheckCircle, RefreshCw, ExternalLink, Loader2, AlertTriangle, Undo2 } from 'lucide-react';
@@ -153,7 +154,7 @@ export default function AssetMatchModal({
         <div className="relative flex items-start justify-between gap-3 border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-5">
           <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
           <div className="min-w-0">
-            <h3 className="text-base font-semibold text-neutral-900">Match Journal Lines to Fixed Assets</h3>
+            <h3 data-zafeb-type="card-title" className="text-base font-semibold text-neutral-900">Match Journal Lines to Fixed Assets</h3>
             <p className="mt-0.5 truncate text-xs text-neutral-500">{file.file_name}</p>
           </div>
           <button onClick={onClose} className="rounded p-1 hover:bg-neutral-200" aria-label="Close"><X size={16} /></button>
@@ -252,7 +253,7 @@ export default function AssetMatchModal({
                 These assets were set to <strong>Disposed</strong> from this file (no Fixed Assets journal was created; the GL entry is in the file).
                 Undo restores the asset&apos;s previous status and reopens the line. Undo is refused if the asset was changed in Fixed Assets afterwards.
               </p>
-              <table className="w-full text-xs">
+              <table data-zafeb-table="data" className="w-full text-xs">
                 <tbody className="divide-y divide-violet-200 border-t border-violet-200">
                   {linkedDisposals.map(d => (
                     <tr key={d.key}>
@@ -352,7 +353,7 @@ function AssetRow({
       </td>
       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{fmtIDR(it.amount)}</td>
       <td className="px-3 py-2">
-        <select
+        <ZafebSelect
           value={value}
           onChange={e => onChange(e.target.value)}
           className="w-full rounded-lg border border-neutral-300 bg-white px-2 py-1.5 text-xs text-neutral-900 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
@@ -372,7 +373,7 @@ function AssetRow({
             {it.type === 'acquisition' && <option value={CREATE}>+ Create new asset (Draft)</option>}
             <option value={NOT_FA}>Not a fixed asset / ignore</option>
           </optgroup>
-        </select>
+        </ZafebSelect>
         {petunjukDisposal && (
           <span className={`mt-1 block text-[11px] ${petunjukDisposal.aman ? 'font-medium text-violet-800' : 'text-neutral-500'}`}>{petunjukDisposal.teks}</span>
         )}

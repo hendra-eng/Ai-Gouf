@@ -39,10 +39,10 @@ export default function OtherTabs({ activeTab, exceptionCount = 0 }: { activeTab
 
   return (
     <div className="mb-4">
-      <div className="mb-4 flex items-start justify-between">
+      <div data-zafeb-header="true" className="mb-4 flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">Other</h1>
-          <p className="mt-1 text-sm font-medium text-neutral-500">{descriptions[activeTab]}</p>
+          <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Other</h1>
+          <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">{descriptions[activeTab]}</p>
         </div>
         <DateRangeButton module="other" disabled={activeTab === 'source'} />
       </div>

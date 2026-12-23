@@ -43,7 +43,7 @@ export default function ReserveDetailDrawer({ entry, onClose }: ReserveDetailDra
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border">
           <div>
-            <h2 className="text-base font-bold text-text-primary">Reserve Entry Detail</h2>
+            <h2 data-zafeb-type="card-title" className="text-base font-bold text-text-primary">Reserve Entry Detail</h2>
             <p className="text-xs text-text-secondary font-mono mt-0.5">{entry.id}</p>
           </div>
           <button

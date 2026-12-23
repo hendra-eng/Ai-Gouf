@@ -79,10 +79,10 @@ export default function KPICard({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 truncate">
+          <p data-zafeb-type="kpi-label" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-1.5 truncate">
             {t(title)}
           </p>
-          <p className="number-display text-xl font-bold text-foreground leading-none">
+          <p data-zafeb-type="kpi-value" className="number-display text-xl font-bold text-foreground leading-none">
             {value}
           </p>
           {previousValue ? (

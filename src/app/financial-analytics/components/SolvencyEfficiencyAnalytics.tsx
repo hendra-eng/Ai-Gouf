@@ -38,7 +38,7 @@ export default function SolvencyEfficiencyAnalytics() {
   return (
     <div className="card-base p-5">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-semibold text-foreground">
+        <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-foreground">
           {tab === 'solvency' ? 'Solvency Analysis' : 'Operational Efficiency'}
         </h3>
         <div className="flex items-center bg-muted border border-border rounded-lg p-0.5">

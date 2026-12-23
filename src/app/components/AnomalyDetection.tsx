@@ -38,7 +38,7 @@ export default function AnomalyDetection() {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <ShieldAlert size={18} className="text-negative" />
-          <h2 className="text-base font-bold text-foreground">{t('Anomaly Detection')}</h2>
+          <h2 data-zafeb-type="card-title" className="text-base font-bold text-foreground">{t('Anomaly Detection')}</h2>
         </div>
         {visible.length > 0 && (
           <span className="badge-negative">{visible.length} {t(visible.length > 1 ? 'alerts' : 'alert')}</span>

@@ -262,7 +262,7 @@ export default function ProfitAnalysis() {
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center gap-2 mb-3">
           <Icon name="DocumentTextIcon" size={16} className="text-ai-purple" />
-          <h3 className="text-md font-semibold text-foreground">Executive Summary</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">Executive Summary</h3>
         </div>
         <p className="text-sm text-foreground/80 leading-relaxed">
           Net profit for this period is <strong>{fx('Rp 0')}</strong>, representing a margin of <strong>0%</strong> on revenue of {fx('Rp 0')}.
@@ -290,8 +290,8 @@ export default function ProfitAnalysis() {
 
       {/* Monthly Trend Chart */}
       <div className="card-elevated-md rounded-xl p-5">
-        <h3 className="text-md font-semibold text-foreground mb-1">Monthly P&L Trend</h3>
-        <p className="text-xs text-muted-foreground mb-4">Revenue, COGS, Gross Profit, Opex, Net Profit — Jan–Aug 2026 (Rp Million)</p>
+        <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground mb-1">Monthly P&L Trend</h3>
+        <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mb-4">Revenue, COGS, Gross Profit, Opex, Net Profit — Jan–Aug 2026 (Rp Million)</p>
         <div className="relative">
           <ResponsiveContainer width="100%" height={240}>
             <LineChart data={plDisplayData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
@@ -375,9 +375,9 @@ export default function ProfitAnalysis() {
 
       {/* Performance Drivers */}
       <div className="card-elevated-md rounded-xl p-5">
-        <h3 className="text-md font-semibold text-foreground mb-4">Performance Drivers</h3>
+        <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground mb-4">Performance Drivers</h3>
         {drivers.length === 0 && (
-          <p className="text-xs text-muted-foreground">No performance drivers identified yet.</p>
+          <p data-zafeb-type="section-description" className="text-xs text-muted-foreground">No performance drivers identified yet.</p>
         )}
         <div className="space-y-3">
           {drivers.map((d) => (
@@ -403,7 +403,7 @@ export default function ProfitAnalysis() {
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center gap-2 mb-4">
           <Icon name="MagnifyingGlassIcon" size={16} className="text-ai-purple" />
-          <h3 className="text-md font-semibold text-foreground">Investigation: Why is Opex Increasing?</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">Investigation: Why is Opex Increasing?</h3>
         </div>
 
         {/* Drill path */}
@@ -541,7 +541,7 @@ export default function ProfitAnalysis() {
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center gap-2 mb-4">
           <Icon name="LightBulbIcon" size={16} className="text-warning" />
-          <h3 className="text-md font-semibold text-foreground">AI Recommendations</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">AI Recommendations</h3>
         </div>
         <div className="space-y-3">
           {recommendations.length === 0 && (

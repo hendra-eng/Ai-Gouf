@@ -48,10 +48,10 @@ export default function MetricCard({
 
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
-          <p className="mb-1 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>
+          <p data-zafeb-type="kpi-label" className="mb-1 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>
             {label}
           </p>
-          <p className={`truncate font-semibold tabular-nums tracking-tight text-neutral-900 ${hero ? 'text-2xl' : 'text-lg'}`}>
+          <p data-zafeb-type={hero ? "kpi-hero" : "kpi-compact"} className={`truncate font-semibold tabular-nums tracking-tight text-neutral-900 ${hero ? 'text-2xl' : 'text-lg'}`}>
             {value}
           </p>
           {subtitle && (

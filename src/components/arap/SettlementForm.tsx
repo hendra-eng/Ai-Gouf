@@ -344,18 +344,18 @@ function SettlementFormInner({ side }: { side: ArApSide }) {
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-screen-2xl space-y-5 px-4 py-6 sm:px-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div data-zafeb-header="true" className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <nav className="mb-1 flex items-center gap-2 text-sm">
               <Link href={cfg.basePath} className="text-[#0F7D4E] hover:underline">{cfg.title}</Link>
               <ChevronRight size={14} className="text-muted-foreground" />
               <span className="font-semibold text-foreground">Record {cfg.settle}</span>
             </nav>
-            <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            <h1 data-zafeb-type="page-title" className="flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {editId ? `Edit ${cfg.settle}` : `Record ${cfg.settle}`}
               {asal && <SettlementBadge status={asal.status} />}
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p data-zafeb-type="page-description" className="mt-1 text-sm text-muted-foreground">
               {side === 'ar'
                 ? 'Record a payment received from a customer and allocate it to receivable invoices.'
                 : 'Record a payment made to a vendor and allocate it to payable bills.'}
@@ -371,7 +371,7 @@ function SettlementFormInner({ side }: { side: ArApSide }) {
         )}
 
         <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="mb-4 text-lg font-bold text-foreground">{cfg.settle} Information</h2>
+          <h2 data-zafeb-type="section-heading" className="mb-4 text-lg font-bold text-foreground">{cfg.settle} Information</h2>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <div className="lg:col-span-6">
               <Label wajib>{cfg.party}</Label>
@@ -457,8 +457,8 @@ function SettlementFormInner({ side }: { side: ArApSide }) {
         <section className="rounded-2xl border border-border bg-card shadow-sm">
           <div className="flex flex-col gap-3 px-5 pb-3 pt-5 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <h2 className="text-lg font-bold text-foreground">Allocate to {cfg.docs}</h2>
-              <p className="text-xs text-muted-foreground">Choose the {cfg.docs.toLowerCase()} this {cfg.settle.toLowerCase()} settles. Ticking a row fills its full outstanding amount.</p>
+              <h2 data-zafeb-type="section-heading" className="text-lg font-bold text-foreground">Allocate to {cfg.docs}</h2>
+              <p data-zafeb-type="section-description" className="text-xs text-muted-foreground">Choose the {cfg.docs.toLowerCase()} this {cfg.settle.toLowerCase()} settles. Ticking a row fills its full outstanding amount.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <label className="flex w-full items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 sm:w-64">
@@ -566,7 +566,7 @@ function SettlementFormInner({ side }: { side: ArApSide }) {
         </section>
 
         <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <h2 className="mb-3 text-lg font-bold text-foreground">{cfg.settle} Summary</h2>
+          <h2 data-zafeb-type="section-heading" className="mb-3 text-lg font-bold text-foreground">{cfg.settle} Summary</h2>
           <div className="grid grid-cols-1 divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
             {(valas ? [
               { label: `Total ${side === 'ar' ? 'Received' : 'Paid'} (${mataUang})`, value: totalAlokasi, text: fm(totalAlokasi), icon: Wallet, tone: 'bg-[#ECFDF5] text-[#0F7D4E]' },

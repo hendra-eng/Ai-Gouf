@@ -105,7 +105,7 @@ export default function ImportMonitorClient() {
       <div className={`${salesFont.className} min-h-screen bg-background px-6 py-16`}>
         <div className="relative mx-auto max-w-md overflow-hidden rounded-lg border border-neutral-300 bg-white p-8 text-center shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-neutral-800">
           <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200"><Inbox size={20} /></span>
-          <h2 className="text-sm font-semibold text-neutral-900">Import module not found</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Import module not found</h2>
           <p className="mt-1 text-xs font-medium text-neutral-500">{error ?? 'Unknown import module.'}</p>
           <Link href={`/coa/opening-balances/${id}`} className={`${btnOutline} mt-5`}>
             <ArrowLeft size={14} /> Back to opening balance
@@ -135,15 +135,15 @@ export default function ImportMonitorClient() {
           <ChevronRight size={12} />
           <span className="font-semibold text-neutral-900">Import monitoring</span>
         </nav>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div data-zafeb-header="true" className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-3">
             <Link href={`/coa/opening-balances/${id}`} title="Back" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900">
               <ArrowLeft size={18} />
             </Link>
             <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${meta.iconCls}`}><Icon size={18} /></span>
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">{meta.no}. {meta.title}</h1>
-              <p className="mt-1 text-sm font-medium text-neutral-500">Upload history, validation results, and approval status.</p>
+              <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">{meta.no}. {meta.title}</h1>
+              <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">Upload history, validation results, and approval status.</p>
             </div>
           </div>
           <button onClick={muat} disabled={memuat} className={btnOutline}>

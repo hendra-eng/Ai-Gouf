@@ -164,7 +164,7 @@ export default function ImportBatchReviewClient() {
       <div className="min-h-screen bg-background px-6 py-16">
         <div className="mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
           <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-red-50 text-red-600"><Inbox size={18} /></div>
-          <h2 className="text-sm font-semibold text-foreground">Import batch not found</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-foreground">Import batch not found</h2>
           <p className="mt-1 text-xs text-muted-foreground">{error ?? 'Unknown import module.'}</p>
           <Link href={`/coa/opening-balances/${id}`} className="mt-5 inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-slate-50">
             <ArrowLeft size={14} /> Back to opening balance
@@ -213,14 +213,14 @@ export default function ImportBatchReviewClient() {
             <ChevronRight size={12} />
             <span className="font-medium text-foreground">Review</span>
           </nav>
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div data-zafeb-header="true" className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 items-center gap-3">
               <Link href={kembali} title="Back" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border text-muted-foreground transition-colors hover:bg-slate-50 hover:text-foreground">
                 <ArrowLeft size={16} />
               </Link>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="truncate text-xl font-bold tracking-tight text-foreground">{b.file_name}</h1>
+                  <h1 data-zafeb-type="page-title" className="truncate text-xl font-bold tracking-tight text-foreground">{b.file_name}</h1>
                   <BatchStatusBadge batch={b} />
                 </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">{meta.no}. {meta.title}</p>
@@ -427,7 +427,7 @@ export default function ImportBatchReviewClient() {
       {tolak.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4" onClick={() => !aksi && setTolak({ open: false, alasan: '' })}>
           <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl" onClick={e => e.stopPropagation()}>
-            <h3 className="text-sm font-semibold text-foreground">Reject import batch</h3>
+            <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-foreground">Reject import batch</h3>
             <p className="mt-1 text-xs text-muted-foreground">The uploader will see this reason and must import a corrected file.</p>
             <textarea
               autoFocus

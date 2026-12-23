@@ -353,8 +353,8 @@ export default function LiabilitiesChartsSection({ trendData, compositionData, c
       {/* Composition */}
       <div className="bg-card border border-border rounded-lg p-5 shadow-card">
         <div className="mb-4">
-          <h3 className="text-md font-semibold text-foreground">{t('Liability Composition')}</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">{t('By category')}{periodLabel ? ` — ${periodLabel}` : ''}</p>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">{t('Liability Composition')}</h3>
+          <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mt-0.5">{t('By category')}{periodLabel ? ` — ${periodLabel}` : ''}</p>
         </div>
         <InteractiveDonutChart
           data={composition}

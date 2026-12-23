@@ -111,8 +111,8 @@ export default function LoginForm() {
         <div className="relative w-full max-w-md rounded-2xl border border-[#D1FAE5] bg-white/95 p-8 shadow-[0_20px_60px_-20px_rgba(14,47,38,0.35)] backdrop-blur sm:p-10">
           <div className="mb-8 flex flex-col items-center text-center">
             <AppLogo src="/assets/images/zafeb-logo.png" size={112} />
-            <h1 className="mt-2 text-xl font-semibold text-foreground">Welcome back</h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">
+            <h1 data-zafeb-type="page-title" className="mt-2 text-xl font-semibold text-foreground">Welcome back</h1>
+            <p data-zafeb-type="page-description" className="mt-1.5 text-sm text-muted-foreground">
               Sign in with your username &amp; password to open the dashboard.
             </p>
           </div>

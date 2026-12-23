@@ -50,12 +50,12 @@ function ExceptionKpiTile({ label, count, detail, detailUnit, pct, pctLabel, ico
     <div className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
       <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
       <div className="relative flex items-start justify-between gap-2">
-        <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
+        <p data-zafeb-type="kpi-label" className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 ring-1 ring-blue-100">
           <Icon size={16} className="text-blue-600" />
         </span>
       </div>
-      <p className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{count.toLocaleString('id-ID')}</p>
+      <p data-zafeb-type="kpi-compact" className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{count.toLocaleString('id-ID')}</p>
       <p className="relative h-4 truncate text-[11px] font-medium text-neutral-500">{detail} {detailUnit}</p>
       <div className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
         <div className="h-full rounded-full bg-blue-600" style={{ width: `${p > 0 ? Math.max(p, 3) : 0}%` }} />
@@ -225,7 +225,7 @@ export default function JournalEntryExceptionsPage() {
     <div>
       <JournalEntryTabs activeTab="exceptions" />
       {jeRoleLevel(user?.role)>=3 && <section className="border rounded-lg bg-white p-4 my-4 space-y-2 text-sm">
-        <div className="flex justify-between gap-2 items-center"><div><h3 className="font-semibold">Pre-post anomaly scan</h3><p className="text-xs text-neutral-500">Scan first {Math.min(candidates.length,100)} of {candidates.length} unposted entries in date scope. Warnings require review; they are not proof of error.</p></div><button disabled={riskBusy||!candidates.length} className="rounded border px-3 py-2 text-xs font-semibold disabled:opacity-50" onClick={scan}>{riskBusy?'Scanning…':'Scan journals'}</button></div>
+        <div className="flex justify-between gap-2 items-center"><div><h3 data-zafeb-type="card-title" className="font-semibold">Pre-post anomaly scan</h3><p className="text-xs text-neutral-500">Scan first {Math.min(candidates.length,100)} of {candidates.length} unposted entries in date scope. Warnings require review; they are not proof of error.</p></div><button disabled={riskBusy||!candidates.length} className="rounded border px-3 py-2 text-xs font-semibold disabled:opacity-50" onClick={scan}>{riskBusy?'Scanning…':'Scan journals'}</button></div>
         {riskError&&<p className="text-red-700">{riskError}</p>}
         {scanCount>0&&<p className="text-xs">{riskRows.length} of {scanCount} scanned journals have warnings.</p>}
         {riskRows.map(r=><div key={r.id} className="bg-amber-50 border rounded p-2 text-xs"><strong>{r.je_number}</strong>{r.warnings.map(w=><p key={w}>{w}</p>)}</div>)}
@@ -260,8 +260,8 @@ export default function JournalEntryExceptionsPage() {
             <div className="flex flex-col gap-3 px-0 py-3 border-b border-border">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-2xl font-semibold tracking-tight text-neutral-900">Exception List</h3>
-                  <p className="text-sm text-neutral-500 mt-0.5">
+                  <h3 data-zafeb-type="section-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Exception List</h3>
+                  <p data-zafeb-type="section-description" className="text-sm text-neutral-500 mt-0.5">
                     {loading
                       ? 'Loading...'
                       : filtered.length === 0
@@ -409,7 +409,7 @@ export default function JournalEntryExceptionsPage() {
             <div className="w-80 flex-shrink-0 self-start sticky top-4 space-y-3 overflow-hidden rounded-xl border border-neutral-300 bg-white p-4 pt-5 shadow-sm">
               <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-neutral-900">Exception Detail</h3>
+                <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Exception Detail</h3>
                 <button onClick={() => setSelectedId(null)} className="p-1 hover:bg-neutral-100 rounded" aria-label="Close"><X size={14} /></button>
               </div>
               <div className="flex items-center justify-between">
@@ -417,7 +417,7 @@ export default function JournalEntryExceptionsPage() {
                 <span className="text-xs text-neutral-500">{selected.entry.jeNumber} <JeAdjBadge show={selected.entry.isAdjustment} category={selected.entry.adjustmentCategory} reversalOf={selected.entry.reversalOf} className="ml-1 align-middle" /></span>
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-neutral-900">{selected.entry.description}</h4>
+                <h4 data-zafeb-type="subsection-title" className="text-sm font-semibold text-neutral-900">{selected.entry.description}</h4>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {selected.reasons.map(r => (
                     <span key={r} className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700">

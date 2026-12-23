@@ -1,19 +1,14 @@
 import React from 'react';
 import type { Metadata, Viewport } from 'next';
-import { Plus_Jakarta_Sans, IBM_Plex_Mono, Cormorant_Garamond, Outfit } from 'next/font/google';
+import { IBM_Plex_Mono, Cormorant_Garamond, Outfit } from 'next/font/google';
 import '../styles/tailwind.css';
 import '../styles/index.css';
 import '../styles/zafeb-data-tables.css';
 import '../styles/zafeb-dropdowns.css';
+import '../styles/zafeb-typography.css';
+import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { Toaster } from 'sonner';
 import AppLayout from '@/components/AppLayout';
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-plus-jakarta-sans',
-  display: 'swap',
-});
 
 // Font serif khusus wordmark logo ZAFEB di Sidebar/Topbar (lihat .nav-wordmark & .nav-tagline di tailwind.css).
 // Font wordmark "zafeb" (huruf kecil geometris: "za" tipis, "feb" tebal) sesuai logo asli.
@@ -61,8 +56,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" data-scroll-behavior="smooth" className={`${plusJakartaSans.variable} ${ibmPlexMono.variable} ${cormorant.variable} ${outfit.variable}`}>
-      <body className={plusJakartaSans.className}>
+    <html lang="id" data-scroll-behavior="smooth" className={`${salesFont.variable} ${ibmPlexMono.variable} ${cormorant.variable} ${outfit.variable}`}>
+      <body className={`${salesFont.className} zafeb-ui`}>
         <AppLayout>{children}</AppLayout>
         <Toaster
           position="bottom-right"
@@ -70,8 +65,8 @@ export default function RootLayout({
           closeButton
           toastOptions={{
             style: {
-              fontFamily: 'var(--font-plus-jakarta-sans)',
-              fontSize: '14px',
+              fontFamily: 'var(--font-sans)',
+              fontSize: '13px',
             },
           }}
         />

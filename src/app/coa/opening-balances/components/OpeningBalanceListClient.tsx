@@ -5,6 +5,7 @@
 // Aturan bisnis: 1 klien hanya boleh punya 1 opening balance -> tombol New
 // dimatikan begitu klien sudah punya (backend juga menolak, kode ALREADY_EXISTS).
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ArrowRight, Building2, CalendarDays, ChevronRight, GitBranch, ListTree, Plus, RefreshCcw, Scale } from 'lucide-react';
@@ -49,7 +50,7 @@ export default function OpeningBalanceListClient() {
               <>
                 <label className="flex items-center gap-2 rounded-lg border border-neutral-300 bg-white py-1 pl-3 pr-1.5 shadow-sm">
                   <Building2 size={14} className="text-neutral-500" />
-                  <select
+                  <ZafebSelect
                     value={activeClientId ?? ''}
                     onChange={e => {
                       const c = clients.find(x => x.id === e.target.value);
@@ -59,7 +60,7 @@ export default function OpeningBalanceListClient() {
                   >
                     <option value="" disabled>Select client</option>
                     {clients.map(c => <option key={c.id} value={c.id}>{c.companyName}{c.clientCode ? ` (${c.clientCode})` : ''}</option>)}
-                  </select>
+                  </ZafebSelect>
                 </label>
                 <button
                   type="button"
@@ -119,7 +120,7 @@ export default function OpeningBalanceListClient() {
           />
         ) : perTahun.map(([fy, sets]) => (
           <section key={fy}>
-            <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-neutral-900">
+            <h2 data-zafeb-type="card-title" className="mb-3 flex items-center gap-2 text-sm font-semibold text-neutral-900">
               <CalendarDays size={15} className="text-neutral-500" /> Fiscal year {fy}
               <span className="rounded-full bg-neutral-800 px-1.5 py-px text-[10px] font-semibold text-white">{sets.length}</span>
             </h2>

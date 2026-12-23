@@ -122,7 +122,7 @@ module.exports = {
         xl: 'calc(var(--radius) + 8px)',
       },
       fontFamily: {
-        sans: ['var(--font-plus-jakarta-sans)', 'sans-serif'],
+        sans: ['var(--font-zafeb-ui)', 'Inter', 'Segoe UI', 'sans-serif'],
         mono: ['var(--font-ibm-plex-mono)', 'monospace'],
       },
       fontSize: {

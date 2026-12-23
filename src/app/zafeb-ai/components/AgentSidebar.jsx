@@ -103,7 +103,7 @@ export default function AgentSidebar({
       </button>
 
       <div className="sidebar-content" ref={scrollRef}>
-        <h3>
+        <h3 data-zafeb-type="card-title">
           <Image src={logoIcon} alt="zafeb" className="sidebar-logo" width={256} height={256} />
           zafeb
         </h3>
@@ -168,7 +168,7 @@ export default function AgentSidebar({
 
         {panduanTerbuka && (
           <div className="sidebar-panduan-body">
-            <h4>📖 Panduan Lengkap Pengguna</h4>
+            <h4 data-zafeb-type="subsection-title">📖 Panduan Lengkap Pengguna</h4>
 
             <p><strong>1. Upload File</strong></p>
             <ul>

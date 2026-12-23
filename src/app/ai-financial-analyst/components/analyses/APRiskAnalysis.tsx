@@ -68,7 +68,7 @@ export default function APRiskAnalysis() {
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center gap-2 mb-3">
           <Icon name="DocumentTextIcon" size={16} className="text-ai-purple" />
-          <h3 className="text-md font-semibold text-foreground">Executive Summary</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">Executive Summary</h3>
         </div>
         <p className="text-sm text-foreground/80 leading-relaxed">
           Total AP berada di <strong>{fx(formatRupiah(totalAP, true))}</strong> dengan <strong>{fx(formatRupiah(overdueAPTotal, true))} ({overduePct}%) overdue</strong>.
@@ -105,7 +105,7 @@ export default function APRiskAnalysis() {
       {/* AP Aging Chart */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <div className="card-elevated-md rounded-xl p-5">
-          <h3 className="text-md font-semibold text-foreground mb-4">AP Aging Distribution</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground mb-4">AP Aging Distribution</h3>
           <ResponsiveContainer width="100%" height={200}>
             <BarChart data={apAgingData} margin={{ top: 0, right: 4, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -122,7 +122,7 @@ export default function APRiskAnalysis() {
         </div>
 
         <div className="card-elevated-md rounded-xl p-5">
-          <h3 className="text-md font-semibold text-foreground mb-4">Vendor Concentration Risk</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground mb-4">Vendor Concentration Risk</h3>
           <div className="flex justify-center">
             <InteractiveDonutChart
               data={vendorConcentration}
@@ -161,7 +161,7 @@ export default function APRiskAnalysis() {
       {/* High Risk Vendors */}
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-md font-semibold text-foreground">High Risk Vendor Analysis</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">High Risk Vendor Analysis</h3>
           <button onClick={() => router.push('/accounts-payable')} className="text-xs text-primary hover:underline font-medium">View All →</button>
         </div>
         <div className="space-y-3">
@@ -196,7 +196,7 @@ export default function APRiskAnalysis() {
       {/* Overdue Bills */}
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-md font-semibold text-foreground">Critical Overdue Bills</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">Critical Overdue Bills</h3>
           <button onClick={() => router.push('/accounts-payable')} className="text-xs text-primary hover:underline font-medium">View All Bills →</button>
         </div>
         <div className="overflow-x-auto">
@@ -234,7 +234,7 @@ export default function APRiskAnalysis() {
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center gap-2 mb-4">
           <Icon name="LightBulbIcon" size={16} className="text-warning" />
-          <h3 className="text-md font-semibold text-foreground">AI Recommendations</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">AI Recommendations</h3>
         </div>
         <div className="space-y-3">
           {[

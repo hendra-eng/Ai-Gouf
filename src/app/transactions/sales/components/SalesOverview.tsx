@@ -67,12 +67,12 @@ function OverviewKpiTile({ label, value, sub, pct, pctLabel, tone, icon: Icon }:
     <div className={`relative overflow-hidden rounded-[10px] border ${c.border} bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700`}>
       <span className={`absolute inset-x-0 top-0 h-0.5 ${c.strip}`} />
       <div className="relative flex items-start justify-between gap-2">
-        <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
+        <p data-zafeb-type="kpi-label" className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-neutral-200 ${c.iconBg}`}>
           <Icon size={16} className={c.iconText} />
         </span>
       </div>
-      <p className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900" title={value}>{value}</p>
+      <p data-zafeb-type="kpi-compact" className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900" title={value}>{value}</p>
       <p className="relative h-4 truncate text-[11px] font-medium text-neutral-500">{sub ?? '\u00A0'}</p>
       <div className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
         <div className={`h-full rounded-full ${c.bar}`} style={{ width: `${p > 0 ? Math.max(p, 3) : 0}%` }} />
@@ -317,7 +317,7 @@ function SalesCardHeader({ icon: Icon, title, subtitle, right, neutral }: {
           <Icon size={17} />
         </span>
         <div className="min-w-0">
-          <h2 className={`truncate text-sm ${neutral ? 'font-semibold text-neutral-900' : 'font-bold text-foreground'}`}>{title}</h2>
+          <h2 data-zafeb-type="card-title" className={`truncate text-sm ${neutral ? 'font-semibold text-neutral-900' : 'font-bold text-foreground'}`}>{title}</h2>
           <p className={`mt-0.5 text-xs ${neutral ? 'text-neutral-500' : 'text-muted-foreground'}`}>{subtitle}</p>
         </div>
       </div>
@@ -1126,7 +1126,7 @@ export default function SalesOverview() {
         <div className="lg:col-span-2 card-elevated-md rounded-xl p-5">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-neutral-900">{t('Sales Trend')}</h2>
+              <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">{t('Sales Trend')}</h2>
               <p className="text-xs text-neutral-500 mt-0.5">{t('Based on invoice date, gross amount')}</p>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -1343,8 +1343,8 @@ export default function SalesOverview() {
       ) : (
         <div className="card overflow-hidden">
           <div className="px-0 py-3 border-b border-border">
-            <h3 className="text-2xl font-semibold tracking-tight text-neutral-900">{t('Daftar Invoice Penjualan')}</h3>
-            <p className="text-sm text-neutral-500 mt-0.5">
+            <h3 data-zafeb-type="section-title" className="text-2xl font-semibold tracking-tight text-neutral-900">{t('Daftar Invoice Penjualan')}</h3>
+            <p data-zafeb-type="section-description" className="text-sm text-neutral-500 mt-0.5">
               {tableRows.length === 0
                 ? t('Menampilkan 0 dari 0 transaksi')
                 : `${t('Menampilkan')} ${(tablePageSafe - 1) * tablePageSize + 1} - ${Math.min(tablePageSafe * tablePageSize, tableRows.length)} ${t('dari')} ${tableRows.length} ${t('transaksi')}`}

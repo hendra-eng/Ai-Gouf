@@ -478,8 +478,8 @@ function EmailModal({ cfg, clientId, log, defaultTo, canSaveEmail, clientName, f
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-lg font-semibold text-neutral-900">Email Statement</h3>
-            <p className="text-xs text-neutral-500">{log.party} · {periode} · PDF attached</p>
+            <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-neutral-900">Email Statement</h3>
+            <p data-zafeb-type="section-description" className="text-xs text-neutral-500">{log.party} · {periode} · PDF attached</p>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-100" aria-label="Close"><X size={18} /></button>
         </div>

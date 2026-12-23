@@ -13,7 +13,7 @@ export function Modal({ title, subtitle, onClose, children, footer, wide }: {
       >
         <div className="flex items-start justify-between gap-4 p-5 border-b border-border">
           <div>
-            <h3 className="text-[15px] font-semibold text-foreground">{title}</h3>
+            <h3 data-zafeb-type="card-title" className="text-[15px] font-semibold text-foreground">{title}</h3>
             {subtitle && <p className="text-[11px] text-muted-foreground mt-0.5">{subtitle}</p>}
           </div>
           <button onClick={onClose} className="p-1 rounded hover:bg-muted" aria-label="Close"><X size={16} className="text-muted-foreground" /></button>

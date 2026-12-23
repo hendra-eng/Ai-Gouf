@@ -318,7 +318,7 @@ export default function OtherTransactionsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
         <div className="lg:col-span-2 card-elevated-md rounded-xl p-5">
           <div className="mb-4">
-            <h2 className="text-sm font-bold text-foreground">Tren Other Bulanan</h2>
+            <h2 data-zafeb-type="card-title" className="text-sm font-bold text-foreground">Tren Other Bulanan</h2>
             <p className="text-xs text-muted-foreground mt-0.5">Berdasarkan transaksi yang tercatat di halaman Transaksi</p>
           </div>
           {trend.every(t => t.total === 0) ? (
@@ -372,7 +372,7 @@ export default function OtherTransactionsPage() {
         </div>
 
         <div className="card-elevated-md rounded-xl p-5">
-          <h2 className="text-sm font-bold text-foreground mb-1">Other per Kategori</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-bold text-foreground mb-1">Other per Kategori</h2>
           <p className="text-xs text-muted-foreground mb-3">Breakdown transaksi lain-lain</p>
           {byCategory.length === 0 ? (
             <p className="text-xs text-muted-foreground py-6 text-center">Belum ada data.</p>
@@ -399,7 +399,7 @@ export default function OtherTransactionsPage() {
       </div>
 
       <div className="card-elevated-md rounded-xl p-5 mb-6">
-        <h2 className="text-sm font-bold text-foreground mb-1">Top Pihak Terkait</h2>
+        <h2 data-zafeb-type="card-title" className="text-sm font-bold text-foreground mb-1">Top Pihak Terkait</h2>
         <p className="text-xs text-muted-foreground mb-4">Berdasarkan kontribusi nominal</p>
         {topParties5.length === 0 ? (
           <p className="text-xs text-muted-foreground py-6 text-center">Belum ada data.</p>
@@ -430,7 +430,7 @@ export default function OtherTransactionsPage() {
           aksi & filter di atas tabel. */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-foreground">Daftar Jurnal Other</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-bold text-foreground">Daftar Jurnal Other</h2>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={ws.openNew} className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:opacity-90"><Plus size={13} /> Jurnal Baru</button>
             <button disabled={ws.busy || approvable.length === 0} onClick={() => ws.act('approve', approvable)} className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-40"><CheckCircle2 size={13} /> Approve Draft ({approvable.length})</button>

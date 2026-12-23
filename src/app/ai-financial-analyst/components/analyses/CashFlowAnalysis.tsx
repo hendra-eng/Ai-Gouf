@@ -275,7 +275,7 @@ export default function CashFlowAnalysis() {
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center gap-2 mb-3">
           <Icon name="DocumentTextIcon" size={16} className="text-ai-purple" />
-          <h3 className="text-md font-semibold text-foreground">Executive Summary</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">Executive Summary</h3>
         </div>
         <p className="text-sm text-foreground/80 leading-relaxed">
           Operating cash flow YTD is <strong>{fx('Rp 0')}</strong>. Investing activities consumed <strong>{fx('Rp 0')}</strong>.
@@ -303,15 +303,15 @@ export default function CashFlowAnalysis() {
       </div>
 
       <div className="card-elevated-md rounded-xl p-5">
-        <h3 className="text-md font-semibold text-foreground mb-1">Monthly Cash Flow Components</h3>
-        <p className="text-xs text-muted-foreground mb-4">Operating, Investing, Financing, and Net Cash Flow — Jan–Aug 2026</p>
+        <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground mb-1">Monthly Cash Flow Components</h3>
+        <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mb-4">Operating, Investing, Financing, and Net Cash Flow — Jan–Aug 2026</p>
         <CashFlowMonthlyChart fx={fx} />
       </div>
 
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center gap-2 mb-4">
           <Icon name="LightBulbIcon" size={16} className="text-warning" />
-          <h3 className="text-md font-semibold text-foreground">AI Recommendations</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">AI Recommendations</h3>
         </div>
         <div className="space-y-3">
           {[

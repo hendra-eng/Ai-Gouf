@@ -37,12 +37,12 @@ function AuditKpiTile({ label, value, sub, icon: Icon }: {
     <div className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
       <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
       <div className="relative flex items-start justify-between gap-2">
-        <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
+        <p data-zafeb-type="kpi-label" className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 ring-1 ring-neutral-200">
           <Icon size={16} className="text-neutral-700" />
         </span>
       </div>
-      <p className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900" title={value}>{value}</p>
+      <p data-zafeb-type="kpi-compact" className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900" title={value}>{value}</p>
       <p className="relative h-4 truncate text-[11px] font-medium text-neutral-500">{sub ?? '\u00A0'}</p>
     </div>
   );
@@ -159,7 +159,7 @@ function FindingDrawer({ finding, onClose, evidence, clientId, onChanged }: Find
                 <RiskBadge risk={finding.risk} />
                 <StatusBadge status={finding.status} />
               </div>
-              <h2 className="text-sm font-bold text-neutral-900">{finding.description}</h2>
+              <h2 data-zafeb-type="card-title" className="text-sm font-bold text-neutral-900">{finding.description}</h2>
               <p className="text-xs text-neutral-500 mt-0.5">{finding.area} · {finding.account}</p>
             </div>
             <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-neutral-100 transition-colors">
@@ -315,7 +315,7 @@ function RiskHeatmap({ findings, onFindingClick }: { findings: AuditFinding[]; o
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-semibold text-neutral-900">Risk Matrix</h3>
+        <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Risk Matrix</h3>
         <div className="flex items-center gap-3 text-[10px] text-neutral-500">
           {(['Critical', 'High', 'Medium', 'Low'] as FindingRisk[]).map(r => (
             <div key={r} className="flex items-center gap-1">
@@ -465,7 +465,7 @@ export default function AuditPage() {
         {/* Audit Progress Hero */}
         <div className="relative rounded-xl border border-neutral-300 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 p-5">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-neutral-900">Audit Progress</h2>
+            <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Audit Progress</h2>
             <span className="text-xs text-neutral-500">FY 2026 Annual Audit</span>
           </div>
           <div className="relative">
@@ -525,7 +525,7 @@ export default function AuditPage() {
           <div className="xl:col-span-3 relative rounded-xl border border-neutral-300 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 overflow-hidden">
             <div className="p-4 border-b border-neutral-300 bg-neutral-50 rounded-t-xl">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-sm font-semibold text-neutral-900">Audit Findings</h2>
+                <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Audit Findings</h2>
                 <span className="text-xs text-neutral-500">{filteredFindings.length} findings</span>
               </div>
               <div className="flex items-center gap-2">
@@ -593,7 +593,7 @@ export default function AuditPage() {
 
         {/* Audit Timeline */}
         <div className="relative rounded-xl border border-neutral-300 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 p-5">
-          <h2 className="text-sm font-semibold text-neutral-900 mb-4">Audit Activity Timeline</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900 mb-4">Audit Activity Timeline</h2>
           <div className="space-y-0">
             {auditActivities.map((activity, i) => {
               const typeColors: Record<string, string> = {
@@ -634,7 +634,7 @@ export default function AuditPage() {
           <div className="p-4 border-b border-neutral-300 bg-neutral-50 rounded-t-xl">
             <div className="flex items-center justify-between mb-3">
               <div>
-                <h2 className="text-sm font-semibold text-neutral-900">Audit Trail</h2>
+                <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Audit Trail</h2>
                 <p className="text-[10px] text-neutral-500 mt-0.5">
                   {isTrailSample ? 'Showing sample data' : 'Connected to active client · from posted journal entries'}
                 </p>
@@ -771,7 +771,7 @@ function NewFindingModal({ clientId, onClose, onCreated }: { clientId: string | 
         className="w-full max-w-lg bg-white rounded-xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-neutral-300 flex items-center justify-between">
-          <h2 className="text-sm font-bold text-neutral-900">New Audit Finding</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-bold text-neutral-900">New Audit Finding</h2>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg hover:bg-neutral-100 transition-colors">
             <XMarkIcon className="w-4 h-4 text-neutral-500" />
           </button>

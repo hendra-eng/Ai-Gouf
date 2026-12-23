@@ -98,8 +98,8 @@ export default function ForecastRisks() {
     <div className="card-base p-5">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h3 className="text-lg font-semibold text-foreground">Forecast Risks</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">Key risks to the financial forecast, based on recorded data</p>
+          <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-foreground">Forecast Risks</h3>
+          <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mt-0.5">Key risks to the financial forecast, based on recorded data</p>
         </div>
         <div className="flex items-center gap-2">
           {counts.High > 0 && <span className="text-xs text-negative font-semibold bg-negative-subtle px-2 py-1 rounded-full border border-negative/20">{counts.High} High</span>}

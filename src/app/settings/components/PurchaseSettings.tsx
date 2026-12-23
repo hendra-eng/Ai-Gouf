@@ -170,7 +170,7 @@ function Section({ icon: Icon, title, subtitle, children }: { icon: React.Elemen
       <header className="flex items-start gap-3 rounded-t-lg border-b border-neutral-400 bg-neutral-50 px-6 py-3.5">
         <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-300"><Icon size={16} /></span>
         <div>
-          <h3 className="text-sm font-semibold text-neutral-900">{title}</h3>
+          <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">{title}</h3>
           <p className="text-xs text-neutral-500">{subtitle}</p>
         </div>
       </header>

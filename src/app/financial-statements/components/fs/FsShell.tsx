@@ -41,12 +41,12 @@ export default function FsShell({ title, subtitle, actions, children }: {
     // Spasi disamakan dengan halaman Sales: padding luar px-6 py-5 (lg:px-8 xl:px-10),
     // header mb-4, bar tab (py-3), lalu isi dimulai pt-5.
     <div className="px-6 py-5 lg:px-8 xl:px-10 max-w-screen-2xl mx-auto">
-      <div className={`${salesFont.className} mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between`}>
+      <div data-zafeb-header="true" className={`${salesFont.className} mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between`}>
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <ClosedBadge />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">{title}</h1>
+          <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">{title}</h1>
           {subtitle && <div className="mt-1 text-sm font-medium text-neutral-500">{subtitle}</div>}
         </div>
         {actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}

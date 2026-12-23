@@ -466,8 +466,8 @@ export default function JournalEntryOverview() {
       ) : (
         <div className="card overflow-hidden">
           <div className="px-0 py-3 border-b border-border">
-            <h3 className="text-2xl font-semibold tracking-tight text-neutral-900">Recent Activity</h3>
-            <p className="text-sm text-neutral-500 mt-0.5">
+            <h3 data-zafeb-type="section-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Recent Activity</h3>
+            <p data-zafeb-type="section-description" className="text-sm text-neutral-500 mt-0.5">
               {tableRows.length === 0
                 ? 'Showing 0 of 0 activities'
                 : `Showing ${(tablePageSafe - 1) * tablePageSize + 1} - ${Math.min(tablePageSafe * tablePageSize, tableRows.length)} of ${tableRows.length} activities`}

@@ -99,8 +99,8 @@ export default function RegisterTab({ clientId, clientName, asOf, actions }: { c
         {/* Header + filter bar -- sama dengan Purchase Source Record List: dropdown di kiri, kolom cari (400px) di kanan */}
         <div className="flex flex-col gap-3 border-b border-border px-0 py-3">
           <div>
-            <h3 className="text-2xl font-semibold tracking-tight text-neutral-900">Asset Register</h3>
-            <p className="mt-0.5 text-sm text-neutral-500">View and manage all fixed assets in your organization.</p>
+            <h3 data-zafeb-type="section-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Asset Register</h3>
+            <p data-zafeb-type="section-description" className="mt-0.5 text-sm text-neutral-500">View and manage all fixed assets in your organization.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <FilterSelect variant="elegant" value={kategori} onChange={v => { setKategori(v); setPage(0); }}

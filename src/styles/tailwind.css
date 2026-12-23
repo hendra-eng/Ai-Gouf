@@ -40,7 +40,8 @@
   --input: #E2E8F0;
   --ring: #0F7D4E;
   --radius: 0.5rem;
-  --font-sans: var(--font-plus-jakarta-sans), sans-serif;
+  --font-sans: var(--font-zafeb-ui), Inter, 'Segoe UI', sans-serif;
+  --font-plus-jakarta-sans: var(--font-zafeb-ui); /* Legacy chart alias */
   --font-mono: var(--font-ibm-plex-mono), monospace;
 
   --positive: #059669;
@@ -131,7 +132,7 @@
   }
 
   .font-mono {
-    font-family: 'IBM Plex Mono', 'JetBrains Mono', monospace;
+    font-family: var(--font-mono);
   }
 }
 

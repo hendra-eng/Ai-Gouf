@@ -108,10 +108,10 @@ export default function OtherWorkspace() {
   return (
     <div className="min-h-screen bg-background pb-16">
       <div className="mx-auto max-w-screen-2xl space-y-5 px-6 py-5 lg:px-8 xl:px-10">
-        <div className="-mb-1 flex items-start justify-between gap-4">
+        <div data-zafeb-header="true" className="-mb-1 flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">Other Transactions</h1>
-            <p className="mt-1 text-sm font-medium text-neutral-500">Special business events outside Sales, Purchase, and Cash &amp; Bank.</p>
+            <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Other Transactions</h1>
+            <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">Special business events outside Sales, Purchase, and Cash &amp; Bank.</p>
           </div>
           <div className="flex items-center gap-2">
             {/* Upload File = ex tombol "Import" (OtherImportModal; modal butuh meta, jadi tombol nonaktif sampai meta termuat). */}
@@ -310,7 +310,7 @@ function EPanel({ title, subtitle, action, className = '', children }: {
     <section className={`flex flex-col rounded-[10px] border border-neutral-200 bg-white ${className}`}>
       <div className="flex items-start justify-between gap-3 border-b border-neutral-200 px-4 py-3">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold tracking-tight text-neutral-900">{title}</h2>
+          <h2 data-zafeb-type="card-title" className="text-base font-semibold tracking-tight text-neutral-900">{title}</h2>
           {subtitle && <p className="mt-0.5 text-xs font-medium text-neutral-700">{subtitle}</p>}
         </div>
         {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
@@ -331,10 +331,10 @@ function EKpiTile({ label, value, pct, note, icon: Icon, loading, onClick, activ
     <>
       <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-700" title={label}>{label}</p>
+        <p data-zafeb-type="kpi-label" className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-700" title={label}>{label}</p>
         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${active ? 'bg-blue-600' : 'bg-blue-50'}`}><Icon size={16} className={active ? 'text-white' : 'text-blue-600'} /></span>
       </div>
-      {loading ? <div className="mt-2 h-6 w-24 animate-pulse rounded bg-neutral-100" /> : <p className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{value}</p>}
+      {loading ? <div className="mt-2 h-6 w-24 animate-pulse rounded bg-neutral-100" /> : <p data-zafeb-type="kpi-compact" className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{value}</p>}
       <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
         <div className="h-full rounded-full bg-blue-600" style={{ width: `${p > 0 ? Math.max(p, 3) : 0}%` }} />
       </div>
@@ -366,7 +366,7 @@ function OverviewTab({ clientId, meta, open, onTemplates }: Ctx & { onTemplates:
       <section className="overflow-hidden rounded-[10px] border border-neutral-200 bg-white">
         <div className="flex flex-col gap-2 border-b border-neutral-200 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-tight text-neutral-900">Quick Create by Transaction Type</h2>
+            <h2 data-zafeb-type="card-title" className="text-base font-semibold tracking-tight text-neutral-900">Quick Create by Transaction Type</h2>
             <p className="mt-0.5 text-xs font-medium text-neutral-700">Choose a business event template to get started. Each template comes with predefined rules and account mappings.</p>
           </div>
           <button type="button" onClick={onTemplates} className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-neutral-800 transition-colors hover:text-neutral-900 hover:underline">View all templates <ArrowRight size={13} /></button>
@@ -513,7 +513,7 @@ function CategoriesTab({ clientId, txs, loading, open }: Ctx) {
               <div className="flex items-start gap-3 border-b border-neutral-200 px-4 py-3">
                 <MonoTypeIcon type={c.type_key} size="md" />
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-sm font-semibold tracking-tight text-neutral-900">{c.name}</h3>
+                  <h3 data-zafeb-type="card-title" className="text-sm font-semibold tracking-tight text-neutral-900">{c.name}</h3>
                   <p className="mt-0.5 text-xs font-medium text-neutral-600">{c.description}</p>
                 </div>
               </div>
@@ -612,7 +612,7 @@ function RejectModal({ count, onClose, onConfirm }: { count: number; onClose: ()
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/40 p-4" onClick={onClose}>
       <div className="w-full max-w-md rounded-[10px] border border-neutral-200 bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
-        <h3 className="text-base font-semibold tracking-tight text-neutral-900">Reject {count} transaction(s)</h3>
+        <h3 data-zafeb-type="card-title" className="text-base font-semibold tracking-tight text-neutral-900">Reject {count} transaction(s)</h3>
         <p className="mt-1 text-xs text-neutral-600">The submitter can edit and resubmit after rejection.</p>
         <textarea value={r} onChange={e => setR(e.target.value)} rows={3} maxLength={2000} placeholder="Reason" className={`${inputCls} mt-4`} />
         <div className="mt-4 flex justify-end gap-2">

@@ -185,7 +185,7 @@ function DisposalDrawer({ clientId, id, actions, onClose }: { clientId: string; 
         </div>
         {x.reason && <Field label="Reason">{x.reason}</Field>}
         <div>
-          <h4 className="mb-2 text-sm font-semibold text-foreground">{x.journal?.posted ? `Journal ${x.journal.journal_no}` : 'Journal Preview'}</h4>
+          <h4 data-zafeb-type="subsection-title" className="mb-2 text-sm font-semibold text-foreground">{x.journal?.posted ? `Journal ${x.journal.journal_no}` : 'Journal Preview'}</h4>
           {x.journal?.error ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{x.journal.error}</p>
             : <JournalLines lines={x.journal?.lines ?? []} />}
           {!x.values_final && <p className="mt-1 text-[11px] text-muted-foreground">Values are calculated as of the disposal date and fixed when posted. Run depreciation up to the disposal month first.</p>}

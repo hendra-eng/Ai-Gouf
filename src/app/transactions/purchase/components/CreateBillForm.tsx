@@ -75,7 +75,7 @@ function Section({ icon: Ikon, title, subtitle, tone = 'bg-sky-50 text-sky-600',
         <div className="flex items-start gap-3">
           <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-xl ${tone}`}><Ikon size={18} /></span>
           <div className="min-w-0">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-[#0B5E5C]">{title}</h2>
+            <h2 data-zafeb-type="card-title" className="flex items-center gap-2 text-base font-semibold text-[#0B5E5C]">{title}</h2>
             {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
           </div>
         </div>
@@ -188,7 +188,7 @@ function PreviewModal({ data, onClose }: {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose}>
       <div className="flex max-h-[92vh] w-full max-w-3xl flex-col rounded-2xl bg-card shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-border px-5 py-3">
-          <h3 className="text-base font-bold text-foreground">Bill Preview</h3>
+          <h3 data-zafeb-type="card-title" className="text-base font-bold text-foreground">Bill Preview</h3>
           <div className="flex gap-2">
             <button type="button" onClick={cetak} className={btnSmall}><Printer size={13} /> Print</button>
             <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:bg-slate-100" aria-label="Close"><X size={18} /></button>

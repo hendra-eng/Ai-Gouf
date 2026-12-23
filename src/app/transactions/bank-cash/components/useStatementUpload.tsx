@@ -100,7 +100,7 @@ export function useStatementUpload() {
       {pilihAkun && clientId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4" onClick={() => lanjutAntrian(clientId)}>
           <div className="w-full max-w-md rounded-xl border border-neutral-300 bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-base font-semibold text-neutral-900">Select target account</h3>
+            <h3 data-zafeb-type="card-title" className="text-base font-semibold text-neutral-900">Select target account</h3>
             <p className="mt-1 text-xs font-medium text-neutral-500">{pilihAkun.pesan}</p>
             <p className="mt-2 truncate text-xs font-semibold text-neutral-800">{pilihAkun.file.name}</p>
             {sisaAntrian > 1 && (

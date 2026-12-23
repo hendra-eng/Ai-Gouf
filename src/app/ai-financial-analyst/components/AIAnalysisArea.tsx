@@ -40,8 +40,8 @@ export default function AIAnalysisArea({ activeAnalysis, isAnalyzing, onNewAnaly
         <div className="w-16 h-16 rounded-2xl bg-ai-purple-bg flex items-center justify-center mb-4">
           <Icon name="SparklesIcon" size={28} className="text-ai-purple" />
         </div>
-        <h2 className="text-2xl font-bold text-foreground mb-2">AI Financial Analyst</h2>
-        <p className="text-sm text-muted-foreground mb-6 max-w-md">
+        <h2 data-zafeb-type="section-title" className="text-2xl font-bold text-foreground mb-2">AI Financial Analyst</h2>
+        <p data-zafeb-type="section-description" className="text-sm text-muted-foreground mb-6 max-w-md">
           Select an analysis from the sidebar, ask a suggested question, or start a new analysis to get AI-powered financial insights.
         </p>
         <button
@@ -62,7 +62,7 @@ export default function AIAnalysisArea({ activeAnalysis, isAnalyzing, onNewAnaly
   return (
     <div className="space-y-6">
       {/* Analysis header */}
-      <div className="flex items-start justify-between gap-4">
+      <div data-zafeb-header="true" className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <div className="w-6 h-6 rounded-md bg-ai-purple-bg flex items-center justify-center">
@@ -70,8 +70,8 @@ export default function AIAnalysisArea({ activeAnalysis, isAnalyzing, onNewAnaly
             </div>
             <span className="text-xs font-semibold text-ai-purple uppercase tracking-wider">AI Financial Analysis</span>
           </div>
-          <h1 className={`${salesFont.className} text-2xl font-semibold tracking-tight text-neutral-900`}>{analysisLabels[activeAnalysis]}</h1>
-          <p className={`${salesFont.className} mt-1 text-sm font-medium text-neutral-500`}>{activeClientName ?? 'No client selected'}</p>
+          <h1 data-zafeb-type="page-title" className={`${salesFont.className} text-2xl font-semibold tracking-tight text-neutral-900`}>{analysisLabels[activeAnalysis]}</h1>
+          <p data-zafeb-type="page-description" className={`${salesFont.className} mt-1 text-sm font-medium text-neutral-500`}>{activeClientName ?? 'No client selected'}</p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <button onClick={() => toast.success('Analysis saved')} className="flex items-center gap-1.5 text-sm border border-border rounded-md px-2.5 py-1.5 text-foreground hover:bg-secondary transition-colors">

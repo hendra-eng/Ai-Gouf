@@ -406,7 +406,7 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
         {review && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-3" onClick={() => setReview(null)}>
           <section role="dialog" aria-modal="true" aria-label="Validated journal preview" onClick={e=>e.stopPropagation()} className="w-full max-w-4xl max-h-[90vh] overflow-auto rounded-xl bg-card border border-border shadow-xl">
             <div className="sticky top-0 bg-card z-10 border-b border-border p-4 flex items-center justify-between">
-              <div><h2 className="font-semibold">Journal Preview · Draft</h2><p className="text-xs text-muted-foreground">Validated by server · no transaction saved or posted.</p></div>
+              <div><h2 data-zafeb-type="section-heading" className="font-semibold">Journal Preview · Draft</h2><p data-zafeb-type="section-description" className="text-xs text-muted-foreground">Validated by server · no transaction saved or posted.</p></div>
               <button type="button" autoFocus onClick={()=>setReview(null)} aria-label="Close preview" className={FORM_BUTTON}><X size={16}/></button>
             </div>
             <div className="p-4 space-y-3"><p className="text-sm font-semibold">{direction === 'receipt' ? 'Total received' : 'Total paid'}: {formatIDR(review.amount)}</p>

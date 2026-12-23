@@ -258,7 +258,7 @@ export default function CompanySettings() {
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={e => { pilihLogo(e.target.files?.[0]); e.target.value = ''; }} />
             </div>
             <div className="pb-1">
-              <h2 className="text-lg font-bold text-neutral-900">{company.nama_client}</h2>
+              <h2 data-zafeb-type="section-heading" className="text-lg font-bold text-neutral-900">{company.nama_client}</h2>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-neutral-500">
                 {company.client_code && <span className="font-mono">{company.client_code}</span>}
                 {company.industry && <span>· {company.industry}</span>}
@@ -288,7 +288,7 @@ export default function CompanySettings() {
             <header className="flex items-start gap-3 rounded-t-lg border-b border-neutral-400 bg-neutral-50 px-6 py-3.5">
               <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-300"><Icon size={16} /></span>
               <div>
-                <h3 className="text-sm font-semibold text-neutral-900">{sec.title}</h3>
+                <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">{sec.title}</h3>
                 <p className="text-xs text-neutral-500">{sec.subtitle}</p>
               </div>
             </header>

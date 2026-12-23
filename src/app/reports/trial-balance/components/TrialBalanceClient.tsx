@@ -502,18 +502,18 @@ export default function TrialBalanceClient() {
   return (
     <div className={`${salesFont.className} px-6 py-5 lg:px-8 xl:px-10 max-w-screen-2xl mx-auto space-y-5 fade-in`}>
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      <div data-zafeb-header="true" className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <Link href="/reports" className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-neutral-500 transition-colors hover:text-neutral-900">
             <ArrowLeft size={15} /> Reports
           </Link>
-          <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight text-neutral-900">
+          <h1 data-zafeb-type="page-title" className="flex items-center gap-3 text-2xl font-semibold tracking-tight text-neutral-900">
             <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-neutral-100 ring-1 ring-neutral-200">
               <Scale size={22} className="text-neutral-700" />
             </span>
             Trial Balance
           </h1>
-          <p className="mt-1 text-sm font-medium text-neutral-500">
+          <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">
             Opening balance, monthly movements, and ending balances by account{companyName ? ` · ${companyName}` : ''}.
           </p>
         </div>

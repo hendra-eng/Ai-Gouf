@@ -140,8 +140,8 @@ export default function MemoriAIView() {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <div>
-        <h1 className="text-xl font-semibold text-foreground">Memori AI</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <h1 data-zafeb-type="page-title" className="text-xl font-semibold text-foreground">Memori AI</h1>
+        <p data-zafeb-type="page-description" className="mt-1 text-sm text-muted-foreground">
           Informasi penting yang kamu sampaikan lewat suara maupun Zafeb AI disimpan di sini, lalu dipakai AI untuk
           menjawab pertanyaan berikutnya. Kamu juga bisa bilang langsung: “halo ai, ingat bahwa …” atau “lupakan …”.
           Password, PIN, dan nomor rekening/kartu tidak pernah disimpan.

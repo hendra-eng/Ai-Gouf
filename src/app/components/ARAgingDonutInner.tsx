@@ -22,7 +22,7 @@ export default function ARAgingDonutInner() {
   return (
     <div className="card-elevated-md rounded-xl p-5 h-full flex flex-col">
       <div className="mb-4">
-        <h2 className="text-base font-bold text-foreground">{t('AR Aging Analysis')}</h2>
+        <h2 data-zafeb-type="card-title" className="text-base font-bold text-foreground">{t('AR Aging Analysis')}</h2>
         <p className="text-xs text-muted-foreground mt-0.5">{fx(t('Total AR: Rp 0 outstanding'))}</p>
       </div>
 

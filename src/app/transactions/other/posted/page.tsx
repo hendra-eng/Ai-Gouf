@@ -71,7 +71,7 @@ export default function OtherPostedPage() {
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         <div className="xl:col-span-2 card-elevated-md rounded-xl p-5">
-          <h2 className="text-sm font-bold text-foreground">Nilai Posting per Bulan</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-bold text-foreground">Nilai Posting per Bulan</h2>
           <p className="text-xs text-muted-foreground mt-0.5 mb-3">12 bulan terakhir yang ada datanya</p>
           {chartData.length === 0 ? (
             <p className="text-xs text-muted-foreground py-14 text-center">Belum ada jurnal Other yang diposting.</p>
@@ -108,7 +108,7 @@ export default function OtherPostedPage() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-bold text-foreground">Linimasa Posting</h2>
+        <h2 data-zafeb-type="card-title" className="text-sm font-bold text-foreground">Linimasa Posting</h2>
         <div className="flex items-center gap-2 flex-wrap">
         <button onClick={ws.openNew} className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:opacity-90"><Plus size={13} /> Jurnal Baru</button>
         <button onClick={() => ws.exportCsv(posted, 'jurnal-other-posted')} className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border border-border hover:bg-muted"><Download size={13} /> Ekspor CSV</button>

@@ -55,7 +55,7 @@ export default function ARRiskAnalysis() {
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center gap-2 mb-3">
           <Icon name="DocumentTextIcon" size={16} className="text-ai-purple" />
-          <h3 className="text-md font-semibold text-foreground">Executive Summary</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">Executive Summary</h3>
         </div>
         <p className="text-sm text-foreground/80 leading-relaxed">
           Total AR berada di <strong>{fx(formatRupiah(totalAR, true))}</strong> dengan <strong>{fx(formatRupiah(overdueARTotal, true))} ({overduePct}%) overdue</strong>.
@@ -92,12 +92,12 @@ export default function ARRiskAnalysis() {
       {/* AR Aging Chart */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <div className="card-elevated-md rounded-xl p-5">
-          <h3 className="text-md font-semibold text-foreground mb-4">AR Aging Distribution</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground mb-4">AR Aging Distribution</h3>
           <ARAgingChartInner data={arAgingData} fx={fxAmount} />
         </div>
 
         <div className="card-elevated-md rounded-xl p-5">
-          <h3 className="text-md font-semibold text-foreground mb-4">Customer Concentration Risk</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground mb-4">Customer Concentration Risk</h3>
           <div className="flex justify-center">
             <InteractiveDonutChart
               data={customerConcentration}
@@ -136,7 +136,7 @@ export default function ARRiskAnalysis() {
       {/* High Risk Customers */}
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-md font-semibold text-foreground">High Risk Customer Analysis</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">High Risk Customer Analysis</h3>
           <button onClick={() => router.push('/accounts-receivable')} className="text-xs text-primary hover:underline font-medium">View All →</button>
         </div>
         <div className="space-y-3">
@@ -167,7 +167,7 @@ export default function ARRiskAnalysis() {
       {/* Overdue Invoices */}
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-md font-semibold text-foreground">Critical Overdue Invoices</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">Critical Overdue Invoices</h3>
           <button onClick={() => router.push('/accounts-receivable')} className="text-xs text-primary hover:underline font-medium">View All Invoices →</button>
         </div>
         <div className="overflow-x-auto">
@@ -205,7 +205,7 @@ export default function ARRiskAnalysis() {
       <div className="card-elevated-md rounded-xl p-5">
         <div className="flex items-center gap-2 mb-4">
           <Icon name="LightBulbIcon" size={16} className="text-warning" />
-          <h3 className="text-md font-semibold text-foreground">AI Recommendations</h3>
+          <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">AI Recommendations</h3>
         </div>
         <div className="space-y-3">
           {[

@@ -275,8 +275,8 @@ export default function CashBankExceptions() {
           <div className="flex flex-col gap-3 px-0 py-3 border-b border-border">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h3 className="text-2xl font-semibold tracking-tight text-neutral-900">{t('Exception List')}</h3>
-                <p className="text-sm text-neutral-500 mt-0.5">
+                <h3 data-zafeb-type="section-title" className="text-2xl font-semibold tracking-tight text-neutral-900">{t('Exception List')}</h3>
+                <p data-zafeb-type="section-description" className="text-sm text-neutral-500 mt-0.5">
                   {filtered.length === 0
                     ? `${t('Showing')} 0 ${t('of')} ${exceptions.length} ${t('exceptions')}`
                     : `${t('Showing')} ${(pageSafe - 1) * pageSize + 1} - ${Math.min(pageSafe * pageSize, filtered.length)} ${t('of')} ${filtered.length} ${t('exceptions')}`}
@@ -466,7 +466,7 @@ export default function CashBankExceptions() {
         {selected && (
           <div className="w-80 flex-shrink-0 card p-4 space-y-3 self-start sticky top-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-neutral-900">{t('Detail Exception')}</h3>
+              <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">{t('Detail Exception')}</h3>
               <button onClick={() => { setSelectedId(null); setIsEditing(false); }} className="p-1 hover:bg-muted rounded"><X size={14} /></button>
             </div>
             <div className="flex items-center justify-between">
@@ -477,7 +477,7 @@ export default function CashBankExceptions() {
               {t(SOURCE_LABEL[selected.source] || selected.source)}
             </span>
             <div>
-              <h4 className="text-sm font-bold text-neutral-900">{t(selected.exception_type)}</h4>
+              <h4 data-zafeb-type="subsection-title" className="text-sm font-bold text-neutral-900">{t(selected.exception_type)}</h4>
               {selected.ai_suggestion && <p className="text-xs text-neutral-500 mt-0.5">{selected.ai_suggestion}</p>}
             </div>
 

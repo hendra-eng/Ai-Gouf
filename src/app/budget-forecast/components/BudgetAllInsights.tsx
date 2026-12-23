@@ -84,8 +84,8 @@ export default function BudgetAIInsights() {
           <Icon name="SparklesIcon" size={16} className="text-primary" />
         </div>
         <div>
-          <h3 className="text-lg font-semibold text-foreground">AI Planning Insights</h3>
-          <p className="text-xs text-muted-foreground">Generated from {periodLabel || 'current'} budget and forecast data</p>
+          <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-foreground">AI Planning Insights</h3>
+          <p data-zafeb-type="section-description" className="text-xs text-muted-foreground">Generated from {periodLabel || 'current'} budget and forecast data</p>
         </div>
         <button
           onClick={() => toast.info('Memperbarui insight AI...')}

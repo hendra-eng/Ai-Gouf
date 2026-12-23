@@ -161,7 +161,7 @@ export default function FxRevaluationClient() {
 
             <section className="relative rounded-xl border border-neutral-300 bg-white before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 shadow-sm">
               <div className="rounded-t-xl border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-4">
-                <h2 className="text-sm font-semibold text-neutral-900">Open foreign-currency items</h2>
+                <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Open foreign-currency items</h2>
                 <p className="text-xs text-neutral-500">{hasil.totals.document_count} item{hasil.totals.document_count === 1 ? '' : 's'} open on {tgl(hasil.as_of)}. Balances are counted as of that date.</p>
               </div>
               <div className="overflow-x-auto px-5 pb-4">
@@ -200,7 +200,7 @@ export default function FxRevaluationClient() {
             {hasil.journal.length > 0 && (
               <section className="relative rounded-xl border border-neutral-300 bg-white before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 shadow-sm">
                 <div className="rounded-t-xl border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-4">
-                  <h2 className="text-sm font-semibold text-neutral-900">Journal to post</h2>
+                  <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Journal to post</h2>
                   <p className="text-xs text-neutral-500">Dated {tgl(hasil.as_of)}. The automatic reversal (debit and credit swapped) is dated {tgl(hasil.reversal_date)}.</p>
                 </div>
                 <div className="overflow-x-auto px-5 pb-4">
@@ -241,7 +241,7 @@ export default function FxRevaluationClient() {
         <section className="relative rounded-xl border border-neutral-300 bg-white before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 shadow-sm">
           <div className="flex items-center justify-between rounded-t-xl border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-4">
             <div>
-              <h2 className="text-sm font-semibold text-neutral-900">Revaluation history</h2>
+              <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Revaluation history</h2>
               <p className="text-xs text-neutral-500">Only one active revaluation can exist per date. Cancel it to run that date again.</p>
             </div>
             <button onClick={runs.refresh} className={btnOutline} aria-label="Refresh history"><RefreshCcw size={14} className={runs.loading ? 'animate-spin' : ''} /> Refresh</button>

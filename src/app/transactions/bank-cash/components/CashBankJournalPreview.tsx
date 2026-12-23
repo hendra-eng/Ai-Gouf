@@ -133,7 +133,7 @@ function JPanel({ title, subtitle, leading, action, children, className = '', fl
         <div className="flex min-w-0 items-center gap-2.5">
           {leading}
           <div className="min-w-0">
-            <h3 className="truncate text-base font-semibold tracking-tight text-neutral-900">{title}</h3>
+            <h3 data-zafeb-type="card-title" className="truncate text-base font-semibold tracking-tight text-neutral-900">{title}</h3>
             {subtitle && <p className="truncate text-xs font-medium text-neutral-700">{subtitle}</p>}
           </div>
         </div>
@@ -155,12 +155,12 @@ function JournalKpiTile({ label, value, sub, pct, pctLabel, icon: Icon }: {
     <div className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
       <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
       <div className="relative flex items-start justify-between gap-2">
-        <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-700" title={label}>{label}</p>
+        <p data-zafeb-type="kpi-label" className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-700" title={label}>{label}</p>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-neutral-50">
           <Icon size={16} className="text-neutral-600" />
         </span>
       </div>
-      <p className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900" title={value}>{value}</p>
+      <p data-zafeb-type="kpi-compact" className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900" title={value}>{value}</p>
       {sub && <p className="relative truncate text-[11px] font-medium text-neutral-600">{sub}</p>}
       <div className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
         <div className="h-full rounded-full bg-blue-600" style={{ width: `${p > 0 ? Math.max(p, 3) : 0}%` }} />
@@ -192,7 +192,7 @@ function StepCard({ step, state, icon: Icon, title, aside, flush, children }: {
           <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-xs font-semibold ${badge}`}>
             {state === 'done' ? <Check size={14} strokeWidth={2.5} /> : step}
           </span>
-          <h4 className="flex min-w-0 items-center gap-2 truncate text-sm font-semibold text-neutral-900">
+          <h4 data-zafeb-type="subsection-title" className="flex min-w-0 items-center gap-2 truncate text-sm font-semibold text-neutral-900">
             <Icon size={15} className="shrink-0 text-neutral-700" />
             <span className="truncate">{title}</span>
           </h4>

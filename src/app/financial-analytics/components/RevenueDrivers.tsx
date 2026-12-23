@@ -39,8 +39,8 @@ export default function RevenueDrivers() {
     <div className="card-base p-5">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-lg font-semibold text-foreground">Revenue Drivers</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-foreground">Revenue Drivers</h3>
+          <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mt-0.5">
             {view === 'category' && !isSampleData ? 'Connected to active client · Click row to drill down' : 'FY 2026 · Click row to drill down'}
             {view !== 'category' && ' (sample data — no per-customer/product dimension in backend yet)'}
           </p>

@@ -134,8 +134,8 @@ export function Modal({ open, onClose, title, subtitle, children, footer, width 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4" onClick={onClose}>
       <div className={`max-h-[90vh] w-full ${width} overflow-y-auto rounded-2xl bg-card p-5 shadow-2xl`} onClick={e => e.stopPropagation()}>
-        <h3 className="text-lg font-bold text-foreground">{title}</h3>
-        {subtitle && <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>}
+        <h3 data-zafeb-type="section-heading" className="text-lg font-bold text-foreground">{title}</h3>
+        {subtitle && <p data-zafeb-type="section-description" className="mt-1 text-xs text-muted-foreground">{subtitle}</p>}
         <div className="mt-4 space-y-3">{children}</div>
         {footer && <div className="mt-5 flex flex-wrap justify-end gap-2">{footer}</div>}
       </div>

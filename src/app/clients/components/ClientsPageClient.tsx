@@ -259,7 +259,7 @@ function ClientDetailDrawer({ client, onClose }: { client: Client; onClose: () =
                 <Building2 size={22} className="text-neutral-700" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-neutral-900">{client.companyName}</h2>
+                <h2 data-zafeb-type="card-title" className="text-base font-bold text-neutral-900">{client.companyName}</h2>
                 <div className="flex items-center gap-2 mt-0.5">
                   <span className="text-xs text-neutral-500">{client.industry}</span>
                   <span className="text-neutral-500">·</span>
@@ -581,7 +581,7 @@ function ClientPortfolioCard({
             <Building2 size={18} className="text-neutral-700" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-neutral-900 leading-tight truncate max-w-[160px]">{client.companyName}</h3>
+            <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900 leading-tight truncate max-w-[160px]">{client.companyName}</h3>
             <p className="text-xs text-neutral-500">{client.industry}</p>
           </div>
         </div>
@@ -751,7 +751,7 @@ function AddClientModal({
     <div className="fixed inset-0 z-50 bg-neutral-900/30 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
-          <h2 className="text-sm font-semibold text-neutral-900">{isEditMode ? 'Edit Client' : 'Add New Client'}</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">{isEditMode ? 'Edit Client' : 'Add New Client'}</h2>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-neutral-100 transition-colors">
             <X size={16} className="text-neutral-500" />
           </button>
@@ -1063,13 +1063,13 @@ export default function ClientsPageClient() {
       {/* Page Header */}
       <div className="mb-4">
         <div>
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div data-zafeb-header="true" className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <Users size={20} className="text-neutral-800" />
-                <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">Clients</h1>
+                <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Clients</h1>
               </div>
-              <p className="text-sm font-medium text-neutral-500 mt-1">Monitor client financial health, accounting status, and service activity.</p>
+              <p data-zafeb-type="page-description" className="text-sm font-medium text-neutral-500 mt-1">Monitor client financial health, accounting status, and service activity.</p>
             </div>
             <div className="flex items-center gap-2">
               <input
@@ -1135,7 +1135,7 @@ export default function ClientsPageClient() {
         {/* Health Distribution Visual */}
         <div className="card-elevated-md rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-neutral-900">Portfolio Health Distribution</h2>
+            <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Portfolio Health Distribution</h2>
             <p className="text-xs font-medium text-neutral-500">{clientList.length} clients · {fx(formatIDR(portfolioSummary.totalRevenue))} total revenue</p>
           </div>
           <div className="flex items-center gap-2 h-8">

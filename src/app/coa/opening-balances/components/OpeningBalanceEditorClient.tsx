@@ -365,7 +365,7 @@ Provisional balances — subledger detail still required for: ${pending.map(k =>
       <div className="min-h-screen bg-background px-6 py-16">
         <div className="mx-auto max-w-md rounded-lg border border-neutral-300 bg-white p-8 text-center shadow-sm">
           <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-red-50 text-red-600"><Inbox size={18} /></div>
-          <h2 className="text-sm font-semibold text-neutral-900">Opening balance not found</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Opening balance not found</h2>
           <p className="mt-1 text-xs text-neutral-500">{loadError}</p>
           <Link href="/coa/opening-balances" className="mt-5 inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium text-neutral-800 hover:border-neutral-700 hover:bg-neutral-50">
             <ArrowLeft size={14} /> Back to opening balances
@@ -398,14 +398,14 @@ Provisional balances — subledger detail still required for: ${pending.map(k =>
             <ChevronRight size={12} />
             <span className="font-semibold text-neutral-900">{tanpaOb ? tanpaOb.name : `FY ${ob.fiscal_year} · ${branchLabel(ob.branch)}`}</span>
           </nav>
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div data-zafeb-header="true" className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-3">
               <Link href="/coa/opening-balances" title="Back" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900">
                 <ArrowLeft size={18} />
               </Link>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">{tanpaOb ? 'Opening Balance' : `Opening Balance FY ${ob.fiscal_year}`}</h1>
+                  <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">{tanpaOb ? 'Opening Balance' : `Opening Balance FY ${ob.fiscal_year}`}</h1>
                   {!tanpaOb && <StatusBadge status={ob.status} />}
                   {!tanpaOb && ob.revision > 0 && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-neutral-700 ring-1 ring-neutral-200">Rev {ob.revision}</span>}
                 </div>
@@ -462,8 +462,8 @@ Provisional balances — subledger detail still required for: ${pending.map(k =>
         <div className="mx-auto max-w-screen-2xl space-y-5 px-6 pt-5 pb-6 lg:px-8 xl:px-10">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <h2 className="text-2xl font-semibold tracking-tight text-neutral-900">Opening Balance</h2>
-              <p className="mt-1 text-sm font-medium text-neutral-500">Import opening data and templates for new client onboarding.</p>
+              <h2 data-zafeb-type="section-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Opening Balance</h2>
+              <p data-zafeb-type="section-description" className="mt-1 text-sm font-medium text-neutral-500">Import opening data and templates for new client onboarding.</p>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(240px,1fr)_180px]">
               <div>

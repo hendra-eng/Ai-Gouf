@@ -618,13 +618,13 @@ export default function ImportRekeningKoranModal({ onClose, onImported, mode = '
       >
         <div className="flex items-start justify-between p-6 border-b border-border">
           <div>
-            <h2 className="text-xl font-bold text-foreground">
+            <h2 data-zafeb-type="section-title" className="text-xl font-bold text-foreground">
               {mode === 'append' && `Upload Data${groupLabel ? ` ${groupLabel}` : ''}`}
               {mode === 'replace-group' && `Ganti Transaksi ${groupLabel} (PDF)`}
               {mode === 'replace' &&
                 (jenisSumber === 'jurnal_penjualan_kasir' ? 'Import Jurnal Penjualan Kasir' : 'Import Rekening Koran')}
             </h2>
-            <p className="text-sm text-muted-foreground mt-0.5">
+            <p data-zafeb-type="section-description" className="text-sm text-muted-foreground mt-0.5">
               {mode === 'replace-group'
                 ? `Upload PDF laporan "Data Penjualan Detail" (kasir/POS) — hasilnya akan menggantikan seluruh transaksi ${groupLabel} yang sedang tampil di halaman ini. Kelompok transaksi lain tidak terpengaruh.`
                 : jenisSumber === 'jurnal_penjualan_kasir'

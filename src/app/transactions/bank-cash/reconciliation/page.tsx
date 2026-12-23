@@ -1281,8 +1281,8 @@ export default function ReconciliationPage() {
       ) : (
         <div className="card overflow-hidden">
           <div className="border-b border-border px-0 py-3">
-            <h3 className="text-2xl font-semibold tracking-tight text-neutral-900">Reconciled History</h3>
-            <p className="mt-0.5 text-sm text-neutral-500">{cariRiwayat.trim() ? `${riwayatTersaring.length} of ${matchedMutations.length}` : matchedMutations.length} matched Source Data lines</p>
+            <h3 data-zafeb-type="section-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Reconciled History</h3>
+            <p data-zafeb-type="section-description" className="mt-0.5 text-sm text-neutral-500">{cariRiwayat.trim() ? `${riwayatTersaring.length} of ${matchedMutations.length}` : matchedMutations.length} matched Source Data lines</p>
             {matchedMutations.length > 0 && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <div className="relative w-full sm:w-[360px]">

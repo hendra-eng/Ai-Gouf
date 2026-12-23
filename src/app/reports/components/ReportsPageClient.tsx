@@ -169,7 +169,7 @@ function ReportPreviewPanel({ report, onClose }: { report: Report; onClose: () =
               <FileBarChart size={16} />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-foreground">{report.name}</h2>
+              <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-foreground">{report.name}</h2>
               <p className="text-xs text-muted-foreground">{report.period} · {report.createdBy}</p>
             </div>
           </div>
@@ -284,7 +284,7 @@ function ReportPreviewPanel({ report, onClose }: { report: Report; onClose: () =
                 <div className="flex items-start justify-between">
                   <div>
                     <p className="text-xs font-medium opacity-70 uppercase tracking-wider mb-1">{activeClientName ?? 'No client selected'}</p>
-                    <h3 className="text-lg font-bold">{report.name}</h3>
+                    <h3 data-zafeb-type="section-heading" className="text-lg font-bold">{report.name}</h3>
                     <p className="text-xs opacity-70 mt-1">Period: {period} · Basis: {basis}</p>
                   </div>
                   <div className="text-right">
@@ -300,7 +300,7 @@ function ReportPreviewPanel({ report, onClose }: { report: Report; onClose: () =
                 <div className="p-8 space-y-6">
                   {/* Revenue Section */}
                   <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 pb-2 border-b border-border">Revenue</h4>
+                    <h4 data-zafeb-type="subsection-title" className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 pb-2 border-b border-border">Revenue</h4>
                     {pl.revenue.map(r => (
                       <div key={`rev-${r.label}`} className="flex justify-between py-1.5 text-sm">
                         <span className="text-foreground pl-4">{r.label}</span>
@@ -315,7 +315,7 @@ function ReportPreviewPanel({ report, onClose }: { report: Report; onClose: () =
 
                   {/* COGS */}
                   <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 pb-2 border-b border-border">Cost of Goods Sold</h4>
+                    <h4 data-zafeb-type="subsection-title" className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 pb-2 border-b border-border">Cost of Goods Sold</h4>
                     <div className="flex justify-between py-1.5 text-sm">
                       <span className="text-foreground pl-4">Direct Costs</span>
                       <span className="font-mono font-medium text-foreground">({fx(formatIDR(pl.cogs))})</span>
@@ -332,7 +332,7 @@ function ReportPreviewPanel({ report, onClose }: { report: Report; onClose: () =
 
                   {/* OpEx */}
                   <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 pb-2 border-b border-border">Operating Expenses</h4>
+                    <h4 data-zafeb-type="subsection-title" className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 pb-2 border-b border-border">Operating Expenses</h4>
                     {pl.operatingExpenses.map(e => (
                       <div key={`opex-${e.label}`} className="flex justify-between py-1.5 text-sm">
                         <span className="text-foreground pl-4">{e.label}</span>
@@ -428,7 +428,7 @@ function ReportCard({ report, onPreview }: { report: Report; onPreview: (r: Repo
             {categoryIconMap[report.category] ?? <FileBarChart size={16} />}
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-foreground leading-tight truncate">{report.name}</h3>
+            <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-foreground leading-tight truncate">{report.name}</h3>
             <p className="text-[11px] text-muted-foreground mt-0.5">{report.period}</p>
           </div>
         </div>
@@ -529,7 +529,7 @@ function CreateReportModal({
     <div className="fixed inset-0 z-50 bg-foreground/20 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-card rounded-xl shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <h2 className="text-sm font-semibold text-foreground">Create Report</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-foreground">Create Report</h2>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted/60 transition-colors">
             <X size={16} className="text-muted-foreground" />
           </button>
@@ -626,7 +626,7 @@ function AddScheduleModal({
     <div className="fixed inset-0 z-50 bg-foreground/20 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-card rounded-xl shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <h2 className="text-sm font-semibold text-foreground">Add Schedule</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-foreground">Add Schedule</h2>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted/60 transition-colors">
             <X size={16} className="text-muted-foreground" />
           </button>
@@ -871,13 +871,13 @@ export default function ReportsPageClient() {
       {/* Page Header */}
       <div className="pb-2">
         <div className="max-w-screen-2xl mx-auto">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div data-zafeb-header="true" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <BarChart3 size={20} className="text-primary" />
-                <h1 className="text-2xl font-bold tracking-tight text-foreground">Reports</h1>
+                <h1 data-zafeb-type="page-title" className="text-2xl font-bold tracking-tight text-foreground">Reports</h1>
               </div>
-              <p className="text-sm text-muted-foreground mt-0.5">Create, analyze, export, and manage financial reports.</p>
+              <p data-zafeb-type="page-description" className="text-sm text-muted-foreground mt-0.5">Create, analyze, export, and manage financial reports.</p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <input
@@ -1029,7 +1029,7 @@ export default function ReportsPageClient() {
         {activeTab === 'scheduled' && (
           <div className="bg-card rounded-xl border border-border overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-              <h2 className="text-sm font-semibold text-foreground">Scheduled Reports</h2>
+              <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-foreground">Scheduled Reports</h2>
               <button
                 onClick={() => setShowScheduleModal(true)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/8 text-primary text-xs font-medium hover:bg-primary/15 transition-colors"

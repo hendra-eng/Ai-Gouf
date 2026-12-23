@@ -180,7 +180,7 @@ export default function OtherJournalModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="bg-card w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-xl p-6 space-y-4 shadow-xl">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-foreground">{editing ? 'Edit Jurnal Other' : 'Jurnal Other Baru'}</h3>
+          <h3 data-zafeb-type="card-title" className="text-base font-semibold text-foreground">{editing ? 'Edit Jurnal Other' : 'Jurnal Other Baru'}</h3>
           <button onClick={onClose} className="p-1 hover:bg-muted rounded" aria-label="Tutup"><X size={16} /></button>
         </div>
 

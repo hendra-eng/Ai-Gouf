@@ -46,7 +46,7 @@ export default function TransactionDrawer({ transaction, onClose }: TransactionD
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border">
           <div>
-            <h2 className="text-base font-bold text-text-primary">Transaction Detail</h2>
+            <h2 data-zafeb-type="card-title" className="text-base font-bold text-text-primary">Transaction Detail</h2>
             <p className="text-xs text-text-secondary font-mono mt-0.5">{transaction.id}</p>
           </div>
           <button

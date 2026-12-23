@@ -100,16 +100,16 @@ export default function PurchaseTabs({ actions, variant = 'default' }: { actions
 
   return (
       <div>
-        <div className={`${elegant ? `${salesFont.className} ` : ''}flex items-start justify-between mb-4`}>
+        <div data-zafeb-header="true" className={`${elegant ? `${salesFont.className} ` : ''}flex items-start justify-between mb-4`}>
           <div>
             {elegant ? (
               <>
-                <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">Purchase</h1>
+                <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Purchase</h1>
                 <p className="mt-1 text-sm font-medium text-neutral-500">{activeTab.description}</p>
               </>
             ) : (
               <>
-                <h1 className="text-2xl font-bold text-foreground">Purchase</h1>
+                <h1 data-zafeb-type="page-title" className="text-2xl font-bold text-foreground">Purchase</h1>
                 <p className="text-xs font-bold text-muted-foreground mt-0.5">{activeTab.description}</p>
               </>
             )}

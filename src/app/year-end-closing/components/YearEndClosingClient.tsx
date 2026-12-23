@@ -84,10 +84,10 @@ export default function YearEndClosingClient() {
   return (
     <div className={`${salesFont.className} min-h-screen bg-background pb-16`}>
       <div className="mx-auto max-w-screen-2xl space-y-5 px-6 py-5 lg:px-8 xl:px-10">
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div data-zafeb-header="true" className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">Year-End Closing</h1>
-            <p className="mt-1 text-sm font-medium text-neutral-500">Kelola proses penutupan tahun buku, snapshot saldo akhir, dan audit trail closing per klien.</p>
+            <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Year-End Closing</h1>
+            <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">Kelola proses penutupan tahun buku, snapshot saldo akhir, dan audit trail closing per klien.</p>
           </div>
           <button onClick={reload} disabled={loading}
             className="inline-flex w-fit items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-medium text-neutral-700 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:opacity-50">
@@ -108,7 +108,7 @@ export default function YearEndClosingClient() {
         <section className="card-elevated-md rounded-xl">
           <div className="flex flex-col gap-3 px-5 pb-3 pt-5 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-neutral-900">Daftar Tahun Buku</h2>
+              <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Daftar Tahun Buku</h2>
               <p className="mt-0.5 text-xs text-neutral-500">Daftar tahun buku per klien beserta status penutupan.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -195,10 +195,10 @@ function KpiCard({ icon: Icon, label, value, hint }: { icon: React.ElementType; 
     <div className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
       <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
+        <p data-zafeb-type="kpi-label" className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200"><Icon size={16} /></span>
       </div>
-      <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-neutral-900">{value ?? '–'}</p>
+      <p data-zafeb-type="kpi-value" className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-neutral-900">{value ?? '–'}</p>
       <p className="text-[11px] font-medium text-neutral-500">{hint}</p>
     </div>
   );
@@ -345,7 +345,7 @@ function ClosedDetail({ options, selectedKey, onSelect, tick, onGl }: {
     <section className="card-elevated-md rounded-xl">
       <div className="flex flex-col gap-3 px-5 pb-3 pt-5 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h2 className="text-sm font-semibold text-neutral-900">Detail Tahun yang Sudah Ditutup</h2>
+          <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Detail Tahun yang Sudah Ditutup</h2>
           <p className="mt-0.5 text-xs text-neutral-500">Informasi detail dan snapshot keuangan untuk tahun buku yang telah ditutup.</p>
         </div>
         {options.length > 0 && (
@@ -384,7 +384,7 @@ function ClosedDetail({ options, selectedKey, onSelect, tick, onGl }: {
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:divide-x lg:divide-border">
               <div>
-                <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-700"><span className="h-3.5 w-1 rounded-full bg-neutral-800" />Closing Snapshot</h3>
+                <h3 data-zafeb-type="subsection-title" className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-700"><span className="h-3.5 w-1 rounded-full bg-neutral-800" />Closing Snapshot</h3>
                 <dl className="space-y-2 text-xs">
                   <SnapRow label="Total Assets" value={bs?.assets} />
                   <SnapRow label="Total Liabilities" value={bs?.liabilities} />
@@ -399,7 +399,7 @@ function ClosedDetail({ options, selectedKey, onSelect, tick, onGl }: {
               </div>
 
               <div className="lg:pl-6">
-                <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-700"><span className="h-3.5 w-1 rounded-full bg-neutral-800" />Closing Journal</h3>
+                <h3 data-zafeb-type="subsection-title" className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-700"><span className="h-3.5 w-1 rounded-full bg-neutral-800" />Closing Journal</h3>
                 <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-xs">
                   <dt className="text-neutral-500">Journal No.</dt>
                   <dd>
@@ -436,7 +436,7 @@ function ClosedDetail({ options, selectedKey, onSelect, tick, onGl }: {
               </div>
 
               <div className="lg:pl-6">
-                <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-700"><span className="h-3.5 w-1 rounded-full bg-neutral-800" />Audit Trail</h3>
+                <h3 data-zafeb-type="subsection-title" className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-700"><span className="h-3.5 w-1 rounded-full bg-neutral-800" />Audit Trail</h3>
                 <ol className="space-y-3">
                   {d.audit_trail.map((s, i) => {
                     const buka = s.step === 'reopen' || s.step === 'reversed';
@@ -489,7 +489,7 @@ function ImpactPanel() {
   ];
   return (
     <section className="rounded-[10px] border border-neutral-300 border-l-[3px] border-l-neutral-800 bg-neutral-50 p-5">
-      <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-neutral-900"><Info size={16} /> Dampak ke Modul Lain</h2>
+      <h2 data-zafeb-type="card-title" className="mb-3 flex items-center gap-2 text-sm font-semibold text-neutral-900"><Info size={16} /> Dampak ke Modul Lain</h2>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {items.map(({ icon: Icon, t, d, href }) => (
           <Link key={t} href={href} className="group flex items-start gap-3">
@@ -597,8 +597,8 @@ function ChecklistDrawer({ year, mode, onCancel, onDone }: { year: WorkspaceYear
       <aside className="flex h-full w-full max-w-[400px] flex-col bg-white shadow-2xl">
         <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
           <div>
-            <h3 className="text-lg font-semibold text-neutral-900">Pre-Closing Checklist – FY {year.fiscal_year}</h3>
-            <p className="mt-1 text-xs text-neutral-500">
+            <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-neutral-900">Pre-Closing Checklist – FY {year.fiscal_year}</h3>
+            <p data-zafeb-type="section-description" className="mt-1 text-xs text-neutral-500">
               {mode === 'view'
                 ? `Hasil checklist saat FY ${year.fiscal_year} ditutup${snapshot?.snapshot.checked_at ? ` (${formatDateTime(snapshot.snapshot.checked_at)})` : ''}.`
                 : 'Pastikan semua persyaratan terpenuhi sebelum melakukan penutupan tahun buku.'}
@@ -618,7 +618,7 @@ function ChecklistDrawer({ year, mode, onCancel, onDone }: { year: WorkspaceYear
           {err && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{err}</div>}
 
           <div>
-            <h4 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-700"><span className="h-3.5 w-1 rounded-full bg-neutral-800" />Checklist</h4>
+            <h4 data-zafeb-type="subsection-title" className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-700"><span className="h-3.5 w-1 rounded-full bg-neutral-800" />Checklist</h4>
             {loading && checks.length === 0 ? (
               <div className="flex items-center gap-2 py-8 text-sm text-neutral-500"><Loader2 size={16} className="animate-spin" /> Running pre-closing checks…</div>
             ) : (
@@ -740,8 +740,8 @@ function ReopenDialog({ year, onCancel, onDone }: { year: WorkspaceYear; onCance
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-700"><LockOpen size={18} /></span>
             <div>
-              <h3 className="text-lg font-semibold text-neutral-900">Re-open FY {year.fiscal_year}?</h3>
-              <p className="mt-0.5 text-xs uppercase text-neutral-500">{year.client_name}</p>
+              <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-neutral-900">Re-open FY {year.fiscal_year}?</h3>
+              <p data-zafeb-type="section-description" className="mt-0.5 text-xs uppercase text-neutral-500">{year.client_name}</p>
               <p className="mt-2 text-sm text-neutral-500">
                 Transaksi bertanggal di FY {year.fiscal_year} bisa diubah lagi
                 {year.journal_number ? <> dan jurnal penutup <span className="font-mono">{year.journal_number}</span> dibalik dengan <span className="font-mono">RV-{year.journal_number}</span></> : null}.

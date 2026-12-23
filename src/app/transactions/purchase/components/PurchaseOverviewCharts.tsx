@@ -210,7 +210,7 @@ function SalesCardHeader({ icon: Icon, title, subtitle, right }: {
           <Icon size={17} />
         </span>
         <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold text-neutral-900">{title}</h2>
+          <h2 data-zafeb-type="card-title" className="truncate text-sm font-semibold text-neutral-900">{title}</h2>
           <p className="mt-0.5 text-xs text-neutral-500">{subtitle}</p>
         </div>
       </div>
@@ -630,7 +630,7 @@ export function PurchaseTrendCard({ records, loading = false }: { records: Purch
     <div className={`${salesFont.className} lg:col-span-2 card-elevated-md rounded-xl p-5`}>
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-neutral-900">{t('Purchase Volume Trend')}</h2>
+              <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">{t('Purchase Volume Trend')}</h2>
               <p className="text-xs text-neutral-500 mt-0.5">{t('Based on purchase date, gross amount')}</p>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">

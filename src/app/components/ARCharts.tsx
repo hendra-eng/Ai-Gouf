@@ -93,8 +93,8 @@ export default function ARCharts({ agingData, trendData, customers, totalAR, ove
       <div className="xl:col-span-2 bg-card border border-border rounded-lg p-5 shadow-card">
         <div className="flex items-start justify-between mb-4">
           <div>
-            <h3 className="text-md font-semibold text-foreground">AR Aging Analysis</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">Total AR: {fx(formatRupiah(totalAR, true))} outstanding</p>
+            <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">AR Aging Analysis</h3>
+            <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mt-0.5">Total AR: {fx(formatRupiah(totalAR, true))} outstanding</p>
           </div>
           <span className="text-xs text-danger font-medium bg-danger-bg px-2 py-1 rounded-full">{fx(formatRupiah(overdueAR, true))} overdue</span>
         </div>
@@ -125,8 +125,8 @@ export default function ARCharts({ agingData, trendData, customers, totalAR, ove
 
       {/* Customer Concentration */}
       <div className="bg-card border border-border rounded-lg p-5 shadow-card">
-        <h3 className="text-md font-semibold text-foreground mb-1">Customer Concentration</h3>
-        <p className="text-xs text-muted-foreground mb-4">Top customers by AR balance</p>
+        <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground mb-1">Customer Concentration</h3>
+        <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mb-4">Top customers by AR balance</p>
         {customerConcentration.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-8">Belum ada data piutang</p>
         ) : (
@@ -170,8 +170,8 @@ export default function ARCharts({ agingData, trendData, customers, totalAR, ove
       <div className="xl:col-span-2 bg-card border border-border rounded-lg p-5 shadow-card">
         <div className="flex items-start justify-between mb-4">
           <div>
-            <h3 className="text-md font-semibold text-foreground">Receivables Trend</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">Monthly AR movement</p>
+            <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground">Receivables Trend</h3>
+            <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mt-0.5">Monthly AR movement</p>
           </div>
           <div className="flex gap-1">
             {(['6M', 'YTD'] as const).map((p) => (
@@ -211,8 +211,8 @@ export default function ARCharts({ agingData, trendData, customers, totalAR, ove
 
       {/* DSO Trend */}
       <div className="bg-card border border-border rounded-lg p-5 shadow-card">
-        <h3 className="text-md font-semibold text-foreground mb-1">DSO Trend</h3>
-        <p className="text-xs text-muted-foreground mb-4">Days Sales Outstanding (perkiraan bulanan)</p>
+        <h3 data-zafeb-type="section-heading" className="text-md font-semibold text-foreground mb-1">DSO Trend</h3>
+        <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mb-4">Days Sales Outstanding (perkiraan bulanan)</p>
         <ResponsiveContainer width="100%" height={200}>
           <LineChart data={dsoTrend} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />

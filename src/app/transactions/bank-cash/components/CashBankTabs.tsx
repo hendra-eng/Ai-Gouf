@@ -107,10 +107,10 @@ export default function CashBankTabs({ actions }: { actions?: React.ReactNode } 
 
   return (
     <div className="mb-4">
-      <div className="mb-4 flex flex-wrap gap-3 items-start justify-between">
+      <div data-zafeb-header="true" className="mb-4 flex flex-wrap gap-3 items-start justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">Cash & Bank</h1>
-          <p className="mt-1 text-sm font-medium text-neutral-500">{activeTab.description}</p>
+          <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Cash & Bank</h1>
+          <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">{activeTab.description}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* Tombol tanggal -- desain sama dengan header Sales */}

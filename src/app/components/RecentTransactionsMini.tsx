@@ -26,7 +26,7 @@ export default function RecentTransactionsMini() {
     <div className="card-elevated-md rounded-xl overflow-hidden">
       <div className="flex items-center justify-between px-5 py-4 border-b border-border">
         <div>
-          <h2 className="text-base font-bold text-foreground">{t('Recent Transactions')}</h2>
+          <h2 data-zafeb-type="card-title" className="text-base font-bold text-foreground">{t('Recent Transactions')}</h2>
           <p className="text-xs text-muted-foreground mt-0.5">{t('Latest 8 posted journal entries')}</p>
         </div>
         <Link href="/transactions/journal-entry" className="btn-ghost text-xs py-1.5">

@@ -114,7 +114,7 @@ export default function OtherExceptionsPage() {
           {/* Sebaran jenis temuan (juga filter) */}
           <div className="card-elevated-md rounded-xl p-5">
             <div className="flex items-baseline justify-between mb-3">
-              <h2 className="text-sm font-bold text-foreground">Sebaran Jenis Temuan</h2>
+              <h2 data-zafeb-type="card-title" className="text-sm font-bold text-foreground">Sebaran Jenis Temuan</h2>
               <p className="text-xs text-muted-foreground">{exceptions.length} temuan{typeFilter ? ` · filter: ${typeFilter}` : ''}</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-2">

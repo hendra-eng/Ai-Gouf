@@ -92,7 +92,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
               {currentPath?.startsWith('/agentic-ai') ? (
                 <div className="w-full">{children}</div>
               ) : (
-                <div className="max-w-screen-2xl mx-auto px-4 lg:px-6 xl:px-8 2xl:px-10 py-6">
+                <div className="zafeb-workspace max-w-screen-2xl mx-auto w-full min-w-0 px-4 lg:px-6 xl:px-8 2xl:px-10 py-6">
                   {children}
                 </div>
               )}

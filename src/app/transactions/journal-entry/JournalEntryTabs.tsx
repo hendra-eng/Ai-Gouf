@@ -114,10 +114,10 @@ export function JournalEntryShell({ children }: { children: React.ReactNode }) {
   return (
     <div>
       {/* Header -- sama dengan halaman Sales */}
-      <div className={`${salesFont.className} flex items-start justify-between mb-4`}>
+      <div data-zafeb-header="true" className={`${salesFont.className} flex items-start justify-between mb-4`}>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">{t('Journal Entry')}</h1>
-          <p className="mt-1 text-sm font-medium text-neutral-500">{t(DESCRIPTIONS[activeTab])}</p>
+          <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">{t('Journal Entry')}</h1>
+          <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">{t(DESCRIPTIONS[activeTab])}</p>
         </div>
         <div className="flex items-center gap-2">
           <DateRangeButton module="journal" disabled={activeTab === 'source'} />

@@ -36,7 +36,7 @@ export default function ItemDetailDrawer({ clientId, itemId, asOf, actions, onCl
           <Field label="Barcode">{i.barcode ?? '—'}</Field>
         </div>
         <div>
-          <h4 className="mb-2 text-sm font-semibold">Stock by Warehouse</h4>
+          <h4 data-zafeb-type="subsection-title" className="mb-2 text-sm font-semibold">Stock by Warehouse</h4>
           {i.stock_by_warehouse.length === 0 ? <p className="text-xs text-muted-foreground">No stock in any warehouse.</p> : (
             <div className="divide-y divide-border rounded-xl border border-border">
               {i.stock_by_warehouse.map(w => <div key={w.warehouse_id} className="flex justify-between px-3 py-2 text-sm"><span>{w.warehouse}</span><b>{qty(w.qty)} {i.unit}</b></div>)}
@@ -44,7 +44,7 @@ export default function ItemDetailDrawer({ clientId, itemId, asOf, actions, onCl
           )}
         </div>
         <div>
-          <h4 className="mb-2 text-sm font-semibold">Recent Movements</h4>
+          <h4 data-zafeb-type="subsection-title" className="mb-2 text-sm font-semibold">Recent Movements</h4>
           <div className="overflow-x-auto"><table className={faTableCls}>
             <thead><tr className={tableHeadRow}>
               <th className={thCls}>Date</th><th className={thCls}>Reference</th><th className={thCls}>Type</th><th className={`${thCls} text-right`}>In</th><th className={`${thCls} text-right`}>Out</th><th className={thCls}>Warehouse</th>

@@ -31,7 +31,7 @@ export function FaCard({ title, subtitle, action, toolbar, children, className =
   const baris = (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        {title && <h3 className="text-2xl font-semibold tracking-tight text-neutral-900">{title}</h3>}
+        {title && <h3 data-zafeb-type="section-title" className="text-2xl font-semibold tracking-tight text-neutral-900">{title}</h3>}
         {subtitle && <p className="mt-0.5 text-sm text-neutral-500">{subtitle}</p>}
       </div>
       {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}

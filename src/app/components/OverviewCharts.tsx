@@ -1213,7 +1213,7 @@ export default function OverviewCharts({ viewMode = 'Actual', branchId }: { view
       <div className="lg:col-span-2 card-elevated-md rounded-xl p-5">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-neutral-900">
+            <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">
               {viewMode === 'Budget'
                 ? t('Aktual vs Anggaran')
                 : viewMode === 'Previous Year'

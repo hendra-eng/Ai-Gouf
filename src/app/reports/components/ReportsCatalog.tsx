@@ -238,7 +238,7 @@ function ReportCard({ report, href, favorite, onToggleFavorite }: {
             <span className="ml-1 rounded-full bg-neutral-900 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-white">New</span>
           )}
         </p>
-        <h3 className="text-base font-semibold text-neutral-900 leading-tight">{report.title}</h3>
+        <h3 data-zafeb-type="card-title" className="text-base font-semibold text-neutral-900 leading-tight">{report.title}</h3>
         <p className="text-xs font-medium text-neutral-500 mt-1.5 max-w-[16rem] leading-relaxed">{report.description}</p>
         <div className="mt-auto pt-4">
           {href ? (

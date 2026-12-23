@@ -40,14 +40,14 @@ export default function PayrollContent() {
 
   return (
     <div className="pb-16">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between mb-5">
+      <div data-zafeb-header="true" className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between mb-5">
         <div className="flex items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-700 to-emerald-600 text-white shadow-md shadow-slate-700/25">
             <Wallet size={20} />
           </span>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Payroll</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">
+            <h1 data-zafeb-type="page-title" className="text-2xl font-bold tracking-tight text-foreground">Payroll</h1>
+            <p data-zafeb-type="page-description" className="text-sm text-muted-foreground mt-0.5">
               Penggajian, BPJS, dan PPh 21 untuk{' '}
               {activeClientName ? <span className="font-medium text-foreground">{activeClientName}</span> : 'client yang dipilih'}.
             </p>

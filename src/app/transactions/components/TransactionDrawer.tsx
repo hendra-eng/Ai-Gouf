@@ -106,7 +106,7 @@ export default function TransactionDrawer({ transaction: tx, onClose }: Transact
               <StatusBadge variant={statusVariant[tx.status] || 'neutral'} label={tx.status} dot />
               {hasAnomaly && <span className="badge-warning">⚠ Anomali</span>}
             </div>
-            <h2 className="text-base font-bold text-foreground">{tx.txId}</h2>
+            <h2 data-zafeb-type="card-title" className="text-base font-bold text-foreground">{tx.txId}</h2>
             <p className="text-xs text-muted-foreground mt-0.5">{tx.jeId} · {formatDate(tx.date)}</p>
           </div>
           <button

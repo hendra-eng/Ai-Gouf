@@ -21,15 +21,15 @@ export function FormHeader({ title, backHref, onBack, status, subtitle }: {
   const cls = 'inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground';
   return <header className="space-y-2 border-b border-border pb-4">
     {backHref ? <Link href={backHref} className={cls}>{back}</Link> : <button type="button" onClick={onBack} className={cls}>{back}</button>}
-    <div className="flex flex-wrap items-start justify-between gap-2">
-      <div className="min-w-0"><h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{title}</h1>{subtitle && <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div>}</div>
+    <div data-zafeb-header="true" className="flex flex-wrap items-start justify-between gap-2">
+      <div className="min-w-0"><h1 data-zafeb-type="page-title" className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{title}</h1>{subtitle && <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div>}</div>
       {status ?? <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">Draft</span>}
     </div>
   </header>;
 }
 
 export function FormPanel({ title, children, subtitle }: { title: React.ReactNode; children: React.ReactNode; subtitle?: React.ReactNode }) {
-  return <section className={FORM_CARD}><h2 className="mb-3 text-base font-semibold text-[#0B5E5C]">{title}</h2>{subtitle && <p className="mb-3 text-xs text-muted-foreground">{subtitle}</p>}{children}</section>;
+  return <section className={FORM_CARD}><h2 data-zafeb-type="card-title" className="mb-3 text-base font-semibold text-[#0B5E5C]">{title}</h2>{subtitle && <p className="mb-3 text-xs text-muted-foreground">{subtitle}</p>}{children}</section>;
 }
 
 /** Only point to the existing evidence workflow; no upload before a source ID exists. */

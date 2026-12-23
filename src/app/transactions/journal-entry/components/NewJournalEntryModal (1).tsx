@@ -333,7 +333,7 @@ export default function NewJournalEntryModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="je-card bg-card w-full max-w-6xl max-h-[90vh] overflow-y-auto scrollbar-thin p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-foreground">{isEdit ? `Edit Journal Entry · ${editing!.entry.jeNumber}` : 'New Journal Entry'}</h3>
+          <h3 data-zafeb-type="card-title" className="text-base font-semibold text-foreground">{isEdit ? `Edit Journal Entry · ${editing!.entry.jeNumber}` : 'New Journal Entry'}</h3>
           <button onClick={onClose} className="p-1 hover:bg-muted rounded"><XMarkIcon className="w-4 h-4" /></button>
         </div>
 

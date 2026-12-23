@@ -17,7 +17,7 @@ export default function JePostedPanel({ title, leading, action, children, classN
       <div className="flex items-center justify-between gap-3 border-b border-neutral-300 bg-neutral-50 px-4 pb-3 pt-4">
         <div className="flex min-w-0 items-center gap-3">
           {leading}
-          <h3 className="truncate text-sm font-semibold text-neutral-900">{title}</h3>
+          <h3 data-zafeb-type="card-title" className="truncate text-sm font-semibold text-neutral-900">{title}</h3>
         </div>
         {action}
       </div>

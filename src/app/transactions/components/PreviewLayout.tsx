@@ -37,7 +37,7 @@ export function PreviewSection({
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   const header = (
     <>
-      <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+      <h4 data-zafeb-type="subsection-title" className="text-sm font-semibold text-foreground flex items-center gap-2">
         {step !== undefined && (
           <span className={`w-6 h-6 rounded text-[11px] font-bold flex items-center justify-center flex-shrink-0 ${STEP_BADGE[stepColor]}`}>
             {step}
