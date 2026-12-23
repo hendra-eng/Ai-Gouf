@@ -1,5 +1,7 @@
 'use client';
 
+import { FormDocumentsHint, FORM_LINE_EDITOR, FORM_CONTAINER, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows } from '@/app/transactions/components/TransactionFormLayout';
+
 // Form Create Bill (Purchase > Purchase Transaction) -- layout mengikuti
 // dataset/picture/Template UI/Purchase/1.png & 2.png: Bill Information,
 // Source & Classification, Tax & Journal Accounts, Additional Information,
@@ -14,8 +16,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, ArrowLeft, BookOpen, CheckCircle2, ChevronRight, Eye, FileText, Info, Loader2, Loader, Percent, Plus, Printer,
-  ReceiptText, Save, Search, Send, Trash2, X,
+  AlertTriangle, BookOpen, CheckCircle2, ChevronRight, Eye, FileText, Info, Loader2, Loader, Percent, Plus, Printer,
+  Save, Search, Send, Trash2, X,
 } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import { useAuth } from '@/lib/auth';
@@ -67,12 +69,12 @@ function Section({ icon: Ikon, title, subtitle, tone = 'bg-sky-50 text-sky-600',
   icon: React.ElementType; title: React.ReactNode; subtitle?: string; tone?: string; action?: React.ReactNode; children: React.ReactNode; className?: string;
 }) {
   return (
-    <section className={`rounded-2xl border border-border bg-card p-5 shadow-sm ${className}`}>
+    <section className={`min-w-0 rounded-xl border border-border bg-card p-4 sm:p-5 ${className}`}>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}><Ikon size={18} /></span>
+          <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-xl ${tone}`}><Ikon size={18} /></span>
           <div className="min-w-0">
-            <h2 className="flex items-center gap-2 text-base font-bold text-[#0B5E5C]">{title}</h2>
+            <h2 className="flex items-center gap-2 text-base font-semibold text-[#0B5E5C]">{title}</h2>
             {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
           </div>
         </div>
@@ -497,33 +499,8 @@ function CreateBillInner() {
 
   return (
     <div className="min-h-screen bg-background pb-16">
-      <div className="mx-auto max-w-screen-2xl space-y-5 px-4 py-6 sm:px-6">
-        {/* Header */}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div className="space-y-3">
-            <Link href={DAFTAR_URL} className={`${btnOutline} w-fit`}><ArrowLeft size={16} /> Back to Purchase Transaction</Link>
-            <div>
-              <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight text-[#0B5E5C] sm:text-3xl">
-                <ReceiptText size={26} className="text-[#0F7D4E]" /> {asal ? 'Edit Bill' : 'Create Bill'}
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status === 'pending_review' ? 'bg-amber-50 text-amber-700' : status === 'posted' ? 'bg-emerald-50 text-emerald-700' : status === 'rejected' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-700'}`}>{badge}</span>
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Record a vendor bill to book a trade payable for {activeClientName || 'the active company'}. <span className="font-mono">{nomor}</span>
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setPreview(true)} className={btnOutline}><Eye size={16} /> Preview</button>
-            <Link href={DAFTAR_URL} className={btnOutline}>Cancel</Link>
-            <button type="button" onClick={() => simpan(false)} disabled={!!busy || nonaktif} className={btnOutline}>
-              {busy === 'draft' ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save Draft
-            </button>
-            <button type="button" onClick={() => simpan(true)} disabled={!!busy || nonaktif} className={btnPrimary}>
-              {busy === 'submit' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Submit for Approval
-            </button>
-          </div>
-        </div>
-
+      <div className={FORM_CONTAINER}>
+        <FormHeader title={asal ? 'Edit Purchase Bill' : 'Add Purchase Bill'} backHref={DAFTAR_URL} status={<span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status === 'pending_review' ? 'bg-amber-50 text-amber-700' : status === 'posted' ? 'bg-emerald-50 text-emerald-700' : status === 'rejected' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-700'}`}>{badge}</span>} subtitle={<>{activeClientName || 'Active company'} · {nomor}</>} />
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
           <span>
             Save Draft keeps the bill as <b>Draft</b>; Submit marks it <b>Pending Review</b>. Approve and post it in <b>Journal Preview</b> — once posted it appears in Posted, Financial Statements and Accounts Payable.
@@ -537,12 +514,12 @@ function CreateBillInner() {
           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{asal!.purchase_no} is {badge}; it can no longer be edited.</div>
         )}
 
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_380px]">
-          <div className="min-w-0 space-y-5">
+        <div className={FORM_GRID}>
+          <div className={FORM_MAIN}>
             {/* Bill Information */}
-            <Section icon={FileText} title="Bill Information" subtitle="Vendor, invoice and payment details.">
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                <div className="lg:col-span-4">
+            <Section icon={FileText} title="Transaction Information" subtitle="Vendor, invoice and payment details.">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
                   <Label wajib>Vendor</Label>
                   <VendorPicker vendors={opsi?.vendors ?? []} value={vendor} onPick={pilihVendor} disabled={nonaktif}
                     onClear={() => { setVendor(''); setVendorKode(''); }} />
@@ -553,7 +530,7 @@ function CreateBillInner() {
                     </div>
                   )}
                 </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-8">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:col-span-2">
                   <div>
                     <Label wajib>Purchase No.</Label>
                     <input value={nomor} disabled={nonaktif} maxLength={100} onChange={e => { setNomor(e.target.value); setNomorManual(true); }} className={inputCls} />
@@ -610,7 +587,7 @@ function CreateBillInner() {
 
             {/* Source & Classification */}
             <Section icon={BookOpen} title="Source & Classification" subtitle="Where this bill comes from and how it is categorised." tone="bg-violet-50 text-violet-600">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <Label wajib>Source Document</Label>
                   <select value={sumber} disabled={nonaktif} onChange={e => setSumber(e.target.value)} className={inputCls}>
@@ -627,14 +604,14 @@ function CreateBillInner() {
                     {kategoriList.map(k => <option key={k} value={k}>{k}</option>)}
                   </select>
                 </div>
-                <div className="sm:col-span-3">
+                <div className="sm:col-span-2">
                   <Label>Description</Label>
                   <input value={deskripsi} disabled={nonaktif} maxLength={2000} onChange={e => setDeskripsi(e.target.value)} placeholder="Short summary of what was purchased" className={inputCls} />
                 </div>
               </div>
             </Section>
 
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <div className="space-y-4">
               {/* Tax & Journal Accounts */}
               <Section icon={Percent} title={<>Tax &amp; Journal Accounts <span title="Tax type applies to all items (you can still change it per item). Accounts default to Settings > Account Mapping."><Info size={14} className="text-muted-foreground" /></span></>}>
                 <div className="grid grid-cols-2 gap-4">
@@ -663,20 +640,13 @@ function CreateBillInner() {
                 </div>
               </Section>
 
-              {/* Additional Information */}
-              <Section icon={FileText} title="Additional Information">
-                <Label>Notes</Label>
-                <textarea value={catatan} disabled={nonaktif} onChange={e => setCatatan(e.target.value.slice(0, MAKS_CATATAN))} rows={6}
-                  placeholder="e.g. Pay by bank transfer before the due date" className={inputCls} />
-                <p className="mt-1 text-right text-[11px] text-muted-foreground">{catatan.length}/{MAKS_CATATAN}</p>
-              </Section>
             </div>
 
             {/* Bill Items */}
-            <Section icon={FileText} title="Bill Items" subtitle="Each item is posted to its own GL account."
+            <Section icon={FileText} title="Transaction Details" subtitle="Each item is posted to its own GL account."
               action={<button type="button" disabled={nonaktif} onClick={tambahBaris} className={`${btnSmall} px-4 py-2`}><Plus size={14} /> Add Item</button>}>
-              <div className="overflow-x-auto scrollbar-thin">
-                <table className="w-full min-w-[1250px] text-sm">
+              <div className={FORM_LINE_EDITOR}>
+<table className="w-full min-w-[1250px] text-sm">
                   <thead>
                     <tr className="border-y border-border bg-slate-50 text-xs text-slate-600">
                       <th className="w-10 px-2 py-2.5 text-center font-medium">#</th>
@@ -696,15 +666,15 @@ function CreateBillInner() {
                       const h = hitung(b, inklusif);
                       return (
                         <tr key={b.key} className="align-top">
-                          <td className="px-2 py-2 pt-4 text-center text-muted-foreground">{i + 1}</td>
-                          <td className="px-2 py-2">
+                          <td data-label="Line" data-wide="true" className="px-2 py-2 pt-4 text-center text-muted-foreground">{i + 1}</td>
+                          <td data-label="Item Code" className="px-2 py-2">
                             <input value={b.item_code} disabled={nonaktif} maxLength={50} placeholder="Code" onChange={e => ubahBaris(b.key, { item_code: e.target.value })} className={`${inputCls} py-2`} />
                           </td>
-                          <td className="px-2 py-2">
+                          <td data-label="Description" data-wide="true" className="px-2 py-2">
                             <input value={b.description} disabled={nonaktif} maxLength={2000} placeholder="Item or service description"
                               onChange={e => ubahBaris(b.key, { description: e.target.value })} className={`${inputCls} py-2`} />
                           </td>
-                          <td className="px-2 py-2">
+                          <td data-label="GL Account" data-wide="true" className="px-2 py-2">
                             <AccountSelect accounts={akun} value={b.account_code} disabled={nonaktif} onChange={c => ubahBaris(b.key, { account_code: c })} className="py-2" />
                             {!nonaktif&&vendorHints&&vendorHints.suggestions.length>0&&<select aria-label="Historical vendor account suggestions" className="mt-1 w-full rounded-md border px-1 py-1 text-[11px] text-teal-800 bg-teal-50" value="" onChange={e=>{if(akun.some(a=>a.code===e.target.value))ubahBaris(b.key,{account_code:e.target.value});}}>
                               <option value="">Vendor history ({vendorHints.sample_size} posted bills)</option>
@@ -712,14 +682,14 @@ function CreateBillInner() {
                             </select>}
 
                           </td>
-                          <td className="px-2 py-2">
+                          <td data-label="Quantity" className="px-2 py-2">
                             <input type="number" min={0} step="any" value={b.quantity || ''} disabled={nonaktif}
                               onChange={e => ubahBaris(b.key, { quantity: Number(e.target.value) })} className={`${inputCls} py-2`} />
                             <input value={b.unit} disabled={nonaktif} maxLength={20} placeholder="unit" onChange={e => ubahBaris(b.key, { unit: e.target.value })}
                               className="mt-1 w-full rounded-lg border border-transparent bg-transparent px-1 text-[11px] text-muted-foreground hover:border-border focus:border-border focus:outline-none" />
                           </td>
-                          <td className="px-2 py-2"><MoneyInput value={b.unit_price} disabled={nonaktif} prefix={valas ? mataUang : 'Rp'} onChange={n => ubahBaris(b.key, { unit_price: n })} className="py-0.5" /></td>
-                          <td className="px-2 py-2">
+                          <td data-label="Unit Price" className="px-2 py-2"><MoneyInput value={b.unit_price} disabled={nonaktif} prefix={valas ? mataUang : 'Rp'} onChange={n => ubahBaris(b.key, { unit_price: n })} className="py-0.5" /></td>
+                          <td data-label="Discount" className="px-2 py-2">
                             <div className="flex">
                               <input type="number" min={0} step="any" value={b.discount_value || ''} disabled={nonaktif} placeholder="0"
                                 onChange={e => ubahBaris(b.key, { discount_value: Number(e.target.value) })}
@@ -732,13 +702,13 @@ function CreateBillInner() {
                             </div>
                             {h.discount > 0 && <p className="mt-1 text-right text-[11px] text-muted-foreground">-{fm(h.discount)}</p>}
                           </td>
-                          <td className="px-2 py-2">
+                          <td data-label="Tax" className="px-2 py-2">
                             <select value={b.tax_type} disabled={nonaktif} onChange={e => ubahBaris(b.key, { tax_type: e.target.value as BillTaxType })} className={`${inputCls} py-2`}>
                               {(Object.keys(TAX_LABEL) as BillTaxType[]).map(t => <option key={t} value={t}>{TAX_LABEL[t]}</option>)}
                             </select>
                           </td>
-                          <td className="px-2 py-2 pt-4 text-right font-semibold text-foreground">{fm(h.amount)}</td>
-                          <td className="px-2 py-2 pt-3 text-center">
+                          <td data-label="Amount" className="px-2 py-2 pt-4 text-right font-semibold text-foreground">{fm(h.amount)}</td>
+                          <td data-label="Remove" data-action="true" className="px-2 py-2 pt-3 text-center">
                             <button type="button" disabled={nonaktif} aria-label="Remove item"
                               onClick={() => setBaris(bs => (bs.length > 1 ? bs.filter(x => x.key !== b.key) : [barisKosong(pajak, opsi?.defaults.line ?? '')]))}
                               className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 disabled:opacity-40"><Trash2 size={16} /></button>
@@ -749,16 +719,19 @@ function CreateBillInner() {
                   </tbody>
                 </table>
               </div>
-              <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_380px]">
-                <button type="button" disabled={nonaktif} onClick={tambahBaris}
-                  className="flex items-center gap-4 rounded-xl border-2 border-dashed border-[#22C55E]/50 bg-[#ECFDF5]/40 px-4 py-3 text-left hover:bg-[#ECFDF5] disabled:opacity-50">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#ECFDF5] text-[#0F7D4E]"><Plus size={20} /></span>
-                  <span>
-                    <span className="block text-sm font-semibold text-foreground">Add Item</span>
-                    <span className="text-xs text-muted-foreground">Add a line for another product or service.</span>
-                  </span>
-                </button>
-                <div className="rounded-xl bg-slate-50 px-4 py-3 text-sm">
+            </Section>
+        <FormDocumentsHint />
+              {/* Additional Information */}
+              <Section icon={FileText} title="Notes">
+                <textarea value={catatan} disabled={nonaktif} onChange={e => setCatatan(e.target.value.slice(0, MAKS_CATATAN))} rows={6}
+                  placeholder="e.g. Pay by bank transfer before the due date" className={inputCls} />
+                <p className="mt-1 text-right text-[11px] text-muted-foreground">{catatan.length}/{MAKS_CATATAN}</p>
+              </Section>
+          </div>
+
+          {/* Panel kanan */}
+          <aside className={FORM_ASIDE}>
+            <FormPanel title="Summary">                <div className="space-y-2 text-sm">
                   <div className="flex justify-between py-0.5"><span className="text-muted-foreground">Subtotal{inklusif ? ' (excl. tax)' : ''}</span><span>{fm(ring.dpp)}</span></div>
                   {ring.discount > 0 && <div className="flex justify-between py-0.5 text-xs"><span className="text-muted-foreground">Discount included</span><span>-{fm(ring.discount)}</span></div>}
                   <div className="flex justify-between py-0.5"><span className="text-muted-foreground">Input VAT</span><span>{fm(ring.tax)}</span></div>
@@ -774,30 +747,13 @@ function CreateBillInner() {
                   )}
                   <p className="mt-1 text-[11px] text-muted-foreground">Payment status after posting: Unpaid · due {jatuhTempo || '—'}</p>
                 </div>
-              </div>
-            </Section>
-          </div>
-
-          {/* Panel kanan */}
-          <aside className="space-y-5 xl:sticky xl:top-4 xl:self-start">
-            <Section icon={BookOpen} title="Accounting Impact" subtitle="Journal entry created when this bill is posted." tone="bg-emerald-50 text-emerald-600">
-              {jurnal.length === 0 ? (
-                <p className="rounded-xl bg-slate-50 px-4 py-5 text-center text-xs text-muted-foreground">Add items with a GL account to see the journal entry.</p>
-              ) : (
-                <table className="w-full text-xs">
-                  <thead><tr className="border-b border-border text-muted-foreground"><th className="py-1.5 text-left font-medium">Account</th><th className="py-1.5 text-right font-medium">Debit</th><th className="py-1.5 text-right font-medium">Credit</th></tr></thead>
-                  <tbody className="divide-y divide-border">
-                    {jurnal.map(j => (
-                      <tr key={`${j.code}-${j.credit ? 'c' : 'd'}`}>
-                        <td className={`py-1.5 pr-2 ${j.credit ? 'pl-4' : ''}`}><span className="font-mono">{kodeAkun(j.code)}</span><span className="block text-[11px] text-muted-foreground">{j.name}</span></td>
-                        <td className="py-1.5 text-right align-top">{j.debit ? rupiah(j.debit) : ''}</td>
-                        <td className="py-1.5 text-right align-top">{j.credit ? rupiah(j.credit) : ''}</td>
-                      </tr>
-                    ))}
-                    <tr className="font-semibold"><td className="py-1.5">Total</td><td className="py-1.5 text-right">{rupiah(Math.round((ring.dpp + ring.tax) * skala * 100) / 100)}</td><td className="py-1.5 text-right">{rupiah(Math.round(ring.total * skala * 100) / 100)}</td></tr>
-                  </tbody>
-                </table>
-              )}
+</FormPanel>
+            <Section icon={BookOpen} title="Journal Preview" subtitle="Estimated posting in IDR using selected accounts." tone="bg-emerald-50 text-emerald-600">
+              <JournalRows rows={jurnal.map(j=>({label:`${kodeAkun(j.code)} · ${j.name}`, debit:j.debit ? rupiah(j.debit) : undefined, credit:j.credit ? rupiah(j.credit) : undefined}))} />
+              {jurnal.length > 0 && <div className="mt-2 space-y-1 border-t border-border pt-2 text-xs tabular-nums">
+                <p className="flex justify-between gap-2"><span>Total debit</span><strong>{rupiah(jurnal.reduce((n,j)=>n+j.debit,0))}</strong></p>
+                <p className="flex justify-between gap-2"><span>Total credit</span><strong>{rupiah(jurnal.reduce((n,j)=>n+j.credit,0))}</strong></p>
+              </div>}
             </Section>
 
             <Section icon={CheckCircle2} title="Validation" tone="bg-amber-50 text-amber-600"
@@ -826,6 +782,16 @@ function CreateBillInner() {
             </Section>
           </aside>
         </div>
+        <FormActions>
+            <button type="button" onClick={() => setPreview(true)} className={btnOutline}><Eye size={16} /> Bill Preview</button>
+            <Link href={DAFTAR_URL} className={btnOutline}>Cancel</Link>
+            <button type="button" onClick={() => simpan(false)} disabled={!!busy || nonaktif} className={btnOutline}>
+              {busy === 'draft' ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save Draft
+            </button>
+            <button type="button" onClick={() => simpan(true)} disabled={!!busy || nonaktif} className={btnPrimary}>
+              {busy === 'submit' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Submit for Review
+            </button>
+        </FormActions>
       </div>
 
       {preview && (

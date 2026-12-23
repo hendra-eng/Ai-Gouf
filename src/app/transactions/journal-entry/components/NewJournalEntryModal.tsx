@@ -1,8 +1,10 @@
 'use client';
 
+import { FormDocumentsHint, FORM_LINE_EDITOR, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows, TransactionEditor, FORM_BUTTON, FORM_PRIMARY } from '@/app/transactions/components/TransactionFormLayout';
+
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { toast } from 'sonner';
-import { XMarkIcon, PlusIcon, TrashIcon, PrinterIcon } from '@heroicons/react/24/outline';
+import { PlusIcon, TrashIcon, PrinterIcon } from '@heroicons/react/24/outline';
 import { ADJ_CATEGORIES, createJeDraftWithLines, updateJeDraftFull, type JeDraftLineInput, type JeUiEntry, type JeUiLine } from '@/lib/journalEntryStore';
 import { ADJ_TEMPLATES, firstDayNextMonth } from '@/lib/jeAdjustment';
 import { useActiveClient } from '@/lib/activeClient';
@@ -373,20 +375,16 @@ export default function NewJournalEntryModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div onKeyDown={e=>{if(e.altKey&&e.key==='Enter'&&!submitting){e.preventDefault();addLine();}}} className="je-card bg-card w-full max-w-6xl max-h-[90vh] overflow-y-auto scrollbar-thin p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-foreground">{isEdit ? `Edit Journal Entry · ${editing!.entry.jeNumber}` : 'New Journal Entry'}</h3>
-          <button onClick={onClose} className="p-1 hover:bg-muted rounded"><XMarkIcon className="w-4 h-4" /></button>
-        </div>
-
+    <TransactionEditor label="Journal Entry" onKeyDown={e=>{if(e.altKey&&e.key==='Enter'&&!submitting){e.preventDefault();addLine();}}}>
+        <FormHeader title={isEdit ? `Edit Journal Entry · ${editing!.entry.jeNumber}` : 'Add Journal Entry'} onBack={onClose} status={isEdit ? <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{editing!.entry.status}</span> : undefined} />
+        <div className={FORM_GRID}><div className={FORM_MAIN}>
         {!editing && !duplicate && <div className="rounded-lg border p-3 text-xs flex flex-wrap gap-3 items-center">
           <label><input type="checkbox" checked={allowAutosave} onChange={e=>{setAllowAutosave(e.target.checked);if(!e.target.checked)try{sessionStorage.removeItem(storageKey+':draft')}catch{}}} /> Recover unsaved draft in this tab</label>
           {recovery && <><button className="underline text-blue-700" onClick={()=>restore()}>Restore unsaved draft</button><button className="underline" onClick={()=>{try{sessionStorage.removeItem(storageKey+':draft')}catch{}setRecovery(null)}}>Discard</button></>}
           {serverReady&&<><label><input type="checkbox" checked={serverAutosave} disabled={!!serverRecovery} onChange={e=>setServerAutosave(e.target.checked)}/> Recover on another device (one unsaved draft per user/company)</label>
           {serverRecovery&&<><button className="underline text-blue-700" onClick={()=>{if(window.confirm('Replace current form with server recovery?'))restore(true);}}>Restore server draft</button><button className="underline" onClick={async()=>{if(!window.confirm('Discard saved server draft?'))return;try{await advanced('/recovery'+companyQuery(companyAtOpen),'DELETE');setServerRecovery(null);}catch{toast.error('Could not discard server draft');}}}>Discard server draft</button></>}</>}
         </div>}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <FormPanel title="Transaction Information"><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="text-[11px] text-muted-foreground">JE Number</label>
             <input value={jeNumber} placeholder="AUTO = server assigned" onChange={e => setJeNumber(e.target.value)} className="je-input w-full mt-0.5" />
@@ -406,15 +404,15 @@ export default function NewJournalEntryModal({
               {SOURCE_TYPES.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
-          <div className="col-span-2">
+          <div className="sm:col-span-2">
             <label className="text-[11px] text-muted-foreground">Description</label>
             <input value={description} onChange={e => setDescription(e.target.value)} placeholder="Journal entry description" className="je-input w-full mt-0.5" />
           </div>
-          <div className="col-span-2">
+          <div className="sm:col-span-2">
             <label className="text-[11px] text-muted-foreground">Source Reference (optional)</label>
             <input value={sourceReference} onChange={e => setSourceReference(e.target.value)} placeholder="mis. INV-2026-1847" className="je-input w-full mt-0.5" />
           </div>
-          <div className="col-span-2 md:col-span-4 space-y-2">
+          <div className="sm:col-span-2 space-y-2">
             <label className="flex items-start gap-2 text-xs text-foreground cursor-pointer">
               <input type="checkbox" checked={isAdjustment} onChange={e => { setIsAdjustment(e.target.checked); if (!e.target.checked) { setAutoReverse(false); setAdjCategory(''); setTemplateId(''); } }} className="mt-0.5" />
               <span>
@@ -423,16 +421,16 @@ export default function NewJournalEntryModal({
               </span>
             </label>
             {isAdjustment && (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 rounded-lg border border-violet-200 bg-violet-50/50 p-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-violet-200 bg-violet-50/50 p-3">
                 {!isEdit ? (
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <label className="text-[11px] text-muted-foreground">Template (optional)</label>
                   <select value={templateId} onChange={e => applyTemplate(e.target.value)} className="je-select w-full mt-0.5">
                     <option value="">— Manual entry —</option>
                     {ADJ_TEMPLATES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
                   </select>
                 </div>
-                ) : <div className="col-span-2" />}
+                ) : <div className="sm:col-span-2" />}
                 <div>
                   <label className="text-[11px] text-muted-foreground">Category</label>
                   <select value={adjCategory} onChange={e => setAdjCategory(e.target.value)} className="je-select w-full mt-0.5">
@@ -447,7 +445,7 @@ export default function NewJournalEntryModal({
                   </div>
                 ) : <div />}
                 {adjCategory === "Accrual" && !ed?.reversalOf && (
-                <label className="col-span-2 md:col-span-4 flex items-start gap-2 text-xs text-foreground cursor-pointer">
+                <label className="sm:col-span-2 flex items-start gap-2 text-xs text-foreground cursor-pointer">
                   <input type="checkbox" checked={autoReverse} onChange={e => setAutoReverse(e.target.checked)} className="mt-0.5" />
                   <span>
                     <span className="font-semibold">Auto-reverse next period</span>
@@ -460,16 +458,15 @@ export default function NewJournalEntryModal({
               </div>
             )}
           </div>
-        </div>
+        </div></FormPanel>
 
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <label className="text-xs font-semibold text-foreground">Journal Lines</label>
+        <FormPanel title="Transaction Details">
+          <div className="flex items-center justify-end mb-2">
             <button onClick={addLine} type="button" className="text-xs text-neutral-800 font-medium hover:underline flex items-center gap-1">
               <PlusIcon className="w-3.5 h-3.5" /> Add Line
             </button>
           </div>
-          <div className="rounded-lg border border-border p-3 mb-2 space-y-2 text-xs">
+          <details className="rounded-lg border border-border p-3 mb-2 space-y-2 text-xs"><summary className="cursor-pointer font-medium">Journal tools · layouts, favorites, paste from Excel</summary>
             <div className="flex flex-wrap gap-2 items-center">
               <select className="je-select" value="" onChange={e=>{const tpl=savedTemplates[e.target.value];if(tpl && window.confirm('Replace journal lines with saved account layout?')){setLines(tpl.map((l,i)=>({...l,key:nextKey+i})));setNextKey(k=>k+tpl.length);}}}><option value="">Saved account layouts</option>{Object.keys(savedTemplates).map(n=><option key={n}>{n}</option>)}</select>
               <input className="je-input" placeholder="Template name" value={templateName} onChange={e=>setTemplateName(e.target.value)}/><button className="je-input" onClick={saveTemplate}>Save layout</button>
@@ -480,9 +477,9 @@ export default function NewJournalEntryModal({
             </div>
             {serverReady&&<div className="flex flex-wrap gap-2 items-center"><select className="je-select" value="" onChange={e=>useAccount(e.target.value)}><option value="">Add favorite / recent account</option><optgroup label="Favorites">{favorites.filter(c=>coaByAccNo.has(c)).map(c=><option key={c} value={c}>{c} · {coaByAccNo.get(c)?.account_name}</option>)}</optgroup><optgroup label="Recently posted">{recent.filter(r=>coaByAccNo.has(r.code)).map(r=><option key={r.code} value={r.code}>{r.code} · {coaByAccNo.get(r.code)?.account_name}</option>)}</optgroup></select><select className="je-select max-w-56" value={favoriteCode} onChange={e=>setFavoriteCode(e.target.value)}><option value="">Manage favorite account</option>{coaAccounts.map(a=><option key={a.acc_no} value={a.acc_no}>{favorites.includes(a.acc_no)?'★ ':''}{a.acc_no} {a.account_name}</option>)}</select><button className="je-input" disabled={!favoriteCode} onClick={()=>void toggleFavorite()}>{favorites.includes(favoriteCode)?'Remove favorite':'Add favorite'}</button><span className="text-muted-foreground">Alt + Enter: add line</span></div>}
             <details><summary className="cursor-pointer font-medium">Paste rows from Excel</summary><p className="text-muted-foreground my-1">Tab-separated: Account code | Description | Debit | Credit | Cost center. No header; plain numbers.</p><textarea className="je-input w-full" rows={3} value={paste} onChange={e=>setPaste(e.target.value)} /><button onClick={importPaste} className="je-input">Append rows</button></details>
-          </div>
-          <div className="border border-border rounded-lg overflow-x-auto">
-            <table className="w-full min-w-[800px] text-xs">
+          </details>
+          <div className={FORM_LINE_EDITOR} data-journal-lines="true">
+<table className="w-full min-w-[800px] text-xs">
               <thead>
                 <tr className="bg-muted/40 border-b border-border">
                   <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Account Code</th>
@@ -497,8 +494,8 @@ export default function NewJournalEntryModal({
               <tbody className="divide-y divide-border">
                 {lines.map((l, idx) => (
                   <tr key={l.key} className={lineError(l) ? 'bg-amber-50/60' : ''} title={lineError(l)}>
-                    <td className="px-2 py-1.5"><input value={kodeAkun(l.account_code)} onChange={e => updateLine(l.key, 'account_code', e.target.value)} onBlur={e => lengkapiDariKode(l.key, e.target.value)} placeholder="1100" className="je-input w-full text-xs font-mono" /></td>
-                    <td className="px-2 py-1.5">
+                    <td data-label="Account Code" className="px-2 py-1.5"><input value={kodeAkun(l.account_code)} onChange={e => updateLine(l.key, 'account_code', e.target.value)} onBlur={e => lengkapiDariKode(l.key, e.target.value)} placeholder="1100" className="je-input w-full text-xs font-mono" /></td>
+                    <td data-label="Account Name" className="px-2 py-1.5">
                       <AccountNameAutocomplete
                         value={l.account_name}
                         accounts={coaAccounts}
@@ -510,11 +507,11 @@ export default function NewJournalEntryModal({
                         className="je-input w-full text-xs"
                       />
                     </td>
-                    <td className="px-2 py-1.5"><input value={l.description} onChange={e => updateLine(l.key, 'description', e.target.value)} className="je-input w-full text-xs" /></td>
-                    <td className="px-2 py-1.5"><input value={l.cost_center} onChange={e => updateLine(l.key, 'cost_center', e.target.value)} className="je-input w-full text-xs" /></td>
-                    <td className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.debit} onChange={e => updateLine(l.key, 'debit', e.target.value)} placeholder="0.00" className="je-input w-full text-xs text-right" /></td>
-                    <td className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.credit} onChange={e => updateLine(l.key, 'credit', e.target.value)} placeholder="0.00" className="je-input w-full text-xs text-right" /></td>
-                    <td className="px-2 py-1.5 text-center">
+                    <td data-label="Description" data-wide="true" className="px-2 py-1.5"><input value={l.description} onChange={e => updateLine(l.key, 'description', e.target.value)} className="je-input w-full text-xs" /></td>
+                    <td data-label="Cost Center" className="px-2 py-1.5"><input value={l.cost_center} onChange={e => updateLine(l.key, 'cost_center', e.target.value)} className="je-input w-full text-xs" /></td>
+                    <td data-label="Debit" className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.debit} onChange={e => updateLine(l.key, 'debit', e.target.value)} placeholder="0.00" className="je-input w-full text-xs text-right" /></td>
+                    <td data-label="Credit" className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.credit} onChange={e => updateLine(l.key, 'credit', e.target.value)} placeholder="0.00" className="je-input w-full text-xs text-right" /></td>
+                    <td data-label="Remove" data-action="true" className="px-2 py-1.5 text-center">
                       <button onClick={() => removeLine(l.key)} type="button" disabled={lines.length <= MIN_LINE_COUNT} className="text-muted-foreground hover:text-red-600 disabled:opacity-30 disabled:cursor-not-allowed">
                         <TrashIcon className="w-3.5 h-3.5" />
                       </button>
@@ -534,22 +531,35 @@ export default function NewJournalEntryModal({
               </tfoot>
             </table>
           </div>
-        </div>
+        </FormPanel>
 
         {lines.some(l=>lineError(l)) && <ul className="text-xs text-amber-800 space-y-1" aria-live="polite">{lines.map((l,i)=>lineError(l)?<li key={l.key}>Line {i+1}: {lineError(l)}</li>:null)}</ul>}
-        <div>
-          <label className="text-[11px] text-muted-foreground">Notes (optional)</label>
+        <FormDocumentsHint nativeJournal />
+        <FormPanel title="Notes">
+          <label className="sr-only">Notes (optional)</label>
           <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="je-input w-full mt-0.5" />
-        </div>
-
-        <div className="flex gap-2 pt-2 border-t border-border">
-          <button onClick={onClose} type="button" className="flex-1 py-2 border border-border rounded-lg text-xs font-medium hover:bg-muted transition-colors">Cancel</button>
+        </FormPanel>
+        </div><aside className={FORM_ASIDE}>
+          <FormPanel title="Summary">
+            <div className="space-y-2 text-sm tabular-nums">
+              <p className="flex justify-between gap-2"><span>Total debit</span><strong>{fmt(totals.debit)}</strong></p>
+              <p className="flex justify-between gap-2"><span>Total credit</span><strong>{fmt(totals.credit)}</strong></p>
+              <p className="flex justify-between gap-2 border-t border-border pt-2"><span>Difference</span><strong className={totals.balanced ? 'text-[#0F7D4E]' : 'text-rose-600'}>{fmt(Math.abs(totals.debit-totals.credit))}</strong></p>
+            </div>
+          </FormPanel>
+          <FormPanel title="Journal Preview">
+            <p className={`mb-2 text-xs font-semibold ${totals.balanced && !lines.some(l=>lineError(l)) ? 'text-[#0F7D4E]' : 'text-amber-700'}`}>{totals.balanced ? (lines.some(l=>lineError(l)) ? 'Needs review' : 'Balanced') : 'Not balanced'}</p>
+            <JournalRows rows={lines.filter(l=>l.account_code || Number(l.debit) || Number(l.credit)).map(l=>({label:l.account_code ? `${kodeAkun(l.account_code)} · ${l.account_name}` : 'Account not selected', description:l.description, debit:Number(l.debit) ? fmt(Number(l.debit)) : undefined, credit:Number(l.credit) ? fmt(Number(l.credit)) : undefined}))} />
+          </FormPanel>
+        </aside></div>
+        <FormActions>
+          <button onClick={onClose} type="button" className={FORM_BUTTON}>Cancel</button>
           <button
             onClick={printPdf}
             type="button"
             disabled={printing}
             title={activeClient?.logo ? undefined : 'No logo uploaded for this company yet (add one in Clients > Edit Client)'}
-            className="flex-1 py-2 border border-border rounded-lg text-xs font-medium hover:bg-muted transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
+            className={FORM_BUTTON}
           >
             <PrinterIcon className="w-3.5 h-3.5" /> {printing ? 'Generating…' : 'Print PDF'}
           </button>
@@ -557,12 +567,11 @@ export default function NewJournalEntryModal({
             onClick={submit}
             type="button"
             disabled={submitting || !totals.balanced || lines.some(l=>!!lineError(l)) || activeClientId !== companyAtOpen || coaLoading}
-            className="flex-1 py-2 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50"
+            className={FORM_PRIMARY}
           >
-            {submitting ? 'Saving…' : isEdit ? 'Save Changes' : 'Save Journal Entry'}
+            {submitting ? 'Saving…' : isEdit ? 'Save Changes' : 'Save Draft'}
           </button>
-        </div>
-      </div>
-    </div>
+        </FormActions>
+    </TransactionEditor>
   );
 }

@@ -1,0 +1,73 @@
+/* Line cards keep every invoice field visible beside the summary panel.
+   The compact journal table remains available on large workspaces. */
+.lineEditor {
+  min-width: 0;
+  overflow: visible;
+}
+
+  .lineEditor > table {
+    display: block;
+    min-width: 0 !important;
+    width: 100%;
+  }
+  .lineEditor > table > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .lineEditor > table > tbody {
+    display: grid;
+    gap: 12px;
+  }
+  .lineEditor > table > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    gap: 8px 12px;
+    border: 1px solid rgba(128, 128, 128, .24);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .lineEditor > table > tbody > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    text-align: start;
+    width: auto;
+    overflow-wrap: anywhere;
+  }
+  .lineEditor > table > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    opacity: .75;
+    margin-bottom: 4px;
+  }
+  .lineEditor > table > tbody > tr > td[data-wide] {
+    grid-column: 1 / -1;
+  }
+  .lineEditor > table > tbody > tr > td[data-action] {
+    align-self: end;
+    justify-self: end;
+  }
+  .lineEditor > table > tfoot {
+    display: none; /* The same real totals are always present in Summary. */
+  }
+
+@media (max-width: 480px) {
+  .lineEditor > table > tbody > tr { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (min-width: 1700px) {
+  .lineEditor[data-journal-lines] { overflow-x: auto; }
+  .lineEditor[data-journal-lines] > table { display: table; min-width: 800px !important; }
+  .lineEditor[data-journal-lines] > table > thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; display: table-header-group; }
+  .lineEditor[data-journal-lines] > table > tbody { display: table-row-group; }
+  .lineEditor[data-journal-lines] > table > tbody > tr { display: table-row; border: 0; padding: 0; }
+  .lineEditor[data-journal-lines] > table > tbody > tr > td { display: table-cell; padding: 6px 8px; }
+  .lineEditor[data-journal-lines] > table > tbody > tr > td[data-label]::before { display: none; }
+  .lineEditor[data-journal-lines] > table > tfoot { display: table-footer-group; }
+}

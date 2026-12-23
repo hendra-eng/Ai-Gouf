@@ -1,5 +1,7 @@
 'use client';
 
+import { FormDocumentsHint, FORM_LINE_EDITOR, FORM_CONTAINER, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, FORM_CARD, JournalRows } from '@/app/transactions/components/TransactionFormLayout';
+
 // Form Create Invoice (Accounts Receivable) -- layout mengikuti
 // dataset/picture/Template UI/Account Receivable/4.jpeg: Invoice Information,
 // Billing Address, Tax Settings, Additional Information, Invoice Items +
@@ -72,9 +74,9 @@ function SectionTitle({ icon: Ikon, title, subtitle, tone = 'bg-sky-50 text-sky-
 }) {
   return (
     <div className="mb-4 flex items-start gap-3">
-      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}><Ikon size={18} /></span>
+      <span className={`mt-0.5 rounded p-1 ${tone}`}><Ikon size={16} /></span>
       <div className="min-w-0">
-        <h2 className="flex items-center gap-2 text-base font-bold text-foreground">{title}{extra}</h2>
+        <h2 className="flex items-center gap-2 text-base font-semibold text-[#0B5E5C]">{title}{extra}</h2>
         {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
       </div>
     </div>
@@ -525,45 +527,12 @@ function CreateInvoiceInner({ context }: { context: InvoiceFormContext }) {
 
   return (
     <div className="min-h-screen bg-background pb-16">
-      <div className="mx-auto max-w-screen-2xl space-y-5 px-4 py-6 sm:px-6">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <nav className="mb-1 flex flex-wrap items-center gap-2 text-sm">
-              {ktx.crumbs.map(c => (
-                <React.Fragment key={c.href}>
-                  <Link href={c.href} className="text-muted-foreground hover:text-foreground hover:underline">{c.label}</Link>
-                  <ChevronRight size={14} className="text-muted-foreground" />
-                </React.Fragment>
-              ))}
-              <span className="font-semibold text-foreground">{asal ? asal.invoice_no : 'Create Invoice'}</span>
-            </nav>
-            <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              <FileText size={26} className="text-[#0F7D4E]" /> {asal ? 'Edit Invoice' : 'Create Invoice'}
-              {asal && (
+      <div className={FORM_CONTAINER}>
+        <FormHeader title={asal ? 'Edit Invoice' : context === 'sales' ? 'Add Sales Invoice' : 'Create Invoice'} backHref={ktx.list} status={asal ? (
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${asal.status === 'Review' ? 'bg-sky-50 text-sky-700' : asal.status === 'Draft' ? 'bg-slate-100 text-slate-700' : 'bg-emerald-50 text-emerald-700'}`}>
                   {asal.status === 'Review' ? 'Awaiting Approval' : asal.status}
                 </span>
-              )}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">{ktx.subtitle}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setPreview(true)} className={btnOutline}><Eye size={16} /> Preview</button>
-            <Link href={ktx.list} className={btnOutline}>Cancel</Link>
-            {asal?.editable && (
-              <button type="button" onClick={hapus} disabled={!!busy || !bolehInput} className={`${btnOutline} text-rose-600`}>
-                {busy === 'delete' ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Delete
-              </button>
-            )}
-            <button type="button" onClick={() => simpan(false)} disabled={!!busy || nonaktif}
-              className={`${btnOutline} border-[#0F7D4E] text-[#0F7D4E]`}>
-              {busy === 'draft' ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save Draft
-            </button>
-            <button type="button" onClick={() => simpan(true)} disabled={!!busy || nonaktif} className={btnPrimary}>
-              {busy === 'submit' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Submit for Approval
-            </button>
-          </div>
-        </div>
+              ) : undefined} subtitle={ktx.subtitle} />
 
         {!bolehInput && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Your role can view but not create invoices (Supervisor or above).</div>
@@ -585,11 +554,12 @@ function CreateInvoiceInner({ context }: { context: InvoiceFormContext }) {
           </div>
         )}
 
+        <div className={FORM_GRID}><div className={FORM_MAIN}>
         {/* Invoice Information */}
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-          <SectionTitle icon={FileText} title="Invoice Information" subtitle="Basic invoice details." />
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-5">
+        <section className={FORM_CARD}>
+          <SectionTitle icon={FileText} title="Transaction Information" subtitle="Basic invoice details." />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
               <Label wajib>Customer</Label>
               <CustomerPicker customers={customers.data} value={customerNama} onPick={pilihCustomer} disabled={nonaktif}
                 onClear={() => { setCustomerId(null); setCustomerNama(''); setNpwp(''); setAlamat(''); }} />
@@ -610,7 +580,7 @@ function CreateInvoiceInner({ context }: { context: InvoiceFormContext }) {
                 </div>
               )}
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-7">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:col-span-2">
               <div>
                 <Label wajib>Invoice No.</Label>
                 <div className="flex items-stretch">
@@ -690,13 +660,13 @@ function CreateInvoiceInner({ context }: { context: InvoiceFormContext }) {
           </div>
         </section>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <section className={FORM_CARD}>
             <SectionTitle icon={MapPin} title="Billing Address" subtitle="Customer billing address." tone="bg-emerald-50 text-emerald-600" />
             <textarea value={alamat} disabled={nonaktif} onChange={e => setAlamat(e.target.value)} rows={5} maxLength={1000}
               placeholder="Street, district, city, postal code, country" className={inputCls} />
           </section>
-          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <section className={FORM_CARD}>
             <SectionTitle icon={Percent} title="Tax Settings" tone="bg-sky-50 text-sky-600"
               extra={<span title="The tax type applies to all items; you can still change the tax per item."><Info size={14} className="text-muted-foreground" /></span>} />
             <div className="grid grid-cols-2 gap-4">
@@ -720,19 +690,12 @@ function CreateInvoiceInner({ context }: { context: InvoiceFormContext }) {
               </div>
             </div>
           </section>
-          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <SectionTitle icon={FileText} title="Additional Information" tone="bg-sky-50 text-sky-600" />
-            <Label>Notes</Label>
-            <textarea value={catatan} disabled={nonaktif} onChange={e => setCatatan(e.target.value.slice(0, MAKS_CATATAN))} rows={4}
-              placeholder="e.g. Payment by bank transfer to ..." className={inputCls} />
-            <p className="mt-1 text-right text-[11px] text-muted-foreground">{catatan.length}/{MAKS_CATATAN}</p>
-          </section>
         </div>
 
         {/* Invoice Items */}
-        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <section className={FORM_CARD}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <SectionTitle icon={FileText} title="Invoice Items" subtitle="Add the products or services being billed." />
+            <SectionTitle icon={FileText} title="Transaction Details" subtitle="Add the products or services being billed." />
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={nonaktif} onClick={() => setBaris(bs => [...bs, barisKosong(pajak)])}
                 className={`${btnSmall} border-[#0F7D4E] px-4 py-2 text-[#0F7D4E]`}><Plus size={14} /> Add Item</button>
@@ -742,8 +705,8 @@ function CreateInvoiceInner({ context }: { context: InvoiceFormContext }) {
             </div>
           </div>
           <datalist id="ar-products">{(opsi?.products ?? []).map(p => <option key={p.name} value={p.name} />)}</datalist>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1100px] text-sm">
+          <div className={FORM_LINE_EDITOR}>
+<table className="w-full min-w-[1100px] text-sm">
               <thead>
                 <tr className="border-y border-border bg-slate-50 text-xs text-slate-600">
                   <th className="w-10 px-2 py-2.5 text-center font-medium">#</th>
@@ -762,25 +725,25 @@ function CreateInvoiceInner({ context }: { context: InvoiceFormContext }) {
                   const h = computeInvoiceLine(b, inklusif);
                   return (
                     <tr key={b.key} className="align-top">
-                      <td className="px-2 py-2 pt-4 text-center text-muted-foreground">{i + 1}</td>
-                      <td className="px-2 py-2">
+                      <td data-label="Line" data-wide="true" className="px-2 py-2 pt-4 text-center text-muted-foreground">{i + 1}</td>
+                      <td data-label="Product / Service" data-wide="true" className="px-2 py-2">
                         <input list="ar-products" value={b.product_name} disabled={nonaktif} maxLength={255} placeholder="Select product/service..."
                           onChange={e => pilihProduk(b.key, e.target.value)} className={`${inputCls} py-2`} />
                       </td>
-                      <td className="px-2 py-2">
+                      <td data-label="Description" data-wide="true" className="px-2 py-2">
                         <input value={b.description} disabled={nonaktif} maxLength={2000} onChange={e => ubahBaris(b.key, { description: e.target.value })}
                           className={`${inputCls} py-2`} />
                       </td>
-                      <td className="px-2 py-2">
+                      <td data-label="Quantity" className="px-2 py-2">
                         <input type="number" min={0} step="any" value={b.quantity || ''} disabled={nonaktif}
                           onChange={e => ubahBaris(b.key, { quantity: Number(e.target.value) })} className={`${inputCls} py-2`} />
                         <input value={b.unit} disabled={nonaktif} maxLength={30} placeholder="unit" onChange={e => ubahBaris(b.key, { unit: e.target.value })}
                           className="mt-1 w-full rounded-lg border border-transparent bg-transparent px-1 text-[11px] text-muted-foreground hover:border-border focus:border-border focus:outline-none" />
                       </td>
-                      <td className="px-2 py-2">
+                      <td data-label="Unit Price" className="px-2 py-2">
                         <MoneyInput value={b.unit_price} disabled={nonaktif} prefix={valas ? mataUang : 'Rp'} onChange={n => ubahBaris(b.key, { unit_price: n })} className="py-0.5" />
                       </td>
-                      <td className="px-2 py-2">
+                      <td data-label="Discount" className="px-2 py-2">
                         <div className="flex items-center gap-1.5">
                           <input type="number" min={0} step="any" value={b.discount_value || ''} disabled={nonaktif} placeholder="0"
                             onChange={e => ubahBaris(b.key, { discount_value: Number(e.target.value) })}
@@ -795,7 +758,7 @@ function CreateInvoiceInner({ context }: { context: InvoiceFormContext }) {
                         </div>
                         {h.discount > 0 && <p className="mt-1 text-right text-[11px] text-muted-foreground">-{fm(h.discount)}</p>}
                       </td>
-                      <td className="px-2 py-2">
+                      <td data-label="Tax" className="px-2 py-2">
                         <FilterSelect
                           variant="elegant" block size="md" ariaLabel="Tax"
                           disabled={nonaktif}
@@ -804,8 +767,8 @@ function CreateInvoiceInner({ context }: { context: InvoiceFormContext }) {
                           options={(Object.keys(TAX_LABEL) as TaxCode[]).map(t => ({ value: t, label: TAX_LABEL[t] }))}
                         />
                       </td>
-                      <td className="px-2 py-2 pt-4 text-right font-semibold text-foreground">{fm(h.amount)}</td>
-                      <td className="px-2 py-2 pt-3 text-center">
+                      <td data-label="Amount" className="px-2 py-2 pt-4 text-right font-semibold text-foreground">{fm(h.amount)}</td>
+                      <td data-label="Remove" data-action="true" className="px-2 py-2 pt-3 text-center">
                         <button type="button" disabled={nonaktif} aria-label="Remove item"
                           onClick={() => setBaris(bs => (bs.length > 1 ? bs.filter(x => x.key !== b.key) : [barisKosong(pajak)]))}
                           className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 disabled:opacity-40"><Trash2 size={16} /></button>
@@ -816,16 +779,18 @@ function CreateInvoiceInner({ context }: { context: InvoiceFormContext }) {
               </tbody>
             </table>
           </div>
-          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_380px]">
-            <button type="button" disabled={nonaktif} onClick={() => setBaris(bs => [...bs, barisKosong(pajak)])}
-              className="flex items-center gap-4 rounded-xl border-2 border-dashed border-[#22C55E]/50 bg-[#ECFDF5]/40 px-4 py-3 text-left hover:bg-[#ECFDF5] disabled:opacity-50">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#ECFDF5] text-[#0F7D4E]"><Plus size={20} /></span>
-              <span>
-                <span className="block text-sm font-semibold text-foreground">Add Item</span>
-                <span className="text-xs text-muted-foreground">Add a line for another product or service.</span>
-              </span>
-            </button>
-            <div className="rounded-xl bg-slate-50 px-4 py-3 text-sm">
+        </section>
+        <FormDocumentsHint />
+          <section className={FORM_CARD}>
+            <SectionTitle icon={FileText} title="Notes" tone="bg-sky-50 text-sky-600" />
+            <textarea value={catatan} disabled={nonaktif} onChange={e => setCatatan(e.target.value.slice(0, MAKS_CATATAN))} rows={4}
+              placeholder="e.g. Payment by bank transfer to ..." className={inputCls} />
+            <p className="mt-1 text-right text-[11px] text-muted-foreground">{catatan.length}/{MAKS_CATATAN}</p>
+          </section>
+
+        </div>
+        <aside className={FORM_ASIDE}>
+          <FormPanel title="Summary">            <div className="space-y-2 text-sm">
               <div className="flex justify-between py-0.5"><span className="text-muted-foreground">Subtotal{inklusif ? ' (incl. tax)' : ''}</span><span>{fm(ring.subtotal)}</span></div>
               {ring.discount > 0 && <div className="flex justify-between py-0.5 text-xs"><span className="text-muted-foreground">Discount included</span><span>-{fm(ring.discount)}</span></div>}
               {inklusif && <div className="flex justify-between py-0.5"><span className="text-muted-foreground">Tax Base (DPP)</span><span>{fm(ring.dpp)}</span></div>}
@@ -835,7 +800,7 @@ function CreateInvoiceInner({ context }: { context: InvoiceFormContext }) {
               ))}
               <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
                 <span className="text-base font-bold text-foreground">Grand Total</span>
-                <span className="text-xl font-bold text-foreground">{fm(ring.total)}</span>
+                <span className="text-lg font-bold text-[#0F7D4E]">{fm(ring.total)}</span>
               </div>
               {valas && (
                 <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
@@ -845,8 +810,32 @@ function CreateInvoiceInner({ context }: { context: InvoiceFormContext }) {
               )}
               {TAX_RATE[pajak] > 0 && ring.tax === 0 && ring.baris.length > 0 && <p className="mt-1 text-[11px] text-amber-700">No tax is charged on any item.</p>}
             </div>
-          </div>
-        </section>
+</FormPanel>
+          <FormPanel title="Journal Preview" subtitle="Estimated posting in invoice currency. Final account mapping is confirmed in Journal Preview after submission.">
+            <JournalRows rows={ring.total > 0 ? [
+              {label:'Accounts Receivable', debit:fm(ring.total)},
+              {label:'Sales Revenue', credit:fm(ring.dpp)},
+              ...(ring.tax > 0 ? [{label:'Output VAT', credit:fm(ring.tax)}] : []),
+            ] : []} />
+          </FormPanel>
+        </aside></div>
+        <FormActions>
+            <button type="button" onClick={() => setPreview(true)} className={btnOutline}><Eye size={16} /> Invoice Preview</button>
+            <Link href={ktx.list} className={btnOutline}>Cancel</Link>
+            {asal?.editable && (
+              <button type="button" onClick={hapus} disabled={!!busy || !bolehInput} className={`${btnOutline} text-rose-600`}>
+                {busy === 'delete' ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Delete
+              </button>
+            )}
+            <button type="button" onClick={() => simpan(false)} disabled={!!busy || nonaktif}
+              className={`${btnOutline} border-[#0F7D4E] text-[#0F7D4E]`}>
+              {busy === 'draft' ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save Draft
+            </button>
+            <button type="button" onClick={() => simpan(true)} disabled={!!busy || nonaktif} className={btnPrimary}>
+              {busy === 'submit' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Submit for Review
+            </button>
+
+        </FormActions>
       </div>
 
       {modalCustomer !== undefined && (

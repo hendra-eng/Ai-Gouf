@@ -1,5 +1,7 @@
 'use client';
 
+import { FormDocumentsHint, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows, TransactionEditor, FORM_BUTTON, FORM_PRIMARY } from '@/app/transactions/components/TransactionFormLayout';
+
 // Form transaksi Cash & Bank: input manual (kas tunai / kas kecil / bank tanpa
 // rekening koran) dan edit transaksi DRAFT (termasuk hasil Reconciliation).
 // Baris lawan bisa pelunasan invoice (receipt -> Sales, payment -> Purchase)
@@ -9,7 +11,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { formatIDR } from '../lib/formatMoney';
 import { useActiveClient } from '@/lib/activeClient';
 import {
@@ -199,33 +201,21 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
   };
 
   if (!open) return null;
-  const input = 'w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-neutral-900 disabled:bg-muted/40 disabled:text-neutral-500';
+  const input = 'w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground disabled:bg-muted/40 disabled:text-neutral-500';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-card border border-border rounded-xl shadow-lg w-full max-w-3xl max-h-[92vh] overflow-y-auto scrollbar-thin p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-base font-semibold text-neutral-900">
-              {initial ? `Edit ${initial.tx_number}` : 'New Cash & Bank Transaction'}
-            </h3>
-            <p className="text-xs text-neutral-500 mt-0.5">
-              {dariBankFeed
-                ? 'From a Source Data line — direction, date & bank account follow the line.'
-                : 'Saved as DRAFT, then Approve → Post in the Journal Preview tab.'}
-            </p>
-          </div>
-          <button onClick={onClose} className="p-1 hover:bg-muted rounded"><XMarkIcon className="w-4 h-4" /></button>
-        </div>
-
-        <div className="flex items-center gap-1 bg-muted rounded-lg p-1 border border-border w-fit">
+    <TransactionEditor label="Cash & Bank Transaction">
+        <FormHeader title={initial ? `Edit ${initial.tx_number}` : 'Add Cash & Bank Transaction'} onBack={onClose} status={initial ? <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{initial.status.replace(/_/g, " ")}</span> : undefined} subtitle={dariBankFeed ? 'From Source Data: direction, date and bank account follow the selected line.' : undefined} />
+        <div className={FORM_GRID}><div className={FORM_MAIN}>
+        <FormPanel title="Transaction Information">
+        <div className="mb-4 flex flex-wrap items-center gap-1 bg-muted rounded-lg p-1 border border-border w-fit">
           {(['receipt', 'payment'] as const).map((d) => (
             <button
               key={d}
               onClick={() => gantiArah(d)}
               disabled={dariBankFeed && d !== direction}
               className={`px-4 py-1.5 rounded-md text-xs font-semibold transition-colors disabled:opacity-40 ${
-                direction === d ? 'bg-card text-neutral-900 shadow-card' : 'text-neutral-500 hover:text-neutral-900'
+                direction === d ? 'bg-card text-[#0F7D4E] shadow-card' : 'text-neutral-500 hover:text-neutral-900'
               }`}
             >
               {d === 'receipt' ? 'Cash Receipt (money in)' : 'Cash Payment (money out)'}
@@ -266,10 +256,9 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
             <span className="text-[11px] text-neutral-500">Description</span>
             <input value={keterangan} onChange={(e) => setKeterangan(e.target.value)} className={`mt-1 ${input}`} />
           </label>
-        </div>
+        </div></FormPanel>
 
-        <div className="space-y-2">
-          <p className="text-xs font-semibold text-neutral-900">Counter lines</p>
+        <FormPanel title="Transaction Details" subtitle="Allocate to invoices or other accounts."><div className="space-y-2">
           {baris.map((b) => {
             const q = b.cari.trim().toLowerCase();
             const pilihanAkun = akunLawan.filter((a) => a.id === b.coaId || !q || `${a.code} ${kodeAkun(a.code)} ${a.name}`.toLowerCase().includes(q)).slice(0, 80);
@@ -321,7 +310,7 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
                   </div>
                 )}
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {b.type === 'account' && (
                     <select value={b.side} onChange={(e) => ubah(b.key, { side: e.target.value as Baris['side'] })} className="rounded-lg border border-border bg-card px-2 py-1.5 text-xs">
                       <option value="debit">Debit</option>
@@ -332,7 +321,7 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
                     type="number" min="0" step="0.01" value={b.amount}
                     onChange={(e) => ubah(b.key, { amount: e.target.value })}
                     placeholder="Amount"
-                    className="w-44 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs tabular-nums text-right"
+                    className="min-w-0 w-32 sm:w-44 shrink-0 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs tabular-nums text-right"
                   />
                   <input value={b.description} onChange={(e) => ubah(b.key, { description: e.target.value })} placeholder="Line description (optional)" className={input} />
                 </div>
@@ -343,36 +332,46 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
             );
           })}
           <div className="flex gap-3">
-            <button onClick={() => setBaris((prev) => [...prev, barisKosong(direction, 'invoice')])} className="flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:underline">
+            <button onClick={() => setBaris((prev) => [...prev, barisKosong(direction, 'invoice')])} className="flex items-center gap-1 text-xs font-semibold text-[#0F7D4E] hover:underline">
               <PlusIcon className="w-3 h-3" /> Add invoice
             </button>
-            <button onClick={() => setBaris((prev) => [...prev, barisKosong(direction, 'account')])} className="flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:underline">
+            <button onClick={() => setBaris((prev) => [...prev, barisKosong(direction, 'account')])} className="flex items-center gap-1 text-xs font-semibold text-[#0F7D4E] hover:underline">
               <PlusIcon className="w-3 h-3" /> Add account (e.g. bank charges)
             </button>
           </div>
         </div>
 
-        <div className="flex items-center justify-between rounded-lg bg-slate-50 border border-border px-4 py-3">
-          <span className="text-xs text-neutral-500">
-            {direction === 'receipt' ? 'Debit cash/bank account (money in)' : 'Credit cash/bank account (money out)'}
-            {dariBankFeed ? ` · must be ${formatIDR(initial!.amount)}` : ''}
-          </span>
-          <span className={`text-sm font-bold tabular-nums ${nominal > 0 ? 'text-neutral-900' : 'text-rose-600'}`}>{formatIDR(nominal)}</span>
-        </div>
-
+        </FormPanel>
+        <FormDocumentsHint />
+        </div><aside className={FORM_ASIDE}>
+          <FormPanel title="Summary">
+            <p className="text-sm text-muted-foreground">{direction === 'receipt' ? 'Money in' : 'Money out'}</p>
+            <p className={`mt-1 text-xl font-semibold tabular-nums ${nominal > 0 ? 'text-[#0F7D4E]' : 'text-rose-600'}`}>{formatIDR(nominal)}</p>
+            {dariBankFeed && <p className="mt-2 text-xs text-muted-foreground">Required bank amount: {formatIDR(initial!.amount)}</p>}
+          </FormPanel>
+          <FormPanel title="Journal Preview" subtitle="Estimated allocation. Invoice account mapping is confirmed when saved.">
+            <JournalRows rows={[
+              ...(nominal > 0 ? [{label:akunKas.find(a=>a.id===bankCoaId)?.name || 'Cash / bank account', debit: direction === 'receipt' ? formatIDR(nominal) : undefined, credit: direction === 'payment' ? formatIDR(nominal) : undefined}] : []),
+              ...baris.filter(b=>Number(b.amount)>0).map(b=>{
+                const side = b.type === 'invoice' ? sisiLawan(direction) : b.side;
+                const label = b.type === 'invoice' ? `${direction === 'receipt' ? 'Accounts Receivable' : 'Accounts Payable'} · ${invoices.find(i=>i.id===b.invoiceId)?.no || 'Select invoice'}` : akunLawan.find(a=>a.id===b.coaId)?.name || 'Select account';
+                return {label, description:b.description, debit:side==='debit'?formatIDR(Number(b.amount)):undefined, credit:side==='credit'?formatIDR(Number(b.amount)):undefined};
+              }),
+            ]} />
+          </FormPanel>
+        </aside></div>
         {pesan && <p className="text-xs text-rose-700">{pesan}</p>}
 
-        <div className="flex justify-end gap-2">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg border border-border text-xs font-medium hover:bg-muted">Cancel</button>
+        <FormActions>
+          <button onClick={onClose} className={FORM_BUTTON}>Cancel</button>
           <button
             onClick={simpan}
             disabled={menyimpan}
-            className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 disabled:opacity-50"
+            className={FORM_PRIMARY}
           >
-            {menyimpan ? 'Saving…' : initial ? 'Save changes' : 'Save as Draft'}
+            {menyimpan ? 'Saving…' : initial ? 'Save changes' : 'Save Draft'}
           </button>
-        </div>
-      </div>
-    </div>
+        </FormActions>
+    </TransactionEditor>
   );
 }

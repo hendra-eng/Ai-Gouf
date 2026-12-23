@@ -1,14 +1,16 @@
 'use client';
 
+import { FORM_CONTAINER, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows } from '@/app/transactions/components/TransactionFormLayout';
+
 // Form Create / Edit Other Transaction (dataset/picture/Template UI/other/2-8.jpeg):
-// stepper Transaction Details -> Journal Preview -> Supporting Document -> Review & Submit,
+// single-page Transaction Information, Supporting Documents, Notes and Review,
 // kolom kanan Summary + Journal Preview (dihitung backend POST /preview dari aturan template).
 // URL: /transactions/other/create?type=<jenis>&template=<id>  atau  ?id=<transaksi> untuk edit.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { BookOpen, CheckCircle2, ChevronDown, ChevronRight, CloudUpload, FileText, Info, Loader2, Lock, Paperclip, Save, Send, Trash2, X } from 'lucide-react';
+import { CloudUpload, FileText, Loader2, Paperclip, Save, Send, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useActiveClient } from '@/lib/activeClient';
 import { fmtDate, rupiah, todayIso } from '@/lib/receivablesPayablesStore';
@@ -16,16 +18,12 @@ import {
   attachmentUrl, bulkAction, CURRENCIES, deleteAttachment, fetchMeta, fetchTransaction, previewTransaction, saveTransaction, uploadAttachments, useOtherTxData,
   type Meta, type OtherTx, type Preview, type Role, type TxInput, type TypeKey,
 } from '@/lib/otherTransactionStore';
-import { btnOutline, btnPrimary, inputCls, Menu, MenuItem } from '@/components/arap/arapUi';
+import { btnOutline, btnPrimary, inputCls } from '@/components/arap/arapUi';
 import { AccountSelect, FormField } from '@/components/shared/moduleUi';
-import { IssueList, StatusPill, TYPE_UI, TypeIcon, type DetailField } from './otherUi';
+import { IssueList, StatusPill, TYPE_UI, type DetailField } from './otherUi';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import { fmtRate, lookupRate, type RateLookup } from '@/lib/exchangeRateStore';
 
-const STEPS = [
-  ['Transaction Details', 'Enter transaction information'], ['Journal Preview', 'Review automatic journal'],
-  ['Supporting Document', 'Attach documents (optional)'], ['Review & Submit', 'Submit for approval'],
-] as const;
 const MAKS = 10 * 1024 * 1024;
 
 const kosong = (type: TypeKey): TxInput => ({
@@ -93,7 +91,6 @@ export default function OtherTransactionForm() {
 
   const [f, setF] = useState<TxInput>(() => kosong(tipeQuery));
   const [siap, setSiap] = useState(false);
-  const [step, setStep] = useState(0);
   const [pv, setPv] = useState<Preview | null>(null);
   const [pvBusy, setPvBusy] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
@@ -220,7 +217,7 @@ export default function OtherTransactionForm() {
     if (!kid) return;
     if (action === 'submit' && wajibKosong.length) {
       setTampilErr(true);
-      setStep(0);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       toast.error(`Complete the required fields: ${wajibKosong.join(', ')}.`);
       return;
     }
@@ -312,33 +309,20 @@ export default function OtherTransactionForm() {
   ];
 
   const panelJurnal = (
-    <div className="overflow-x-auto">
-      <table className="w-full text-xs">
-        <thead><tr className="bg-slate-50 text-left text-muted-foreground">
-          <th className="px-2 py-2">#</th><th className="px-2 py-2">Account</th><th className="px-2 py-2">Description</th>
-          <th className="px-2 py-2 text-right">Debit (Rp)</th><th className="px-2 py-2 text-right">Credit (Rp)</th>
-        </tr></thead>
-        <tbody className="divide-y divide-border">
-          {!baris.length && <tr><td colSpan={5} className="px-2 py-6 text-center text-muted-foreground">{pvBusy ? 'Calculating...' : 'Fill in the amount and accounts to generate the journal.'}</td></tr>}
-          {baris.map((l, i) => (
-            <tr key={i}>
-              <td className="px-2 py-2 align-top">{i + 1}</td>
-              <td className="px-2 py-2 align-top"><b className="font-semibold">{kodeAkun(l.account_code)}</b><span className="block text-[10px] text-muted-foreground">{l.account_name}</span></td>
-              <td className="px-2 py-2 align-top text-[11px]">{l.description}</td>
-              <td className="px-2 py-2 text-right align-top">{l.debit ? l.debit.toLocaleString('id-ID') : '-'}</td>
-              <td className="px-2 py-2 text-right align-top">{l.credit ? l.credit.toLocaleString('id-ID') : '-'}</td>
-            </tr>
-          ))}
-        </tbody>
-        {baris.length > 0 && <tfoot><tr className="bg-emerald-50/60 font-semibold">
-          <td colSpan={3} className="px-2 py-2">Total</td>
-          <td className="px-2 py-2 text-right">{baris.reduce((n, l) => n + l.debit, 0).toLocaleString('id-ID')}</td>
-          <td className="px-2 py-2 text-right">{baris.reduce((n, l) => n + l.credit, 0).toLocaleString('id-ID')}</td>
-        </tr></tfoot>}
-      </table>
+    <div>
+      <JournalRows rows={baris.map(l => ({
+        label: `${kodeAkun(l.account_code)} · ${l.account_name}`,
+        description: l.description,
+        debit: l.debit ? rupiah(l.debit) : undefined,
+        credit: l.credit ? rupiah(l.credit) : undefined,
+      }))} />
+      {baris.length > 0 && <div className="mt-2 border-t border-border pt-2 text-xs tabular-nums space-y-1">
+        <p className="flex justify-between"><span>Total debit</span><strong>{rupiah(baris.reduce((n,l)=>n+l.debit,0))}</strong></p>
+        <p className="flex justify-between"><span>Total credit</span><strong>{rupiah(baris.reduce((n,l)=>n+l.credit,0))}</strong></p>
+      </div>}
     </div>
   );
-  const seimbang = terkunci ? true : !!pv?.balanced;
+  const seimbang = terkunci ? baris.length > 0 && Math.abs(baris.reduce((n,l) => n + l.debit - l.credit, 0)) < 0.01 : !!pv?.balanced;
 
   const dropzone = (
     <div onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (!terkunci) pilihFile(e.dataTransfer.files); }}
@@ -373,40 +357,8 @@ export default function OtherTransactionForm() {
 
   return (
     <div className="min-h-screen bg-background pb-16">
-      <div className="mx-auto max-w-screen-2xl space-y-5 px-4 py-6 sm:px-6">
-        <nav className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-          <Link href="/transactions/other" className="hover:text-foreground">Other Transactions</Link><ChevronRight size={14} />
-          <span>{ui.title}</span><ChevronRight size={14} /><span className="text-foreground">{editId ? t?.journal_no ?? 'Edit' : 'Create'}</span>
-        </nav>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="flex items-start gap-4">
-            <TypeIcon type={f.type_key} size="lg" />
-            <div>
-              <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold text-[#0B5E5C] sm:text-3xl">
-                {editId ? `${t?.journal_no ?? ''} · ${ui.title}` : ui.title}
-                <StatusPill s={statusTx} />
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">{ui.subtitle}</p>
-              {template && <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700"><BookOpen size={11} /> Template: {template.name}</p>}
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <Link href="/transactions/other" className={btnOutline}>Cancel</Link>
-            {!terkunci && (
-              <div className="flex">
-                <button type="button" disabled={!!busy} onClick={() => simpan('draft')} className={`${btnPrimary} rounded-r-none`}>
-                  {busy === 'draft' ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save as Draft
-                </button>
-                <Menu width="w-56" button={() => <button type="button" disabled={!!busy} className={`${btnPrimary} rounded-l-none border-l border-white/30 px-2.5`}><ChevronDown size={14} /></button>}>
-                  {close => <>
-                    <MenuItem strong onClick={() => { close(); simpan('submit'); }}><Send size={13} /> {f.requires_approval ? 'Submit for Review' : 'Submit (no approval)'}</MenuItem>
-                    {bolehPost && <MenuItem strong onClick={() => { close(); post(); }}><CheckCircle2 size={13} /> Post to GL</MenuItem>}
-                  </>}
-                </Menu>
-              </div>
-            )}
-          </div>
-        </div>
+      <div className={FORM_CONTAINER}>
+        <FormHeader title={editId ? `${t?.journal_no ?? ''} · ${ui.title}` : ui.title} backHref="/transactions/other" status={<StatusPill s={statusTx} />} subtitle={ui.subtitle} />
         {terkunci && t && (
           <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
             {t.source === 'legacy' ? 'This journal was migrated from the old Other journal and cannot be edited. Reverse or delete it from the transaction list.'
@@ -415,25 +367,10 @@ export default function OtherTransactionForm() {
         )}
         {t?.status === 'rejected' && t.rejected_reason && <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Rejected by {t.rejected_by_name ?? '—'}: {t.rejected_reason}</div>}
 
-        <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map(([judul, ket], i) => (
-            <button key={judul} type="button" onClick={() => setStep(i)} className="flex items-center gap-3 text-left">
-              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${i === step ? 'bg-[#0F7D4E] text-white' : i < step ? 'bg-emerald-100 text-emerald-700' : 'border border-border bg-card text-foreground'}`}>
-                {i < step ? <CheckCircle2 size={16} /> : i + 1}
-              </span>
-              <span><span className={`block text-sm font-semibold ${i === step ? 'text-[#0F7D4E]' : 'text-foreground'}`}>{judul}</span><span className="text-xs text-muted-foreground">{ket}</span></span>
-            </button>
-          ))}
-        </div>
 
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_440px]">
-          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            {step === 0 && (
-              <div className="space-y-4">
-                <div>
-                  <h2 className="text-lg font-bold text-[#0B5E5C]">Transaction Information</h2>
-                  <p className="text-xs text-muted-foreground">Fill in the details. The journal entry is generated automatically from the template rules.</p>
-                </div>
+        <div className={FORM_GRID}>
+          <div className={FORM_MAIN}>
+            <FormPanel title="Transaction Information" subtitle={template ? `Template: ${template.name}` : undefined}>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <FormField label="Transaction Type" required>
                     <select value={f.subtype} disabled={terkunci} onChange={e => gantiSub(e.target.value)} className={inputCls}>
@@ -470,6 +407,10 @@ export default function OtherTransactionForm() {
                       className={`${inputCls} ${err(ui.descriptionLabel)}`} />
                     <span className="mt-0.5 block text-right text-[10px] text-muted-foreground">{(f.description || '').length}/500</span>
                   </FormField>
+                </div>
+            </FormPanel>
+            <FormPanel title="Transaction Details">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <FormField label="Amount" required>
                     <MoneyInput value={f.amount} disabled={terkunci} prefix={f.currency === 'IDR' ? 'Rp' : f.currency} onChange={v => set('amount', v)} />
                   </FormField>
@@ -533,100 +474,53 @@ export default function OtherTransactionForm() {
                       <Suggest id={`ot-${k}`} value={f[k] || ''} disabled={terkunci} onChange={v => set(k, v)} options={m?.suggestions[k] ?? []} />
                     </FormField>
                   ))}
-                  <FormField label="Notes (Optional)" className="md:col-span-2">
+                </div>
+
+            </FormPanel>
+            <FormPanel title="Supporting Documents" subtitle="Files are uploaded when the transaction is saved.">
+              {dropzone}
+              {daftarFile}
+            </FormPanel>
+            <FormPanel title="Notes">
+                  <FormField label="Additional notes (optional)" className="md:col-span-2">
                     <textarea value={f.notes || ''} disabled={terkunci} onChange={e => set('notes', e.target.value)} rows={2} maxLength={500} placeholder="Add additional notes (optional)..." className={inputCls} />
                     <span className="mt-0.5 block text-right text-[10px] text-muted-foreground">{(f.notes || '').length}/500</span>
                   </FormField>
-                </div>
-              </div>
-            )}
-            {step === 1 && (
-              <div className="space-y-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-lg font-bold text-[#0B5E5C]">Journal Preview</h2>
-                    <p className="text-xs text-muted-foreground">Generated from the {sub?.label} rule of template {template?.name ?? jenis.name}.</p>
-                  </div>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${seimbang ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}`}>{seimbang ? 'Balanced' : 'Not balanced'}</span>
-                </div>
-                {panelJurnal}
-                {!terkunci && <IssueList issues={isu} />}
-              </div>
-            )}
-            {step === 2 && (
-              <div className="space-y-4">
-                <div>
-                  <h2 className="text-lg font-bold text-[#0B5E5C]">Supporting Document</h2>
-                  <p className="text-xs text-muted-foreground">Attach invoices, agreements, receipts or approval memos. Files are uploaded when the transaction is saved.</p>
-                </div>
-                {dropzone}
-                {daftarFile}
-              </div>
-            )}
-            {step === 3 && (
-              <div className="space-y-4">
-                <h2 className="text-lg font-bold text-[#0B5E5C]">Review &amp; Submit</h2>
-                <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-                  {ringkas.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-border py-1.5"><dt className="text-muted-foreground">{k}</dt><dd className="text-right">{v}</dd></div>)}
-                  <div className="flex justify-between gap-3 border-b border-border py-1.5"><dt className="text-muted-foreground">Supporting Documents</dt><dd>{(t?.attachments?.length ?? 0) + files.length}</dd></div>
-                </dl>
-                {!terkunci && <IssueList issues={isu} />}
-                {wajibKosong.length > 0 && <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">Required before submitting: {wajibKosong.join(', ')}.</p>}
+
+            </FormPanel>
+            {!terkunci && <FormPanel title="Review">
+               <IssueList issues={isu} />
+               {wajibKosong.length > 0 && <p className="my-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Required before submitting: {wajibKosong.join(', ')}.</p>}
                 <label className="flex items-start gap-3 rounded-xl border border-border p-3">
                   <input type="checkbox" checked={f.requires_approval} disabled={terkunci} onChange={e => set('requires_approval', e.target.checked)} className="mt-1" />
                   <span className="text-sm"><b className="font-medium">Requires approval</b>
                     <span className="block text-xs text-muted-foreground">This transaction must be approved in the Review Queue before it can be posted.{template?.auto_post ? ' The template posts it automatically once approved by a Manager+.' : ''}</span></span>
                 </label>
-                {!terkunci && (
-                  <div className="flex flex-wrap justify-end gap-2">
-                    <button type="button" disabled={!!busy} onClick={() => simpan('draft')} className={btnOutline}>{busy === 'draft' ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save Draft</button>
-                    <button type="button" disabled={!!busy || !!pv?.has_error} onClick={() => simpan('submit')} className={`${btnPrimary} bg-[#0E2F26] hover:bg-[#0B5E5C]`}>
-                      {busy === 'submit' ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} {f.requires_approval ? 'Submit for Review' : 'Submit'}
-                    </button>
-                    <span className="flex flex-col items-center">
-                      <button type="button" disabled={!bolehPost || !!busy} onClick={post} className={btnOutline}>{busy === 'post' ? <Loader2 size={14} className="animate-spin" /> : <Lock size={14} />} Post</button>
-                      {!bolehPost && <span className="mt-0.5 text-[10px] text-muted-foreground">Posting is available after approval.</span>}
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
-            <div className="mt-6 flex justify-between border-t border-border pt-4">
-              <button type="button" disabled={step === 0} onClick={() => setStep(s => s - 1)} className={btnOutline}>Back</button>
-              {step < STEPS.length - 1 && <button type="button" onClick={() => setStep(s => s + 1)} className={btnPrimary}>Next: {STEPS[step + 1][0]} <ChevronRight size={14} /></button>}
-            </div>
-          </section>
 
-          <aside className="space-y-5">
-            <section className="rounded-2xl border border-emerald-100 bg-card shadow-sm">
-              <h3 className="flex items-center gap-2 rounded-t-2xl bg-emerald-50/60 px-5 py-3 text-base font-bold text-[#0B5E5C]"><FileText size={17} /> Summary</h3>
-              <dl className="space-y-2 px-5 py-4 text-sm">
-                {ringkas.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="text-right">{v}</dd></div>)}
+            </FormPanel>}
+          </div>
+          <aside className={FORM_ASIDE}>
+            <FormPanel title="Summary">
+              <dl className="space-y-2 text-sm break-words">
+                {ringkas.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 text-right break-words">{v}</dd></div>)}
               </dl>
-            </section>
-            <section className="rounded-2xl border border-border bg-card shadow-sm">
-              <div className="flex items-center justify-between px-5 py-3">
-                <h3 className="flex items-center gap-2 text-base font-bold text-[#0B5E5C]"><BookOpen size={17} /> Journal Preview</h3>
-                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${seimbang ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
-                  {pvBusy ? <Loader2 size={11} className="animate-spin" /> : <CheckCircle2 size={11} />} {seimbang ? 'Balanced' : 'Auto-generated'}
-                </span>
-              </div>
-              <div className="px-3 pb-3">{panelJurnal}</div>
-              <p className="mx-5 mb-4 flex gap-2 rounded-xl bg-emerald-50/60 px-3 py-2 text-[11px] text-emerald-800">
-                <Info size={14} className="mt-0.5 shrink-0" /> This journal entry is auto-generated from the {ui.title} template. You can preview the entry before submitting.
-              </p>
-            </section>
-            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-              <h3 className="mb-3 flex items-center gap-2 text-base font-bold text-[#0B5E5C]"><Paperclip size={17} /> Supporting Document</h3>
-              {dropzone}
-              <div className="mt-2">{daftarFile}</div>
-            </section>
-            <section className="rounded-2xl border border-sky-100 bg-sky-50/50 p-4 text-xs text-sky-900">
-              <p className="mb-1 flex items-center gap-1.5 font-semibold"><Info size={14} /> About {ui.title}</p>
-              <p>{ui.about}</p>
-            </section>
+
+            </FormPanel>
+            <FormPanel title="Journal Preview" subtitle="Generated from the transaction template.">
+              <p className={`mb-2 text-xs font-medium ${!pvBusy && seimbang && !pv?.has_error ? 'text-[#0F7D4E]' : 'text-muted-foreground'}`} aria-live="polite">{pvBusy ? 'Calculating…' : !baris.length ? 'Awaiting details' : pv?.has_error ? 'Needs review' : seimbang ? 'Balanced' : 'Not balanced'}</p>
+              {panelJurnal}
+            </FormPanel>
+            <details className="rounded-xl border border-border bg-card p-4 text-xs"><summary className="cursor-pointer font-medium">About {ui.title}</summary><p className="mt-2 text-muted-foreground">{ui.about}</p></details>
           </aside>
         </div>
+        <FormActions>
+          <Link href="/transactions/other" className={btnOutline}>Cancel</Link>
+          {!terkunci && <>
+            <button type="button" disabled={!!busy} onClick={() => simpan('draft')} className={btnOutline}>{busy === 'draft' ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save Draft</button>
+            <button type="button" disabled={!!busy || !!pv?.has_error} onClick={() => simpan('submit')} className={btnPrimary}>{busy === 'submit' ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} {f.requires_approval ? 'Submit for Review' : 'Submit'}</button>
+            {bolehPost && <button type="button" disabled={!!busy} onClick={post} className={btnPrimary}>{busy === 'post' ? 'Posting…' : 'Post to GL'}</button>}
+          </>}
+        </FormActions>
       </div>
     </div>
   );
