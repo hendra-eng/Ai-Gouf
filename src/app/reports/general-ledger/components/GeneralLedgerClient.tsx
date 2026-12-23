@@ -172,6 +172,7 @@ function buildPrintReport(gl: GeneralLedger, companyName: string, printedBy?: st
   const include = INCLUDE_OPTIONS.find(o => o.id === gl.filter.include)?.label ?? gl.filter.include;
   return {
     title: 'General Ledger',
+    excelGlLayout: true,
     fileBase: `General-Ledger-${gl.filter.start_date}_to_${gl.filter.end_date}`,
     companyName,
     subtitle: `Period ${fmtDate(gl.filter.start_date)} – ${fmtDate(gl.filter.end_date)} · ${include} · ${gl.filter.status_filter === "posted" ? "Actual (posted only)" : "Working (includes unposted)"} · Balance: positive = Debit, negative = Credit · P&L accounts (4-9) accumulated year-to-date, balance sheet accounts (1-3) per month`,

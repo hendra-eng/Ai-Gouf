@@ -2,6 +2,7 @@ import { formatAuditTime } from './transactionTime';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import ExcelJS from 'exceljs';
+import { formatGlExportTable } from './glExcelLayout';
 import { downloadBlob } from '@/app/transactions/components/exportTemplates/exportExcelShared';
 import { loadLogo } from '@/lib/imageUtils';
 
@@ -48,6 +49,8 @@ export interface PrintLetterhead {
 export interface PrintReport {
   /** Optional blank Excel column A for GL Detail only. */
   excelGutter?: boolean;
+  /** Header/body alignment and widths for the General Ledger downloads only. */
+  excelGlLayout?: boolean;
   /** GL Working exports retain the existing report workbook brand palette. */
   excelGlWorking?: boolean;
   title: string;
@@ -191,6 +194,14 @@ async function buildExcel(r: PrintReport): Promise<Blob> {
     const t = addDataRow(r.table.totals);
     t.font = { bold: true };
     if (!working) t.eachCell(cell => { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } }; });
+  }
+  if (r.excelGlLayout) {
+    const sectionRows = new Set<number>();
+    r.table.rowStyles?.forEach((style, i) => {
+      if (style === 'section') sectionRows.add(firstDataRow + i);
+    });
+    formatGlExportTable(ws, { headerRow: header.number, firstCol: 1 + offset,
+      lastCol: cols.length + offset, firstDataRow, sectionRows });
   }
   if (r.table.rows.length > 0) {
     ws.autoFilter = { from: { row: header.number, column: 1 + offset }, to: { row: firstDataRow + r.table.rows.length - 1, column: cols.length + offset } };

@@ -10,6 +10,7 @@ import type { CoaSummary } from './reportsCoaSheet';
 import { fillCoaSheet, markMissingCategory, writeCoaSummary, FIRST_DATA_ROW as COA_FIRST_DATA_ROW } from './reportsCoaSheet';
 import { fillGlSheet, glSectionTitle, FIRST_DATA_ROW as GL_FIRST_DATA_ROW } from './reportsGlSheet';
 import { styleGlSheet } from './reportsGlStyle';
+import { formatGlExportTable } from './glExcelLayout';
 import { styleReportSheet, type ReportStyleOptions } from './reportsSheetStyle';
 import { fillAdjSheet, styleAdjTotalRows } from './reportsAdjSheet';
 import { simplifyReportSheet } from './reportsSimpleStyle';
@@ -531,7 +532,17 @@ export async function buildReportsWorkbook(ctx: ReportsWorkbookContext, onlyShee
     // Desain sederhana: hapus garis pinggir, zebra, band, dan warna dekorasi; sisakan header hijau + warna penanda.
     simplifyReportSheet(ws, { headerRows: def.headerRows, titleRows: TITLE_BLOCK_ROWS, titleFirstCol: def.title.firstCol, keepSummaryRows: def.name === 'GL' || def.name === 'ADJ' });
     // Seragamkan lebar semua kolom (rapat, sama ukurannya) di setiap sheet.
-    applyUniformColumnWidths(ws, def.title.firstCol, def.title.lastCol);
+    if (onlySheet === 'GL' && def.name === 'GL') {
+      // The standalone GL by Account needs content-based widths, not a uniform 8.43 width.
+      formatGlExportTable(ws, { headerRow: def.headerRows[0], firstCol: 1,
+        lastCol: def.lastCol + 1, firstDataRow: GL_FIRST_DATA_ROW + TITLE_BLOCK_ROWS });
+      const titleWidth = Array.from({ length: def.title.lastCol - def.title.firstCol + 1 }, (_, i) =>
+        ws.getColumn(def.title.firstCol + i)).reduce((sum, col) => sum + (col.hidden ? 0 : col.width ?? 8.43), 0);
+      const description = String(ws.getCell(4, def.title.firstCol).value ?? '');
+      ws.getRow(4).height = Math.max(1, Math.ceil(description.length / Math.max(titleWidth * 1.25, 20))) * 12 + 6;
+    } else {
+      applyUniformColumnWidths(ws, def.title.firstCol, def.title.lastCol);
+    }
     alignHeaderBelowTitleLine(ws, def.headerRows[0]); // baris bantu sudah selesai ditata
     if (FREEZE_HEADER_SHEETS.has(def.name)) freezeThroughHeader(ws, def.headerRows[0]); // harus paling akhir: gaya lain menimpa ws.views
   }
