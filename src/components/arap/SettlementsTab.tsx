@@ -43,7 +43,7 @@ export default function SettlementsTab({ cfg, clientId, mode, data, loading }: {
   const tersaring = useMemo(() => {
     const kata = q.trim().toLowerCase();
     const r = dasar.filter(s => (status === 'all' || s.status === status)
-      && (!kata || s.tx_number.toLowerCase().includes(kata) || (s.counterparty ?? '').toLowerCase().includes(kata)
+      && (!kata || s.tx_number.toLowerCase().includes(kata) || (s.journal_voucher_no ?? '').toLowerCase().includes(kata) || (s.reversal_voucher_no ?? '').toLowerCase().includes(kata) || (s.counterparty ?? '').toLowerCase().includes(kata)
         || (s.reference ?? '').toLowerCase().includes(kata) || s.lines.some(l => (l.invoice_no ?? '').toLowerCase().includes(kata))));
     return sortRows(r, s => s[sort.key] as string | number, sort.dir);
   }, [dasar, q, status, sort]);
@@ -108,6 +108,7 @@ export default function SettlementsTab({ cfg, clientId, mode, data, loading }: {
           <thead>
             <tr className="bg-neutral-300 text-left text-xs text-black [&>th]:border-y [&>th]:border-neutral-800 [&>th]:py-2 [&>th]:font-bold">
               <SortTh label="Number" k="tx_number" sort={sort} onSort={onSort} />
+              <th className="px-3 py-2.5 text-center font-medium">Journal No.</th>
               <SortTh label="Date" k="tx_date" sort={sort} onSort={onSort} />
               <SortTh label={cfg.party} k="counterparty" sort={sort} onSort={onSort} />
               <th className="px-3 py-2.5 text-left font-medium">{cfg.docs}</th>
@@ -119,7 +120,7 @@ export default function SettlementsTab({ cfg, clientId, mode, data, loading }: {
           </thead>
           <tbody className="divide-y divide-neutral-300">
             {loading || halaman.length === 0 ? (
-              <EmptyRow cols={8} loading={loading} text={dasar.length ? 'No matching items.' : `No ${cfg.settle.toLowerCase()}s recorded yet.`} />
+              <EmptyRow cols={9} loading={loading} text={dasar.length ? 'No matching items.' : `No ${cfg.settle.toLowerCase()}s recorded yet.`} />
             ) : halaman.map(s => {
               const docs = s.lines.filter(l => l.invoice_no).map(l => l.invoice_no!);
               return (
@@ -128,6 +129,7 @@ export default function SettlementsTab({ cfg, clientId, mode, data, loading }: {
                     <button type="button" onClick={() => setLihat(s)} className="font-medium text-blue-700 hover:underline">{s.tx_number}</button>
                     {s.source !== cfg.side && <span className="block text-[10px] text-neutral-500">{SOURCE_LABEL[s.source]}</span>}
                   </td>
+                  <td className="px-3 py-2.5 whitespace-nowrap text-blue-700">{s.journal_voucher_no || '—'}{s.reversal_voucher_no && <span className="block text-neutral-600">Reversal: {s.reversal_voucher_no}</span>}</td>
                   <td className="px-3 py-2.5 text-neutral-500">{fmtDate(s.tx_date)}</td>
                   <td className="max-w-[200px] truncate px-3 py-2.5 text-neutral-900" title={s.counterparty ?? ''}>{s.counterparty || '—'}</td>
                   <td className="max-w-[220px] truncate px-3 py-2.5 text-[11px] text-neutral-500" title={docs.join(', ')}>
@@ -168,7 +170,7 @@ export default function SettlementsTab({ cfg, clientId, mode, data, loading }: {
           {tersaring.length > 0 && (
             <tfoot>
               <tr className="border-t-2 border-neutral-300 bg-neutral-50 text-[11px] font-semibold">
-                <td className="px-3 py-2.5" colSpan={5}>Total excl. reversed ({tersaring.length})</td>
+                <td className="px-3 py-2.5" colSpan={6}>Total excl. reversed ({tersaring.length})</td>
                 <td className="px-3 py-2.5 text-right">{rupiah(total)}</td>
                 <td colSpan={2} />
               </tr>

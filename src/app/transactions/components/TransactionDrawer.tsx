@@ -140,6 +140,7 @@ export default function TransactionDrawer({ transaction: tx, onClose }: Transact
                 { label: 'TX ID', value: tx.txId, copyable: true },
                 { label: 'No Voucher', value: tx.voucherNo, copyable: true },
                 { label: 'Jurnal Entri', value: tx.jeId, copyable: true },
+                { label: 'Journal No.', value: tx.journalVoucherNo || '—', copyable: !!tx.journalVoucherNo },
                 { label: 'Tanggal', value: formatDate(tx.date), copyable: false },
                 { label: 'Kode Akun', value: `${kodeAkun(tx.accountCode)} — ${tx.accountName}`, copyable: false },
                 { label: 'Deskripsi', value: tx.description, copyable: false },

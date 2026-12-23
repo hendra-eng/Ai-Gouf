@@ -1,4 +1,5 @@
 'use client';
+import JournalVoucherValue from '@/app/transactions/components/JournalVoucherValue';
 import { formatAuditTime } from '@/lib/transactionTime';
 import JeEvidence from '../components/JeEvidence';
 
@@ -438,7 +439,7 @@ export default function JournalEntryTransactionPage() {
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-500">{row.sourceType}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-right">{fmt(row.totalDebit)}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-right">{fmt(row.totalCredit)}</td>
-                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.journalVoucherNo || ''}</td>
+                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700"><JournalVoucherValue value={row.journalVoucherNo} status={row.status} /></td>
                       <td className="py-2 px-2">
                         <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusColors[row.status] || 'bg-neutral-100 text-neutral-600 border-neutral-300'}`}>{statusLabels[row.status] || row.status}</span>
                       </td>
@@ -519,6 +520,7 @@ export default function JournalEntryTransactionPage() {
 
               {drawerTab === 'detail' && (
                 <div className="space-y-2 text-xs">
+                  <div className="flex justify-between gap-3"><span className="text-neutral-500">Journal No.</span><JournalVoucherValue value={selectedRow.journalVoucherNo} status={selectedRow.status} /></div>
                   {[
                     ['Source', selectedRow.sourceType],
                     ['Source Ref', selectedRow.sourceReference || '—'],

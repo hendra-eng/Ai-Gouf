@@ -84,7 +84,9 @@ export default function OtherWorkspace() {
         title: 'Other Transactions', clientName: meta.data?.client_name || '', fileName: `other-transactions-${todayIso()}`, orientation: 'landscape',
         rows: txs.data,
         columns: [
-          { header: 'Transaction ID', value: t => t.journal_no }, { header: 'Date', value: t => fmtDate(t.journal_date) },
+          { header: 'Transaction ID', value: t => t.journal_no },
+          { header: 'Journal No.', value: t => t.journal_voucher_no ?? '' },
+          { header: 'Reversal Journal No.', value: t => t.reversal_voucher_no ?? '' }, { header: 'Date', value: t => fmtDate(t.journal_date) },
           { header: 'Type', value: t => t.type_name }, { header: 'Subtype', value: t => t.subtype_label },
           { header: 'Counterparty', value: t => t.counterparty }, { header: 'Reference', value: t => t.reference_no },
           { header: 'Description', value: t => t.description }, { header: 'Amount (IDR)', value: t => t.amount_idr, type: 'money' },

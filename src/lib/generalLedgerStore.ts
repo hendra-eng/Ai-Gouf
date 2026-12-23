@@ -15,6 +15,7 @@ export interface GlLine {
   date: string;
   source: string;
   number: string;
+  journal_id?: string | null;
   journal_voucher_no?: string | null;
   voucher_entry_method?: string | null;
   voucher_type?: string | null;

@@ -279,6 +279,7 @@ export function DocDrawer({ cfg, doc, settlements, onClose }: {
       </div>
       <div className="grid grid-cols-2 gap-4">
         <Field label={`${cfg.doc} Date`}>{fmtDate(doc.date)}</Field>
+        <Field label="Journal No.">{doc.journal_voucher_no || (doc.is_opening_balance ? 'Opening balance' : '—')}</Field>
         <Field label="Due Date">{fmtDate(doc.due_date)}{doc.due_date_estimated && <span className="ml-1 text-[11px] text-muted-foreground">(from terms)</span>}</Field>
         <Field label="Total">{rupiah(doc.total)}</Field>
         <Field label={cfg.settled}>{rupiah(doc.paid)}</Field>
@@ -331,6 +332,8 @@ export function SettlementDrawer({ cfg, s, onClose, actions }: {
         <Field label="Amount"><span className="font-semibold">{rupiah(s.amount)}</span></Field>
         <Field label="Payment Method">{s.payment_method ? PAYMENT_METHOD_LABEL[s.payment_method] : '—'}</Field>
         <Field label={cfg.side === 'ar' ? 'Deposited To' : 'Paid From'}>{kodeAkun(s.bank_account_code)} · {s.bank_account_name}</Field>
+        <Field label="Journal No.">{s.journal_voucher_no || '—'}</Field>
+        {s.status === 'reversed' && <Field label="Reversal Journal No.">{s.reversal_voucher_no || '—'}</Field>}
         <Field label="Reference">{s.reference || '—'}{s.reference_date ? ` · ${fmtDate(s.reference_date)}` : ''}</Field>
         <Field label="Allocated">{rupiah(s.allocated)}</Field>
         <Field label="Unapplied">{rupiah(s.unapplied)}</Field>
@@ -368,7 +371,7 @@ export function SettlementDrawer({ cfg, s, onClose, actions }: {
         </table>
         {s.status === 'reversed' && (
           <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
-            Reversed on {fmtDate(s.reversal_date)} by {s.reversed_by_name || '—'} (journal RV-{s.tx_number}). Reason: {s.reversal_reason}
+            Reversed on {fmtDate(s.reversal_date)} by {s.reversed_by_name || '—'} (journal {s.reversal_voucher_no || '—'}). Reason: {s.reversal_reason}
           </p>
         )}
       </div>
@@ -410,7 +413,7 @@ export function ReverseModal({ cfg, clientId, s, onClose }: { cfg: SideConfig; c
       <div className="w-full max-w-md rounded-2xl bg-card p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
         <h3 data-zafeb-type="section-heading" className="text-lg font-bold text-foreground">Reverse {s.tx_number}</h3>
         <p data-zafeb-type="section-description" className="mt-1 text-xs text-muted-foreground">
-          A reversing journal (RV-{s.tx_number}) is posted on the reversal date and the {cfg.docs.toLowerCase()} become outstanding again.
+          A reversing journal for {s.tx_number} is posted on the reversal date and the {cfg.docs.toLowerCase()} become outstanding again.
         </p>
         <label className="mt-4 block text-xs font-medium text-foreground">Reversal date</label>
         <input type="date" value={tanggal} min={s.tx_date} onChange={e => setTanggal(e.target.value)} className={`${inputCls} mt-1`} />

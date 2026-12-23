@@ -76,7 +76,7 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
     const hasil = docs.filter(d => (status === 'all' || d.status === status) && (!party || d.party === party)
       && (aging === 'all' || (aging === 'paid' ? d.status === 'paid' : d.bucket === aging))
       && (!r || (d.date >= r[0] && d.date <= r[1]))
-      && (!kata || d.no.toLowerCase().includes(kata) || d.party.toLowerCase().includes(kata) || (d.ref_no ?? '').toLowerCase().includes(kata)
+      && (!kata || d.no.toLowerCase().includes(kata) || (d.journal_voucher_no ?? '').toLowerCase().includes(kata) || d.party.toLowerCase().includes(kata) || (d.ref_no ?? '').toLowerCase().includes(kata)
         || (d.description ?? '').toLowerCase().includes(kata)));
     return sortRows(hasil, d => d[sort.key] as string | number, sort.dir);
   }, [docs, q, status, party, aging, r, sort]);
@@ -255,6 +255,7 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
                 </th>
                 <SortTh label={cfg.party} k="party" sort={sort} onSort={onSort} />
                 <SortTh label={`${cfg.doc} No.`} k="no" sort={sort} onSort={onSort} />
+                <th className="px-3 py-2.5 text-center font-medium">Journal No.</th>
                 <SortTh label={`${cfg.doc} Date`} k="date" sort={sort} onSort={onSort} />
                 <SortTh label="Due Date" k="due_date" sort={sort} onSort={onSort} />
                 <SortTh label={`${cfg.doc} Amount`} k="total" sort={sort} onSort={onSort} align="right" />
@@ -266,7 +267,7 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
             </thead>
             <tbody className="divide-y divide-neutral-300">
               {loading || halaman.length === 0 ? (
-                <EmptyRow cols={10} loading={loading} text={docs.length ? 'No matching items.' : `No posted ${cfg.sourceModule} ${cfg.docs.toLowerCase()} yet.`} />
+                <EmptyRow cols={11} loading={loading} text={docs.length ? 'No matching items.' : `No posted ${cfg.sourceModule} ${cfg.docs.toLowerCase()} yet.`} />
               ) : halaman.map(d => (
                 <tr key={d.id} className={`hover:bg-neutral-200 ${pilih.has(d.id) ? 'bg-neutral-100/50' : ''}`}>
                   <td className="px-3 py-2.5">
@@ -277,6 +278,7 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
                     <button type="button" onClick={() => setLihat(d)} className="text-sky-700 hover:underline">{d.no}</button>
                     {d.ref_no && d.ref_no !== d.no && <span className="block text-[11px] text-neutral-500">{d.ref_no}</span>}
                   </td>
+                  <td className="px-3 py-2.5 whitespace-nowrap text-blue-700">{d.journal_voucher_no || (d.is_opening_balance ? 'Opening balance' : '—')}</td>
                   <td className="px-3 py-2.5 text-neutral-500">{fmtDate(d.date)}</td>
                   <td className={`px-3 py-2.5 ${d.days_overdue > 0 ? 'text-rose-600' : 'text-neutral-500'}`}>
                     {fmtDate(d.due_date)}{d.due_date_estimated && <span className="ml-1 text-[10px] text-neutral-500" title="Estimated from payment terms">*</span>}

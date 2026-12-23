@@ -41,8 +41,15 @@ def event(s,cid,id):
     e=s.query(E).filter_by(id=str(id),client_id=cid).with_for_update().one_or_none()
     if not e:raise HTTPException(404,"Settlement not found")
     return e
-def event_dict(e):
-    return {**{k:getattr(e,k) for k in ("id","module","kind","status","invoice_id","target_invoice_id","source_line_id","correction_id","event_date","reversal_date","amount","source_delta","target_delta","offset_code","bank_coa_id","reason","review_note","reversal_reason","evidence_name","created_by","posted_by","journal_id","reversal_journal_id","created_at")},"has_evidence":bool(e.evidence_name)}
+def event_vouchers(s,cid,events):
+    ids={str(j) for e in events for j in (e.journal_id,e.reversal_journal_id) if j}
+    V=db.JournalVoucher
+    return {str(v.source_id):v.voucher_no for v in s.query(V).filter(
+        V.company_id==cid,V.source_kind=="journal_entry",V.event=="original",V.source_id.in_(ids)
+    ).all()} if ids else {}
+def event_dict(e,vouchers=None):
+    vouchers=vouchers or {}
+    return {**{k:getattr(e,k) for k in ("id","module","kind","status","invoice_id","target_invoice_id","source_line_id","correction_id","event_date","reversal_date","amount","source_delta","target_delta","offset_code","bank_coa_id","reason","review_note","reversal_reason","evidence_name","created_by","posted_by","journal_id","reversal_journal_id","created_at")},"has_evidence":bool(e.evidence_name),"journal_voucher_no":vouchers.get(str(e.journal_id)),"reversal_voucher_no":vouchers.get(str(e.reversal_journal_id))}
 def account(s,cid,code=None,id=None):
     q=s.query(C).filter(C.client_id==cid,C.deleted_at.is_(None),C.is_active.is_(True))
     a=q.filter(C.id==str(id)).first() if id else q.filter(C.acc_no==code).first()
@@ -150,7 +157,10 @@ def audit(s,e,user,action):
 @router.get("/events")
 def events(management_client_id:UUID,user=Depends(get_current_user_v1)):
     cid=scope(user,management_client_id)
-    with db.SessionLocal() as s:return sukses(data=[event_dict(e) for e in s.query(E).options(defer(E.evidence)).filter_by(client_id=cid).order_by(E.created_at.desc()).limit(300).all()])
+    with db.SessionLocal() as s:
+        events=s.query(E).options(defer(E.evidence)).filter_by(client_id=cid).order_by(E.created_at.desc()).limit(300).all()
+        vouchers=event_vouchers(s,cid,events)
+        return sukses(data=[event_dict(e,vouchers) for e in events])
 @router.get("/documents")
 def documents(management_client_id:UUID,module:Module,q:str="",user=Depends(get_current_user_v1)):
     cid=scope(user,management_client_id)
@@ -197,7 +207,7 @@ def create(p:Create,user=Depends(_require_level_v1(3))):
         if e.correction_id and s.query(E).filter_by(correction_id=e.correction_id).first():fail("Request already linked to a settlement.")
         try:validate(s,cid,e)
         except ValueError as exc:fail(str(exc))
-        s.add(e);s.flush();audit(s,e,user,"DRAFT");s.commit();return sukses(data=event_dict(e))
+        s.add(e);s.flush();audit(s,e,user,"DRAFT");s.commit();return sukses(data=event_dict(e,event_vouchers(s,cid,[e])))
 @router.post("/events/{ident}/evidence")
 async def upload(ident:UUID,management_client_id:UUID,file:UploadFile=File(...),user=Depends(_require_level_v1(3))):
     cid=scope(user,management_client_id,3);name=Path(file.filename or "").name;content=await file.read(5*1024*1024+1)
@@ -205,7 +215,7 @@ async def upload(ident:UUID,management_client_id:UUID,file:UploadFile=File(...),
     with db.SessionLocal() as s:
         lock(s,cid);e=event(s,cid,ident)
         if e.status!="draft" or str(e.created_by)!=str(user["id"]):fail("Only draft creator may attach evidence.")
-        e.evidence_name=name;e.evidence=content;audit(s,e,user,"EVIDENCE");s.commit();return sukses(data=event_dict(e))
+        e.evidence_name=name;e.evidence=content;audit(s,e,user,"EVIDENCE");s.commit();return sukses(data=event_dict(e,event_vouchers(s,cid,[e])))
 @router.get("/events/{ident}/evidence")
 def download(ident:UUID,management_client_id:UUID,user=Depends(get_current_user_v1)):
     cid=scope(user,management_client_id)
@@ -250,16 +260,20 @@ def review(ident:UUID,action:Literal["post","reject","reverse"],p:Action,user=De
             if e.correction_id:
                 c=s.get(CorrectionRequest,e.correction_id)
                 if c:c.status="reversed"
-        audit(s,e,user,action.upper());s.commit();return sukses(data=event_dict(e))
+        audit(s,e,user,action.upper());s.commit();return sukses(data=event_dict(e,event_vouchers(s,cid,[e])))
 @router.get("/history")
 def history(management_client_id:UUID,module:Module,invoice_id:UUID,user=Depends(get_current_user_v1)):
     cid=scope(user,management_client_id)
     with db.SessionLocal() as s:
         d=next((x for x in docs(s,cid,module) if x.id==str(invoice_id)),None)
         if not d:raise HTTPException(404,"Document not found")
-        rows=[dict(date=p.tanggal,kind="cash_settlement",reference=p.tx_number,delta=-p.nilai) for p in d.pelunasan]
-        rows += [dict(date=p.reversal_date,kind="cash_reversal",reference=p.tx_number,delta=p.nilai) for p in d.pelunasan if p.reversal_date]
-        rows += [dict(date=day,kind=k,reference=id,delta=n) for day,n,id,k in d.adjustments]
+        rows=[dict(date=p.tanggal,kind="cash_settlement",reference=p.tx_number,journal_voucher_no=p.journal_voucher_no,delta=-p.nilai) for p in d.pelunasan]
+        rows += [dict(date=p.reversal_date,kind="cash_reversal",reference=p.tx_number,journal_voucher_no=p.reversal_voucher_no,delta=p.nilai) for p in d.pelunasan if p.reversal_date]
+        ids={ident for _,_,ident,_ in d.adjustments}
+        events=s.query(E).options(defer(E.evidence)).filter(E.client_id==cid,E.id.in_(ids)).all() if ids else []
+        vouchers=event_vouchers(s,cid,events)
+        lookup={(str(e.id),rev):vouchers.get(str(j)) for e in events for rev,j in ((False,e.journal_id),(True,e.reversal_journal_id)) if j}
+        rows += [dict(date=day,kind=k,reference=id,journal_voucher_no=lookup.get((id,k=="reversal")),delta=n) for day,n,id,k in d.adjustments]
         return sukses(data={"document":rp._dok_dict(d,rp.bc._hari_ini()),"history":sorted(rows,key=lambda x:x["date"])})
 @router.get("/reconcile")
 def reconcile(management_client_id:UUID,as_of:date,user=Depends(get_current_user_v1)):

@@ -45,7 +45,9 @@ def records(cid):
             cast(number,String).label("number"),cast(reference,String).label("reference"),
             cast(party,String).label("party"),cast(desc,String).label("description"),
             cast(amount,Numeric(24,2)).label("amount"),cast(currency,String).label("currency"),
-            func.lower(func.trim(status)).label("status")).where(owner(model)==cid,model.deleted_at.is_(None),*extra)
+            func.lower(func.trim(status)).label("status"),
+            cast(model.journal_voucher_no if model is not M else literal(None),String).label("journal_voucher_no"),
+            cast(model.reversal_voucher_no if model is not M else literal(None),String).label("reversal_voucher_no")).where(owner(model)==cid,model.deleted_at.is_(None),*extra)
     empty=literal(""); idr=literal("IDR")
     return union_all(
         one("sales",S,S.invoice_date,S.invoice_no,S.invoice_no,S.customer_name,S.description,S.gross_amount,idr,S.posting_status,S.is_opening_balance.is_(False)),
@@ -79,7 +81,7 @@ def search(management_client_id:UUID, q:str=Query("",max_length=150), module:Opt
     if bucket!="all": cond.append(r.c.status.in_(groups[bucket]))
     if q.strip():
         needle="%"+escape_like(q.strip())+"%"
-        cond.append(or_(*(col.ilike(needle,escape="\\") for col in (r.c.number,r.c.reference,r.c.party,r.c.description))))
+        cond.append(or_(*(col.ilike(needle,escape="\\") for col in (r.c.number,r.c.reference,r.c.party,r.c.description,r.c.journal_voucher_no,r.c.reversal_voucher_no))))
     with db.SessionLocal() as s:
         total=s.execute(select(func.count()).select_from(r).where(*cond)).scalar_one()
         rows=s.execute(select(r).where(*cond).order_by(r.c.day.desc().nulls_last(),r.c.module,r.c.id).limit(page_size).offset((page-1)*page_size)).all()
@@ -93,8 +95,8 @@ def relation_ids(s,cid,module,ident):
     L=db.BankCashTransactionLine
     if module in ("sales","purchase"):
         key=L.sales_invoice_id if module=="sales" else L.purchase_transaction_id
-        txs=s.query(B.id,B.tx_number,B.tx_date,B.status,L.debit,L.credit).join(L,L.transaction_id==B.id).filter(B.client_id==cid,B.deleted_at.is_(None),key==str(ident)).all()
-        return [dict(module="bank-cash",id=x.id,number=x.tx_number,day=x.tx_date,status=x.status,amount=abs(x.debit-x.credit),kind="settlement allocation") for x in txs]
+        txs=s.query(B.id,B.tx_number,B.tx_date,B.status,L.debit,L.credit,B.journal_voucher_no,B.reversal_voucher_no).join(L,L.transaction_id==B.id).filter(B.client_id==cid,B.deleted_at.is_(None),key==str(ident)).all()
+        return [dict(module="bank-cash",id=x.id,number=x.tx_number,day=x.tx_date,status=x.status,amount=abs(x.debit-x.credit),kind="settlement allocation",journal_voucher_no=x.journal_voucher_no,reversal_voucher_no=x.reversal_voucher_no) for x in txs]
     if module=="bank-cash":
         result=[]
         for l in s.query(L).filter(L.transaction_id==str(ident)).all():

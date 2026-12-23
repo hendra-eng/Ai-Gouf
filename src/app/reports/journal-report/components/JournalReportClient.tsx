@@ -42,6 +42,7 @@ interface Journal {
   date: string;
   source: string;
   number: string;
+  voucherNo: string;
   status?: string;
   isAdjustment: boolean;
   description: string;
@@ -56,11 +57,11 @@ function groupJournals(gl: GeneralLedger): Journal[] {
   gl.accounts.forEach(a => {
     a.lines.forEach(l => {
       // Baris tanpa nomor jurnal tidak bisa digabung -> jadi jurnal sendiri.
-      const key = l.number ? `${l.source}|${l.number}` : `__no_number_${orphan++}`;
+      const key = l.journal_id || (l.journal_voucher_no ? `voucher:${l.journal_voucher_no}` : l.number ? `${l.source}|${l.number}|${l.date}` : `__no_number_${orphan++}`);
       let j = map.get(key);
       if (!j) {
         j = {
-          key, date: l.date, source: l.source, number: l.number, status: l.status,
+          key, date: l.date, source: l.source, number: l.number, voucherNo: l.journal_voucher_no || '', status: l.status,
           isAdjustment: !!l.is_adjustment, description: l.description || '', lines: [], debit: 0, credit: 0,
         };
         map.set(key, j);
@@ -88,7 +89,7 @@ function buildPrintReport(journals: Journal[], start: string, end: string, compa
   let tc = 0;
   journals.forEach(j => {
     push({
-      date: j.date, source: j.source, number: j.number || '–', status: statusText(j.status),
+      date: j.date, source: j.source, number: j.number || '–', voucherNo: j.voucherNo || '–', status: statusText(j.status),
       account: j.isAdjustment ? `${j.description || ''} (Adjustment)` : j.description || '',
     }, 'section');
     j.lines.forEach(l => push({
@@ -109,7 +110,8 @@ function buildPrintReport(journals: Journal[], start: string, end: string, compa
       columns: [
         { key: 'date', header: 'Date', width: 14 },
         { key: 'source', header: 'Source', width: 14 },
-        { key: 'number', header: 'Journal No.', width: 22 },
+        { key: 'voucherNo', header: 'Journal No.', width: 22 },
+        { key: 'number', header: 'Reference No.', width: 22 },
         { key: 'status', header: 'Status', width: 12 },
         { key: 'account', header: 'Account', width: 44 },
         { key: 'description', header: 'Description', width: 40 },
@@ -135,7 +137,8 @@ function JournalCard({ j, expanded, onToggle }: { j: Journal; expanded: boolean;
         <span className="text-neutral-500">{expanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}</span>
         <span className="text-sm font-medium text-neutral-900 whitespace-nowrap">{fmtDate(j.date)}</span>
         <span className="min-w-0 flex items-center gap-2.5 flex-wrap">
-          <span className="font-mono text-sm font-semibold text-neutral-900">{j.number || '–'}</span>
+          <span className="font-mono text-sm font-semibold text-neutral-900">{j.voucherNo || '—'}</span>
+          <span className="text-xs text-neutral-600">Ref: {j.number || '—'}</span>
           <span className="text-xs text-neutral-500">{j.source}</span>
           <StatusBadge status={j.status} />
           {j.isAdjustment && <span className="rounded-full border border-neutral-300 bg-neutral-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-700">Adjustment</span>}
@@ -303,7 +306,7 @@ export default function JournalReportClient() {
     return journals.filter(j => {
       if (sourceFilter !== 'all' && j.source !== sourceFilter) return false;
       if (!q) return true;
-      return j.number.toLowerCase().includes(q) || j.description.toLowerCase().includes(q)
+      return j.voucherNo.toLowerCase().includes(q) || j.number.toLowerCase().includes(q) || j.description.toLowerCase().includes(q)
         || j.lines.some(l => l.name.toLowerCase().includes(q) || kodeAkun(l.code).toLowerCase().includes(q));
     });
   }, [journals, sourceFilter, search]);

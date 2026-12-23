@@ -32,6 +32,8 @@ export type PaymentMethod = 'bank_transfer' | 'cash' | 'cheque' | 'giro' | 'virt
 export const BUCKETS: AgingBucket[] = ['current', '1_30', '31_60', '61_90', '91_plus'];
 
 export interface ArApDoc {
+  journal_voucher_no?: string | null;
+  is_opening_balance?: boolean;
   id: string;
   /** AR: nomor invoice Sales. AP: nomor invoice vendor (fallback nomor purchase). */
   no: string;
@@ -117,8 +119,10 @@ export interface ArApParty {
 }
 
 export interface StatementLine {
+  journal_voucher_no?: string | null;
+  is_opening_balance?: boolean;
   date: string;
-  type: 'invoice' | 'bill' | 'settlement' | 'reversal' | 'settled_outside';
+  type: 'invoice' | 'bill' | 'settlement' | 'reversal' | 'settled_outside' | 'settlement_adjustment';
   number: string;
   description: string;
   due_date: string | null;
@@ -164,6 +168,8 @@ export interface SettlementLine {
 }
 
 export interface Settlement {
+  journal_voucher_no?: string | null;
+  reversal_voucher_no?: string | null;
   id: string;
   tx_number: string;
   direction: 'receipt' | 'payment';

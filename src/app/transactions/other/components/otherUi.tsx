@@ -287,6 +287,8 @@ function DrawerIsi({ clientId, tx, canPost, onClose }: { clientId: string; tx: O
       </div>
       {tx.description && <p className="text-sm">{tx.description}</p>}
       <div className="grid grid-cols-2 gap-3">
+        <Field label="Journal No.">{tx.journal_voucher_no || '—'}</Field>
+        {tx.status === 'reversed' && <Field label="Reversal Journal No.">{tx.reversal_voucher_no || '—'}</Field>}
         <Field label="Counterparty">{tx.counterparty || '—'}{tx.counterparty_code ? ` (${tx.counterparty_code})` : ''}</Field>
         <Field label={ui.referenceLabel}>{tx.reference_no || '—'}</Field>
         {ui.dueDateLabel && <Field label={ui.dueDateLabel}>{fmtDate(tx.due_date)}</Field>}
@@ -305,7 +307,7 @@ function DrawerIsi({ clientId, tx, canPost, onClose }: { clientId: string; tx: O
       </div>
       {tx.status !== 'posted' && tx.status !== 'reversed' && <IssueList issues={tx.issues} />}
       {tx.status === 'rejected' && tx.rejected_reason && <p className="rounded-[10px] border border-neutral-800 bg-neutral-100 px-3 py-2 text-xs font-medium text-neutral-900">Rejected by {tx.rejected_by_name ?? '—'}: {tx.rejected_reason}</p>}
-      {tx.status === 'reversed' && <p className="rounded-[10px] border border-neutral-300 bg-neutral-100 px-3 py-2 text-xs text-neutral-800">Reversed on {fmtDate(tx.reversal_date)} by {tx.reversed_by_name ?? '—'} (journal RV-{tx.journal_no}). Reason: {tx.reversal_reason}</p>}
+      {tx.status === 'reversed' && <p className="rounded-[10px] border border-neutral-300 bg-neutral-100 px-3 py-2 text-xs text-neutral-800">Reversed on {fmtDate(tx.reversal_date)} by {tx.reversed_by_name ?? '—'} (journal {tx.reversal_voucher_no || '—'}). Reason: {tx.reversal_reason}</p>}
       {tx.notes && <p className="rounded-[10px] border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-800">Notes: {tx.notes}</p>}
       <div>
         <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-600"><Paperclip size={13} /> Supporting Documents</p>

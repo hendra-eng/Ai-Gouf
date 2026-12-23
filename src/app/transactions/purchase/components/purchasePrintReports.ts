@@ -20,6 +20,7 @@ export function buildPurchaseListReport(rows: PurchaseTransaction[], companyName
     table: {
       columns: [
         { key: 'purchaseId', header: 'Purchase ID', width: 18 },
+        { key: 'journalVoucherNo', header: 'Journal No.', width: 22 },
         { key: 'purchaseDate', header: 'Date', width: 12 },
         { key: 'invoiceNumber', header: 'Invoice No.', width: 18 },
         { key: 'poNumber', header: 'PO Number', width: 16 },
@@ -36,6 +37,7 @@ export function buildPurchaseListReport(rows: PurchaseTransaction[], companyName
       ],
       rows: rows.map(r => ({
         purchaseId: r.purchaseId,
+        journalVoucherNo: r.journalVoucherNo ?? '',
         purchaseDate: r.purchaseDate,
         invoiceNumber: r.invoiceNumber,
         poNumber: r.poNumber,
@@ -65,6 +67,7 @@ export function buildPurchaseDetailReport(tx: PurchaseTransaction, lines: Purcha
     orientation: 'landscape',
     fields: [
       ['Purchase ID', tx.purchaseId],
+      ['Journal No.', tx.journalVoucherNo || '—'],
       ['Status', titleCase(tx.status)],
       ['Vendor', tx.vendor],
       ['Payment Status', titleCase(tx.paymentStatus)],

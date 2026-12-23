@@ -101,6 +101,8 @@ class Pelunasan:
     tx_number: str
     status: str
     reversal_date: Optional[date]
+    journal_voucher_no: Optional[str] = None
+    reversal_voucher_no: Optional[str] = None
 
 
 @dataclass
@@ -117,6 +119,8 @@ class Dok:
     akun_kode: str
     akun_nama: str
     keterangan: Optional[str]
+    journal_voucher_no: Optional[str] = None
+    is_opening_balance: bool = False
     lain: Decimal = NOL                      # lunas di luar Cash & Bank (dianggap di tanggal dokumen)
     pelunasan: List[Pelunasan] = field(default_factory=list)
     adjustments: List[Tuple[date, Decimal, str, str]] = field(default_factory=list)
@@ -198,7 +202,13 @@ def _muat_pelunasan(session, kid: str, sisi: Sisi, docs: Dict[str, Dok], kecuali
         TX.client_id == kid, TX.deleted_at.is_(None), kolom.isnot(None),
         TX.status.in_(("draft", "approved", "posted", "reversed")),
     ).group_by(kolom, TX.id, TX.tx_number, TX.status, TX.direction, TX.tx_date, TX.reversal_date)
-    for doc_id, tx_id, nomor, status, arah, tgl, tgl_balik, deb, kre in q.all():
+    rows = q.all()
+    ids = {str(row[1]) for row in rows if row[3] in ("posted", "reversed")}
+    V = dbc.JournalVoucher
+    vouchers = {(str(v.source_id), v.event): v.voucher_no for v in session.query(V).filter(
+        V.company_id == kid, V.source_kind == "cash_bank", V.source_id.in_(ids)
+    ).all()} if ids else {}
+    for doc_id, tx_id, nomor, status, arah, tgl, tgl_balik, deb, kre in rows:
         d = docs.get(str(doc_id))
         if d is None:
             continue
@@ -207,7 +217,8 @@ def _muat_pelunasan(session, kid: str, sisi: Sisi, docs: Dict[str, Dok], kecuali
             if str(tx_id) != (kecuali_tx or ""):
                 d.pending += nilai
             continue
-        d.pelunasan.append(Pelunasan(tgl, nilai, str(tx_id), nomor, status, tgl_balik if status == "reversed" else None))
+        d.pelunasan.append(Pelunasan(tgl, nilai, str(tx_id), nomor, status, tgl_balik if status == "reversed" else None,
+                                     vouchers.get((str(tx_id), "original")), vouchers.get((str(tx_id), "reversal"))))
 
 
 def _muat_valas(session, kid: str, sisi: Sisi, docs: Dict[str, Dok], fx_per_dok: Dict[str, Any],
@@ -250,6 +261,7 @@ def _muat_dokumen(session, kid: str, sisi: Sisi, kecuali_tx: Optional[str] = Non
                 id=str(r.id), no=r.invoice_no, ref_no=None, pihak=_norm_pihak(r.customer_name) or "(NO NAME)",
                 npwp=r.customer_npwp, tanggal=r.invoice_date, jatuh_tempo=tempo, tempo_perkiraan=kira,
                 total=bc._dec(r.gross_amount), akun_kode=akun[0], akun_nama=akun[1], keterangan=r.description,
+                journal_voucher_no=r.journal_voucher_no, is_opening_balance=bool(r.is_opening_balance),
             )
         _muat_pelunasan(session, kid, sisi, hasil, kecuali_tx)
         _muat_valas(session, kid, sisi, hasil, {str(r.id): bc._fx_sales(r) for r in rows}, kecuali_tx)
@@ -274,6 +286,7 @@ def _muat_dokumen(session, kid: str, sisi: Sisi, kecuali_tx: Optional[str] = Non
                 pihak=_norm_pihak(r.vendor_name) or "(NO NAME)", npwp=r.vendor_code, tanggal=tgl, jatuh_tempo=tempo,
                 tempo_perkiraan=kira, total=bc._dec(r.accounts_payable if r.accounts_payable is not None else r.total),
                 akun_kode=kode, akun_nama=nama or "", keterangan=r.description,
+                journal_voucher_no=r.journal_voucher_no, is_opening_balance=bool(r.is_opening_balance),
             )
             status_bayar[str(r.id)] = (r.payment_status or "").lower()
             # Bill saldo awal (COA > Opening Balance > Import Opening AP): accounts_payable = SISA per cut-off, total = nilai
@@ -306,7 +319,8 @@ def _dok_dict(d: Dok, per: date) -> Dict[str, Any]:
     sisa = d.sisa(per)
     hari = d.telat(per)
     return {
-        "id": d.id, "no": d.no, "ref_no": d.ref_no, "party": d.pihak, "party_tax_id": d.npwp,
+        "id": d.id, "no": d.no, "ref_no": d.ref_no,
+        "journal_voucher_no": d.journal_voucher_no, "is_opening_balance": d.is_opening_balance, "party": d.pihak, "party_tax_id": d.npwp,
         "date": d.tanggal, "due_date": d.jatuh_tempo, "due_date_estimated": d.tempo_perkiraan,
         "original_total": bc._f(d.total), "adjustment": bc._f(d.effective_total(per)-d.total), "total": bc._f(d.effective_total(per)), "paid": bc._f(min(d.dibayar(per), d.effective_total(per))), "outstanding": bc._f(sisa),
         "in_process": bc._f(d.pending), "available": bc._f(max(sisa - d.pending, NOL)),
@@ -669,9 +683,23 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
             sebelum = date_from - timedelta(days=1)
             awal = _total_sisa(docs, sebelum)
             baris: List[Dict[str, Any]] = []
+            # Corrections are native JE records, not synthesized voucher numbers.
+            from ..transactions.settlement_models import SettlementEvent
+            event_ids = {ident for d in docs for day, _, ident, _ in d.adjustments if date_from <= day <= date_to}
+            events = session.query(SettlementEvent).filter(
+                SettlementEvent.client_id == kid, SettlementEvent.id.in_(event_ids)
+            ).all() if event_ids else []
+            je_ids = {str(j) for e in events for j in (e.journal_id, e.reversal_journal_id) if j}
+            V = dbc.JournalVoucher
+            je_vouchers = {str(v.source_id): v.voucher_no for v in session.query(V).filter(
+                V.company_id == kid, V.source_kind == "journal_entry", V.event == "original", V.source_id.in_(je_ids)
+            ).all()} if je_ids else {}
+            correction_vouchers = {(str(e.id), rev): je_vouchers.get(str(j)) for e in events
+                                   for rev, j in ((False, e.journal_id), (True, e.reversal_journal_id)) if j}
             for d in docs:
                 if date_from <= d.tanggal <= date_to:
-                    baris.append({"date": d.tanggal, "type": D, "number": d.no, "description": d.keterangan or "",
+                    baris.append({"date": d.tanggal, "type": D, "number": d.no, "journal_voucher_no": d.journal_voucher_no,
+                                  "is_opening_balance": d.is_opening_balance, "description": d.keterangan or "",
                                   "due_date": d.jatuh_tempo, "charge": d.total, "settlement": NOL})
                     if d.lain > 0:
                         baris.append({"date": d.tanggal, "type": "settled_outside", "number": d.no,
@@ -679,16 +707,16 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
                                       "charge": NOL, "settlement": d.lain})
                 for p in d.pelunasan:
                     if date_from <= p.tanggal <= date_to:
-                        baris.append({"date": p.tanggal, "type": "settlement", "number": p.tx_number,
+                        baris.append({"date": p.tanggal, "type": "settlement", "number": p.tx_number, "journal_voucher_no": p.journal_voucher_no,
                                       "description": f"{sisi.aksi} for {d.no}", "due_date": None,
                                       "charge": NOL, "settlement": p.nilai})
                     if p.reversal_date and date_from <= p.reversal_date <= date_to:
-                        baris.append({"date": p.reversal_date, "type": "reversal", "number": f"RV-{p.tx_number}",
+                        baris.append({"date": p.reversal_date, "type": "reversal", "number": f"RV-{p.tx_number}", "journal_voucher_no": p.reversal_voucher_no,
                                       "description": f"Reversal of {p.tx_number} ({d.no})", "due_date": None,
                                       "charge": p.nilai, "settlement": NOL})
                 for day,delta,ident,kind in d.adjustments:
                     if date_from<=day<=date_to:
-                        baris.append({"date":day,"type":"settlement_adjustment","number":"V6-"+ident[:8],
+                        baris.append({"date":day,"type":"settlement_adjustment","number":"V6-"+ident[:8], "journal_voucher_no":correction_vouchers.get((ident,kind=="reversal")),
                                       "description":kind.replace("_"," ")+" · "+d.no,"due_date":None,
                                       "charge":max(delta,NOL),"settlement":max(-delta,NOL)})
             urutan = {D: 0, "settled_outside": 1, "settlement": 2, "reversal": 3, "settlement_adjustment":4}

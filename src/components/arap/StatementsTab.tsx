@@ -270,6 +270,7 @@ export default function StatementsTab({ cfg, clientId, asOf, initialParty }: {
                   <tr className="bg-neutral-300 text-left text-xs text-black [&>th]:border-y [&>th]:border-neutral-800 [&>th]:py-2 [&>th]:font-bold">
                     <th className="px-3 py-2.5 text-left font-medium">Date</th>
                     <th className="px-3 py-2.5 text-left font-medium">Reference</th>
+                    <th className="px-3 py-2.5 text-center font-medium">Journal No.</th>
                     <th className="px-3 py-2.5 text-left font-medium">Due Date</th>
                     <th className="px-3 py-2.5 text-right font-medium">Total (Rp)</th>
                     <th className="px-3 py-2.5 text-right font-medium">{cfg.settled} (Rp)</th>
@@ -277,12 +278,13 @@ export default function StatementsTab({ cfg, clientId, asOf, initialParty }: {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-300">
-                  {!s ? <EmptyRow cols={6} loading={st.loading} text={`Choose a ${cfg.party.toLowerCase()} and period.`} />
-                    : terbukaRows.length === 0 ? <tr><td colSpan={6} className="px-3 py-6 text-center text-xs text-neutral-500">No open {cfg.docs.toLowerCase()} as of {fmtDate(sampai)}.</td></tr>
+                  {!s ? <EmptyRow cols={7} loading={st.loading} text={`Choose a ${cfg.party.toLowerCase()} and period.`} />
+                    : terbukaRows.length === 0 ? <tr><td colSpan={7} className="px-3 py-6 text-center text-xs text-neutral-500">No open {cfg.docs.toLowerCase()} as of {fmtDate(sampai)}.</td></tr>
                       : terbukaRows.map(d => (
                         <tr key={d.id}>
                           <td className="px-3 py-2 text-neutral-500">{fmtDate(d.date)}</td>
                           <td className="px-3 py-2 text-neutral-900">{d.no}</td>
+                          <td className="px-3 py-2 whitespace-nowrap text-blue-700">{d.journal_voucher_no || (d.is_opening_balance ? 'Opening balance' : '—')}</td>
                           <td className={`px-3 py-2 ${d.days_overdue ? 'text-rose-600' : 'text-neutral-500'}`}>{fmtDate(d.due_date)}{d.days_overdue ? ` (${d.days_overdue}d)` : ''}</td>
                           <td className="px-3 py-2 text-right">{rupiah(d.total)}</td>
                           <td className="px-3 py-2 text-right text-emerald-700">{d.paid ? rupiah(d.paid) : '-'}</td>
@@ -298,23 +300,24 @@ export default function StatementsTab({ cfg, clientId, asOf, initialParty }: {
                     <th className="px-3 py-2.5 text-left font-medium">Date</th>
                     <th className="px-3 py-2.5 text-left font-medium">Description</th>
                     <th className="px-3 py-2.5 text-left font-medium">Reference</th>
+                    <th className="px-3 py-2.5 text-center font-medium">Journal No.</th>
                     <th className="px-3 py-2.5 text-right font-medium">Debit (Rp)</th>
                     <th className="px-3 py-2.5 text-right font-medium">Credit (Rp)</th>
                     <th className="px-3 py-2.5 text-right font-medium">Balance (Rp)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-300">
-                  {!s ? <EmptyRow cols={6} loading={st.loading} text={`Choose a ${cfg.party.toLowerCase()} and period.`} /> : (
+                  {!s ? <EmptyRow cols={7} loading={st.loading} text={`Choose a ${cfg.party.toLowerCase()} and period.`} /> : (
                     <>
                       <tr className="font-semibold text-neutral-900">
                         <td className="px-3 py-2">{fmtDate(sehariSebelum(s.date_from))}</td>
                         <td className="px-3 py-2">Beginning Balance</td>
-                        <td className="px-3 py-2" />
+                        <td className="px-3 py-2" /><td className="px-3 py-2" />
                         <td className="px-3 py-2 text-right">-</td>
                         <td className="px-3 py-2 text-right">-</td>
                         <td className="px-3 py-2 text-right">{rupiah(s.opening_balance).replace('Rp ', '')}</td>
                       </tr>
-                      {s.lines.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-xs text-neutral-500">No activity in this period.</td></tr>}
+                      {s.lines.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-xs text-neutral-500">No activity in this period.</td></tr>}
                       {s.lines.map((l, i) => {
                         // AR: invoice = debit, pelunasan = kredit. AP: kebalikannya dari sisi vendor, tetap ditampilkan charge/settlement.
                         const tipe: Record<string, string> = { invoice: 'Invoice', bill: 'Bill', settlement: cfg.settle, reversal: 'Reversal', settled_outside: 'Settled' };
@@ -323,6 +326,7 @@ export default function StatementsTab({ cfg, clientId, asOf, initialParty }: {
                             <td className="px-3 py-2 text-neutral-500">{fmtDate(l.date)}</td>
                             <td className="px-3 py-2 text-neutral-900" title={l.description}>{tipe[l.type] ?? l.type}</td>
                             <td className="px-3 py-2 text-neutral-500">{l.number}</td>
+                            <td className="px-3 py-2 whitespace-nowrap text-blue-700">{l.journal_voucher_no || (l.is_opening_balance ? 'Opening balance' : '—')}</td>
                             <td className="px-3 py-2 text-right">{l.charge ? rupiah(l.charge).replace('Rp ', '') : '-'}</td>
                             <td className="px-3 py-2 text-right">{l.settlement ? rupiah(l.settlement).replace('Rp ', '') : '-'}</td>
                             <td className="px-3 py-2 text-right">{rupiah(l.balance).replace('Rp ', '')}</td>

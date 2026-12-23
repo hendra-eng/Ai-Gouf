@@ -302,15 +302,15 @@ export async function buildDocListPdf(o: {
   autoTable(doc, {
     ...tabelDasar,
     startY: y,
-    head: [[o.cfg.party, `${o.cfg.doc} No.`, 'Date', 'Due Date', 'Total', 'Paid', 'Outstanding', 'Aging', 'Status']],
-    body: o.docs.length ? o.docs.map(d => [d.party, d.no, fmtDate(d.date), fmtDate(d.due_date), rp(d.total), rp(d.paid), rp(d.outstanding),
+    head: [[o.cfg.party, `${o.cfg.doc} No.`, 'Journal No.', 'Date', 'Due Date', 'Total', 'Paid', 'Outstanding', 'Aging', 'Status']],
+    body: o.docs.length ? o.docs.map(d => [d.party, d.no, d.journal_voucher_no ?? '', fmtDate(d.date), fmtDate(d.due_date), rp(d.total), rp(d.paid), rp(d.outstanding),
       d.bucket ? BUCKET_LABEL[d.bucket] : '—', DOC_STATUS_LABEL[d.status]])
-      : [[{ content: `No open ${o.cfg.docs.toLowerCase()}.`, colSpan: 9, styles: { halign: 'center', textColor: ABU } }]],
-    foot: [['Total', '', '', '', rp(total.t), rp(total.p), rp(total.o), '', '']],
+      : [[{ content: `No open ${o.cfg.docs.toLowerCase()}.`, colSpan: 10, styles: { halign: 'center', textColor: ABU } }]],
+    foot: [['Total', '', '', '', '', rp(total.t), rp(total.p), rp(total.o), '', '']],
     footStyles: { fillColor: TINT, textColor: HIJAU_TUA, fontStyle: 'bold' },
-    columnStyles: { 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right', fontStyle: 'bold' } },
+    columnStyles: { 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right', fontStyle: 'bold' } },
     didParseCell: (hook: CellHookData) => {
-      if ((hook.section === 'head' || hook.section === 'foot') && [4, 5, 6].includes(hook.column.index)) hook.cell.styles.halign = 'right';
+      if ((hook.section === 'head' || hook.section === 'foot') && [5, 6, 7].includes(hook.column.index)) hook.cell.styles.halign = 'right';
     },
   });
   footer(doc, `Open ${o.cfg.docs} List · ${o.header.clientName}`);
@@ -370,32 +370,32 @@ export async function buildStatementPdf(o: {
     autoTable(doc, {
       ...tabelDasar,
       startY: y,
-      head: [[`${o.cfg.doc} Date`, `${o.cfg.doc} No.`, 'Due Date', 'Days Overdue', 'Total', o.cfg.settled, 'Outstanding', 'Balance']],
+      head: [[`${o.cfg.doc} Date`, `${o.cfg.doc} No.`, 'Journal No.', 'Due Date', 'Days Overdue', 'Total', o.cfg.settled, 'Outstanding', 'Balance']],
       body: s.open_invoices.map(d => {
         jalan += d.outstanding;
-        return [fmtDate(d.date), d.no, fmtDate(d.due_date), d.days_overdue ? String(d.days_overdue) : '-', rp(d.total), rp(d.paid), rp(d.outstanding), rp(jalan)];
+        return [fmtDate(d.date), d.no, d.journal_voucher_no ?? '', fmtDate(d.due_date), d.days_overdue ? String(d.days_overdue) : '-', rp(d.total), rp(d.paid), rp(d.outstanding), rp(jalan)];
       }),
-      foot: [['', '', '', '', '', `Open items as of ${fmtDate(s.date_to)}`, '', rp(s.closing_balance)]],
+      foot: [['', '', '', '', '', '', `Open items as of ${fmtDate(s.date_to)}`, '', rp(s.closing_balance)]],
       footStyles: { fillColor: TINT, textColor: HIJAU_TUA, fontStyle: 'bold' },
-      columnStyles: { 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right', fontStyle: 'bold' } },
+      columnStyles: { 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right', fontStyle: 'bold' } },
       didParseCell: (hook: CellHookData) => {
-        if ((hook.section === 'head' || hook.section === 'foot') && hook.column.index >= 3) hook.cell.styles.halign = 'right';
+        if ((hook.section === 'head' || hook.section === 'foot') && hook.column.index >= 4) hook.cell.styles.halign = 'right';
       },
     });
   } else autoTable(doc, {
     ...tabelDasar,
     startY: y,
-    head: [['Date', 'Type', 'Number', 'Description', 'Due Date', o.cfg.side === 'ar' ? 'Charges' : 'Bills', o.cfg.settle + 's', 'Balance']],
+    head: [['Date', 'Type', 'Number', 'Journal No.', 'Description', 'Due Date', o.cfg.side === 'ar' ? 'Charges' : 'Bills', o.cfg.settle + 's', 'Balance']],
     body: [
-      [{ content: `Opening balance as of ${fmtDate(s.date_from)}`, colSpan: 7, styles: { fontStyle: 'italic', textColor: ABU } }, rp(s.opening_balance)],
-      ...s.lines.map(l => [fmtDate(l.date), tipe[l.type] ?? l.type, l.number, l.description, l.due_date ? fmtDate(l.due_date) : '',
+      [{ content: `Opening balance as of ${fmtDate(s.date_from)}`, colSpan: 8, styles: { fontStyle: 'italic', textColor: ABU } }, rp(s.opening_balance)],
+      ...s.lines.map(l => [fmtDate(l.date), tipe[l.type] ?? l.type, l.number, l.journal_voucher_no ?? '', l.description, l.due_date ? fmtDate(l.due_date) : '',
         l.charge ? rp(l.charge) : '', l.settlement ? rp(l.settlement) : '', rp(l.balance)]),
     ],
-    foot: [['', '', '', 'Closing balance', '', rp(s.total_charges), rp(s.total_settlements), rp(s.closing_balance)]],
+    foot: [['', '', '', '', 'Closing balance', '', rp(s.total_charges), rp(s.total_settlements), rp(s.closing_balance)]],
     footStyles: { fillColor: TINT, textColor: HIJAU_TUA, fontStyle: 'bold' },
-    columnStyles: { 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right', fontStyle: 'bold' }, 3: { cellWidth: 'auto' } },
+    columnStyles: { 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right', fontStyle: 'bold' }, 4: { cellWidth: 'auto' } },
     didParseCell: (hook: CellHookData) => {
-      if ((hook.section === 'head' || hook.section === 'foot') && hook.column.index >= 5) hook.cell.styles.halign = 'right';
+      if ((hook.section === 'head' || hook.section === 'foot') && hook.column.index >= 6) hook.cell.styles.halign = 'right';
     },
   });
   y = lastY(doc) + 7;
@@ -532,21 +532,22 @@ export async function downloadAgingXlsx(cfg: SideConfig, clientName: string, rep
 export async function downloadDocsXlsx(cfg: SideConfig, clientName: string, asOf: string, docs: ArApDoc[]) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(cfg.docs);
-  const head = [cfg.party, `${cfg.doc} No.`, ...(cfg.side === 'ap' ? ['Purchase No.'] : []), 'Date', 'Due Date', 'Total', 'Paid', 'In Process',
+  const head = [cfg.party, `${cfg.doc} No.`, ...(cfg.side === 'ap' ? ['Purchase No.'] : []), 'Journal No.', 'Date', 'Due Date', 'Total', 'Paid', 'In Process',
     'Outstanding', 'Days Overdue', 'Aging', 'Status', 'Account'];
   kopXlsx(ws, `${cfg.title} — ${cfg.docs}`, [clientName, `As of ${fmtDateLong(asOf)}`], head.length);
   gayaHeader(ws.addRow(head));
   for (const d of docs) {
-    ws.addRow([d.party, d.no, ...(cfg.side === 'ap' ? [d.ref_no ?? ''] : []), d.date, d.due_date, d.total, d.paid, d.in_process,
+    ws.addRow([d.party, d.no, ...(cfg.side === 'ap' ? [d.ref_no ?? ''] : []), d.journal_voucher_no ?? '', d.date, d.due_date, d.total, d.paid, d.in_process,
       d.outstanding, d.days_overdue, d.bucket ? BUCKET_LABEL[d.bucket] : '', DOC_STATUS_LABEL[d.status], `${kodeAkun(d.account_code)} ${d.account_name}`]);
   }
   const off = cfg.side === 'ap' ? 1 : 0;
-  for (const c of [5, 6, 7, 8].map(x => x + off)) {
+  for (const c of [6, 7, 8, 9].map(x => x + off)) {
     ws.getColumn(c).numFmt = FMT_UANG;
     ws.getColumn(c).width = 18;
   }
   ws.getColumn(1).width = 36;
   ws.getColumn(2).width = 22;
+  ws.getColumn(3 + off).width = 26;
   ws.getColumn(head.length).width = 34;
   await simpanXlsx(wb, `${cfg.short}-${cfg.docs}-${asOf}.xlsx`);
 }
@@ -554,17 +555,18 @@ export async function downloadDocsXlsx(cfg: SideConfig, clientName: string, asOf
 export async function downloadStatementXlsx(cfg: SideConfig, clientName: string, st: PartyStatement) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Statement');
-  const head = ['Date', 'Type', 'Number', 'Description', 'Due Date', 'Charges', `${cfg.settle}s`, 'Balance'];
+  const head = ['Date', 'Type', 'Number', 'Journal No.', 'Description', 'Due Date', 'Charges', `${cfg.settle}s`, 'Balance'];
   kopXlsx(ws, `${cfg.party} Statement — ${st.party}`, [clientName, `${fmtDateLong(st.date_from)} - ${fmtDateLong(st.date_to)}`], head.length);
   gayaHeader(ws.addRow(head));
-  ws.addRow(['', '', '', 'Opening balance', '', null, null, st.opening_balance]).font = { italic: true };
-  for (const l of st.lines) ws.addRow([l.date, l.type, l.number, l.description, l.due_date ?? '', l.charge || null, l.settlement || null, l.balance]);
-  ws.addRow(['', '', '', 'Closing balance', '', st.total_charges, st.total_settlements, st.closing_balance]).font = { bold: true };
-  for (const c of [6, 7, 8]) {
+  ws.addRow(['', '', '', '', 'Opening balance', '', null, null, st.opening_balance]).font = { italic: true };
+  for (const l of st.lines) ws.addRow([l.date, l.type, l.number, l.journal_voucher_no ?? '', l.description, l.due_date ?? '', l.charge || null, l.settlement || null, l.balance]);
+  ws.addRow(['', '', '', '', 'Closing balance', '', st.total_charges, st.total_settlements, st.closing_balance]).font = { bold: true };
+  for (const c of [7, 8, 9]) {
     ws.getColumn(c).numFmt = FMT_UANG;
     ws.getColumn(c).width = 18;
   }
-  ws.getColumn(4).width = 44;
+  ws.getColumn(4).width = 26;
+  ws.getColumn(5).width = 44;
   ws.getColumn(3).width = 20;
   await simpanXlsx(wb, `${cfg.short}-Statement-${st.party.replace(/[^A-Za-z0-9]+/g, '_')}-${st.date_to}.xlsx`);
 }
@@ -574,8 +576,8 @@ export function downloadDocsCsv(cfg: SideConfig, asOf: string, docs: ArApDoc[]) 
     const s = String(v ?? '');
     return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const head = [cfg.party, `${cfg.doc} No.`, 'Date', 'Due Date', 'Total', 'Paid', 'Outstanding', 'Days Overdue', 'Aging', 'Status'];
-  const rows = docs.map(d => [d.party, d.no, d.date, d.due_date, d.total, d.paid, d.outstanding, d.days_overdue,
+  const head = [cfg.party, `${cfg.doc} No.`, 'Journal No.', 'Date', 'Due Date', 'Total', 'Paid', 'Outstanding', 'Days Overdue', 'Aging', 'Status'];
+  const rows = docs.map(d => [d.party, d.no, d.journal_voucher_no ?? '', d.date, d.due_date, d.total, d.paid, d.outstanding, d.days_overdue,
     d.bucket ? BUCKET_LABEL[d.bucket] : '', DOC_STATUS_LABEL[d.status]]);
   const csv = [head, ...rows].map(r => r.map(sel).join(',')).join('\n');
   downloadBlob(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }), `${cfg.short}-${cfg.docs}-${asOf}.csv`);

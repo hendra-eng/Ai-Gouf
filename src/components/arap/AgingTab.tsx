@@ -150,7 +150,7 @@ export default function AgingTab({ cfg, clientId, asOf, ov, goTab }: {
                   {buka.has(r.party) && r.invoices.map(d => (
                     <tr key={d.id} className="border-b border-neutral-300 bg-neutral-50/50 text-xs text-neutral-500">
                       <td />
-                      <td className="px-3 py-1.5 pl-6">{d.no} <span className="ml-1">· due {fmtDate(d.due_date)}{d.days_overdue ? ` (${d.days_overdue} days)` : ''}</span></td>
+                      <td className="px-3 py-1.5 pl-6">{d.no}{d.journal_voucher_no && <span className="ml-1 text-blue-700">· Journal: {d.journal_voucher_no}</span>} <span className="ml-1">· due {fmtDate(d.due_date)}{d.days_overdue ? ` (${d.days_overdue} days)` : ''}</span></td>
                       <td className="px-3 py-1.5 text-right">{rupiah(d.outstanding)}</td>
                       {BUCKETS.map(b => <td key={b} className="px-3 py-1.5 text-center">{d.bucket === b ? rupiah(d.outstanding) : ''}</td>)}
                       <td />

@@ -173,7 +173,7 @@ export default function PurchasePostedPage() {
     if (search) {
       const q = search.toLowerCase();
       data = data.filter(r =>
-        r.purchaseId.toLowerCase().includes(q) ||
+        r.purchaseId.toLowerCase().includes(q) || (r.journalVoucherNo ?? '').toLowerCase().includes(q) ||
         r.vendor.toLowerCase().includes(q) ||
         r.invoiceNumber.toLowerCase().includes(q) ||
         r.poNumber.toLowerCase().includes(q) ||
@@ -185,8 +185,8 @@ export default function PurchasePostedPage() {
     if (vendorFilter !== 'All') data = data.filter(r => r.vendor === vendorFilter);
     if (paymentFilter !== 'All') data = data.filter(r => r.paymentStatus === paymentFilter);
     data.sort((a, b) => {
-      const av = (a as unknown as Record<string, unknown>)[sortField] as string | number;
-      const bv = (b as unknown as Record<string, unknown>)[sortField] as string | number;
+      const av = ((a as unknown as Record<string, unknown>)[sortField] ?? '') as string | number;
+      const bv = ((b as unknown as Record<string, unknown>)[sortField] ?? '') as string | number;
       if (av < bv) return sortDir === 'asc' ? -1 : 1;
       if (av > bv) return sortDir === 'asc' ? 1 : -1;
       return 0;
@@ -277,6 +277,7 @@ export default function PurchasePostedPage() {
 
   const columns: { label: string; field: string; align: 'left' | 'right' }[] = [
     { label: 'Purchase ID', field: 'purchaseId', align: 'left' },
+    { label: 'Journal No.', field: 'journalVoucherNo', align: 'left' },
     { label: 'Posting Date', field: 'postingDate', align: 'left' },
     { label: 'Purchase Date', field: 'purchaseDate', align: 'left' },
     { label: 'Invoice No.', field: 'invoiceNumber', align: 'left' },
@@ -405,6 +406,7 @@ export default function PurchasePostedPage() {
                         <input type="checkbox" checked={selectedRows.has(row.id)} onChange={() => toggleRow(row.id)} className="rounded border-neutral-400 accent-neutral-800" />
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.purchaseId}</td>
+                      <td className="py-2 px-2 whitespace-nowrap text-blue-700">{row.journalVoucherNo || '—'}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{row.postingDate || '—'}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.purchaseDate}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{row.invoiceNumber || '—'}</td>
@@ -506,6 +508,7 @@ export default function PurchasePostedPage() {
                   ['Posting Date', selected.postingDate || '—'],
                   ['Purchase Date', selected.purchaseDate],
                   ['Invoice No.', selected.invoiceNumber || '—'],
+                  ['Journal No.', selected.journalVoucherNo || '—'],
                   ['PO Number', selected.poNumber || '—'],
                   ['Source Type', selected.sourceDocType],
                   ['Payment Terms', selected.paymentTerms || '—'],

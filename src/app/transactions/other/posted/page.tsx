@@ -30,7 +30,7 @@ export default function OtherPostedPage() {
     const q = query.trim().toLowerCase();
     const m = new Map<string, OtherJournal[]>();
     posted.forEach((j) => {
-      if (q && ![j.jeId, j.party, j.description].some((v) => (v || '').toLowerCase().includes(q))) return;
+      if (q && ![j.jeId, j.journalVoucherNo, j.party, j.description].some((v) => (v || '').toLowerCase().includes(q))) return;
       const k = monthKeyOf(j.date);
       const arr = m.get(k);
       if (arr) arr.push(j);
@@ -150,6 +150,7 @@ export default function OtherPostedPage() {
                         <span className="absolute left-[-3px] w-1.5 h-1.5 rounded-full bg-blue-500" />
                         <span className="font-mono text-xs w-20 shrink-0 text-muted-foreground">{formatDate(j.date)}</span>
                         <span className="font-mono text-xs text-teal-600 w-28 shrink-0">{j.jeId}</span>
+                        <span className="font-mono text-xs text-blue-700 shrink-0" title="Journal No.">{j.journalVoucherNo || '—'}</span>
                         <span className="text-xs text-foreground flex-1 truncate">{j.party ? `${j.party} — ` : ''}{j.description}</span>
                         <span className="font-mono text-xs w-24 text-right shrink-0">{formatIDR(j.amount, true)}</span>
                         <StatusBadge variant={OTHER_STATUS_VARIANT[j.status]} label={j.status} dot />

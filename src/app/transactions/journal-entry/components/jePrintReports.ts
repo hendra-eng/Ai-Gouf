@@ -17,6 +17,7 @@ export function buildJeListReport(rows: JePrintRow[], companyName?: string, prin
   const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date) || a.jeNumber.localeCompare(b.jeNumber));
   const columns: PrintColumn[] = [
     { key: 'jeNumber', header: 'JE Number', width: 20 },
+    { key: 'journalVoucherNo', header: 'Journal No.', width: 22 },
     { key: 'date', header: 'Entry Date', width: 12 },
     { key: 'postingDate', header: 'Posting Date', width: 12 },
     { key: 'period', header: 'Period', width: 11 },
@@ -38,6 +39,7 @@ export function buildJeListReport(rows: JePrintRow[], companyName?: string, prin
     lines.forEach(line => {
       body.push({
         jeNumber: je.jeNumber,
+        journalVoucherNo: je.journalVoucherNo ?? '',
         date: je.date,
         postingDate: je.postingDate,
         period: je.period,
@@ -80,6 +82,7 @@ export function buildJeDetailReport(je: JeUiEntry, lines: JeUiLine[], companyNam
     orientation: 'portrait',
     fields: [
       ['JE Number', je.jeNumber],
+      ['Journal No.', je.journalVoucherNo || '—'],
       ['Status', statusLabel(je.status)],
       ['Type', je.isAdjustment ? (je.adjustmentCategory ? `Adjusting entry · ${je.adjustmentCategory}` : 'Adjusting entry') : 'Regular'],
       ...(je.reversalOf ? [['Reversal Of', je.reversalOf] as [string, string]] : []),

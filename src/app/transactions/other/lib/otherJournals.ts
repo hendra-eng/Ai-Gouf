@@ -253,11 +253,11 @@ export function journalsToCsv(journals: OtherJournal[]): string {
     const t = String(v ?? '');
     return /[",\n;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
-  const header = ['Tanggal', 'No. Jurnal', 'Status', 'Pihak/Referensi', 'Deskripsi', 'Kode Akun', 'Nama Akun', 'Debit', 'Kredit', 'Catatan'];
+  const header = ['Tanggal', 'JE Number', 'Journal No.', 'Status', 'Pihak/Referensi', 'Deskripsi', 'Kode Akun', 'Nama Akun', 'Debit', 'Kredit', 'Catatan'];
   const rows: string[] = [header.join(',')];
   journals.forEach((j) => {
     j.lines.forEach((l) => {
-      rows.push([j.date, j.jeId, workflowLabel(j), j.party, l.description, l.accountCode, l.accountName, l.debit, l.credit, j.notes.join(' | ')].map(esc).join(','));
+      rows.push([j.date, j.jeId, j.journalVoucherNo ?? '', workflowLabel(j), j.party, l.description, l.accountCode, l.accountName, l.debit, l.credit, j.notes.join(' | ')].map(esc).join(','));
     });
   });
   return '\uFEFF' + rows.join('\r\n');

@@ -41,11 +41,11 @@ const PAYMENT_LABELS: Record<string, string> = {
 /** Dipakai tombol "Export" di halaman Purchase Transaction & Posted. */
 export function exportPurchaseTransactionsCsv(rows: PurchaseTransaction[], filenamePrefix: string): void {
   const header = [
-    'Purchase ID', 'Date', 'Invoice No.', 'PO Number', 'Vendor', 'Category',
+    'Purchase ID', 'Journal No.', 'Date', 'Invoice No.', 'PO Number', 'Vendor', 'Category',
     'Subtotal', 'Tax', 'Total', 'Payment Status', 'Due Date', 'Status', 'Period',
   ];
   const body = rows.map((r) => [
-    r.purchaseId, r.purchaseDate, r.invoiceNumber, r.poNumber, r.vendor, r.category,
+    r.purchaseId, r.journalVoucherNo ?? '', r.purchaseDate, r.invoiceNumber, r.poNumber, r.vendor, r.category,
     r.subtotal, r.taxAmount, r.total, PAYMENT_LABELS[r.paymentStatus] || r.paymentStatus,
     r.dueDate, STATUS_LABELS[r.status] || r.status, r.period,
   ]);

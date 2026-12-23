@@ -187,6 +187,7 @@ def susun_general_ledger(
             "date": tgl.isoformat(),
             "source": _LABEL_SUMBER.get(b.get("sumber"), b.get("sumber") or ""),
             "number": b.get("nomor") or "",
+            "journal_id": b.get("jurnal_id"),
             "journal_voucher_no": b.get("journal_voucher_no"),
             "voucher_entry_method": b.get("voucher_entry_method"),
             "voucher_type": b.get("voucher_type"),
