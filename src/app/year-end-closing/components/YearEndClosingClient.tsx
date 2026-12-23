@@ -6,6 +6,7 @@
 // Dampak ke Modul Lain, dan drawer Pre-Closing Checklist di kanan.
 // Backend: modules/management/year_end_closing_v1.py.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -349,12 +350,12 @@ function ClosedDetail({ options, selectedKey, onSelect, tick, onGl }: {
         </div>
         {options.length > 0 && (
           <label className="relative flex w-full items-center rounded-lg border border-neutral-300 bg-white shadow-sm sm:w-80">
-            <select value={selectedKey ?? ''} onChange={e => onSelect(e.target.value)}
+            <ZafebSelect value={selectedKey ?? ''} onChange={e => onSelect(e.target.value)}
               className="w-full appearance-none bg-transparent py-2 pl-3 pr-9 text-sm font-medium text-neutral-900 focus:outline-none">
               {options.map(o => (
                 <option key={kunci(o)} value={kunci(o)}>FY {o.fiscal_year} – {o.client_name.toUpperCase()}{o.status === 'reopened' ? ' (re-opened)' : ''}</option>
               ))}
-            </select>
+            </ZafebSelect>
             <ChevronDown size={15} className="pointer-events-none absolute right-3 text-neutral-500" />
           </label>
         )}
@@ -630,11 +631,11 @@ function ChecklistDrawer({ year, mode, onCancel, onDone }: { year: WorkspaceYear
           {mode === 'close' && p && (
             <div>
               <label className="mb-1 block text-xs font-semibold text-neutral-900">Retained earnings account</label>
-              <select value={accountId} onChange={e => setAccountId(e.target.value)}
+              <ZafebSelect value={accountId} onChange={e => setAccountId(e.target.value)}
                 className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300">
                 <option value="">— Choose an equity account —</option>
                 {p.retained_earnings_options.map(a => <option key={a.id} value={a.id}>{kodeAkun(a.acc_no)} · {a.account_name}</option>)}
-              </select>
+              </ZafebSelect>
             </div>
           )}
 
@@ -662,7 +663,7 @@ function ChecklistDrawer({ year, mode, onCancel, onDone }: { year: WorkspaceYear
                       {accountId ? 'Tidak ada saldo laba rugi — periode hanya dikunci.' : 'Pilih akun Retained Earnings untuk melihat jurnal.'}
                     </p>
                   ) : (
-                    <table className="w-full border-t border-neutral-200 text-[11px]">
+                    <table data-zafeb-table="data" className="w-full border-t border-neutral-200 text-[11px]">
                       <tbody className="divide-y divide-neutral-200">
                         {p.journal_preview.lines.map((l, i) => (
                           <tr key={i}>

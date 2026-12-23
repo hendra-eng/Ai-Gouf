@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Eye, Pencil, Search, Download, RefreshCw, X } from 'lucide-react';
 import Link from 'next/link';
@@ -52,9 +53,9 @@ function CashList({clientId, editable}:{clientId:string|null;editable:boolean}) 
     <section className="rounded-xl border border-neutral-200 bg-white overflow-hidden">
       <div className="flex flex-wrap gap-3 items-center justify-between p-4 border-b border-neutral-200"><div><h2 className="text-lg font-semibold">Cash &amp; Bank Transaction List</h2><p className="text-xs text-neutral-500">{filtered.length} transactions · all workflow statuses</p></div><div className="flex gap-2"><button className={btn} onClick={refresh}><RefreshCw size={14}/>Refresh</button><button className={btn} onClick={download} disabled={!filtered.length||loading}><Download size={14}/>Export CSV</button></div></div>
       <div className="flex flex-wrap gap-2 p-3 items-center">
-        <select aria-label="Workflow status" className={field} value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}}><option value="all">All statuses</option>{Object.keys(tones).map(s=><option key={s}>{s}</option>)}</select>
-        <select aria-label="Direction" className={field} value={direction} onChange={e=>{setDirection(e.target.value);setPage(1)}}><option value="all">All directions</option><option value="receipt">Cash Receipt</option><option value="payment">Cash Payment</option></select>
-        <select aria-label="Bank account" className={field} value={account} onChange={e=>{setAccount(e.target.value);setPage(1)}}><option value="all">All accounts</option>{accounts.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
+        <ZafebSelect aria-label="Workflow status" className={field} value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}}><option value="all">All statuses</option>{Object.keys(tones).map(s=><option key={s}>{s}</option>)}</ZafebSelect>
+        <ZafebSelect aria-label="Direction" className={field} value={direction} onChange={e=>{setDirection(e.target.value);setPage(1)}}><option value="all">All directions</option><option value="receipt">Cash Receipt</option><option value="payment">Cash Payment</option></ZafebSelect>
+        <ZafebSelect aria-label="Bank account" className={field} value={account} onChange={e=>{setAccount(e.target.value);setPage(1)}}><option value="all">All accounts</option>{accounts.map(([id,name])=><option key={id} value={id}>{name}</option>)}</ZafebSelect>
         <label className="flex gap-2 items-center flex-1 min-w-[180px]"><Search size={16}/><input className={field+' w-full'} value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}} placeholder="Search no., party, invoice or reference" aria-label="Search transactions"/></label>
         <button className={btn} onClick={reset}>Reset</button>
       </div>
@@ -65,7 +66,7 @@ function CashList({clientId, editable}:{clientId:string|null;editable:boolean}) 
       </tr>)}
       {!filtered.length&&<tr><td colSpan={8} className="p-8 text-center text-neutral-500">No transactions match your filters.</td></tr>}
       </tbody></table></div>}
-      <div className="border-t flex flex-wrap p-3 gap-3 justify-between items-center text-xs"><label>Rows per page <select className={field} value={size} onChange={e=>{setSize(Number(e.target.value));setPage(1)}}>{[10,25,50].map(n=><option key={n}>{n}</option>)}</select></label><span>Page {current} of {pages} · {filtered.length} transactions</span><div className="flex gap-2"><button className={btn} disabled={current===1} onClick={()=>setPage(current-1)}>Previous</button><button className={btn} disabled={current===pages} onClick={()=>setPage(current+1)}>Next</button></div></div>
+      <div className="border-t flex flex-wrap p-3 gap-3 justify-between items-center text-xs"><label>Rows per page <ZafebSelect className={field} value={size} onChange={e=>{setSize(Number(e.target.value));setPage(1)}}>{[10,25,50].map(n=><option key={n}>{n}</option>)}</ZafebSelect></label><span>Page {current} of {pages} · {filtered.length} transactions</span><div className="flex gap-2"><button className={btn} disabled={current===1} onClick={()=>setPage(current-1)}>Previous</button><button className={btn} disabled={current===pages} onClick={()=>setPage(current+1)}>Next</button></div></div>
     </section>
     {active&&!loading&&<section className="mt-4 rounded-xl border border-neutral-200 bg-white overflow-hidden">
       <div className="flex justify-between p-4 border-b"><div><h3 className="font-semibold">{active.tx_number} · {title(active.status)}</h3><p className="text-xs text-neutral-600">{active.description||'—'}</p></div><button className={btn} onClick={()=>setSelected(null)}><X size={15}/>Close</button></div>

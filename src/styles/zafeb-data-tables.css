@@ -1,0 +1,84 @@
+/*
+ * Zafeb Accounting — Sales table visual standard.
+ * Applies to real HTML data tables, including future tables containing a thead.
+ * Headerless data grids can opt in with data-zafeb-table="data".
+ * Presentation-only tables can opt out with data-zafeb-table="presentation".
+ * Document previews retain their original document layout; printed output is untouched.
+ * Deliberately do not alter column width, scroll containers, sticky positioning,
+ * row actions, data alignment, selection semantics or financial subtotal emphasis.
+ */
+@media screen {
+  :root {
+    --zafeb-grid-header: #d4d4d4;
+    --zafeb-grid-header-rule: #262626;
+    --zafeb-grid-row-rule: #b4b4b4;
+    --zafeb-grid-hover: #e5e5e5;
+    --zafeb-grid-text-size: 12px;
+    --zafeb-grid-line-height: 16px;
+    --zafeb-grid-cell-padding: 8px;
+  }
+
+  /* All screen data tables share the same column-header alignment. */
+  :where(table:has(> thead)):not(:where(#invoice-preview-doc table, #bill-preview-doc table)) > thead > tr > :is(th, td) {
+    text-align: center !important;
+    vertical-align: middle;
+  }
+
+  /* Center sortable labels and icons as a group, not only the text in the th. */
+  :where(table:has(> thead)):not(:where(#invoice-preview-doc table, #bill-preview-doc table)) > thead > tr > :is(th, td) > :is(button, a, div, span, label),
+  :where(table:has(> thead)):not(:where(#invoice-preview-doc table, #bill-preview-doc table)) > thead > tr > :is(th, td) > :is(button, a, div, span, label) > :is(.flex, .inline-flex) {
+    text-align: center !important;
+    justify-content: center !important;
+    margin-inline: auto;
+  }
+
+  :where(table:has(> thead)):not(:where(#invoice-preview-doc table, #bill-preview-doc table)) > thead > tr > :is(th, td) > input[type="checkbox"] {
+    display: block;
+    margin-inline: auto;
+  }
+
+  /* Use Sales' neutral gray, dark header rules and compact typography. */
+  :where(table:has(> thead)):not(:where([data-zafeb-table="presentation"], #invoice-preview-doc table, #bill-preview-doc table)) > thead > tr > :is(th, td) {
+    background-color: var(--zafeb-grid-header) !important;
+    color: #111111 !important;
+    font-size: var(--zafeb-grid-text-size) !important;
+    line-height: var(--zafeb-grid-line-height) !important;
+    font-weight: 700 !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+    padding-block: var(--zafeb-grid-cell-padding) !important;
+    padding-inline: var(--zafeb-grid-cell-padding) !important;
+    border-top: 0 !important;
+    border-bottom: 1px solid var(--zafeb-grid-row-rule) !important;
+  }
+
+  :where(table:has(> thead)):not(:where([data-zafeb-table="presentation"], #invoice-preview-doc table, #bill-preview-doc table)) > thead > tr:first-child > :is(th, td) {
+    border-top: 1px solid var(--zafeb-grid-header-rule) !important;
+  }
+
+  :where(table:has(> thead)):not(:where([data-zafeb-table="presentation"], #invoice-preview-doc table, #bill-preview-doc table)) > thead > tr:last-child > :is(th, td),
+  :where(table:has(> thead)):not(:where([data-zafeb-table="presentation"], #invoice-preview-doc table, #bill-preview-doc table)) > thead > tr > :is(th, td)[rowspan] {
+    border-bottom: 1px solid var(--zafeb-grid-header-rule) !important;
+  }
+
+  /* Same density as Sales. Keep spanning detail panels and explicit hierarchy indent. */
+  :where(table:has(> thead), table[data-zafeb-table="data"]):not(:where([data-zafeb-table="presentation"], #invoice-preview-doc table, #bill-preview-doc table)) > tbody > tr > :is(td, th):not([colspan]) {
+    font-size: var(--zafeb-grid-text-size) !important;
+    line-height: var(--zafeb-grid-line-height) !important;
+    padding-block: var(--zafeb-grid-cell-padding) !important;
+  }
+
+  :where(table:has(> thead), table[data-zafeb-table="data"]):not(:where([data-zafeb-table="presentation"], #invoice-preview-doc table, #bill-preview-doc table)) > tbody > tr > :is(td, th):not(:where([colspan], [class*="pl-"], [class*="pr-"], [class*="ps-"], [class*="pe-"], [style*="padding"])) {
+    padding-inline: var(--zafeb-grid-cell-padding) !important;
+  }
+
+  /* Retain existing inset rules (Sales) and heavy total/subtotal separators. */
+  :where(table:has(> thead), table[data-zafeb-table="data"]):not(:where([data-zafeb-table="presentation"], #invoice-preview-doc table, #bill-preview-doc table)) > tbody > tr:not(:where([class*="shadow-[inset"], [class*="border-b-2"], [class*="border-neutral-800"], [class*="border-black"])) > :is(td, th):not(:where([class*="shadow-[inset"], [class*="border-b-2"], [class*="border-neutral-800"], [class*="border-black"])) {
+    border-bottom: 1px solid var(--zafeb-grid-row-rule);
+  }
+
+  /* Neutral hover, preserving semantic/selected row colors and nested detail panels. */
+  :where(table:has(> thead), table[data-zafeb-table="data"]):not(:where([data-zafeb-table="presentation"], #invoice-preview-doc table, #bill-preview-doc table)) > tbody > tr:not(:where([aria-selected="true"], [data-state="selected"], [class*="bg-emerald"], [class*="bg-green"], [class*="bg-red"], [class*="bg-rose"], [class*="bg-amber"], [class*="bg-yellow"], [class*="bg-blue"], [class*="bg-primary"], [class*="bg-neutral-200"], [class*="bg-neutral-300"], [class*="[&>td]:bg-"])):hover > :is(td, th):not(:where([colspan], [class*="bg-emerald"], [class*="bg-green"], [class*="bg-red"], [class*="bg-rose"], [class*="bg-amber"], [class*="bg-yellow"], [class*="bg-blue"], [class*="bg-primary"], [class*="bg-neutral-200"], [class*="bg-neutral-300"])) {
+    background-color: var(--zafeb-grid-hover) !important;
+  }
+}

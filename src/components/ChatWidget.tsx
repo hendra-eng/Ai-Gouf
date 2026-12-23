@@ -214,7 +214,7 @@ function Markdown({ text, caret }: { text: string; caret?: boolean }) {
         const angka = b.head.map((_, c) => b.rows.length > 0 && b.rows.every((r) => !r[c] || sepertiAngka(r[c])));
         return (
           <div key={idx} className="my-1 overflow-x-auto rounded-lg border border-neutral-700/70">
-            <table className="w-full border-collapse text-[12.5px]">
+            <table data-zafeb-table="presentation" className="w-full border-collapse text-[12.5px]">
               <thead className="bg-neutral-800/70 text-neutral-300">
                 <tr>
                   {b.head.map((hd, c) => (

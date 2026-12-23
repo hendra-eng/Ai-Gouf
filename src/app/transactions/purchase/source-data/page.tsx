@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import ExcelJS from 'exceljs';
 import { toast } from 'sonner';
@@ -500,11 +501,11 @@ export default function PurchaseSourceDataPage() {
             <div className="flex items-center gap-3">
               <label className="flex items-center gap-2">
                 <span>Rows per page</span>
-                <select value={pageSize} onChange={ev => { setPageSize(Number(ev.target.value)); setCurrentPage(1); }} className="border border-border rounded-lg px-2 py-1.5 text-xs font-medium text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-primary/30">
+                <ZafebSelect value={pageSize} onChange={ev => { setPageSize(Number(ev.target.value)); setCurrentPage(1); }} className="border border-border rounded-lg px-2 py-1.5 text-xs font-medium text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-primary/30">
                   <option value={10}>10</option>
                   <option value={25}>25</option>
                   <option value={50}>50</option>
-                </select>
+                </ZafebSelect>
               </label>
               <span className="hidden sm:inline text-slate-300">|</span>
               <span>

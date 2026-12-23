@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
@@ -783,7 +784,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
                   })).map(f => (
                     <div key={f.label}>
                       <label className="mb-1 block text-[11px] font-semibold text-neutral-700">{t(f.label)}</label>
-                      <select
+                      <ZafebSelect
                         value={f.value ?? ''}
                         onChange={e => {
                           const dipilih = f.options.find(o => (o.code ?? '') === e.target.value) ?? NO_PPH;
@@ -796,7 +797,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
                             {opt.code ? `${kodeAkun(opt.code)} - ${t(opt.name)}` : t(opt.name)}
                           </option>
                         ))}
-                      </select>
+                      </ZafebSelect>
                     </div>
                   ))}
                   <div className="flex items-center gap-2 border-t border-neutral-300 pt-3">

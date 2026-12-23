@@ -4,6 +4,7 @@
 // kategori; bisa ditimpa per aset. Jurnal perolehan opsional (Manager+) --
 // hanya untuk aset yang belum tercatat lewat Purchase / Cash & Bank / Opening Balance.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ChevronDown, Info, Loader2 } from 'lucide-react';
@@ -116,9 +117,9 @@ export default function AssetFormDrawer({ clientId, asset, onClose, onManageCate
           <input value={f.asset_code} onChange={e => set('asset_code', e.target.value)} className={inputCls} placeholder="Auto" maxLength={50} />
         </FormField>
         <FormField label="Status">
-          <select value={f.status} onChange={e => set('status', e.target.value as AssetInput['status'])} className={inputCls}>
+          <ZafebSelect value={f.status} onChange={e => set('status', e.target.value as AssetInput['status'])} className={inputCls}>
             <option value="active">Active</option><option value="under_construction">Under Construction</option><option value="inactive">Inactive</option>
-          </select>
+          </ZafebSelect>
         </FormField>
         <FormField label="Asset Name" required className="col-span-2">
           <input value={f.name} onChange={e => set('name', e.target.value)} className={inputCls} maxLength={255} placeholder="e.g. Toyota Innova B 1234 CD" />
@@ -126,10 +127,10 @@ export default function AssetFormDrawer({ clientId, asset, onClose, onManageCate
         <FormField label="Category" required className="col-span-2" hint={
           <button type="button" onClick={onManageCategories} className="font-medium text-[#0F7D4E] hover:underline">Manage categories</button>
         }>
-          <select value={f.category_id} onChange={e => set('category_id', e.target.value)} className={inputCls}>
+          <ZafebSelect value={f.category_id} onChange={e => set('category_id', e.target.value)} className={inputCls}>
             <option value="">{kategori.loading ? 'Loading...' : kategori.data.length ? 'Select category' : 'No categories — create one first'}</option>
             {kategori.data.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          </ZafebSelect>
         </FormField>
         <FormField label="Acquisition Date" required>
           <input type="date" value={f.acquisition_date} onChange={e => set('acquisition_date', e.target.value)} className={inputCls} />
@@ -144,10 +145,10 @@ export default function AssetFormDrawer({ clientId, asset, onClose, onManageCate
           <input type="number" min={0} step="0.01" value={f.residual_value} onChange={e => set('residual_value', e.target.value)} className={inputCls} placeholder={String(residuDefault || 0)} />
         </FormField>
         <FormField label="Depreciation Method" hint={kat ? `Category: ${METHOD_LABEL[kat.depreciation_method]}` : undefined}>
-          <select value={f.depreciation_method} onChange={e => set('depreciation_method', e.target.value as DepMethod | '')} className={inputCls}>
+          <ZafebSelect value={f.depreciation_method} onChange={e => set('depreciation_method', e.target.value as DepMethod | '')} className={inputCls}>
             <option value="">Use category default</option>
             {(Object.keys(METHOD_LABEL) as DepMethod[]).map(m => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}
-          </select>
+          </ZafebSelect>
         </FormField>
         <FormField label="Useful Life (months)" hint={kat?.useful_life_months ? `Category: ${kat.useful_life_months} months` : undefined}>
           <input type="number" min={1} max={1200} value={f.useful_life_months} onChange={e => set('useful_life_months', e.target.value)} className={inputCls}

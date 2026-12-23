@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, Search, Info, ArrowDownLeft, Landmark, FileText, Calculator, AlertTriangle, Trophy, Layers, Download, RotateCcw } from 'lucide-react';
 import { formatIDR } from '../lib/formatMoney';
@@ -284,11 +285,11 @@ export default function CashReceiptPage() {
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-2">
               <span>{t('Rows per page')}</span>
-              <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} className="rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30">
+              <ZafebSelect value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} className="rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30">
                 <option value={10}>10</option>
                 <option value={25}>25</option>
                 <option value={50}>50</option>
-              </select>
+              </ZafebSelect>
             </label>
             <span className="hidden text-slate-300 sm:inline">|</span>
             <span>

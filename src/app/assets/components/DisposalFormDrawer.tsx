@@ -3,6 +3,7 @@
 // Form New / Edit Disposal: pilih aset aktif, tanggal, metode, hasil penjualan
 // + akun hasil dan akun laba/rugi pelepasan. Simpan draft atau langsung ajukan.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
@@ -64,10 +65,10 @@ export default function DisposalFormDrawer({ clientId, asOf, disposal, assetId, 
         <button type="button" disabled={!!busy} onClick={() => simpan(true)} className={btnPrimary}>{busy === 'submit' && <Loader2 size={14} className="animate-spin" />} Submit for Approval</button>
       </>}>
       <FormField label="Asset" required>
-        <select value={f.asset_id} onChange={e => set('asset_id', e.target.value)} className={inputCls}>
+        <ZafebSelect value={f.asset_id} onChange={e => set('asset_id', e.target.value)} className={inputCls}>
           <option value="">{reg.loading ? 'Loading...' : 'Select asset'}</option>
           {pilihan.map(a => <option key={a.id} value={a.id}>{a.asset_code} · {a.name}</option>)}
-        </select>
+        </ZafebSelect>
       </FormField>
       {aset && (
         <div className="grid grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3 text-center text-xs">
@@ -81,9 +82,9 @@ export default function DisposalFormDrawer({ clientId, asOf, disposal, assetId, 
           <input type="date" value={f.disposal_date} min={aset?.acquisition_date ?? undefined} onChange={e => set('disposal_date', e.target.value)} className={inputCls} />
         </FormField>
         <FormField label="Method" required>
-          <select value={f.method} onChange={e => set('method', e.target.value as DisposalMethod)} className={inputCls}>
+          <ZafebSelect value={f.method} onChange={e => set('method', e.target.value as DisposalMethod)} className={inputCls}>
             {(Object.keys(DISPOSAL_METHOD_LABEL) as DisposalMethod[]).map(m => <option key={m} value={m}>{DISPOSAL_METHOD_LABEL[m]}</option>)}
-          </select>
+          </ZafebSelect>
         </FormField>
         <FormField label="Sale Proceeds (IDR)">
           <input type="number" min={0} step="0.01" value={f.proceeds} onChange={e => set('proceeds', e.target.value)} className={inputCls} placeholder="0" />

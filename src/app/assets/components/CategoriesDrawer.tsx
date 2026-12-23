@@ -4,6 +4,7 @@
 // (aset, akumulasi penyusutan, beban penyusutan). Bisa dibuat otomatis dari
 // akun aset tetap di COA klien.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, Pencil, Plus, Trash2, Wand2 } from 'lucide-react';
@@ -74,9 +75,9 @@ export default function CategoriesDrawer({ clientId, onClose }: { clientId: stri
           {form.v.is_depreciable && (
             <div className="grid grid-cols-3 gap-3">
               <FormField label="Method">
-                <select value={form.v.depreciation_method} onChange={e => set('depreciation_method', e.target.value as DepMethod)} className={inputCls}>
+                <ZafebSelect value={form.v.depreciation_method} onChange={e => set('depreciation_method', e.target.value as DepMethod)} className={inputCls}>
                   <option value="straight_line">Straight Line</option><option value="declining_balance">Double Declining</option>
-                </select>
+                </ZafebSelect>
               </FormField>
               <FormField label="Useful Life (months)" required hint={lifeLabel(form.v.useful_life_months)}>
                 <input type="number" min={1} max={1200} value={form.v.useful_life_months ?? ''} onChange={e => set('useful_life_months', e.target.value ? Number(e.target.value) : null)} className={inputCls} />

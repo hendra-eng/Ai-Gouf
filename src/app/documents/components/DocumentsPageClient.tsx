@@ -8,6 +8,7 @@
 // filter) TIDAK diubah -- hanya presentasi. Paginasi kini sungguhan (sebelumnya
 // tombol 1-2-3 hanya hiasan).
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
@@ -195,7 +196,7 @@ function DocumentPreviewPanel({
             <div className="flex items-center gap-2">
               <StatusBadge status={doc.status} />
               {onChangeStatus && (
-                <select
+                <ZafebSelect
                   value={doc.status}
                   disabled={changingStatus}
                   onChange={e => handleStatusChange(e.target.value as FinancialDocument['status'])}
@@ -205,7 +206,7 @@ function DocumentPreviewPanel({
                   {DOCUMENT_STATUS_OPTIONS.map(s => (
                     <option key={s} value={s}>{s}</option>
                   ))}
-                </select>
+                </ZafebSelect>
               )}
             </div>
             <span className="text-xs text-neutral-500">{doc.date}</span>
@@ -699,7 +700,7 @@ export default function DocumentsPageClient() {
                     className={`${inputCls} pl-9`}
                   />
                 </div>
-                <select
+                <ZafebSelect
                   value={statusFilter}
                   onChange={e => setStatusFilter(e.target.value)}
                   className={`${inputCls} sm:w-44`}
@@ -709,7 +710,7 @@ export default function DocumentsPageClient() {
                   <option value="Pending Review">Pending Review</option>
                   <option value="Needs Attention">Needs Attention</option>
                   <option value="Archived">Archived</option>
-                </select>
+                </ZafebSelect>
               </div>
 
               {viewMode === 'list' ? (

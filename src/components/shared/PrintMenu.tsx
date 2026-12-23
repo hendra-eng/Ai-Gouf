@@ -69,7 +69,7 @@ export default function PrintMenu({ onPrint, label = 'Print', disabled, align = 
         <ChevronDown size={12} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} mt-1 w-56 bg-card border border-border rounded-lg shadow-card-md z-40 overflow-hidden`}>
+        <div data-zafeb-action-dropdown="" className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} mt-1 w-56 bg-card border border-border rounded-lg shadow-card-md z-40 overflow-hidden`}>
           <p className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Choose format</p>
           {OPTIONS.map(o => (
             <button

@@ -1,4 +1,5 @@
 "use client";
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import { useState } from "react";
 import "./TaxSettings.css";
 
@@ -47,14 +48,14 @@ export default function TaxSettings({ npwp, onNpwpChange, tarifPpn = 0.11, onTar
             <label className="sidebar-label" style={{ marginTop: "0.75rem" }}>
               Tarif PPN yang dipakai untuk cross-check
             </label>
-            <select
+            <ZafebSelect
               className="sidebar-select"
               value={tarifPpn}
               onChange={(e) => onTarifChange?.(Number(e.target.value))}
             >
               <option value={0.11}>11% — BKP/JKP non-mewah (default, DPP Nilai Lain, sesuai PMK 131/2024)</option>
               <option value={0.12}>12% — barang mewah (kena PPnBM), DPP penuh</option>
-            </select>
+            </ZafebSelect>
 
             <p className="tax-settings-warning">
               ⚠️ Tarif pajak bisa berubah sewaktu-waktu lewat regulasi baru — cek

@@ -43,10 +43,10 @@ export default function BudgetHeader() {
             <Icon name="ChevronDownIcon" size={12} className="text-muted-foreground" />
           </button>
           {showBranch && (
-            <div className="absolute right-0 top-full mt-1 w-44 card-elevated py-1 z-50">
+            <div data-zafeb-dropdown-panel="" className="absolute right-0 top-full mt-1 w-44 card-elevated py-1 z-50">
               {BRANCHES?.map((b) => (
                 <button
-                  key={`branch-${b}`}
+                  key={`branch-${b}`} data-zafeb-dropdown-option="" data-check="true" data-selected={b === branch}
                   onClick={() => { setBranch(b); setShowBranch(false); }}
                   className={`w-full text-left px-3 py-2 text-sm transition-colors ${b === branch ? 'text-primary bg-primary/10' : 'text-foreground hover:bg-muted'}`}
                 >
@@ -68,10 +68,10 @@ export default function BudgetHeader() {
             <Icon name="ChevronDownIcon" size={12} className="text-muted-foreground" />
           </button>
           {showScenario && (
-            <div className="absolute right-0 top-full mt-1 w-44 card-elevated py-1 z-50">
+            <div data-zafeb-dropdown-panel="" className="absolute right-0 top-full mt-1 w-44 card-elevated py-1 z-50">
               {SCENARIOS?.map((s) => (
                 <button
-                  key={`scenario-${s}`}
+                  key={`scenario-${s}`} data-zafeb-dropdown-option="" data-check="true" data-selected={s === scenario}
                   onClick={() => { setScenario(s); setShowScenario(false); }}
                   className={`w-full text-left px-3 py-2 text-sm transition-colors ${s === scenario ? 'text-primary bg-primary/10' : 'text-foreground hover:bg-muted'}`}
                 >

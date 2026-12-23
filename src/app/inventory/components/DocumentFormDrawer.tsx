@@ -4,6 +4,7 @@
 // Goods Issue (bisa dari invoice Sales posted), Adjustment (perubahan qty atau
 // hasil hitung fisik), Transfer antar gudang. Save Draft atau Save & Post.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Info, Loader2, Plus, Trash2 } from 'lucide-react';
@@ -116,31 +117,31 @@ export default function DocumentFormDrawer({ clientId, docType, doc, presetItemI
       <div className="grid grid-cols-2 gap-3">
         <FormField label="Date" required><input type="date" value={h.doc_date} onChange={e => setH({ ...h, doc_date: e.target.value })} className={inputCls} /></FormField>
         <FormField label={docType === 'transfer' ? 'From Warehouse' : 'Warehouse'} required>
-          <select value={h.warehouse_id} onChange={e => setH({ ...h, warehouse_id: e.target.value })} className={inputCls}>
+          <ZafebSelect value={h.warehouse_id} onChange={e => setH({ ...h, warehouse_id: e.target.value })} className={inputCls}>
             <option value="">Select</option>{gudangAktif.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-          </select>
+          </ZafebSelect>
         </FormField>
         {docType === 'transfer' && (
           <FormField label="To Warehouse" required>
-            <select value={h.to_warehouse_id} onChange={e => setH({ ...h, to_warehouse_id: e.target.value })} className={inputCls}>
+            <ZafebSelect value={h.to_warehouse_id} onChange={e => setH({ ...h, to_warehouse_id: e.target.value })} className={inputCls}>
               <option value="">Select</option>{gudangAktif.filter(w => w.id !== h.warehouse_id).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-            </select>
+            </ZafebSelect>
           </FormField>
         )}
         {docType === 'adjustment' && (
           <FormField label="Reason" required>
-            <select value={h.reason ?? ''} onChange={e => setH({ ...h, reason: e.target.value as AdjustmentReason })} className={inputCls}>
+            <ZafebSelect value={h.reason ?? ''} onChange={e => setH({ ...h, reason: e.target.value as AdjustmentReason })} className={inputCls}>
               {(Object.keys(REASON_LABEL) as AdjustmentReason[]).map(r => <option key={r} value={r}>{REASON_LABEL[r]}</option>)}
-            </select>
+            </ZafebSelect>
           </FormField>
         )}
         {(docType === 'receipt' || docType === 'issue') && (
           <FormField label={docType === 'receipt' ? 'From Purchase (optional)' : 'For Sales Invoice (optional)'} className="col-span-2"
             hint={docType === 'issue' ? 'Only invoices created with item lines (Accounts Receivable > Create Invoice) are listed.' : 'Posted purchases with quantities not yet received.'}>
-            <select value={h.source_id} onChange={e => muatSumber(e.target.value)} className={inputCls}>
+            <ZafebSelect value={h.source_id} onChange={e => muatSumber(e.target.value)} className={inputCls}>
               <option value="">{sumber.loading ? 'Loading...' : `Manual — no ${docType === 'receipt' ? 'purchase' : 'invoice'}`}</option>
               {sumber.data.map(s => <option key={s.id} value={s.id}>{s.number} · {fmtDate(s.date)} · {s.party ?? '—'} · open {qty(s.open_qty)}</option>)}
-            </select>
+            </ZafebSelect>
           </FormField>
         )}
         <FormField label="Reference" className={docType === 'adjustment' || docType === 'transfer' ? 'col-span-2' : 'col-span-2'}>
@@ -167,10 +168,10 @@ export default function DocumentFormDrawer({ clientId, docType, doc, presetItemI
             <div key={b.key} className="space-y-2 rounded-xl border border-border p-3">
               {b.info && <p className="text-[11px] text-muted-foreground">Source line: {b.info}</p>}
               <div className="flex gap-2">
-                <select value={b.item_id} onChange={e => ubah(b.key, { item_id: e.target.value })} className={`${inputCls} flex-1`}>
+                <ZafebSelect value={b.item_id} onChange={e => ubah(b.key, { item_id: e.target.value })} className={`${inputCls} flex-1`}>
                   <option value="">Select item</option>
                   {daftarItem.filter(i => i.status === 'active' || i.id === b.item_id).map(i => <option key={i.id} value={i.id}>{i.code} · {i.name}</option>)}
-                </select>
+                </ZafebSelect>
                 <button type="button" onClick={() => setBaris(x => (x.length > 1 ? x.filter(y => y.key !== b.key) : [barisBaru()]))} className="rounded-lg p-2 text-rose-600 hover:bg-rose-50" aria-label="Remove line"><Trash2 size={15} /></button>
               </div>
               <div className="grid grid-cols-2 gap-2">

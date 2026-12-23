@@ -1,4 +1,5 @@
 'use client';
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet } from 'lucide-react';
 import EmptyState from '@/components/ui/EmptyState';
@@ -56,13 +57,13 @@ export default function TaxBpjsTab({ store }: { store: PayrollStore }) {
           ))}
         </div>
         {view !== 'ytd' ? (
-          <select value={run.id} onChange={e => setRunId(e.target.value)} className="py-1.5 px-3 text-[12px] border border-border rounded-md bg-card">
+          <ZafebSelect value={run.id} onChange={e => setRunId(e.target.value)} className="py-1.5 px-3 text-[12px] border border-border rounded-md bg-card">
             {ordered.map(r => <option key={r.id} value={r.id}>{periodLabel(r.period)}</option>)}
-          </select>
+          </ZafebSelect>
         ) : (
-          <select value={year} onChange={e => setYear(e.target.value)} className="py-1.5 px-3 text-[12px] border border-border rounded-md bg-card">
+          <ZafebSelect value={year} onChange={e => setYear(e.target.value)} className="py-1.5 px-3 text-[12px] border border-border rounded-md bg-card">
             {years.map(y => <option key={y}>{y}</option>)}
-          </select>
+          </ZafebSelect>
         )}
       </div>
 

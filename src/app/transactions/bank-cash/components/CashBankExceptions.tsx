@@ -10,6 +10,7 @@
 // manapun, lihat CashBankJournalPreview.tsx). Badge & filter baru di bawah
 // supaya kedua jenis masalah ini tidak tercampur.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -509,11 +510,11 @@ export default function CashBankExceptions() {
                 </label>
                 <div>
                   <label className="text-[11px] text-neutral-500">{t('Status')}</label>
-                  <select value={editStatus} onChange={ev => setEditStatus(ev.target.value as ExceptionStatus)} className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-card text-neutral-900 mt-0.5">
+                  <ZafebSelect value={editStatus} onChange={ev => setEditStatus(ev.target.value as ExceptionStatus)} className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-card text-neutral-900 mt-0.5">
                     <option value="Open">{t('Open')}</option>
                     <option value="In Review">{t('In Review')}</option>
                     <option value="Resolved">{t('Resolved')}</option>
-                  </select>
+                  </ZafebSelect>
                 </div>
                 <div className="flex gap-2 pt-1">
                   <button onClick={() => setIsEditing(false)} className="flex-1 py-1.5 border border-border rounded-lg text-xs hover:bg-muted transition-colors">{t('Cancel')}</button>

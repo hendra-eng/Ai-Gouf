@@ -3,6 +3,7 @@
 // Finance > FX Transfers (Fase 3B/3C): rekening kas/bank valas + transfer antar rekening beda mata uang.
 // Backend: modules/finance/fx_bank_v1.py. Revaluasi saldo bank valas ada di halaman FX Revaluation.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ArrowRight, ArrowRightLeft, Info, Loader2, RefreshCcw, TriangleAlert, Undo2 } from 'lucide-react';
@@ -282,10 +283,10 @@ export default function FxTransfersClient() {
                 <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-neutral-600">From (sending account)</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
                   <FormField label="From account" className="sm:col-span-3">
-                    <select value={dari} onChange={e => { setDari(e.target.value); setHasil(null); }} className={inputCls}>
+                    <ZafebSelect value={dari} onChange={e => { setDari(e.target.value); setHasil(null); }} className={inputCls}>
                       <option value="">Select...</option>
                       {akun.map(a => <option key={a.coa_id} value={a.coa_id}>{a.account_code} {a.account_name} ({a.currency})</option>)}
-                    </select>
+                    </ZafebSelect>
                   </FormField>
                   <FormField label={`Amount sent${akunDari ? ` (${akunDari.currency})` : ''}`} className="sm:col-span-2">
                     <input inputMode="decimal" value={jmlDari} onChange={e => { setJmlDari(e.target.value); setHasil(null); }} className={inputCls} placeholder="0.00" />
@@ -301,10 +302,10 @@ export default function FxTransfersClient() {
                 <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-neutral-600">To (receiving account)</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
                   <FormField label="To account" className="sm:col-span-3">
-                    <select value={ke} onChange={e => { setKe(e.target.value); setHasil(null); }} className={inputCls}>
+                    <ZafebSelect value={ke} onChange={e => { setKe(e.target.value); setHasil(null); }} className={inputCls}>
                       <option value="">Select...</option>
                       {akun.filter(a => a.coa_id !== dari).map(a => <option key={a.coa_id} value={a.coa_id}>{a.account_code} {a.account_name} ({a.currency})</option>)}
-                    </select>
+                    </ZafebSelect>
                   </FormField>
                   <FormField label={`Amount received${akunKe ? ` (${akunKe.currency})` : ''}`} className="sm:col-span-2">
                     <input inputMode="decimal" value={jmlKe} onChange={e => { setJmlKe(e.target.value); setHasil(null); }} className={inputCls} placeholder="0.00" />

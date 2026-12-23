@@ -3,6 +3,7 @@
 // Tab Exceptions (Template UI/Tax Compliance/1.jpeg): filter, 6 KPI, daftar
 // temuan (assign / ubah status), insight, eksposur per jenis, aging.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Bar, BarChart, Cell, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
@@ -57,14 +58,14 @@ export default function ExceptionsTab({ clientId, clientName, range }: TaxTabPro
       {ex.error && <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{ex.error}</div>}
       <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm md:grid-cols-12 md:items-end">
         <label className="md:col-span-3"><span className="mb-1 block text-xs font-medium">Severity</span>
-          <select value={sev} onChange={e => { setSev(e.target.value as Severity | ''); setPage(0); }} className={inputCls}>
-            <option value="">All Severity</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+          <ZafebSelect value={sev} onChange={e => { setSev(e.target.value as Severity | ''); setPage(0); }} className={inputCls}>
+            <option value="">All Severity</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></ZafebSelect></label>
         <label className="md:col-span-3"><span className="mb-1 block text-xs font-medium">Tax Type</span>
-          <select value={jenis} onChange={e => { setJenis(e.target.value as TaxType | ''); setPage(0); }} className={inputCls}>
-            <option value="">All Tax Types</option>{(Object.keys(TAX_LABEL) as TaxType[]).map(t => <option key={t} value={t}>{TAX_LABEL[t]}</option>)}</select></label>
+          <ZafebSelect value={jenis} onChange={e => { setJenis(e.target.value as TaxType | ''); setPage(0); }} className={inputCls}>
+            <option value="">All Tax Types</option>{(Object.keys(TAX_LABEL) as TaxType[]).map(t => <option key={t} value={t}>{TAX_LABEL[t]}</option>)}</ZafebSelect></label>
         <label className="md:col-span-3"><span className="mb-1 block text-xs font-medium">Status</span>
-          <select value={status} onChange={e => { setStatus(e.target.value as ExcStatus | '' | 'active'); setPage(0); }} className={inputCls}>
-            <option value="active">Unresolved</option><option value="">All Status</option>{(Object.keys(EXC_STATUS) as ExcStatus[]).map(s => <option key={s} value={s}>{EXC_STATUS[s].label}</option>)}</select></label>
+          <ZafebSelect value={status} onChange={e => { setStatus(e.target.value as ExcStatus | '' | 'active'); setPage(0); }} className={inputCls}>
+            <option value="active">Unresolved</option><option value="">All Status</option>{(Object.keys(EXC_STATUS) as ExcStatus[]).map(s => <option key={s} value={s}>{EXC_STATUS[s].label}</option>)}</ZafebSelect></label>
         <div className="flex gap-2 md:col-span-3 md:justify-end">
           <button type="button" onClick={() => { setSev(''); setJenis(''); setStatus('active'); }} className={btnOutline}>Reset</button>
           <button type="button" onClick={() => setBaru(true)} className={btnPrimary}><Plus size={15} /> Add Exception</button>
@@ -187,10 +188,10 @@ function ExceptionModal({ clientId, e, onClose }: { clientId: string; e: TaxExce
         <span>Detected: <b>{fmtDate(e.detected_at)}</b> ({e.age_days} days)</span><span>{e.is_auto ? 'Detected automatically' : 'Recorded manually'}</span>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <FormField label="Status"><select value={v.status} onChange={x => setV({ ...v, status: x.target.value as ExcStatus })} className={inputCls}>
-          {(Object.keys(EXC_STATUS) as ExcStatus[]).map(s => <option key={s} value={s}>{EXC_STATUS[s].label}</option>)}</select></FormField>
-        <FormField label="Severity"><select value={v.severity} onChange={x => setV({ ...v, severity: x.target.value as Severity })} className={inputCls}>
-          <option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></FormField>
+        <FormField label="Status"><ZafebSelect value={v.status} onChange={x => setV({ ...v, status: x.target.value as ExcStatus })} className={inputCls}>
+          {(Object.keys(EXC_STATUS) as ExcStatus[]).map(s => <option key={s} value={s}>{EXC_STATUS[s].label}</option>)}</ZafebSelect></FormField>
+        <FormField label="Severity"><ZafebSelect value={v.severity} onChange={x => setV({ ...v, severity: x.target.value as Severity })} className={inputCls}>
+          <option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></ZafebSelect></FormField>
       </div>
       <FormField label="Assigned To"><input value={v.assigned_to} onChange={x => setV({ ...v, assigned_to: x.target.value })} className={inputCls} placeholder="Name or initials" /></FormField>
       <FormField label="Resolution Note"><textarea rows={3} value={v.resolution_note} onChange={x => setV({ ...v, resolution_note: x.target.value })} className={inputCls} /></FormField>
@@ -215,14 +216,14 @@ function NewExceptionModal({ clientId, onClose }: { clientId: string; onClose: (
       <button type="button" onClick={simpan} disabled={busy || v.reason.trim().length < 3} className={btnPrimary}>{busy && <Loader2 size={14} className="animate-spin" />} Save</button></>}>
       <FormField label="Reason" required><textarea rows={2} value={v.reason} onChange={x => setV({ ...v, reason: x.target.value })} className={inputCls} /></FormField>
       <div className="grid grid-cols-2 gap-3">
-        <FormField label="Tax Type"><select value={v.tax_type} onChange={x => setV({ ...v, tax_type: x.target.value as TaxType | '' })} className={inputCls}>
-          <option value="">—</option>{(Object.keys(TAX_LABEL) as TaxType[]).map(t => <option key={t} value={t}>{TAX_LABEL[t]}</option>)}</select></FormField>
+        <FormField label="Tax Type"><ZafebSelect value={v.tax_type} onChange={x => setV({ ...v, tax_type: x.target.value as TaxType | '' })} className={inputCls}>
+          <option value="">—</option>{(Object.keys(TAX_LABEL) as TaxType[]).map(t => <option key={t} value={t}>{TAX_LABEL[t]}</option>)}</ZafebSelect></FormField>
         <FormField label="Tax Period"><input type="month" value={v.tax_period} onChange={x => setV({ ...v, tax_period: x.target.value })} className={inputCls} /></FormField>
         <FormField label="Source Document"><input value={v.source_document} onChange={x => setV({ ...v, source_document: x.target.value })} className={inputCls} /></FormField>
         <FormField label="Counterparty"><input value={v.party_name} onChange={x => setV({ ...v, party_name: x.target.value })} className={inputCls} /></FormField>
         <FormField label="Potential Tax (IDR)"><input type="number" min={0} value={v.potential_tax} onChange={x => setV({ ...v, potential_tax: x.target.value })} className={inputCls} /></FormField>
-        <FormField label="Severity"><select value={v.severity} onChange={x => setV({ ...v, severity: x.target.value as Severity })} className={inputCls}>
-          <option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></FormField>
+        <FormField label="Severity"><ZafebSelect value={v.severity} onChange={x => setV({ ...v, severity: x.target.value as Severity })} className={inputCls}>
+          <option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></ZafebSelect></FormField>
       </div>
       <FormField label="Assigned To"><input value={v.assigned_to} onChange={x => setV({ ...v, assigned_to: x.target.value })} className={inputCls} /></FormField>
     </Modal>

@@ -5,6 +5,7 @@
 // [DIUBAH] Tampilan diseragamkan dengan tema "elegant" (neutral, Inter, PageHeading,
 // kartu dengan garis atas gelap) seperti halaman AR / AP / Sales / Documents.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -40,7 +41,7 @@ export default function SettingsShell({ children }: { children: React.ReactNode 
           actions={(
             <label className="flex items-center gap-2 rounded-lg border border-neutral-400 bg-white py-1.5 pl-3 pr-2 shadow-sm transition-colors focus-within:border-neutral-700 hover:border-neutral-500">
               <Building2 size={14} className="text-neutral-500" />
-              <select
+              <ZafebSelect
                 value={activeClientId ?? ''}
                 onChange={e => {
                   const c = clients.find(x => x.id === e.target.value);
@@ -50,7 +51,7 @@ export default function SettingsShell({ children }: { children: React.ReactNode 
               >
                 <option value="" disabled>Select company</option>
                 {clients.map(c => <option key={c.id} value={c.id}>{c.companyName}{c.clientCode ? ` (${c.clientCode})` : ''}</option>)}
-              </select>
+              </ZafebSelect>
             </label>
           )}
         />

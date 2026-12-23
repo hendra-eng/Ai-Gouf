@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { formatIDR, formatIDRChart } from '../lib/formatMoney';
@@ -157,13 +158,13 @@ export default function CashBankOverviewPage() {
               <h2 className="text-sm font-bold text-neutral-900 mb-1">Monthly Cash Flow</h2>
               <p className="text-xs text-neutral-500">Cash In vs Cash Out — posted Cash & Bank transactions</p>
             </div>
-            <select
+            <ZafebSelect
               value={tahun}
               onChange={(e) => setTahun(Number(e.target.value))}
               className="text-xs border border-border rounded-lg px-2 py-1.5 bg-card text-neutral-900"
             >
               {Array.from({ length: 6 }, (_, i) => tahunIni - i).map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
+            </ZafebSelect>
           </div>
           {bulanan.every((t) => t.masuk === 0 && t.keluar === 0) ? (
             <p className="text-xs text-neutral-500 py-10 text-center">{loading ? 'Loading data...' : `No posted Cash & Bank transactions in ${tahun} yet.`}</p>

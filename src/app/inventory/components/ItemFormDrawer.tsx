@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
@@ -50,13 +51,13 @@ export default function ItemFormDrawer({ clientId, item, onClose, onSetup }: { c
       <div className="grid grid-cols-2 gap-3">
         <FormField label="Item Code" hint="Leave empty to auto-number"><input value={f.code} onChange={e => set('code', e.target.value)} className={inputCls} maxLength={50} placeholder="Auto" /></FormField>
         <FormField label="Status">
-          <select value={f.status} onChange={e => set('status', e.target.value as 'active' | 'inactive')} className={inputCls}><option value="active">Active</option><option value="inactive">Inactive</option></select>
+          <ZafebSelect value={f.status} onChange={e => set('status', e.target.value as 'active' | 'inactive')} className={inputCls}><option value="active">Active</option><option value="inactive">Inactive</option></ZafebSelect>
         </FormField>
         <FormField label="Item Name" required className="col-span-2"><input value={f.name} onChange={e => set('name', e.target.value)} className={inputCls} maxLength={255} /></FormField>
         <FormField label="Category" hint={<button type="button" onClick={onSetup} className="font-medium text-blue-600 hover:underline">Manage categories</button>}>
-          <select value={f.category_id} onChange={e => set('category_id', e.target.value)} className={inputCls}>
+          <ZafebSelect value={f.category_id} onChange={e => set('category_id', e.target.value)} className={inputCls}>
             <option value="">No category</option>{kat.data.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          </ZafebSelect>
         </FormField>
         <FormField label="Unit" required>
           <input list="inv-units" value={f.unit} onChange={e => set('unit', e.target.value)} className={inputCls} maxLength={30} />
@@ -64,9 +65,9 @@ export default function ItemFormDrawer({ clientId, item, onClose, onSetup }: { c
         </FormField>
         <FormField label="Barcode"><input value={f.barcode} onChange={e => set('barcode', e.target.value)} className={inputCls} maxLength={100} /></FormField>
         <FormField label="Default Warehouse">
-          <select value={f.default_warehouse_id} onChange={e => set('default_warehouse_id', e.target.value)} className={inputCls}>
+          <ZafebSelect value={f.default_warehouse_id} onChange={e => set('default_warehouse_id', e.target.value)} className={inputCls}>
             <option value="">—</option>{gudang.data.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-          </select>
+          </ZafebSelect>
         </FormField>
         <FormField label="Minimum Stock" hint="Low-stock alert threshold"><input type="number" min={0} value={f.min_stock} onChange={e => set('min_stock', e.target.value)} className={inputCls} /></FormField>
         <FormField label="Reorder Quantity"><input type="number" min={0} value={f.reorder_qty} onChange={e => set('reorder_qty', e.target.value)} className={inputCls} /></FormField>

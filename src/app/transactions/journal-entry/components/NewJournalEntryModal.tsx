@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import { FormDocumentsHint, FORM_LINE_EDITOR, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows, TransactionEditor, FORM_BUTTON, FORM_PRIMARY } from '@/app/transactions/components/TransactionFormLayout';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
@@ -401,10 +402,10 @@ export default function NewJournalEntryModal({
           </div>
           <div>
             <label className="text-sm font-medium text-foreground">Source Type</label>
-            <select value={sourceType} onChange={e => setSourceType(e.target.value)} disabled={isEdit} title={isEdit ? 'Source type cannot be changed after the journal is created' : undefined} className={`${inputCls} mt-0.5 disabled:opacity-60`}>
+            <ZafebSelect value={sourceType} onChange={e => setSourceType(e.target.value)} disabled={isEdit} title={isEdit ? 'Source type cannot be changed after the journal is created' : undefined} className={`${inputCls} mt-0.5 disabled:opacity-60`}>
               {isEdit && !SOURCE_TYPES.includes(sourceType) && <option value={sourceType}>{sourceType}</option>}
               {SOURCE_TYPES.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
+            </ZafebSelect>
           </div>
           <div className="sm:col-span-2">
             <label className="text-sm font-medium text-foreground">Description</label>
@@ -427,18 +428,18 @@ export default function NewJournalEntryModal({
                 {!isEdit ? (
                 <div className="sm:col-span-2">
                   <label className="text-sm font-medium text-foreground">Template (optional)</label>
-                  <select value={templateId} onChange={e => applyTemplate(e.target.value)} className={`${inputCls} mt-0.5`}>
+                  <ZafebSelect value={templateId} onChange={e => applyTemplate(e.target.value)} className={`${inputCls} mt-0.5`}>
                     <option value="">— Manual entry —</option>
                     {ADJ_TEMPLATES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
-                  </select>
+                  </ZafebSelect>
                 </div>
                 ) : <div className="sm:col-span-2" />}
                 <div>
                   <label className="text-sm font-medium text-foreground">Category</label>
-                  <select value={adjCategory} onChange={e => setAdjCategory(e.target.value)} className={`${inputCls} mt-0.5`}>
+                  <ZafebSelect value={adjCategory} onChange={e => setAdjCategory(e.target.value)} className={`${inputCls} mt-0.5`}>
                     <option value="">— None —</option>
                     {ADJ_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
+                  </ZafebSelect>
                 </div>
                 {templateId ? (
                   <div>
@@ -470,14 +471,14 @@ export default function NewJournalEntryModal({
           </div>
           <details className="rounded-lg border border-border p-3 mb-2 space-y-2 text-xs"><summary className="cursor-pointer font-medium">Journal tools · layouts, favorites, paste from Excel</summary>
             <div className="flex flex-wrap gap-2 items-center">
-              <select className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>{const tpl=savedTemplates[e.target.value];if(tpl && window.confirm('Replace journal lines with saved account layout?')){setLines(tpl.map((l,i)=>({...l,key:nextKey+i})));setNextKey(k=>k+tpl.length);}}}><option value="">Saved account layouts</option>{Object.keys(savedTemplates).map(n=><option key={n}>{n}</option>)}</select>
+              <ZafebSelect className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>{const tpl=savedTemplates[e.target.value];if(tpl && window.confirm('Replace journal lines with saved account layout?')){setLines(tpl.map((l,i)=>({...l,key:nextKey+i})));setNextKey(k=>k+tpl.length);}}}><option value="">Saved account layouts</option>{Object.keys(savedTemplates).map(n=><option key={n}>{n}</option>)}</ZafebSelect>
               <input className={`${inputCls} sm:w-auto`} placeholder="Template name" value={templateName} onChange={e=>setTemplateName(e.target.value)}/><button className={FORM_BUTTON} onClick={saveTemplate}>Save layout</button>
-              {serverReady&&<><button className={FORM_BUTTON} onClick={()=>void shareLayout()}>Share with company</button><select className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>{const l=shared.find(x=>x.id===e.target.value);if(!l)return;if(l.accounts.some(c=>!coaByAccNo.has(c))){toast.error('Layout contains inactive accounts');return;}if(window.confirm('Replace current lines?')){setLines(l.accounts.map((c,i)=>({...baris_kosong(nextKey+i),account_code:c,account_name:coaByAccNo.get(c)?.account_name||''})));setNextKey(k=>k+l.accounts.length);}}}><option value="">Shared company layouts</option>{shared.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></>}
-              <select className={`${inputCls} sm:w-auto max-w-full`} value={balanceKey} onChange={e=>setBalanceKey(e.target.value)}><option value="">Balance into account…</option>{lines.filter(l=>l.account_code && !l.debit && !l.credit).map(l=><option key={l.key} value={l.key}>{l.account_code} {l.account_name}</option>)}</select>
+              {serverReady&&<><button className={FORM_BUTTON} onClick={()=>void shareLayout()}>Share with company</button><ZafebSelect className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>{const l=shared.find(x=>x.id===e.target.value);if(!l)return;if(l.accounts.some(c=>!coaByAccNo.has(c))){toast.error('Layout contains inactive accounts');return;}if(window.confirm('Replace current lines?')){setLines(l.accounts.map((c,i)=>({...baris_kosong(nextKey+i),account_code:c,account_name:coaByAccNo.get(c)?.account_name||''})));setNextKey(k=>k+l.accounts.length);}}}><option value="">Shared company layouts</option>{shared.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</ZafebSelect></>}
+              <ZafebSelect className={`${inputCls} sm:w-auto max-w-full`} value={balanceKey} onChange={e=>setBalanceKey(e.target.value)}><option value="">Balance into account…</option>{lines.filter(l=>l.account_code && !l.debit && !l.credit).map(l=><option key={l.key} value={l.key}>{l.account_code} {l.account_name}</option>)}</ZafebSelect>
               <button className={FORM_BUTTON} onClick={fillDifference} disabled={totals.balanced || !balanceKey}>Fill difference</button>
               <span className="font-semibold">Difference: {fmt(Math.abs(totals.debit-totals.credit))}</span>
             </div>
-            {serverReady&&<div className="flex flex-wrap gap-2 items-center"><select className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>useAccount(e.target.value)}><option value="">Add favorite / recent account</option><optgroup label="Favorites">{favorites.filter(c=>coaByAccNo.has(c)).map(c=><option key={c} value={c}>{c} · {coaByAccNo.get(c)?.account_name}</option>)}</optgroup><optgroup label="Recently posted">{recent.filter(r=>coaByAccNo.has(r.code)).map(r=><option key={r.code} value={r.code}>{r.code} · {coaByAccNo.get(r.code)?.account_name}</option>)}</optgroup></select><select className={`${inputCls} sm:w-auto max-w-56`} value={favoriteCode} onChange={e=>setFavoriteCode(e.target.value)}><option value="">Manage favorite account</option>{coaAccounts.map(a=><option key={a.acc_no} value={a.acc_no}>{favorites.includes(a.acc_no)?'★ ':''}{a.acc_no} {a.account_name}</option>)}</select><button className={FORM_BUTTON} disabled={!favoriteCode} onClick={()=>void toggleFavorite()}>{favorites.includes(favoriteCode)?'Remove favorite':'Add favorite'}</button><span className="text-muted-foreground">Alt + Enter: add line</span></div>}
+            {serverReady&&<div className="flex flex-wrap gap-2 items-center"><ZafebSelect className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>useAccount(e.target.value)}><option value="">Add favorite / recent account</option><optgroup label="Favorites">{favorites.filter(c=>coaByAccNo.has(c)).map(c=><option key={c} value={c}>{c} · {coaByAccNo.get(c)?.account_name}</option>)}</optgroup><optgroup label="Recently posted">{recent.filter(r=>coaByAccNo.has(r.code)).map(r=><option key={r.code} value={r.code}>{r.code} · {coaByAccNo.get(r.code)?.account_name}</option>)}</optgroup></ZafebSelect><ZafebSelect className={`${inputCls} sm:w-auto max-w-56`} value={favoriteCode} onChange={e=>setFavoriteCode(e.target.value)}><option value="">Manage favorite account</option>{coaAccounts.map(a=><option key={a.acc_no} value={a.acc_no}>{favorites.includes(a.acc_no)?'★ ':''}{a.acc_no} {a.account_name}</option>)}</ZafebSelect><button className={FORM_BUTTON} disabled={!favoriteCode} onClick={()=>void toggleFavorite()}>{favorites.includes(favoriteCode)?'Remove favorite':'Add favorite'}</button><span className="text-muted-foreground">Alt + Enter: add line</span></div>}
             <details><summary className="cursor-pointer font-medium">Paste rows from Excel</summary><p className="text-muted-foreground my-1">Tab-separated: Account code | Description | Debit | Credit | Cost center. No header; plain numbers.</p><textarea className={`${inputCls}`} rows={3} value={paste} onChange={e=>setPaste(e.target.value)} /><button onClick={importPaste} className={FORM_BUTTON}>Append rows</button></details>
           </details>
           <div className={FORM_LINE_EDITOR} data-journal-lines="true">

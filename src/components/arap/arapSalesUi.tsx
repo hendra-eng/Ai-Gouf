@@ -3,6 +3,7 @@
 // Varian bertema SALES dari arapUi.tsx -- dipakai HANYA oleh halaman AR, AP, FX Transfers, FX Revaluation.
 // arapUi.tsx sengaja tidak diubah karena dipakai juga oleh Assets, Tax, Inventory, Other, dan Purchase.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -102,10 +103,10 @@ export function Pager({ page, pageSize, total, onPage, onPageSize, sizes = [5, 1
     <div className="flex flex-wrap items-center justify-end gap-4 px-5 py-3 text-xs text-neutral-500">
       <label className="flex items-center gap-2">
         Rows per page:
-        <select value={pageSize} onChange={e => onPageSize(Number(e.target.value))}
+        <ZafebSelect value={pageSize} onChange={e => onPageSize(Number(e.target.value))}
           className="rounded-lg border border-neutral-300 bg-card px-2 py-1.5 text-xs font-medium text-neutral-900 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300">
           {sizes.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
+        </ZafebSelect>
       </label>
       <span>{dari}–{sampai} of {total}</span>
       <div className="flex items-center gap-1">
@@ -138,10 +139,10 @@ export function NumberPager({ page, pageSize, total, onPage, onPageSize, noun = 
       <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2">
           Rows per page:
-          <select value={pageSize} onChange={e => onPageSize(Number(e.target.value))}
+          <ZafebSelect value={pageSize} onChange={e => onPageSize(Number(e.target.value))}
             className="rounded-lg border border-neutral-300 bg-card px-2 py-1.5 text-xs font-medium text-neutral-900 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300">
             {sizes.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
+          </ZafebSelect>
         </label>
         <div className="flex items-center gap-1">
           <button type="button" disabled={page <= 0} onClick={() => onPage(page - 1)} aria-label="Previous page"
@@ -175,7 +176,7 @@ export function Menu({ button, children, align = 'right', width = 'w-56' }: {
     <div className="relative" ref={ref}>
       <div onClick={() => setOpen(o => !o)}>{button(open)}</div>
       {open && (
-        <div className={`absolute z-30 mt-1 ${align === 'right' ? 'right-0' : 'left-0'} ${width} rounded-lg border border-neutral-300 bg-white p-1 shadow-lg`}>
+        <div data-zafeb-action-dropdown="" className={`absolute z-30 mt-1 ${align === 'right' ? 'right-0' : 'left-0'} ${width} rounded-lg border border-neutral-300 bg-white p-1 shadow-lg`}>
           {children(() => setOpen(false))}
         </div>
       )}

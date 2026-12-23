@@ -3,6 +3,7 @@
 // Komponen kecil halaman Tax Compliance: badge status, tabel baris pajak,
 // drawer lengkapi / adjustment baris pajak.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, MoreHorizontal } from 'lucide-react';
@@ -168,16 +169,16 @@ export function LedgerDrawer({ clientId, row, onClose }: { clientId: string; row
       <div className="grid grid-cols-2 gap-3">
         {manual && <FormField label="Date" required><input type="date" value={f.entry_date} onChange={e => set('entry_date', e.target.value)} className={inputCls} /></FormField>}
         <FormField label="Tax Type" className={manual ? '' : 'col-span-2'}>
-          <select value={f.tax_type} onChange={e => set('tax_type', e.target.value as TaxType)} className={inputCls}>{JENIS.map(j => <option key={j} value={j}>{TAX_LABEL[j]}</option>)}</select>
+          <ZafebSelect value={f.tax_type} onChange={e => set('tax_type', e.target.value as TaxType)} className={inputCls}>{JENIS.map(j => <option key={j} value={j}>{TAX_LABEL[j]}</option>)}</ZafebSelect>
         </FormField>
         {!row && <>
           <FormField label="Document No."><input value={f.source_document} onChange={e => set('source_document', e.target.value)} className={inputCls} placeholder="Auto" /></FormField>
           <FormField label="Party"><input value={f.party_name} onChange={e => set('party_name', e.target.value)} className={inputCls} /></FormField>
         </>}
         <FormField label="Party Type">
-          <select value={f.party_type} onChange={e => set('party_type', e.target.value)} className={inputCls}>
+          <ZafebSelect value={f.party_type} onChange={e => set('party_type', e.target.value)} className={inputCls}>
             <option value="">—</option><option value="customer">Customer</option><option value="vendor">Vendor</option><option value="employee">Employee</option><option value="other">Other</option>
-          </select>
+          </ZafebSelect>
         </FormField>
         <FormField label="Party NPWP / NIK"><input value={f.party_npwp} onChange={e => set('party_npwp', e.target.value)} className={inputCls} maxLength={30} /></FormField>
         <FormField label="Tax Object Code"><input value={f.tax_code} onChange={e => set('tax_code', e.target.value)} className={inputCls} maxLength={30} placeholder="e.g. 24-104-01" /></FormField>

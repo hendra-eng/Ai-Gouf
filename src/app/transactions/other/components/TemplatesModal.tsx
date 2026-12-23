@@ -4,6 +4,7 @@
 // (akun default per peran tiap sub jenis), approval & auto-post. Template
 // sistem (1 per jenis) bisa diubah/dinonaktifkan; template buatan sendiri bisa dihapus.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -96,10 +97,10 @@ export default function TemplatesModal({ clientId, meta, onClose }: { clientId: 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_1fr]">
         <div className="space-y-3">
           <div className="flex gap-2">
-            <select value={baru} onChange={e => setBaru(e.target.value as TypeKey | '')} className={`${inputCls} py-2 text-xs`}>
+            <ZafebSelect value={baru} onChange={e => setBaru(e.target.value as TypeKey | '')} className={`${inputCls} py-2 text-xs`}>
               <option value="">New template based on...</option>
               {meta.types.map(t => <option key={t.key} value={t.key}>{t.name}</option>)}
-            </select>
+            </ZafebSelect>
             <button type="button" disabled={!baru} onClick={() => baru && mulaiBaru(baru)} className={`${btnPrimary} px-3`}><Plus size={14} /></button>
           </div>
           <div className="max-h-[60vh] space-y-3 overflow-y-auto pr-1">

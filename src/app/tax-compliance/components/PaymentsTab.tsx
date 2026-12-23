@@ -4,6 +4,7 @@
 // Record Tax Payment (opsional jadi transaksi Cash & Bank), setoran per jenis
 // per bulan, jatuh tempo, dan status SPT per masa.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -59,14 +60,14 @@ export default function PaymentsTab({ clientId, clientName, range }: TaxTabProps
       {pd.error && <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{pd.error}</div>}
       <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm md:grid-cols-3">
         <label><span className="mb-1 block text-xs font-medium">Tax Type</span>
-          <select value={jenis} onChange={e => { setJenis(e.target.value as PayType | ''); setPage(0); }} className={inputCls}>
-            <option value="">All Types</option>{(Object.keys(PAY_LABEL) as PayType[]).map(t => <option key={t} value={t}>{PAY_LABEL[t]}</option>)}</select></label>
+          <ZafebSelect value={jenis} onChange={e => { setJenis(e.target.value as PayType | ''); setPage(0); }} className={inputCls}>
+            <option value="">All Types</option>{(Object.keys(PAY_LABEL) as PayType[]).map(t => <option key={t} value={t}>{PAY_LABEL[t]}</option>)}</ZafebSelect></label>
         <label><span className="mb-1 block text-xs font-medium">Payment Status</span>
-          <select value={status} onChange={e => { setStatus(e.target.value); setPage(0); }} className={inputCls}>
-            <option value="">All Status</option><option value="paid">Paid</option><option value="pending">Pending</option><option value="overdue">Overdue</option><option value="cancelled">Cancelled</option></select></label>
+          <ZafebSelect value={status} onChange={e => { setStatus(e.target.value); setPage(0); }} className={inputCls}>
+            <option value="">All Status</option><option value="paid">Paid</option><option value="pending">Pending</option><option value="overdue">Overdue</option><option value="cancelled">Cancelled</option></ZafebSelect></label>
         <label><span className="mb-1 block text-xs font-medium">Bank Account</span>
-          <select value={bank} onChange={e => { setBank(e.target.value); setPage(0); }} className={inputCls}>
-            <option value="">All Banks</option>{bankList.map(b => <option key={b}>{b}</option>)}</select></label>
+          <ZafebSelect value={bank} onChange={e => { setBank(e.target.value); setPage(0); }} className={inputCls}>
+            <option value="">All Banks</option>{bankList.map(b => <option key={b}>{b}</option>)}</ZafebSelect></label>
       </div>
 
       <KpiGrid cols={6} loading={pd.loading && !d} cards={[
@@ -217,7 +218,7 @@ function RecordPaymentDrawer({ clientId, preset, onClose }: { clientId: string; 
         <button type="button" onClick={simpan} disabled={busy} className={btnPrimary}>{busy && <Loader2 size={14} className="animate-spin" />} Save Payment</button></>}>
       <div className="grid grid-cols-2 gap-3">
         <FormField label="Tax Type" required>
-          <select value={f.tax_type} onChange={e => set('tax_type', e.target.value as PayType)} className={inputCls}>{(Object.keys(PAY_LABEL) as PayType[]).map(t => <option key={t} value={t}>{PAY_LABEL[t]}</option>)}</select>
+          <ZafebSelect value={f.tax_type} onChange={e => set('tax_type', e.target.value as PayType)} className={inputCls}>{(Object.keys(PAY_LABEL) as PayType[]).map(t => <option key={t} value={t}>{PAY_LABEL[t]}</option>)}</ZafebSelect>
         </FormField>
         <FormField label="Tax Period" required><input type="month" value={f.tax_period} onChange={e => set('tax_period', e.target.value)} className={inputCls} /></FormField>
         <FormField label="Payment Date" required><input type="date" value={f.payment_date} onChange={e => set('payment_date', e.target.value)} className={inputCls} /></FormField>
@@ -240,7 +241,7 @@ function RecordPaymentDrawer({ clientId, preset, onClose }: { clientId: string; 
           </FormField>
         </> : <>
           <p className="text-[11px] text-muted-foreground">Use when the payment is already booked in the ledger (e.g. through a journal entry or an existing Cash &amp; Bank transaction).</p>
-          <FormField label="Status"><select value={f.status} onChange={e => set('status', e.target.value as 'paid' | 'pending')} className={inputCls}><option value="paid">Paid</option><option value="pending">Pending</option></select></FormField>
+          <FormField label="Status"><ZafebSelect value={f.status} onChange={e => set('status', e.target.value as 'paid' | 'pending')} className={inputCls}><option value="paid">Paid</option><option value="pending">Pending</option></ZafebSelect></FormField>
         </>}
       </div>
       <FormField label="Notes"><textarea rows={2} value={f.notes} onChange={e => set('notes', e.target.value)} className={inputCls} /></FormField>
@@ -267,7 +268,7 @@ function EditPaymentModal({ clientId, p, onClose }: { clientId: string; p: TaxPa
       <FormField label="NTPN"><input value={f.ntpn} onChange={e => setF({ ...f, ntpn: e.target.value })} className={inputCls} /></FormField>
       <FormField label="Related Liability"><input value={f.related_liability} onChange={e => setF({ ...f, related_liability: e.target.value })} className={inputCls} /></FormField>
       {!p.bank_cash_transaction_id && p.status !== 'cancelled' && (
-        <FormField label="Status"><select value={f.status} onChange={e => setF({ ...f, status: e.target.value as 'paid' | 'pending' })} className={inputCls}><option value="paid">Paid</option><option value="pending">Pending</option></select></FormField>
+        <FormField label="Status"><ZafebSelect value={f.status} onChange={e => setF({ ...f, status: e.target.value as 'paid' | 'pending' })} className={inputCls}><option value="paid">Paid</option><option value="pending">Pending</option></ZafebSelect></FormField>
       )}
       <FormField label="Notes"><textarea rows={2} value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} className={inputCls} /></FormField>
     </Modal>
@@ -290,8 +291,8 @@ function FilingModal({ clientId, f, onClose }: { clientId: string; f: Filing; on
     <Modal open onClose={onClose} title={`${RETURN_LABEL[f.return_type]} · ${f.return_type === 'annual_corporate' ? f.tax_period.slice(0, 4) : fmtMonth(f.tax_period.slice(0, 7))}`}
       subtitle={`Due ${fmtDate(f.due_date)}`} footer={<><button type="button" onClick={onClose} className={btnOutline}>Cancel</button>
         <button type="button" onClick={simpan} disabled={busy} className={btnPrimary}>{busy && <Loader2 size={14} className="animate-spin" />} Save</button></>}>
-      <FormField label="Status"><select value={v.status} onChange={e => setV({ ...v, status: e.target.value as 'draft' | 'filed' | 'not_required' })} className={inputCls}>
-        <option value="filed">Filed</option><option value="draft">Draft (prepared, not filed)</option><option value="not_required">Not Required (nil / exempt)</option></select></FormField>
+      <FormField label="Status"><ZafebSelect value={v.status} onChange={e => setV({ ...v, status: e.target.value as 'draft' | 'filed' | 'not_required' })} className={inputCls}>
+        <option value="filed">Filed</option><option value="draft">Draft (prepared, not filed)</option><option value="not_required">Not Required (nil / exempt)</option></ZafebSelect></FormField>
       {v.status === 'filed' && <FormField label="Filing Date" required><input type="date" value={v.filed_date} onChange={e => setV({ ...v, filed_date: e.target.value })} className={inputCls} /></FormField>}
       <FormField label="Receipt No. (BPE / NTTE)"><input value={v.receipt_no} onChange={e => setV({ ...v, receipt_no: e.target.value })} className={inputCls} /></FormField>
       <FormField label="Tax Declared (IDR)"><input type="number" value={v.amount} onChange={e => setV({ ...v, amount: e.target.value })} className={inputCls} /></FormField>

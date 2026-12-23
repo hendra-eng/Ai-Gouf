@@ -3,6 +3,7 @@
 // Tab Reports (Template UI/Tax Compliance/6.jpeg): pilih laporan, Generate Report,
 // preview PDF di halaman, Export PDF / Excel / CSV.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { BarChart3, CreditCard, FileSpreadsheet, FileText, Loader2, Maximize2, Percent, Play, RefreshCcw, ScrollText } from 'lucide-react';
@@ -63,8 +64,8 @@ export default function ReportsTab({ clientId, clientName, range }: TaxTabProps)
       <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm md:grid-cols-12 md:items-end">
         <div className="md:col-span-5"><span className="mb-1 block text-xs font-medium">Client</span><p className={`${inputCls} truncate`}>{clientName || '—'}</p></div>
         <label className="md:col-span-4"><span className="mb-1 block text-xs font-medium">Output Format</span>
-          <select value={format} onChange={e => setFormat(e.target.value as 'pdf' | 'xlsx' | 'csv')} className={inputCls}>
-            <option value="pdf">PDF (Recommended)</option><option value="xlsx">Excel</option><option value="csv">CSV</option></select></label>
+          <ZafebSelect value={format} onChange={e => setFormat(e.target.value as 'pdf' | 'xlsx' | 'csv')} className={inputCls}>
+            <option value="pdf">PDF (Recommended)</option><option value="xlsx">Excel</option><option value="csv">CSV</option></ZafebSelect></label>
         <div className="md:col-span-3 md:flex md:justify-end">
           <button type="button" onClick={() => generate(true)} disabled={busy} className={`${btnPrimary} w-full md:w-auto`}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />} Generate Report</button>
         </div>

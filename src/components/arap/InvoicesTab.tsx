@@ -140,7 +140,7 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
           </div>
           {pendingBuka && (
             <div className="mt-3 max-h-64 overflow-y-auto rounded-lg border border-sky-100 bg-white">
-              <table className="w-full text-xs">
+              <table data-zafeb-table="data" className="w-full text-xs">
                 <tbody className="divide-y divide-neutral-100">
                   {pending.data.map(p => (
                     <tr key={p.id}>

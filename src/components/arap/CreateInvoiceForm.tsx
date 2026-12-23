@@ -119,7 +119,7 @@ function CustomerPicker({ customers, value, onPick, onClear, disabled }: {
   const persis = customers.some(c => c.name.toLowerCase() === kata);
   return (
     <div className="relative" ref={ref}>
-      <button type="button" disabled={disabled} onClick={() => { setBuka(o => !o); setQ(''); }}
+      <button data-zafeb-dropdown-trigger="" aria-expanded={buka} type="button" disabled={disabled} onClick={() => { setBuka(o => !o); setQ(''); }}
         className={`${inputCls} flex items-center justify-between gap-2 py-3 text-left`}>
         <span className={`truncate ${value ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>{value || 'Select or type a customer...'}</span>
         <span className="flex items-center gap-1 text-muted-foreground">
@@ -131,7 +131,7 @@ function CustomerPicker({ customers, value, onPick, onClear, disabled }: {
         </span>
       </button>
       {buka && (
-        <div className="absolute z-30 mt-1 w-full rounded-xl border border-border bg-card p-2 shadow-lg">
+        <div data-zafeb-dropdown-panel="" className="absolute z-30 mt-1 w-full rounded-xl border border-border bg-card p-2 shadow-lg">
           <label className="flex items-center gap-2 rounded-lg border border-border px-2.5 py-2">
             <Search size={14} className="text-muted-foreground" />
             <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or customer ID..."
@@ -140,7 +140,7 @@ function CustomerPicker({ customers, value, onPick, onClear, disabled }: {
           </label>
           <div className="mt-1 max-h-64 overflow-y-auto">
             {daftar.map(c => (
-              <button key={`${c.id ?? ''}${c.name}`} type="button" onClick={() => { onPick(c); setBuka(false); }}
+              <button key={`${c.id ?? ''}${c.name}`} data-zafeb-dropdown-option="" data-check="true" data-selected={c.name === value} type="button" onClick={() => { onPick(c); setBuka(false); }}
                 className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-slate-50">
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-foreground">{c.name}</span>

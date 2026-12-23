@@ -101,10 +101,10 @@ export default function PageHeader({ title, subtitle, period, periodOptions, fil
             <Icon name="ChevronDownIcon" size={11} className="text-muted-foreground" />
           </button>
           {showPeriodDrop && (
-            <div className="absolute top-full mt-1 left-0 w-52 fin-card py-1 z-50">
+            <div data-zafeb-dropdown-panel="" className="absolute top-full mt-1 left-0 w-52 fin-card py-1 z-50">
               {periodOptions.map(p => (
                 <button
-                  key={`period-opt-${p}`}
+                  key={`period-opt-${p}`} data-zafeb-dropdown-option="" data-check="true" data-selected={p === selectedPeriod}
                   onClick={() => { setSelectedPeriod(p); setShowPeriodDrop(false); }}
                   className={`w-full text-left px-3 py-2 text-[12px] hover:bg-muted transition-colors ${p === selectedPeriod ? 'text-primary font-semibold' : 'text-foreground'}`}
                 >
@@ -118,17 +118,17 @@ export default function PageHeader({ title, subtitle, period, periodOptions, fil
         {filters.map(f => (
           <div key={`filter-${f.key}`} className="relative">
             <button
-              onClick={() => { setOpenFilter(openFilter === f.key ? null : f.key); setShowPeriodDrop(false); }}
+              data-zafeb-dropdown-trigger="" aria-expanded={openFilter === f.key} onClick={() => { setOpenFilter(openFilter === f.key ? null : f.key); setShowPeriodDrop(false); }}
               className="flex items-center gap-1.5 bg-card border border-border rounded-md px-3 py-1.5 text-[12px] font-medium text-foreground hover:border-primary/50 transition-colors"
             >
               {filterValues[f.key]}
               <Icon name="ChevronDownIcon" size={11} className="text-muted-foreground" />
             </button>
             {openFilter === f.key && (
-              <div className="absolute top-full mt-1 left-0 w-44 fin-card py-1 z-50">
+              <div data-zafeb-dropdown-panel="" className="absolute top-full mt-1 left-0 w-44 fin-card py-1 z-50">
                 {f.options.map(opt => (
                   <button
-                    key={`filter-opt-${f.key}-${opt}`}
+                    key={`filter-opt-${f.key}-${opt}`} data-zafeb-dropdown-option="" data-check="true" data-selected={filterValues[f.key] === opt}
                     onClick={() => { setFilterValues(prev => ({ ...prev, [f.key]: opt })); setOpenFilter(null); }}
                     className={`w-full text-left px-3 py-2 text-[12px] hover:bg-muted transition-colors ${filterValues[f.key] === opt ? 'text-primary font-semibold' : 'text-foreground'}`}
                   >

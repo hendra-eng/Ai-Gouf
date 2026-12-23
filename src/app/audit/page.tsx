@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import { useTabSuara } from '@/lib/tabSuara';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
@@ -804,9 +805,9 @@ function NewFindingModal({ clientId, onClose, onCreated }: { clientId: string | 
             </div>
             <div>
               <label className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Risk</label>
-              <select value={form.risk} onChange={e => update('risk', e.target.value as FindingRisk)} className="mt-1 w-full text-xs px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300">
+              <ZafebSelect value={form.risk} onChange={e => update('risk', e.target.value as FindingRisk)} className="mt-1 w-full text-xs px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300">
                 {(['Low', 'Medium', 'High', 'Critical'] as const).map(r => <option key={r} value={r}>{r}</option>)}
-              </select>
+              </ZafebSelect>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">

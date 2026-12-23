@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { XMarkIcon, PlusIcon, TrashIcon, PrinterIcon } from '@heroicons/react/24/outline';
@@ -355,10 +356,10 @@ export default function NewJournalEntryModal({
           </div>
           <div>
             <label className="text-[11px] text-muted-foreground">Source Type</label>
-            <select value={sourceType} onChange={e => setSourceType(e.target.value)} disabled={isEdit} title={isEdit ? 'Source type cannot be changed after the journal is created' : undefined} className="je-select w-full mt-0.5 disabled:opacity-60">
+            <ZafebSelect value={sourceType} onChange={e => setSourceType(e.target.value)} disabled={isEdit} title={isEdit ? 'Source type cannot be changed after the journal is created' : undefined} className="je-select w-full mt-0.5 disabled:opacity-60">
               {isEdit && !SOURCE_TYPES.includes(sourceType) && <option value={sourceType}>{sourceType}</option>}
               {SOURCE_TYPES.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
+            </ZafebSelect>
           </div>
           <div className="col-span-2">
             <label className="text-[11px] text-muted-foreground">Description</label>
@@ -381,18 +382,18 @@ export default function NewJournalEntryModal({
                 {!isEdit ? (
                 <div className="col-span-2">
                   <label className="text-[11px] text-muted-foreground">Template (optional)</label>
-                  <select value={templateId} onChange={e => applyTemplate(e.target.value)} className="je-select w-full mt-0.5">
+                  <ZafebSelect value={templateId} onChange={e => applyTemplate(e.target.value)} className="je-select w-full mt-0.5">
                     <option value="">— Manual entry —</option>
                     {ADJ_TEMPLATES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
-                  </select>
+                  </ZafebSelect>
                 </div>
                 ) : <div className="col-span-2" />}
                 <div>
                   <label className="text-[11px] text-muted-foreground">Category</label>
-                  <select value={adjCategory} onChange={e => setAdjCategory(e.target.value)} className="je-select w-full mt-0.5">
+                  <ZafebSelect value={adjCategory} onChange={e => setAdjCategory(e.target.value)} className="je-select w-full mt-0.5">
                     <option value="">— None —</option>
                     {ADJ_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
+                  </ZafebSelect>
                 </div>
                 {templateId ? (
                   <div>
@@ -425,9 +426,9 @@ export default function NewJournalEntryModal({
           </div>
           <div className="rounded-lg border border-border p-3 mb-2 space-y-2 text-xs">
             <div className="flex flex-wrap gap-2 items-center">
-              <select className="je-select" value="" onChange={e=>{const tpl=savedTemplates[e.target.value];if(tpl && window.confirm('Replace journal lines with saved account layout?')){setLines(tpl.map((l,i)=>({...l,key:nextKey+i})));setNextKey(k=>k+tpl.length);}}}><option value="">Saved account layouts</option>{Object.keys(savedTemplates).map(n=><option key={n}>{n}</option>)}</select>
+              <ZafebSelect className="je-select" value="" onChange={e=>{const tpl=savedTemplates[e.target.value];if(tpl && window.confirm('Replace journal lines with saved account layout?')){setLines(tpl.map((l,i)=>({...l,key:nextKey+i})));setNextKey(k=>k+tpl.length);}}}><option value="">Saved account layouts</option>{Object.keys(savedTemplates).map(n=><option key={n}>{n}</option>)}</ZafebSelect>
               <input className="je-input" placeholder="Template name" value={templateName} onChange={e=>setTemplateName(e.target.value)}/><button className="je-input" onClick={saveTemplate}>Save layout</button>
-              <select className="je-select" value={balanceKey} onChange={e=>setBalanceKey(e.target.value)}><option value="">Balance into account…</option>{lines.filter(l=>l.account_code && !l.debit && !l.credit).map(l=><option key={l.key} value={l.key}>{l.account_code} {l.account_name}</option>)}</select>
+              <ZafebSelect className="je-select" value={balanceKey} onChange={e=>setBalanceKey(e.target.value)}><option value="">Balance into account…</option>{lines.filter(l=>l.account_code && !l.debit && !l.credit).map(l=><option key={l.key} value={l.key}>{l.account_code} {l.account_name}</option>)}</ZafebSelect>
               <button className="je-input" onClick={fillDifference} disabled={totals.balanced || !balanceKey}>Fill difference</button>
               <span className="font-semibold">Difference: {fmt(Math.abs(totals.debit-totals.credit))}</span>
             </div>

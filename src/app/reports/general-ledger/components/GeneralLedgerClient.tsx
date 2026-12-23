@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -308,7 +309,7 @@ function AccountPicker({ clientId, value, onChange }: {
       </button>
 
       {open && (
-        <div className="absolute z-30 mt-1 w-full min-w-[22rem] bg-white border border-neutral-300 rounded-[10px] shadow-lg overflow-hidden">
+        <div data-zafeb-dropdown-panel="" className="absolute z-30 mt-1 w-full min-w-[22rem] bg-white border border-neutral-300 rounded-[10px] shadow-lg overflow-hidden">
           <div className="p-2 border-b border-neutral-300">
             <div className="relative">
               <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-500" />
@@ -330,7 +331,7 @@ function AccountPicker({ clientId, value, onChange }: {
                 <button
                   key={a.id}
                   type="button"
-                  onClick={() => toggle(a.acc_no)}
+                  data-zafeb-dropdown-option="" data-selected={checked} onClick={() => toggle(a.acc_no)}
                   className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm text-left hover:bg-neutral-50 ${checked ? 'bg-neutral-100' : ''}`}
                 >
                   <span className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${checked ? 'bg-neutral-800 border-neutral-800' : 'border-neutral-300'}`}>
@@ -725,7 +726,7 @@ export default function GeneralLedgerClient() {
           </div>
         </div>
 
-        <label className="block max-w-xs text-xs font-semibold text-neutral-600">Journal scope<select className={inputClass} value={statusFilter} onChange={e=>setStatusFilter(e.target.value as "all"|"posted")}><option value="all">Working · includes unposted</option><option value="posted">Actual · posted only</option></select></label>
+        <label className="block max-w-xs text-xs font-semibold text-neutral-600">Journal scope<ZafebSelect className={inputClass} value={statusFilter} onChange={e=>setStatusFilter(e.target.value as "all"|"posted")}><option value="all">Working · includes unposted</option><option value="posted">Actual · posted only</option></ZafebSelect></label>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
           <p className={`text-xs font-medium ${validation && hydrated ? 'text-amber-700' : 'text-neutral-500'}`}>
             {hydrated && validation ? validation : (statusFilter === 'posted' ? 'Actual: only finalized postings are included.' : 'Working: includes all transactions in Journal Preview except rejected and voided.')}

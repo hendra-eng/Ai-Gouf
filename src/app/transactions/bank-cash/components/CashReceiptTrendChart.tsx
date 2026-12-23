@@ -4,6 +4,7 @@
 // Sales > Overview (timeframe 5m-1Y, bentuk Area/Line/Column/Candle/OHLC, zoom/geser sumbu waktu &
 // harga, crosshair, drag titik). Yang berbeda hanya sumber datanya: daftar kejadian penerimaan.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer } from 'recharts';
 import { formatIDR } from '../lib/formatMoney';
@@ -531,13 +532,13 @@ export default function CashReceiptTrendChart({ events, loading, title, subtitle
                 </button>
               )}
               {availableYears.length > 1 && (
-                <select
+                <ZafebSelect
                   value={trendYear}
                   onChange={(e) => { setPickedYear(Number(e.target.value)); setRange(null); }}
                   className="text-xs border border-neutral-300 rounded-lg px-2 py-1 bg-card text-neutral-900"
                 >
                   {availableYears.map((y) => <option key={y} value={y}>{y}</option>)}
-                </select>
+                </ZafebSelect>
               )}
             </div>
           </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -99,10 +100,10 @@ export function Pager({ page, pageSize, total, onPage, onPageSize, sizes = [5, 1
     <div className="flex flex-wrap items-center justify-end gap-4 px-5 py-3 text-xs text-muted-foreground">
       <label className="flex items-center gap-2">
         Rows per page:
-        <select value={pageSize} onChange={e => onPageSize(Number(e.target.value))}
+        <ZafebSelect value={pageSize} onChange={e => onPageSize(Number(e.target.value))}
           className="rounded-lg border border-border bg-card px-2 py-1 text-xs text-foreground">
           {sizes.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
+        </ZafebSelect>
       </label>
       <span>{dari}–{sampai} of {total}</span>
       <div className="flex items-center gap-1">
@@ -135,10 +136,10 @@ export function NumberPager({ page, pageSize, total, onPage, onPageSize, noun = 
       <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2">
           Rows per page:
-          <select value={pageSize} onChange={e => onPageSize(Number(e.target.value))}
+          <ZafebSelect value={pageSize} onChange={e => onPageSize(Number(e.target.value))}
             className="rounded-lg border border-border bg-card px-2 py-1 text-xs text-foreground">
             {sizes.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
+          </ZafebSelect>
         </label>
         <div className="flex items-center gap-1">
           <button type="button" disabled={page <= 0} onClick={() => onPage(page - 1)} aria-label="Previous page"
@@ -174,7 +175,7 @@ export function Menu({ button, children, align = 'right', width = 'w-56', elegan
     <div className="relative" ref={ref}>
       <div onClick={() => setOpen(o => !o)}>{button(open)}</div>
       {open && (
-        <div className={`absolute z-30 mt-1 ${align === 'right' ? 'right-0' : 'left-0'} ${width} ${elegant ? 'rounded-[6px] border border-neutral-300 bg-white py-1 shadow-xl' : 'rounded-xl border border-border bg-card p-1 shadow-lg'}`}>
+        <div data-zafeb-action-dropdown="" className={`absolute z-30 mt-1 ${align === 'right' ? 'right-0' : 'left-0'} ${width} ${elegant ? 'rounded-[6px] border border-neutral-300 bg-white py-1 shadow-xl' : 'rounded-xl border border-border bg-card p-1 shadow-lg'}`}>
           {children(() => setOpen(false))}
         </div>
       )}

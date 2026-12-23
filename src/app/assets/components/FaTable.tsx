@@ -7,6 +7,7 @@
 // footer "Baris per halaman" + nomor halaman. Kelas-kelas di sini sengaja identik
 // dengan SalesTransaction.tsx; ubah di satu tempat ini untuk semua tabel Asset.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
@@ -125,9 +126,9 @@ export function FaPager({ page, pageSize, total, onPage, onPageSize, noun = 'row
       <div className="flex items-center gap-3">
         <label className="flex items-center gap-2">
           <span>{t('Baris per halaman')}</span>
-          <select value={pageSize} onChange={ev => onPageSize(Number(ev.target.value))} className="rounded-lg border border-neutral-300 bg-card px-2 py-1.5 text-xs font-medium text-neutral-900 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300">
+          <ZafebSelect value={pageSize} onChange={ev => onPageSize(Number(ev.target.value))} className="rounded-lg border border-neutral-300 bg-card px-2 py-1.5 text-xs font-medium text-neutral-900 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300">
             {ukuran.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
+          </ZafebSelect>
         </label>
         <span className="hidden text-slate-300 sm:inline">|</span>
         <span>

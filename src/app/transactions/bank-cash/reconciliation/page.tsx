@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -155,7 +156,7 @@ function AdjustmentPanel({ settings, ringkasan, akun, onSave }: {
             {SLOT_AKUN.map((x) => (
               <label key={x.slot} className="flex flex-col gap-1 text-[11px] text-neutral-600">
                 {x.label}
-                <select
+                <ZafebSelect
                   value={pilihAkun[x.slot] ?? ''}
                   onChange={(e) => setPilihAkun((p) => ({ ...p, [x.slot]: e.target.value }))}
                   disabled={saving}
@@ -165,7 +166,7 @@ function AdjustmentPanel({ settings, ringkasan, akun, onSave }: {
                   {akunBisaDipilih.map((a) => (
                     <option key={a.id} value={a.id}>{kodeAkun(a.no_akun)} · {a.nama_akun}</option>
                   ))}
-                </select>
+                </ZafebSelect>
               </label>
             ))}
             <p className="col-span-full text-[11px] text-neutral-500">Same data as Settings › Account Mapping (group “Bank &amp; Cash”). One account can only be used once.</p>
@@ -783,7 +784,7 @@ export default function ReconciliationPage() {
       {daftarAkunBank.length > 0 && akunAktif && (
         <div className="flex flex-wrap items-center gap-3">
           <label htmlFor="rekon-akun-bank" className="text-xs font-semibold uppercase tracking-wide text-neutral-600">Bank account</label>
-          <select
+          <ZafebSelect
             id="rekon-akun-bank"
             value={akunAktif}
             onChange={(e) => { setAkunDipilih(e.target.value); setSelectedMutation(null); }}
@@ -794,7 +795,7 @@ export default function ReconciliationPage() {
                 {kodeAkun(a.code)} · {a.name} ({belumCocokPerAkun[a.id] ?? 0} to reconcile)
               </option>
             ))}
-          </select>
+          </ZafebSelect>
           <span className="text-xs text-neutral-500">Only this account’s Source Data lines are shown and matched below.</span>
         </div>
       )}
@@ -999,7 +1000,7 @@ export default function ReconciliationPage() {
                         }
                         return (
                           <div onClick={(e) => e.stopPropagation()} className={`mt-2 flex-wrap items-center gap-2 ${selected || akunTransfer[m.id] ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'}`}>
-                            <select
+                            <ZafebSelect
                               value={akunTransfer[m.id] ?? ''}
                               onChange={(e) => setAkunTransfer((prev) => ({ ...prev, [m.id]: e.target.value }))}
                               disabled={isBusy}
@@ -1008,7 +1009,7 @@ export default function ReconciliationPage() {
                             >
                               <option value="">{m.credit ? 'Transfer from…' : 'Transfer to…'}</option>
                               {pilihan.map((a) => <option key={a.id} value={a.id}>{kodeAkun(a.code)} · {a.name}</option>)}
-                            </select>
+                            </ZafebSelect>
                             <button
                               onClick={() => handleTransfer(m.id)}
                               disabled={isBusy || !akunTransfer[m.id]}
@@ -1036,7 +1037,7 @@ export default function ReconciliationPage() {
                             </span>
                           </p>
                           <div className="flex flex-wrap items-center gap-2">
-                            <select
+                            <ZafebSelect
                               value={adjKategori}
                               onChange={(e) => setKategoriSaran((prev) => ({ ...prev, [m.id]: e.target.value as AdjustmentCategory }))}
                               disabled={isBusy}
@@ -1044,7 +1045,7 @@ export default function ReconciliationPage() {
                               aria-label="Adjustment category"
                             >
                               {KATEGORI_PILIHAN.map((k) => <option key={k} value={k}>{ADJUSTMENT_CATEGORY_LABEL[k]}</option>)}
-                            </select>
+                            </ZafebSelect>
                             <button
                               onClick={() => handleMatch(m.id, adjCand, { category: adjKategori }, adjInfo.amount)}
                               disabled={isBusy || !adjReady}
@@ -1117,14 +1118,14 @@ export default function ReconciliationPage() {
                   {pakaiAdj && (
                     <label className="flex items-center gap-1.5">
                       Category
-                      <select
+                      <ZafebSelect
                         value={kategoriManual ?? ''}
                         onChange={(e) => setKategoriManual((e.target.value || null) as AdjustmentCategory | null)}
                         className={SELECT_CLS}
                       >
                         <option value="">Auto (bank fee / rounding)</option>
                         {KATEGORI_PILIHAN.map((k) => <option key={k} value={k}>{ADJUSTMENT_CATEGORY_LABEL[k]}</option>)}
-                      </select>
+                      </ZafebSelect>
                     </label>
                   )}
                 </div>

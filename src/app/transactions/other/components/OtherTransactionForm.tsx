@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import { TransactionEditor, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows } from '@/app/transactions/components/TransactionFormLayout';
 
 // Form Create / Edit Other Transaction (dataset/picture/Template UI/other/2-8.jpeg):
@@ -274,8 +275,8 @@ export default function OtherTransactionForm() {
   const detailInput = (d: DetailField) => {
     const v = f.details[d.key] ?? '';
     if (d.kind === 'select') {
-      return <select value={String(v)} disabled={terkunci} onChange={e => setDetail(d.key, e.target.value)} className={`${inputCls} ${err(d.label)}`}>
-        <option value="">Select...</option>{d.options?.map(o => <option key={o} value={o}>{o}</option>)}</select>;
+      return <ZafebSelect value={String(v)} disabled={terkunci} onChange={e => setDetail(d.key, e.target.value)} className={`${inputCls} ${err(d.label)}`}>
+        <option value="">Select...</option>{d.options?.map(o => <option key={o} value={o}>{o}</option>)}</ZafebSelect>;
     }
     if (d.kind === 'date') return <input type="date" value={String(v)} disabled={terkunci} onChange={e => setDetail(d.key, e.target.value)} className={`${inputCls} ${err(d.label)}`} />;
     if (d.kind === 'percent' || d.kind === 'number') {
@@ -372,9 +373,9 @@ export default function OtherTransactionForm() {
             <FormPanel title="Transaction Information" subtitle={template ? `Template: ${template.name}` : undefined}>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <FormField label="Transaction Type" required>
-                    <select value={f.subtype} disabled={terkunci} onChange={e => gantiSub(e.target.value)} className={inputCls}>
+                    <ZafebSelect value={f.subtype} disabled={terkunci} onChange={e => gantiSub(e.target.value)} className={inputCls}>
                       {jenis.subtypes.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
-                    </select>
+                    </ZafebSelect>
                   </FormField>
                   <FormField label="Transaction Date" required>
                     <input type="date" value={f.journal_date} disabled={terkunci} onChange={e => set('journal_date', e.target.value)} className={`${inputCls} ${err('Transaction Date')}`} />
@@ -414,9 +415,9 @@ export default function OtherTransactionForm() {
                     <MoneyInput value={f.amount} disabled={terkunci} prefix={f.currency === 'IDR' ? 'Rp' : f.currency} onChange={v => set('amount', v)} />
                   </FormField>
                   <FormField label="Currency">
-                    <select value={f.currency} disabled={terkunci} onChange={e => setF(x => ({ ...x, currency: e.target.value, exchange_rate: e.target.value === 'IDR' ? 1 : 0 }))} className={inputCls}>
+                    <ZafebSelect value={f.currency} disabled={terkunci} onChange={e => setF(x => ({ ...x, currency: e.target.value, exchange_rate: e.target.value === 'IDR' ? 1 : 0 }))} className={inputCls}>
                       {CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
-                    </select>
+                    </ZafebSelect>
                   </FormField>
                   {f.currency !== 'IDR' && (
                     <FormField label={`Exchange Rate (IDR per ${f.currency})`} required hint={<>

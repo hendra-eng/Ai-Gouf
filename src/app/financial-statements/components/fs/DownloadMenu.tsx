@@ -63,7 +63,7 @@ export default function DownloadMenu({ build, disabled, extra, variant = 'defaul
         {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} Download <ChevronDown size={15} />
       </button>
       {open && (
-        <div className={`absolute right-0 z-30 mt-1 w-52 py-1 shadow-lg ${mono ? 'rounded-lg border border-neutral-300 bg-white' : 'bg-card border border-border rounded-xl'}`}>
+        <div data-zafeb-action-dropdown="" className={`absolute right-0 z-30 mt-1 w-52 py-1 shadow-lg ${mono ? 'rounded-lg border border-neutral-300 bg-white' : 'bg-card border border-border rounded-xl'}`}>
           {items.map(it => {
             const Icon = it.icon;
             return (

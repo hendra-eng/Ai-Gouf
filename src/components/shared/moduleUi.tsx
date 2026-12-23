@@ -4,6 +4,7 @@
 // dialog konfirmasi / reverse). Tombol, Card, Drawer, Menu memakai
 // src/components/arap/arapUi.tsx supaya gaya halaman sama dengan AR/AP.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Loader2 } from 'lucide-react';
 import { pctChange, todayIso } from '@/lib/receivablesPayablesStore';
@@ -99,10 +100,10 @@ export function AccountSelect<A extends CoaAccount>({ accounts, value, onChange,
     return d;
   }, [accounts, filter, value]);
   return (
-    <select value={value ?? ''} onChange={e => onChange(e.target.value || null)} disabled={disabled} className={inputCls}>
+    <ZafebSelect value={value ?? ''} onChange={e => onChange(e.target.value || null)} disabled={disabled} className={inputCls}>
       {allowEmpty && <option value="">{placeholder}</option>}
       {daftar.map(a => <option key={a.id} value={a.id}>{kodeAkun(a.code)} · {a.name}</option>)}
-    </select>
+    </ZafebSelect>
   );
 }
 

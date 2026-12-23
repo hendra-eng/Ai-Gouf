@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import { FormDocumentsHint, FORM_LINE_EDITOR, FORM_CONTAINER, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows } from '@/app/transactions/components/TransactionFormLayout';
 
 // Form Create Bill (Purchase > Purchase Transaction) -- layout mengikuti
@@ -103,7 +104,7 @@ function VendorPicker({ vendors, value, onPick, onClear, disabled }: {
   const persis = vendors.some(v => v.name.toLowerCase() === kata);
   return (
     <div className="relative" ref={ref}>
-      <button type="button" disabled={disabled} onClick={() => { setBuka(o => !o); setQ(''); }}
+      <button data-zafeb-dropdown-trigger="" aria-expanded={buka} type="button" disabled={disabled} onClick={() => { setBuka(o => !o); setQ(''); }}
         className={`${inputCls} flex items-center justify-between gap-2 py-3 text-left`}>
         <span className={`truncate ${value ? 'font-medium text-foreground' : 'text-muted-foreground'}`}>{value || 'Select or type a vendor...'}</span>
         <span className="flex items-center gap-1 text-muted-foreground">
@@ -115,7 +116,7 @@ function VendorPicker({ vendors, value, onPick, onClear, disabled }: {
         </span>
       </button>
       {buka && (
-        <div className="absolute z-30 mt-1 w-full rounded-xl border border-border bg-card p-2 shadow-lg">
+        <div data-zafeb-dropdown-panel="" className="absolute z-30 mt-1 w-full rounded-xl border border-border bg-card p-2 shadow-lg">
           <label className="flex items-center gap-2 rounded-lg border border-border px-2.5 py-2">
             <Search size={14} className="text-muted-foreground" />
             <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search vendor name or code..."
@@ -124,7 +125,7 @@ function VendorPicker({ vendors, value, onPick, onClear, disabled }: {
           </label>
           <div className="mt-1 max-h-64 overflow-y-auto">
             {daftar.map(v => (
-              <button key={v.name} type="button" onClick={() => { onPick(v); setBuka(false); }}
+              <button key={v.name} data-zafeb-dropdown-option="" data-check="true" data-selected={v.name === value} type="button" onClick={() => { onPick(v); setBuka(false); }}
                 className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-slate-50">
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-foreground">{v.name}</span>
@@ -152,11 +153,11 @@ function AccountSelect({ accounts, value, onChange, disabled, className = '' }: 
 }) {
   const ada = !value || accounts.some(a => a.code === value);
   return (
-    <select value={value} disabled={disabled} onChange={e => onChange(e.target.value)} className={`${inputCls} ${className}`}>
+    <ZafebSelect value={value} disabled={disabled} onChange={e => onChange(e.target.value)} className={`${inputCls} ${className}`}>
       <option value="">Select account...</option>
       {!ada && <option value={value}>{value} · (not in chart of accounts)</option>}
       {accounts.map(a => <option key={a.code} value={a.code}>{labelAkun(a)}</option>)}
-    </select>
+    </ZafebSelect>
   );
 }
 
@@ -577,9 +578,9 @@ function CreateBillInner() {
                   </div>
                   <div>
                     <Label wajib>Payment Terms</Label>
-                    <select value={termin} disabled={nonaktif} onChange={e => { setTermin(e.target.value); setTempoManual(false); }} className={inputCls}>
+                    <ZafebSelect value={termin} disabled={nonaktif} onChange={e => { setTermin(e.target.value); setTempoManual(false); }} className={inputCls}>
                       {terminList.map(t => <option key={t} value={t}>{t}</option>)}
-                    </select>
+                    </ZafebSelect>
                   </div>
                   <div>
                     <Label wajib>Due Date</Label>
@@ -609,9 +610,9 @@ function CreateBillInner() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <Label wajib>Source Document</Label>
-                  <select value={sumber} disabled={nonaktif} onChange={e => setSumber(e.target.value)} className={inputCls}>
+                  <ZafebSelect value={sumber} disabled={nonaktif} onChange={e => setSumber(e.target.value)} className={inputCls}>
                     {sumberList.map(s => <option key={s} value={s}>{s}</option>)}
-                  </select>
+                  </ZafebSelect>
                 </div>
                 <div>
                   <Label>Source Reference</Label>
@@ -619,9 +620,9 @@ function CreateBillInner() {
                 </div>
                 <div>
                   <Label wajib>Category</Label>
-                  <select value={kategori} disabled={nonaktif} onChange={e => setKategori(e.target.value)} className={inputCls}>
+                  <ZafebSelect value={kategori} disabled={nonaktif} onChange={e => setKategori(e.target.value)} className={inputCls}>
                     {kategoriList.map(k => <option key={k} value={k}>{k}</option>)}
-                  </select>
+                  </ZafebSelect>
                 </div>
                 <div className="sm:col-span-2">
                   <Label>Description</Label>
@@ -636,9 +637,9 @@ function CreateBillInner() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label wajib>Tax Type</Label>
-                    <select value={pajak} disabled={nonaktif} onChange={e => gantiPajak(e.target.value as BillTaxType)} className={inputCls}>
+                    <ZafebSelect value={pajak} disabled={nonaktif} onChange={e => gantiPajak(e.target.value as BillTaxType)} className={inputCls}>
                       {(Object.keys(TAX_LABEL) as BillTaxType[]).map(t => <option key={t} value={t}>{TAX_LABEL[t]}</option>)}
-                    </select>
+                    </ZafebSelect>
                   </div>
                   <div>
                     <Label>Tax Inclusive</Label>
@@ -695,10 +696,10 @@ function CreateBillInner() {
                           </td>
                           <td data-label="GL Account" data-wide="true" className="px-2 py-2">
                             <AccountSelect accounts={akun} value={b.account_code} disabled={nonaktif} onChange={c => ubahBaris(b.key, { account_code: c })} className="py-2" />
-                            {!nonaktif&&vendorHints&&vendorHints.suggestions.length>0&&<select aria-label="Historical vendor account suggestions" className="mt-1 w-full rounded-md border px-1 py-1 text-[11px] text-teal-800 bg-teal-50" value="" onChange={e=>{if(akun.some(a=>a.code===e.target.value))ubahBaris(b.key,{account_code:e.target.value});}}>
+                            {!nonaktif&&vendorHints&&vendorHints.suggestions.length>0&&<ZafebSelect aria-label="Historical vendor account suggestions" className="mt-1 w-full rounded-md border px-1 py-1 text-[11px] text-teal-800 bg-teal-50" value="" onChange={e=>{if(akun.some(a=>a.code===e.target.value))ubahBaris(b.key,{account_code:e.target.value});}}>
                               <option value="">Vendor history ({vendorHints.sample_size} posted bills)</option>
                               {vendorHints.suggestions.filter(h=>akun.some(a=>a.code===h.code)).map(h=><option key={h.code} value={h.code}>{kodeAkun(h.code)} · {h.name} ({h.share}% of bills)</option>)}
-                            </select>}
+                            </ZafebSelect>}
 
                           </td>
                           <td data-label="Quantity" className="px-2 py-2">
@@ -713,18 +714,18 @@ function CreateBillInner() {
                               <input type="number" min={0} step="any" value={b.discount_value || ''} disabled={nonaktif} placeholder="0"
                                 onChange={e => ubahBaris(b.key, { discount_value: Number(e.target.value) })}
                                 className="w-full min-w-0 rounded-l-lg border border-border bg-card px-2 py-2 text-right text-sm focus:outline-none" />
-                              <select value={b.discount_type} disabled={nonaktif} onChange={e => ubahBaris(b.key, { discount_type: e.target.value as BillDiscountType })}
+                              <ZafebSelect value={b.discount_type} disabled={nonaktif} onChange={e => ubahBaris(b.key, { discount_type: e.target.value as BillDiscountType })}
                                 className="rounded-r-lg border border-l-0 border-border bg-card px-1 text-xs">
                                 <option value="percent">%</option>
                                 <option value="amount">{valas ? mataUang : 'Rp'}</option>
-                              </select>
+                              </ZafebSelect>
                             </div>
                             {h.discount > 0 && <p className="mt-1 text-right text-[11px] text-muted-foreground">-{fm(h.discount)}</p>}
                           </td>
                           <td data-label="Tax" className="px-2 py-2">
-                            <select value={b.tax_type} disabled={nonaktif} onChange={e => ubahBaris(b.key, { tax_type: e.target.value as BillTaxType })} className={`${inputCls} py-2`}>
+                            <ZafebSelect value={b.tax_type} disabled={nonaktif} onChange={e => ubahBaris(b.key, { tax_type: e.target.value as BillTaxType })} className={`${inputCls} py-2`}>
                               {(Object.keys(TAX_LABEL) as BillTaxType[]).map(t => <option key={t} value={t}>{TAX_LABEL[t]}</option>)}
-                            </select>
+                            </ZafebSelect>
                           </td>
                           <td data-label="Amount" className="px-2 py-2 pt-4 text-right font-semibold text-foreground">{fm(h.amount)}</td>
                           <td data-label="Remove" data-action="true" className="px-2 py-2 pt-3 text-center">

@@ -50,7 +50,7 @@ export default function AnalyticsHeader() {
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative">
           <button
-            onClick={() => { setShowBranch(!showBranch); setShowComp(false); }}
+            data-zafeb-dropdown-trigger="" aria-expanded={showBranch} onClick={() => { setShowBranch(!showBranch); setShowComp(false); }}
             className="flex items-center gap-2 bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground hover:bg-secondary transition-colors"
           >
             <Icon name="BuildingOffice2Icon" size={14} className="text-muted-foreground" />
@@ -58,9 +58,9 @@ export default function AnalyticsHeader() {
             <Icon name="ChevronDownIcon" size={12} className="text-muted-foreground" />
           </button>
           {showBranch && (
-            <div className="absolute right-0 top-full mt-1 w-44 card-elevated py-1 z-50">
+            <div data-zafeb-dropdown-panel="" className="absolute right-0 top-full mt-1 w-44 card-elevated py-1 z-50">
               {BRANCHES?.map((b) => (
-                <button key={`ab-${b}`} onClick={() => { setBranch(b); setShowBranch(false); }}
+                <button key={`ab-${b}`} data-zafeb-dropdown-option="" data-check="true" data-selected={b === branch} onClick={() => { setBranch(b); setShowBranch(false); }}
                   className={`w-full text-left px-3 py-2 text-sm transition-colors ${b === branch ? 'text-primary bg-primary/10' : 'text-foreground hover:bg-muted'}`}>
                   {b}
                 </button>
@@ -71,7 +71,7 @@ export default function AnalyticsHeader() {
 
         <div className="relative">
           <button
-            onClick={() => { setShowComp(!showComp); setShowBranch(false); }}
+            data-zafeb-dropdown-trigger="" aria-expanded={showComp} onClick={() => { setShowComp(!showComp); setShowBranch(false); }}
             className="flex items-center gap-2 bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground hover:bg-secondary transition-colors"
           >
             <Icon name="ArrowsRightLeftIcon" size={14} className="text-muted-foreground" />
@@ -79,9 +79,9 @@ export default function AnalyticsHeader() {
             <Icon name="ChevronDownIcon" size={12} className="text-muted-foreground" />
           </button>
           {showComp && (
-            <div className="absolute right-0 top-full mt-1 w-48 card-elevated py-1 z-50">
+            <div data-zafeb-dropdown-panel="" className="absolute right-0 top-full mt-1 w-48 card-elevated py-1 z-50">
               {COMPARISON_PERIODS?.map((c) => (
-                <button key={`ac-${c}`} onClick={() => { setComparison(c); setShowComp(false); }}
+                <button key={`ac-${c}`} data-zafeb-dropdown-option="" data-check="true" data-selected={c === comparison} onClick={() => { setComparison(c); setShowComp(false); }}
                   className={`w-full text-left px-3 py-2 text-sm transition-colors ${c === comparison ? 'text-primary bg-primary/10' : 'text-foreground hover:bg-muted'}`}>
                   {c}
                 </button>

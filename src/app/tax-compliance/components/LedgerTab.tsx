@@ -3,6 +3,7 @@
 // Tab Tax Ledger (Template UI/Tax Compliance/2.jpeg): filter, KPI, buku pajak,
 // siklus status, link jurnal sumber, Add Adjustment, Export.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
@@ -67,17 +68,17 @@ export default function LedgerTab({ clientId, clientName, range }: TaxTabProps) 
       {lg.error && <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{lg.error}</div>}
       <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm md:grid-cols-2 xl:grid-cols-12 xl:items-end">
         <label className="xl:col-span-2"><span className="mb-1 block text-xs font-medium">Tax Type</span>
-          <select value={jenis} onChange={e => { setJenis(e.target.value as TaxType | ''); setPage(0); }} className={inputCls}>
+          <ZafebSelect value={jenis} onChange={e => { setJenis(e.target.value as TaxType | ''); setPage(0); }} className={inputCls}>
             <option value="">All Tax Types</option>{(Object.keys(TAX_LABEL) as TaxType[]).map(t => <option key={t} value={t}>{TAX_LABEL[t]}</option>)}
-          </select></label>
+          </ZafebSelect></label>
         <label className="xl:col-span-2"><span className="mb-1 block text-xs font-medium">Payment Status</span>
-          <select value={bayar} onChange={e => { setBayar(e.target.value as PaymentStatus | ''); setPage(0); }} className={inputCls}>
+          <ZafebSelect value={bayar} onChange={e => { setBayar(e.target.value as PaymentStatus | ''); setPage(0); }} className={inputCls}>
             <option value="">All Statuses</option>{(Object.keys(PAYMENT_STYLE) as PaymentStatus[]).map(s => <option key={s} value={s}>{PAYMENT_STYLE[s].label}</option>)}
-          </select></label>
+          </ZafebSelect></label>
         <label className="xl:col-span-2"><span className="mb-1 block text-xs font-medium">Reporting Status</span>
-          <select value={lapor} onChange={e => { setLapor(e.target.value as ReportingStatus | ''); setPage(0); }} className={inputCls}>
+          <ZafebSelect value={lapor} onChange={e => { setLapor(e.target.value as ReportingStatus | ''); setPage(0); }} className={inputCls}>
             <option value="">All Statuses</option>{(Object.keys(REPORTING_STYLE) as ReportingStatus[]).map(s => <option key={s} value={s}>{REPORTING_STYLE[s].label}</option>)}
-          </select></label>
+          </ZafebSelect></label>
         <label className="xl:col-span-3"><span className="mb-1 block text-xs font-medium">Vendor / Customer</span>
           <div className="relative"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input value={pihak} onChange={e => { setPihak(e.target.value); setPage(0); }} placeholder="Search vendor or customer..." className={`${inputCls} pl-9`} /></div></label>

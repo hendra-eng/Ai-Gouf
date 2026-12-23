@@ -1,4 +1,5 @@
 'use client';
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
@@ -169,7 +170,7 @@ export default function OverviewContent() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <ZafebSelect
             value={branch}
             onChange={e => setBranch(e.target.value)}
             className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300"
@@ -178,8 +179,8 @@ export default function OverviewContent() {
             {branchOptions.map((b) => (
               <option key={b.id}>{b.nama_cabang}</option>
             ))}
-          </select>
-          <select
+          </ZafebSelect>
+          <ZafebSelect
             value={currency}
             onChange={e => setCurrency(e.target.value as typeof currency)}
             className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300"
@@ -187,7 +188,7 @@ export default function OverviewContent() {
             {CURRENCIES.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
-          </select>
+          </ZafebSelect>
           <div className="flex items-center rounded-lg border border-neutral-300 bg-white p-0.5 shadow-sm">
             {(['Actual', 'Budget', 'Previous Year'] as const).map((m) => (
               <button

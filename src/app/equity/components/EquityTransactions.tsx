@@ -1,4 +1,5 @@
 'use client';
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ArrowLeftRight } from 'lucide-react';
@@ -56,7 +57,7 @@ export default function EquityTransactions({ isSampleData, rows }: EquityTransac
               className="pl-8 pr-3 py-1.5 text-[12px] border border-border rounded-md bg-muted focus:outline-none focus:border-primary/50 w-48"
             />
           </div>
-          <select
+          <ZafebSelect
             value={typeFilter}
             onChange={e => setTypeFilter(e.target.value)}
             className="border border-border rounded-md px-3 py-1.5 text-[12px] bg-muted text-foreground focus:outline-none focus:border-primary/50"
@@ -64,7 +65,7 @@ export default function EquityTransactions({ isSampleData, rows }: EquityTransac
             {types.map(t => (
               <option key={`eq-type-${t}`} value={t}>{t}</option>
             ))}
-          </select>
+          </ZafebSelect>
         </div>
       </div>
 

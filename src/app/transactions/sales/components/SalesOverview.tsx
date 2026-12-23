@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, ChevronDown, Check, Search, Store, Trophy, ShoppingCart, Percent, CreditCard, Banknote, AlertTriangle, Info } from 'lucide-react';
 import { formatIDR } from '../../lib/groupAnalytics';
@@ -1156,13 +1157,13 @@ export default function SalesOverview() {
                 </button>
               )}
               {availableYears.length > 1 && (
-                <select
+                <ZafebSelect
                   value={trendYear}
                   onChange={(e) => { setPickedYear(Number(e.target.value)); setRange(null); }}
                   className="text-xs border border-neutral-300 rounded-lg px-2 py-1 bg-card text-neutral-900"
                 >
                   {availableYears.map((y) => <option key={y} value={y}>{y}</option>)}
-                </select>
+                </ZafebSelect>
               )}
             </div>
           </div>
@@ -1444,11 +1445,11 @@ export default function SalesOverview() {
             <div className="flex items-center gap-3">
               <label className="flex items-center gap-2">
                 <span>{t('Baris per halaman')}</span>
-                <select value={tablePageSize} onChange={(e) => { setTablePageSize(Number(e.target.value)); setTablePage(1); }} className="border border-border rounded-lg px-2 py-1.5 text-xs font-medium text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-primary/30">
+                <ZafebSelect value={tablePageSize} onChange={(e) => { setTablePageSize(Number(e.target.value)); setTablePage(1); }} className="border border-border rounded-lg px-2 py-1.5 text-xs font-medium text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-primary/30">
                   <option value={10}>10</option>
                   <option value={25}>25</option>
                   <option value={50}>50</option>
-                </select>
+                </ZafebSelect>
               </label>
               <span className="hidden sm:inline text-slate-300">|</span>
               <span>

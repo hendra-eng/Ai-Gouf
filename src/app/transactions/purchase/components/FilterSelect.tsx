@@ -20,7 +20,7 @@ export interface FilterOption { value: string; label: string; meta?: string; sub
 //  searchable  paksa kolom cari (default: hanya bila opsi > 10)
 //  placeholder teks bila `value` tidak cocok dengan opsi mana pun (default: opsi pertama)
 export default function FilterSelect({
-  value, onChange, options, variant = 'default', block = false, tall = false, size = 'sm', disabled = false, icon, searchable: forceSearch,
+  value, onChange, options, variant = 'elegant', block = false, tall = false, size = 'sm', disabled = false, icon, searchable: forceSearch,
   searchPlaceholder = 'Search...', emptyText = 'Not found', placeholder, ariaLabel, className = '',
 }: {
   value: string; onChange: (v: string) => void; options: FilterOption[]; variant?: 'default' | 'elegant';

@@ -330,7 +330,7 @@ function CoaSelect({ value, opsi, loading, onChange, disabled, ganda, dipakai }:
       </button>
 
       {buka && (
-        <div className="absolute z-40 mt-1 w-full overflow-hidden rounded-lg border border-neutral-400 bg-white shadow-lg">
+        <div data-zafeb-dropdown-panel="" className="absolute z-40 mt-1 w-full overflow-hidden rounded-lg border border-neutral-400 bg-white shadow-lg">
           <div className="relative border-b border-neutral-400 p-2">
             <Search size={13} className="absolute left-4 top-1/2 -tranneutral-y-1/2 text-neutral-400" />
             <input
@@ -353,7 +353,7 @@ function CoaSelect({ value, opsi, loading, onChange, disabled, ganda, dipakai }:
                 <button
                   type="button"
                   disabled={lain.length > 0}
-                  onClick={() => { onChange(o.id); setBuka(false); }}
+                  data-zafeb-dropdown-option="" data-selected={o.id === value} onClick={() => { onChange(o.id); setBuka(false); }}
                   className={`flex w-full items-start gap-2 px-3 py-2 text-left text-sm hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent ${o.id === value ? 'bg-neutral-100' : ''}`}
                 >
                   <span className="mt-0.5 w-4 shrink-0 text-neutral-800">{o.id === value && <Check size={14} />}</span>

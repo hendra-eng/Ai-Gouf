@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { ChevronDown, Check, ShoppingBag } from 'lucide-react';
 import { formatIDR } from '../../lib/groupAnalytics';
@@ -658,13 +659,13 @@ export function PurchaseTrendCard({ records, loading = false }: { records: Purch
                 </button>
               )}
               {availableYears.length > 1 && (
-                <select
+                <ZafebSelect
                   value={trendYear}
                   onChange={(e) => { setPickedYear(Number(e.target.value)); setRange(null); }}
                   className="text-xs border border-neutral-300 rounded-lg px-2 py-1 bg-card text-neutral-900"
                 >
                   {availableYears.map((y) => <option key={y} value={y}>{y}</option>)}
-                </select>
+                </ZafebSelect>
               )}
             </div>
           </div>

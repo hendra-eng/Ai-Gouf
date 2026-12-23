@@ -1,4 +1,5 @@
 'use client';
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {toast} from 'sonner';
@@ -86,12 +87,12 @@ export default function Workbench(){
  <section className="rounded-xl border bg-white p-4 space-y-3">
  <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();apply()}}>
  <input className={input+' flex-1 min-w-[180px]'} placeholder="Number, reference, party, description" value={f.q} onChange={e=>change('q',e.target.value)}/>
- <select className={input} value={f.module} onChange={e=>change('module',e.target.value)}><option value="">All modules</option>{Object.entries(LABELS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
- <select className={input} value={f.bucket} onChange={e=>change('bucket',e.target.value)}>{[['all','All statuses'],['review','Awaiting review'],['ready','Ready to post'],['issues','Exceptions'],['posted','Posted / reversed'],['unmatched','Unmatched bank feed']].map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+ <ZafebSelect className={input} value={f.module} onChange={e=>change('module',e.target.value)}><option value="">All modules</option>{Object.entries(LABELS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</ZafebSelect>
+ <ZafebSelect className={input} value={f.bucket} onChange={e=>change('bucket',e.target.value)}>{[['all','All statuses'],['review','Awaiting review'],['ready','Ready to post'],['issues','Exceptions'],['posted','Posted / reversed'],['unmatched','Unmatched bank feed']].map(([k,v])=><option key={k} value={k}>{v}</option>)}</ZafebSelect>
  <input type="date" aria-label="From" className={input} value={f.start} onChange={e=>change('start',e.target.value)}/><input type="date" aria-label="To" className={input} value={f.end} onChange={e=>change('end',e.target.value)}/>
  <button className={primary}><Search className="inline mr-1" size={14}/>Search</button><button type="button" className={btn} onClick={()=>{setF(EMPTY);setApplied(EMPTY);setPage(1);setSel(null)}}>Reset</button>
  </form>
- <div className="flex flex-wrap gap-2 items-center text-xs"><select className={input} value="" onChange={e=>{const v=views.find(x=>x.id===e.target.value);if(v){const nf={...EMPTY,...(v.payload.filters as Filters)};setF(nf);setApplied(nf);setPage(1);setSel(null);if(Array.isArray(v.payload.columns))setColumns(v.payload.columns.filter((k:unknown)=>typeof k==='string'&&columnDefs.some(([c])=>c===k)) as string[])}}}><option value="">Saved views</option>{views.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select>
+ <div className="flex flex-wrap gap-2 items-center text-xs"><ZafebSelect className={input} value="" onChange={e=>{const v=views.find(x=>x.id===e.target.value);if(v){const nf={...EMPTY,...(v.payload.filters as Filters)};setF(nf);setApplied(nf);setPage(1);setSel(null);if(Array.isArray(v.payload.columns))setColumns(v.payload.columns.filter((k:unknown)=>typeof k==='string'&&columnDefs.some(([c])=>c===k)) as string[])}}}><option value="">Saved views</option>{views.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</ZafebSelect>
  {level>=3&&<><input className={input} value={viewName} onChange={e=>setViewName(e.target.value)} placeholder="View name"/><button disabled={!viewName.trim()||busy} className={btn} onClick={()=>void action(()=>advanced('/preferences','PUT',{management_client_id:cid,kind:'view',name:viewName,payload:{filters:f,columns}}),'View saved')}>Save view</button></>}
  <details className="ml-auto"><summary className="cursor-pointer font-semibold">Columns</summary><div className="flex gap-2 flex-wrap pt-2">{columnDefs.map(([k,l])=><label key={k}><input type="checkbox" checked={columns.includes(k)} onChange={e=>setColumns(prev=>e.target.checked?[...prev,k]:prev.filter(x=>x!==k))}/> {l}</label>)}</div></details>
  <button className={btn} onClick={()=>void exportPage()} disabled={!data?.rows.length}><Download className="inline mr-1" size={13}/>Export page</button></div>

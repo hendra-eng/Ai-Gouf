@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -37,13 +38,13 @@ export default function JeTablePagination({ page, pageSize, total, onPageChange,
       <div className="flex items-center gap-3">
         <label className="flex items-center gap-2">
           <span>Rows per page</span>
-          <select
+          <ZafebSelect
             value={pageSize}
             onChange={ev => onPageSizeChange(Number(ev.target.value))}
             className="border border-neutral-300 rounded-lg px-2 py-1.5 text-xs font-medium text-neutral-900 bg-card focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300"
           >
             {pageSizeOptions.map(n => <option key={n} value={n}>{n}</option>)}
-          </select>
+          </ZafebSelect>
         </label>
         <span className="hidden sm:inline text-slate-300">|</span>
         <span>

@@ -5,6 +5,7 @@
 // Kartu kurs terbaru, daftar kurs + filter, input manual, impor tempel dari spreadsheet,
 // dan tarik kurs otomatis. Backend: modules/management/exchange_rates_v1.py.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ArrowDownRight, ArrowUpRight, CloudDownload, ClipboardPaste, Info, Loader2, Pencil, Plus, RefreshCcw, Trash2, TriangleAlert } from 'lucide-react';
@@ -99,17 +100,17 @@ export default function ExchangeRatesClient() {
               <p className="mt-0.5 text-xs font-medium text-neutral-500">{list.data.total} rate{list.data.total === 1 ? '' : 's'}. If a date has no rate, forms use the latest earlier rate (weekends and holidays).</p>
             </div>
             <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-              <select value={currency} onChange={e => setCurrency(e.target.value)} className={inputCls} aria-label="Currency">
+              <ZafebSelect value={currency} onChange={e => setCurrency(e.target.value)} className={inputCls} aria-label="Currency">
                 <option value="">All currencies</option>
                 {(meta.data?.currencies ?? []).map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
-              </select>
-              <select value={rateType} onChange={e => setRateType(e.target.value as RateType | '')} className={inputCls} aria-label="Rate type">
+              </ZafebSelect>
+              <ZafebSelect value={rateType} onChange={e => setRateType(e.target.value as RateType | '')} className={inputCls} aria-label="Rate type">
                 <option value="">All types</option>
                 {(meta.data?.rate_types ?? []).map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
-              </select>
-              <select value={source} onChange={e => setSource(e.target.value as RateSource | '')} className={inputCls} aria-label="Source">
+              </ZafebSelect>
+              <ZafebSelect value={source} onChange={e => setSource(e.target.value as RateSource | '')} className={inputCls} aria-label="Source">
                 <option value="">All sources</option><option value="manual">Manual</option><option value="auto">Automatic</option>
-              </select>
+              </ZafebSelect>
               <input type="date" value={dari} onChange={e => setDari(e.target.value)} className={inputCls} aria-label="From date" />
               <input type="date" value={sampai} onChange={e => setSampai(e.target.value)} className={inputCls} aria-label="To date" />
               <button onClick={() => { setCurrency(''); setRateType(''); setSource(''); setDari(''); setSampai(''); }} className={btnOutline}>Clear</button>
@@ -213,9 +214,9 @@ function RateForm({ meta, row, onClose }: { meta: RateMeta | null; row: Exchange
           <datalist id="fx-currencies">{(meta?.currencies ?? []).map(c => <option key={c.code} value={c.code}>{c.name}</option>)}</datalist>
         </FormField>
         <FormField label="Rate type">
-          <select value={f.rate_type} onChange={e => setF(x => ({ ...x, rate_type: e.target.value as RateType }))} className={inputCls}>
+          <ZafebSelect value={f.rate_type} onChange={e => setF(x => ({ ...x, rate_type: e.target.value as RateType }))} className={inputCls}>
             {(meta?.rate_types ?? [{ key: 'middle' as RateType, label: 'Middle' }]).map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
-          </select>
+          </ZafebSelect>
         </FormField>
         <FormField label="Date" required><input type="date" value={f.rate_date} onChange={e => setF(x => ({ ...x, rate_date: e.target.value }))} className={inputCls} /></FormField>
         <FormField label="Rate (IDR per 1 unit)" required>
@@ -248,9 +249,9 @@ function PasteDialog({ meta, onClose }: { meta: RateMeta | null; onClose: () => 
       subtitle="Paste rows copied from a spreadsheet. Columns: currency, date (YYYY-MM-DD), rate, and optionally the type (middle / buy / sell / tax)."
       footer={<><button onClick={onClose} className={btnOutline}>Close</button><button onClick={kirim} disabled={busy || hasil.rows.length === 0} className={btnPrimary}>{busy && <Loader2 size={14} className="animate-spin" />} Import {hasil.rows.length || ''} rate{hasil.rows.length === 1 ? '' : 's'}</button></>}>
       <FormField label="Default type for rows without a type">
-        <select value={jenis} onChange={e => setJenis(e.target.value as RateType)} className={inputCls}>
+        <ZafebSelect value={jenis} onChange={e => setJenis(e.target.value as RateType)} className={inputCls}>
           {(meta?.rate_types ?? [{ key: 'middle' as RateType, label: 'Middle' }]).map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
-        </select>
+        </ZafebSelect>
       </FormField>
       <textarea rows={9} value={teks} onChange={e => { setTeks(e.target.value); setGalat([]); }} placeholder={'USD\t2026-11-12\t16000\nSGD\t2026-11-12\t11750.5\nUSD\t2026-11-12\t15950\ttax'} className={`${inputCls} font-mono text-xs`} />
       <p className="text-xs text-neutral-500">{hasil.rows.length} valid row{hasil.rows.length === 1 ? '' : 's'}{hasil.bad.length ? `, ${hasil.bad.length} not recognised` : ''}.</p>

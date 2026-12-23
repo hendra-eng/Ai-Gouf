@@ -5,6 +5,7 @@
 // sama (bukan pop-up), simpan lewat PUT /api/v1/management/clients/{id}
 // (minimal Tahap 5 -- lihat clients_v1.py). Hanya field yang berubah yang dikirim.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -361,36 +362,36 @@ function Input({ fld, value, onChange, akuntan, industries }: { fld: Field; valu
       );
     case 'month':
       return (
-        <select value={value} onChange={e => onChange(e.target.value)} className={cls}>
+        <ZafebSelect value={value} onChange={e => onChange(e.target.value)} className={cls}>
           <option value="">Not set</option>
           {MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>)}
           {value && !(Number(value) >= 1 && Number(value) <= 12) && <option value={value}>{value}</option>}
-        </select>
+        </ZafebSelect>
       );
     case 'industry':
       // Mengubah industry di sini TIDAK mengubah COA yang sudah ada (template hanya dipakai saat client dibuat).
       return (
-        <select value={value} onChange={e => onChange(e.target.value)} className={cls}>
+        <ZafebSelect value={value} onChange={e => onChange(e.target.value)} className={cls}>
           <option value="">Not set</option>
           {industries.map(i => <option key={i.id} value={i.name}>{i.kbli_category} · {i.name}</option>)}
           {value && !industries.some(i => i.name === value) && <option value={value}>{value}</option>}
-        </select>
+        </ZafebSelect>
       );
     case 'accountant':
       return (
-        <select value={value} onChange={e => onChange(e.target.value)} className={cls}>
+        <ZafebSelect value={value} onChange={e => onChange(e.target.value)} className={cls}>
           <option value="">Not assigned</option>
           {akuntan.map(a => <option key={a.id} value={a.id}>{a.name} ({a.username}) · {a.role_label}</option>)}
-        </select>
+        </ZafebSelect>
       );
     case 'select': {
       const opsi = fld.options ?? [];
       return (
-        <select value={value} onChange={e => onChange(e.target.value)} className={cls}>
+        <ZafebSelect value={value} onChange={e => onChange(e.target.value)} className={cls}>
           <option value="">Not set</option>
           {opsi.map(o => <option key={o} value={o}>{fld.key === 'status' ? HEALTH[o]?.label ?? o : o}</option>)}
           {value && !opsi.includes(value) && <option value={value}>{value}</option>}
-        </select>
+        </ZafebSelect>
       );
     }
     default:

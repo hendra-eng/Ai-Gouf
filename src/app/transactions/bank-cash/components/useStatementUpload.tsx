@@ -11,6 +11,7 @@
 // setelah refresh (lihat <UploadBatchResumer /> di AppLayout). File yang butuh review / pilih akun
 // masuk ANTRIAN global (bank-cash/lib/bankUploadBatch.ts) dan dibuka satu per satu setelah batch selesai.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import StatementReviewModal from './StatementReviewModal';
@@ -105,7 +106,7 @@ export function useStatementUpload() {
             {sisaAntrian > 1 && (
               <p className="mt-1 text-xs font-medium text-neutral-500">{sisaAntrian - 1} more file(s) waiting after this one.</p>
             )}
-            <select
+            <ZafebSelect
               value={akunId}
               onChange={(e) => setAkunId(e.target.value)}
               className="mt-3 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900"
@@ -122,7 +123,7 @@ export function useStatementUpload() {
                   {akunKas.map((a) => <option key={a.id} value={a.id}>{kodeAkun(a.code)} - {a.name}</option>)}
                 </optgroup>
               )}
-            </select>
+            </ZafebSelect>
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => lanjutAntrian(clientId)} className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-800 hover:border-neutral-700 hover:bg-neutral-50">{sisaAntrian > 1 ? 'Skip' : 'Cancel'}</button>
               <button

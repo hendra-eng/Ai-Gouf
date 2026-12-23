@@ -3,6 +3,7 @@
 // Tab VAT (Template UI/Tax Compliance/5.jpeg): KPI, PPN Keluaran (Sales) & PPN
 // Masukan (Purchases) dengan status match e-Faktur, tren bulanan, VAT ledger vs GL.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AlertTriangle, CheckCircle2, FileText, Link2, Scale } from 'lucide-react';
@@ -28,14 +29,14 @@ export default function VatTab({ clientId, range, goTab }: TaxTabProps) {
       {vd.error && <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{vd.error}</div>}
       <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm md:grid-cols-3">
         <label><span className="mb-1 block text-xs font-medium">VAT Type</span>
-          <select value={jenis} onChange={e => setJenis(e.target.value as '' | 'output' | 'input')} className={inputCls}>
-            <option value="">All VAT Types</option><option value="output">VAT Output</option><option value="input">VAT Input</option></select></label>
+          <ZafebSelect value={jenis} onChange={e => setJenis(e.target.value as '' | 'output' | 'input')} className={inputCls}>
+            <option value="">All VAT Types</option><option value="output">VAT Output</option><option value="input">VAT Input</option></ZafebSelect></label>
         <label><span className="mb-1 block text-xs font-medium">e-Faktur Status</span>
-          <select value={match} onChange={e => setMatch(e.target.value as '' | 'matched' | 'unmatched')} className={inputCls}>
-            <option value="">All Statuses</option><option value="matched">Matched</option><option value="unmatched">Unmatched</option></select></label>
+          <ZafebSelect value={match} onChange={e => setMatch(e.target.value as '' | 'matched' | 'unmatched')} className={inputCls}>
+            <option value="">All Statuses</option><option value="matched">Matched</option><option value="unmatched">Unmatched</option></ZafebSelect></label>
         <label><span className="mb-1 block text-xs font-medium">Filing Status</span>
-          <select value={lapor} onChange={e => setLapor(e.target.value as '' | ReportingStatus)} className={inputCls}>
-            <option value="">All Statuses</option>{(['reported', 'unreported'] as ReportingStatus[]).map(s => <option key={s} value={s}>{REPORTING_STYLE[s].label}</option>)}</select></label>
+          <ZafebSelect value={lapor} onChange={e => setLapor(e.target.value as '' | ReportingStatus)} className={inputCls}>
+            <option value="">All Statuses</option>{(['reported', 'unreported'] as ReportingStatus[]).map(s => <option key={s} value={s}>{REPORTING_STYLE[s].label}</option>)}</ZafebSelect></label>
       </div>
 
       <KpiGrid cols={6} loading={vd.loading && !d} cards={[

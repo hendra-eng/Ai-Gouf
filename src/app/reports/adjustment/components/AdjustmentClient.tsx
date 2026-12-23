@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -403,21 +404,21 @@ export default function AdjustmentClient() {
         <div className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-[8rem_10rem_minmax(0,22rem)] gap-4">
           <label className="block">
             <span className={labelClass}>Year</span>
-            <select value={year} onChange={e => setYear(Number(e.target.value))} className={inputClass}>
+            <ZafebSelect value={year} onChange={e => setYear(Number(e.target.value))} className={inputClass}>
               {yearOptions.map(y => <option key={y} value={y}>{y}</option>)}
-            </select>
+            </ZafebSelect>
           </label>
           <label className="block">
             <span className={labelClass}>Until</span>
-            <select value={endMonth} onChange={e => setEndMonth(Number(e.target.value))} className={inputClass}>
+            <ZafebSelect value={endMonth} onChange={e => setEndMonth(Number(e.target.value))} className={inputClass}>
               {MONTH_NAMES.map((m, i) => <option key={m} value={i + 1}>Up to {m}</option>)}
-            </select>
+            </ZafebSelect>
           </label>
           <label className="block">
             <span className={labelClass}>Journal Status</span>
-            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as AdjStatusFilter)} className={inputClass}>
+            <ZafebSelect value={statusFilter} onChange={e => setStatusFilter(e.target.value as AdjStatusFilter)} className={inputClass}>
               {STATUS_OPTIONS.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
-            </select>
+            </ZafebSelect>
           </label>
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">

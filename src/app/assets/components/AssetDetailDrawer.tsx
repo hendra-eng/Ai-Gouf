@@ -3,6 +3,7 @@
 // Detail 1 aset: nilai per tanggal, akun, riwayat jurnal FA, proyeksi
 // penyusutan, plus aksi Edit, Dispose, jurnal perolehan, dan adjustment.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
@@ -194,14 +195,14 @@ function AdjustmentModal({ clientId, assetId, minDate, accounts, onClose }: {
       </>}>
       <div className="grid grid-cols-2 gap-3">
         <FormField label="Adjust">
-          <select value={target} onChange={e => setTarget(e.target.value as typeof target)} className={inputCls}>
+          <ZafebSelect value={target} onChange={e => setTarget(e.target.value as typeof target)} className={inputCls}>
             <option value="cost">Cost</option><option value="accumulated_depreciation">Accumulated Depreciation</option>
-          </select>
+          </ZafebSelect>
         </FormField>
         <FormField label="Direction">
-          <select value={arah} onChange={e => setArah(Number(e.target.value) as 1 | -1)} className={inputCls}>
+          <ZafebSelect value={arah} onChange={e => setArah(Number(e.target.value) as 1 | -1)} className={inputCls}>
             <option value={1}>Increase</option><option value={-1}>Decrease</option>
-          </select>
+          </ZafebSelect>
         </FormField>
         <FormField label="Amount (IDR)" required><input type="number" min={0} step="0.01" value={jumlah} onChange={e => setJumlah(e.target.value)} className={inputCls} /></FormField>
         <FormField label="Date" required><input type="date" value={tanggal} min={minDate} onChange={e => setTanggal(e.target.value)} className={inputCls} /></FormField>

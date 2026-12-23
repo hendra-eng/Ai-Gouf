@@ -6,6 +6,7 @@
 // -- lihat settings_v1.py). Company yang belum pernah menyimpan tampil dengan
 // nilai default.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { CalendarDays, Loader2, MessageSquareText, RotateCcw, Save, SlidersHorizontal, ToggleLeft } from 'lucide-react';
@@ -102,11 +103,11 @@ export default function PurchaseSettings() {
       <Section icon={SlidersHorizontal} title="Payment term" subtitle="Default term suggested on new purchases.">
         <div className="max-w-sm">
           <label className={labelCls}>Preferred purchase term</label>
-          <select value={term} onChange={e => set('preferred_purchase_term', e.target.value)} className={inputCls}>
+          <ZafebSelect value={term} onChange={e => set('preferred_purchase_term', e.target.value)} className={inputCls}>
             <option value="">Not set</option>
             {opsi.map(o => <option key={o} value={o}>{o}</option>)}
             {term && !opsi.includes(term) && <option value={term}>{term}</option>}
-          </select>
+          </ZafebSelect>
         </div>
       </Section>
 

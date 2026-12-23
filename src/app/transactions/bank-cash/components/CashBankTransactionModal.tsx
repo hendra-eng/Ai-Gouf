@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import { FormDocumentsHint, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows, TransactionEditor, FORM_BUTTON, FORM_PRIMARY } from '@/app/transactions/components/TransactionFormLayout';
 
 // Form transaksi Cash & Bank: input manual (kas tunai / kas kecil / bank tanpa
@@ -258,12 +259,12 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
           </label>
           <label className="block">
             <span className="text-[11px] text-neutral-500">Cash / bank account</span>
-            <select value={bankCoaId} onChange={(e) => setBankCoaId(e.target.value)} disabled={dariBankFeed} className={`mt-1 ${input}`}>
+            <ZafebSelect value={bankCoaId} onChange={(e) => setBankCoaId(e.target.value)} disabled={dariBankFeed} className={`mt-1 ${input}`}>
               {akunKas.length === 0 && <option value="">No cash/bank account in the COA yet</option>}
               {akunKas.map((a) => (
                 <option key={a.id} value={a.id}>{kodeAkun(a.code)} - {a.name} ({a.cash_type ? CASH_TYPE_LABEL[a.cash_type] : ''})</option>
               ))}
-            </select>
+            </ZafebSelect>
           </label>
           <label className="block">
             <span className="text-[11px] text-neutral-500">Category</span>
@@ -294,14 +295,14 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
             return (
               <div key={b.key} className="rounded-lg border border-border bg-muted/20 p-3 space-y-2">
                 <div className="flex items-center gap-2">
-                  <select
+                  <ZafebSelect
                     value={b.type}
                     onChange={(e) => ubah(b.key, { type: e.target.value as Baris['type'], invoiceId: '', coaId: '', side: sisiLawan(direction) })}
                     className="rounded-lg border border-border bg-card px-2 py-1.5 text-xs"
                   >
                     <option value="invoice">{direction === 'receipt' ? 'Sales invoice settlement' : 'Purchase payment'}</option>
                     <option value="account">Other account</option>
-                  </select>
+                  </ZafebSelect>
                   <div className="flex-1" />
                   {baris.length > 1 && (
                     <button onClick={() => setBaris((prev) => prev.filter((x) => x.key !== b.key))} className="p-1 text-neutral-500 hover:text-rose-600" title="Delete line">
@@ -311,7 +312,7 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
                 </div>
 
                 {b.type === 'invoice' ? (
-                  <select
+                  <ZafebSelect
                     value={b.invoiceId}
                     onChange={(e) => {
                       const sisa = sisaInvoice.get(e.target.value) ?? 0;
@@ -327,23 +328,23 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
                           {i.no} · {i.party || '—'} · outstanding {formatIDR(sisaInvoice.get(i.id) ?? 0)}
                         </option>
                       ))}
-                  </select>
+                  </ZafebSelect>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr] gap-2">
                     <input value={b.cari} onChange={(e) => ubah(b.key, { cari: e.target.value })} placeholder="Search account (no. or name)…" className={input} />
-                    <select value={b.coaId} onChange={(e) => ubah(b.key, { coaId: e.target.value })} className={input}>
+                    <ZafebSelect value={b.coaId} onChange={(e) => ubah(b.key, { coaId: e.target.value })} className={input}>
                       <option value="">— select account —</option>
                       {pilihanAkun.map((a) => <option key={a.id} value={a.id}>{kodeAkun(a.code)} · {a.name}</option>)}
-                    </select>
+                    </ZafebSelect>
                   </div>
                 )}
 
                 <div className="flex flex-wrap items-center gap-2">
                   {b.type === 'account' && (
-                    <select value={b.side} onChange={(e) => ubah(b.key, { side: e.target.value as Baris['side'] })} className="rounded-lg border border-border bg-card px-2 py-1.5 text-xs">
+                    <ZafebSelect value={b.side} onChange={(e) => ubah(b.key, { side: e.target.value as Baris['side'] })} className="rounded-lg border border-border bg-card px-2 py-1.5 text-xs">
                       <option value="debit">Debit</option>
                       <option value="credit">Credit</option>
-                    </select>
+                    </ZafebSelect>
                   )}
                   <input
                     type="text" inputMode="decimal" value={b.amount} aria-label="Amount (IDR)"

@@ -1,4 +1,5 @@
 'use client';
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState } from 'react';
 import { X, Save, AlertTriangle } from 'lucide-react';
 import { Transaction, getTransactionGroup, PAYMENT_STATUS_OPTIONS } from './transactionData';
@@ -292,7 +293,7 @@ export default function TransactionEditModal({ transaction, onClose, onSave, isN
             {!isNew && (
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Tipe</label>
-                <select
+                <ZafebSelect
                   value={form.type}
                   onChange={(e) => setField('type', e.target.value as Transaction['type'])}
                   className="input-base text-sm cursor-pointer"
@@ -300,7 +301,7 @@ export default function TransactionEditModal({ transaction, onClose, onSave, isN
                   {typeOptions.map((t) => (
                     <option key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</option>
                   ))}
-                </select>
+                </ZafebSelect>
               </div>
             )}
           </div>
@@ -476,7 +477,7 @@ export default function TransactionEditModal({ transaction, onClose, onSave, isN
                   </button>
                 </div>
               ) : (
-                <select
+                <ZafebSelect
                   value={form.category}
                   onChange={(e) => {
                     if (e.target.value === '__custom__') { setUseCustomCategory(true); return; }
@@ -488,12 +489,12 @@ export default function TransactionEditModal({ transaction, onClose, onSave, isN
                     <option key={c} value={c}>{c}</option>
                   ))}
                   <option value="__custom__">Kategori lain...</option>
-                </select>
+                </ZafebSelect>
               )}
             </div>
             <div>
               <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Status</label>
-              <select
+              <ZafebSelect
                 value={form.status}
                 onChange={(e) => setField('status', e.target.value as Transaction['status'])}
                 className="input-base text-sm cursor-pointer"
@@ -501,7 +502,7 @@ export default function TransactionEditModal({ transaction, onClose, onSave, isN
                 {statusOptions.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
-              </select>
+              </ZafebSelect>
             </div>
           </div>
 
@@ -514,7 +515,7 @@ export default function TransactionEditModal({ transaction, onClose, onSave, isN
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Status Pembayaran</label>
-                  <select
+                  <ZafebSelect
                     value={form.paymentStatus || 'Belum Dibayar'}
                     onChange={(e) => {
                       const next = e.target.value as NonNullable<Transaction['paymentStatus']>;
@@ -527,7 +528,7 @@ export default function TransactionEditModal({ transaction, onClose, onSave, isN
                     {PAYMENT_STATUS_OPTIONS.map((s) => (
                       <option key={s} value={s}>{s}</option>
                     ))}
-                  </select>
+                  </ZafebSelect>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Tanggal Jatuh Tempo</label>

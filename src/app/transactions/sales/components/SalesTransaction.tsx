@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import PrintMenu from '@/components/shared/PrintMenu';
@@ -106,7 +107,6 @@ function StatusPill({ status, label }: { status: string; label: string }) {
 }
 
 // Kolom nominal (header rata kanan) & gaya tombol netral.
-const TRX_NUMERIC_COLS = ['DPP', 'PPN', 'PPh', 'Gross', 'Paid', 'Outstanding'];
 const PRINT_BTN = 'flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50';
 const BTN_SECONDARY = 'border border-neutral-300 bg-white rounded-lg text-xs font-semibold text-neutral-800 shadow-sm hover:border-neutral-700 hover:bg-neutral-50 transition-colors';
 
@@ -770,7 +770,7 @@ export default function SalesTransaction() {
                     ...(visibleCols.journal ? ['Jurnal'] : []),
                     'Status', 'Aksi',
                   ].map(h => (
-                    <th key={h} className={`py-2 px-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800 ${TRX_NUMERIC_COLS.includes(h) ? 'text-right' : 'text-left'}`}>{t(h)}</th>
+                    <th key={h} className={`py-2 px-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800 text-center`}>{t(h)}</th>
                   ))}
                 </tr>
               </thead>
@@ -858,11 +858,11 @@ export default function SalesTransaction() {
             <div className="flex items-center gap-3">
               <label className="flex items-center gap-2">
                 <span>{t('Baris per halaman')}</span>
-                <select value={pageSize} onChange={ev => { setPageSize(Number(ev.target.value)); setCurrentPage(1); }} className="border border-neutral-300 rounded-lg px-2 py-1.5 text-xs font-medium text-neutral-900 bg-card focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300">
+                <ZafebSelect value={pageSize} onChange={ev => { setPageSize(Number(ev.target.value)); setCurrentPage(1); }} className="border border-neutral-300 rounded-lg px-2 py-1.5 text-xs font-medium text-neutral-900 bg-card focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300">
                   <option value={10}>10</option>
                   <option value={25}>25</option>
                   <option value={50}>50</option>
-                </select>
+                </ZafebSelect>
               </label>
               <span className="hidden sm:inline text-slate-300">|</span>
               <span>

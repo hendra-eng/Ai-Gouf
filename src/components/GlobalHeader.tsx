@@ -41,7 +41,7 @@ export default function GlobalHeader({ sidebarCollapsed }: GlobalHeaderProps) {
       {/* Company Selector */}
       <div className="relative">
         <button
-          onClick={() => { setShowCompanyDrop(!showCompanyDrop); setShowPeriodDrop(false); }}
+          data-zafeb-dropdown-trigger="" aria-expanded={showCompanyDrop} onClick={() => { setShowCompanyDrop(!showCompanyDrop); setShowPeriodDrop(false); }}
           className="flex items-center gap-1.5 bg-muted border border-border rounded-md px-3 py-1.5 text-[12px] font-medium text-foreground hover:border-primary/50 transition-colors"
         >
           <Icon name="BuildingOffice2Icon" size={13} className="text-muted-foreground" />
@@ -49,10 +49,10 @@ export default function GlobalHeader({ sidebarCollapsed }: GlobalHeaderProps) {
           <Icon name="ChevronDownIcon" size={11} className="text-muted-foreground" />
         </button>
         {showCompanyDrop && (
-          <div className="absolute right-0 top-full mt-1 w-52 fin-card py-1 z-50">
+          <div data-zafeb-dropdown-panel="" className="absolute right-0 top-full mt-1 w-52 fin-card py-1 z-50">
             {companies.map(c => (
               <button
-                key={`company-${c}`}
+                key={`company-${c}`} data-zafeb-dropdown-option="" data-check="true" data-selected={c === company}
                 onClick={() => { setCompany(c); setShowCompanyDrop(false); }}
                 className={`w-full text-left px-3 py-2 text-[12px] hover:bg-muted transition-colors ${c === company ? 'text-primary font-semibold' : 'text-foreground'}`}
               >
@@ -66,7 +66,7 @@ export default function GlobalHeader({ sidebarCollapsed }: GlobalHeaderProps) {
       {/* Period Selector */}
       <div className="relative">
         <button
-          onClick={() => { setShowPeriodDrop(!showPeriodDrop); setShowCompanyDrop(false); }}
+          data-zafeb-dropdown-trigger="" aria-expanded={showPeriodDrop} onClick={() => { setShowPeriodDrop(!showPeriodDrop); setShowCompanyDrop(false); }}
           className="flex items-center gap-1.5 bg-muted border border-border rounded-md px-3 py-1.5 text-[12px] font-medium text-foreground hover:border-primary/50 transition-colors"
         >
           <Icon name="CalendarIcon" size={13} className="text-muted-foreground" />
@@ -74,10 +74,10 @@ export default function GlobalHeader({ sidebarCollapsed }: GlobalHeaderProps) {
           <Icon name="ChevronDownIcon" size={11} className="text-muted-foreground" />
         </button>
         {showPeriodDrop && (
-          <div className="absolute right-0 top-full mt-1 w-52 fin-card py-1 z-50">
+          <div data-zafeb-dropdown-panel="" className="absolute right-0 top-full mt-1 w-52 fin-card py-1 z-50">
             {periods.map(p => (
               <button
-                key={`period-${p}`}
+                key={`period-${p}`} data-zafeb-dropdown-option="" data-check="true" data-selected={p === period}
                 onClick={() => { setPeriod(p); setShowPeriodDrop(false); }}
                 className={`w-full text-left px-3 py-2 text-[12px] hover:bg-muted transition-colors ${p === period ? 'text-primary font-semibold' : 'text-foreground'}`}
               >

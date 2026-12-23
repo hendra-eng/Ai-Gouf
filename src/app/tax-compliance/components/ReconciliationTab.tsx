@@ -3,6 +3,7 @@
 // Tab Reconciliation (Template UI/Tax Compliance/7.jpeg): Tax Ledger vs GL per
 // jenis pajak, analisis selisih, saran perbaikan, simpan snapshot rekonsiliasi.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -57,8 +58,8 @@ export default function ReconciliationTab({ clientId, clientName, range, openSet
       )}
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
         <label className="w-56"><span className="mb-1 block text-xs font-medium">Reconciliation Status</span>
-          <select value={status} onChange={e => setStatus(e.target.value as '' | 'reconciled' | 'difference')} className={inputCls}>
-            <option value="">All Statuses</option><option value="reconciled">Reconciled</option><option value="difference">Difference</option></select></label>
+          <ZafebSelect value={status} onChange={e => setStatus(e.target.value as '' | 'reconciled' | 'difference')} className={inputCls}>
+            <option value="">All Statuses</option><option value="reconciled">Reconciled</option><option value="difference">Difference</option></ZafebSelect></label>
         <button type="button" onClick={jalankan} disabled={busy} className={btnPrimary}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />} Run Reconciliation</button>
       </div>
 

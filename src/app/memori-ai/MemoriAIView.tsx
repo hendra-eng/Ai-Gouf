@@ -3,6 +3,7 @@
 // Tab "Ingatan": fakta yang dipelajari AI dari percakapan (bisa diedit/dihapus/dinonaktifkan).
 // Tab "Percakapan": riwayat percakapan suara & Zafeb AI yang tercatat.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import { useTabSuara } from '@/lib/tabSuara';
 import React, { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -171,11 +172,11 @@ export default function MemoriAIView() {
               value={cari}
               onChange={(e) => setCari(e.target.value)}
             />
-            <select className={`${inputCls} w-auto`} value={status} onChange={(e) => setStatus(e.target.value as any)}>
+            <ZafebSelect className={`${inputCls} w-auto`} value={status} onChange={(e) => setStatus(e.target.value as any)}>
               <option value="aktif">Aktif</option>
               <option value="nonaktif">Nonaktif</option>
               <option value="semua">Semua</option>
-            </select>
+            </ZafebSelect>
             <button type="button" className={`${tombolCls} ml-auto`} onClick={() => setFormTambah((v) => !v)}>
               {formTambah ? 'Batal' : '+ Tambah informasi'}
             </button>
@@ -190,18 +191,18 @@ export default function MemoriAIView() {
                 onChange={(e) => setBaru({ ...baru, isi: e.target.value })}
               />
               <div className="flex flex-wrap gap-2">
-                <select className={`${inputCls} w-auto`} value={baru.kategori} onChange={(e) => setBaru({ ...baru, kategori: e.target.value })}>
+                <ZafebSelect className={`${inputCls} w-auto`} value={baru.kategori} onChange={(e) => setBaru({ ...baru, kategori: e.target.value })}>
                   {KATEGORI.map((k) => <option key={k} value={k}>{k}</option>)}
-                </select>
+                </ZafebSelect>
                 <input
                   className={`${inputCls} w-auto min-w-[200px]`}
                   placeholder="Klien terkait (opsional)"
                   value={baru.klien}
                   onChange={(e) => setBaru({ ...baru, klien: e.target.value })}
                 />
-                <select className={`${inputCls} w-auto`} value={baru.penting} onChange={(e) => setBaru({ ...baru, penting: Number(e.target.value) })}>
+                <ZafebSelect className={`${inputCls} w-auto`} value={baru.penting} onChange={(e) => setBaru({ ...baru, penting: Number(e.target.value) })}>
                   {[1, 2, 3].map((n) => <option key={n} value={n}>{LABEL_PENTING[n]}</option>)}
-                </select>
+                </ZafebSelect>
                 <button type="button" className={`${tombolCls} ml-auto`} onClick={simpanBaru} disabled={baru.isi.trim().length < 6}>
                   Simpan
                 </button>

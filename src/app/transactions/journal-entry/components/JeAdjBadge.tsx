@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
@@ -100,7 +101,7 @@ export function JeAdjToggle({
         <>
           <label className="block text-[11px] text-neutral-500">
             Adjustment category
-            <select
+            <ZafebSelect
               value={entry.adjustmentCategory}
               disabled={busy}
               onChange={e => changeCategory(e.target.value)}
@@ -108,7 +109,7 @@ export function JeAdjToggle({
             >
               <option value="">— No category —</option>
               {ADJ_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </ZafebSelect>
           </label>
         </>
       )}

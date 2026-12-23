@@ -4,6 +4,7 @@
 // aktif. Role pakai katalog RBAC (client_lv_1..9 = Org Owner..Viewer, tahap_N =
 // staf internal) -- label dari backend (settings_v1.py).
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, CircleSlash, RefreshCcw, Search, ShieldCheck, UserRound, Users, X } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
@@ -94,10 +95,10 @@ export default function UserManagement() {
             {search && <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -tranneutral-y-1/2 rounded p-0.5 text-neutral-400 hover:text-neutral-900" aria-label="Clear search"><X size={14} /></button>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <select value={role} onChange={e => setRole(e.target.value)} className="rounded-lg border border-neutral-400 bg-white px-3 py-2 text-xs font-semibold text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-300">
+            <ZafebSelect value={role} onChange={e => setRole(e.target.value)} className="rounded-lg border border-neutral-400 bg-white px-3 py-2 text-xs font-semibold text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-300">
               <option value="all">All roles</option>
               {daftarRole.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-            </select>
+            </ZafebSelect>
             <Segmented value={status} onChange={setStatus} options={[['all', 'Any status'], ['yes', 'Active'], ['no', 'Inactive']]} />
             <Segmented value={member} onChange={setMember} options={[['all', 'Any type'], ['yes', 'Member'], ['no', 'Non-member']]} />
             <button onClick={refresh} disabled={loading} title="Refresh" className="flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-400 text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900 disabled:opacity-40">

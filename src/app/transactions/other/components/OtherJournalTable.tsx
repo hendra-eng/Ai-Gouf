@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import DataTable from '@/components/shared/DataTable';
@@ -72,14 +73,14 @@ export default function OtherJournalTable({
           />
         </div>
         {statusOptions && (
-          <select
+          <ZafebSelect
             value={status}
             onChange={(e) => setStatus(e.target.value)}
             className="px-3 py-2 text-sm bg-background border border-border rounded-lg"
           >
             <option value="all">Semua status</option>
             {statusOptions.map((s) => <option key={s} value={s}>{STATUS_LABEL[s] ?? s}</option>)}
-          </select>
+          </ZafebSelect>
         )}
       </div>
       <DataTable<OtherJournal> columns={columns} data={pageRows} onRowClick={onSelect} emptyMessage={emptyMessage} />

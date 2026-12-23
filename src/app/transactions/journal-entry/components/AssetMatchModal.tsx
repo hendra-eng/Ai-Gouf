@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { X, Info, CheckCircle, RefreshCw, ExternalLink, Loader2, AlertTriangle, Undo2 } from 'lucide-react';
@@ -275,7 +276,7 @@ export default function AssetMatchModal({
           {!loading && !error && (check?.decisions?.length ?? 0) > 0 && (
             <div className="rounded-lg border border-neutral-300">
               <p className="px-3 py-2 text-xs font-semibold text-neutral-900">Saved decisions ({check?.decisions?.length})</p>
-              <table className="w-full text-xs">
+              <table data-zafeb-table="data" className="w-full text-xs">
                 <tbody className="divide-y divide-neutral-200 border-t border-neutral-200">
                   {check?.decisions?.map(d => (
                     <tr key={d.key}>
@@ -304,7 +305,7 @@ export default function AssetMatchModal({
                 These assets were set to <strong>Disposed</strong> from this file (no Fixed Assets journal was created; the GL entry is in the file).
                 Undo restores the asset&apos;s previous status and reopens the line. Undo is refused if the asset was changed in Fixed Assets afterwards.
               </p>
-              <table className="w-full text-xs">
+              <table data-zafeb-table="data" className="w-full text-xs">
                 <tbody className="divide-y divide-violet-200 border-t border-violet-200">
                   {linkedDisposals.map(d => (
                     <tr key={d.key}>
@@ -417,7 +418,7 @@ function AssetRow({
       </td>
       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{fmtIDR(it.amount)}</td>
       <td className="px-3 py-2">
-        <select
+        <ZafebSelect
           value={value}
           onChange={e => onChange(e.target.value)}
           className="w-full rounded-lg border border-neutral-300 bg-white px-2 py-1.5 text-xs text-neutral-900 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
@@ -437,7 +438,7 @@ function AssetRow({
             {it.type === 'acquisition' && <option value={CREATE}>+ Create new asset (Draft)</option>}
             <option value={NOT_FA}>Not a fixed asset / ignore</option>
           </optgroup>
-        </select>
+        </ZafebSelect>
         {petunjukDep && (
           <span className="mt-1 flex items-start gap-1 rounded border border-amber-300 bg-amber-50 px-1.5 py-1 text-[11px] text-amber-900">
             <AlertTriangle size={11} className="mt-0.5 shrink-0" /> {petunjukDep.teks}

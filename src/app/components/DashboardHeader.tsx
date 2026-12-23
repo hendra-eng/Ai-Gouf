@@ -1,4 +1,5 @@
 'use client';
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { Download, RefreshCw } from 'lucide-react';
@@ -32,7 +33,7 @@ export default function DashboardHeader() {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {/* Branch */}
-        <select
+        <ZafebSelect
           value={branch}
           onChange={(e) => setBranch(e?.target?.value)}
           className="input-base w-auto text-xs py-1.5 pr-7 cursor-pointer"
@@ -40,10 +41,10 @@ export default function DashboardHeader() {
           {branches?.map((b) => (
             <option key={`branch-${b}`} value={b}>{t(b)}</option>
           ))}
-        </select>
+        </ZafebSelect>
 
         {/* Currency */}
-        <select
+        <ZafebSelect
           value={currency}
           onChange={(e) => setCurrency(e?.target?.value as CurrencyCode)}
           className="input-base w-auto text-xs py-1.5 pr-7 cursor-pointer"
@@ -51,7 +52,7 @@ export default function DashboardHeader() {
           {CURRENCIES?.map((c) => (
             <option key={`cur-${c}`} value={c}>{c}</option>
           ))}
-        </select>
+        </ZafebSelect>
 
         {/* View */}
         <div className="flex items-center bg-muted rounded-lg p-0.5 border border-border">

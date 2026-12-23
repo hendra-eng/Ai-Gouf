@@ -4,6 +4,7 @@
 // komposisi per alasan, dan daftar transaksi disposal dengan alur
 // draft -> pending -> approved -> posted (-> reversed).
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { BarChart3, CircleCheck, Coins, FileText, Filter, Loader2, MoreHorizontal } from 'lucide-react';
@@ -87,10 +88,10 @@ export default function DisposalTab({ clientId, asOf, actions }: { clientId: str
 
       <FaCard title="Disposal Transactions" action={
         <label className="flex items-center gap-2 text-xs text-muted-foreground"><Filter size={14} /> Filters
-          <select value={filter} onChange={e => { setFilter(e.target.value as DisposalStatus | ''); setPage(0); }} className="rounded-lg border border-neutral-300 bg-card px-2 py-1.5 text-xs font-medium text-neutral-900 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300">
+          <ZafebSelect value={filter} onChange={e => { setFilter(e.target.value as DisposalStatus | ''); setPage(0); }} className="rounded-lg border border-neutral-300 bg-card px-2 py-1.5 text-xs font-medium text-neutral-900 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300">
             <option value="">All</option><option value="draft">Draft</option><option value="pending">Pending</option><option value="approved">Approved</option>
             <option value="rejected">Rejected</option><option value="posted">Posted</option><option value="reversed">Reversed</option>
-          </select>
+          </ZafebSelect>
         </label>
       }>
         <div className="overflow-x-auto scrollbar-thin">

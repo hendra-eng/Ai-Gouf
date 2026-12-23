@@ -1,4 +1,5 @@
 'use client';
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
@@ -65,9 +66,9 @@ export default function EmployeesTab({ store }: { store: PayrollStore }) {
                 className="pl-8 pr-3 py-1.5 text-[12px] border border-border rounded-md bg-muted focus:outline-none focus:border-primary/50 w-48"
               />
             </div>
-            <select value={dept} onChange={e => setDept(e.target.value)} className="py-1.5 px-2 text-[12px] border border-border rounded-md bg-card">
+            <ZafebSelect value={dept} onChange={e => setDept(e.target.value)} className="py-1.5 px-2 text-[12px] border border-border rounded-md bg-card">
               {departments.map(d => <option key={d}>{d}</option>)}
-            </select>
+            </ZafebSelect>
             <button onClick={() => setEditing(blank(employees.length + 1))} className="fin-btn-primary flex items-center gap-1.5">
               <Plus size={14} /> Tambah Karyawan
             </button>
@@ -141,17 +142,17 @@ export default function EmployeesTab({ store }: { store: PayrollStore }) {
             <Field label="Cabang"><input className="input-base" value={editing.branch} onChange={e => set('branch', e.target.value)} /></Field>
             <Field label="Tanggal bergabung"><input type="date" className="input-base" value={editing.joinDate} onChange={e => set('joinDate', e.target.value)} /></Field>
             <Field label="Status kerja">
-              <select className="input-base" value={editing.employmentType} onChange={e => set('employmentType', e.target.value as Employee['employmentType'])}>
+              <ZafebSelect className="input-base" value={editing.employmentType} onChange={e => set('employmentType', e.target.value as Employee['employmentType'])}>
                 <option value="PKWTT">PKWTT (Tetap)</option><option value="PKWT">PKWT (Kontrak)</option>
-              </select>
+              </ZafebSelect>
             </Field>
             <Field label="NPWP / NIK" hint="Kosongkan bila belum punya — PPh 21 dikenai tarif +20% (dapat dimatikan di Settings).">
               <input className="input-base" value={editing.npwp} onChange={e => set('npwp', e.target.value)} />
             </Field>
             <Field label="Status PTKP" hint={`Kategori TER: ${terCategory(editing.ptkp)}`}>
-              <select className="input-base" value={editing.ptkp} onChange={e => set('ptkp', e.target.value as Employee['ptkp'])}>
+              <ZafebSelect className="input-base" value={editing.ptkp} onChange={e => set('ptkp', e.target.value as Employee['ptkp'])}>
                 {PTKP_OPTIONS.map(p => <option key={p}>{p}</option>)}
-              </select>
+              </ZafebSelect>
             </Field>
             <div />
             <Field label="Gaji pokok (per bulan) *"><MoneyInput value={editing.baseSalary} onCommit={n => set('baseSalary', n)} /></Field>

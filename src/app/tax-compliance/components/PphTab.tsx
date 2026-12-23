@@ -3,6 +3,7 @@
 // Tab PPh (Template UI/Tax Compliance/3.jpeg): KPI, transaksi pemotongan PPh,
 // breakdown per pasal, gap pemotongan / potensi eksposur.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
@@ -45,16 +46,16 @@ export default function PphTab({ clientId, clientName, range, goTab }: TaxTabPro
       {pd.error && <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{pd.error}</div>}
       <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm md:grid-cols-12 md:items-end">
         <label className="md:col-span-3"><span className="mb-1 block text-xs font-medium">PPh Type</span>
-          <select value={jenis} onChange={e => { setJenis(e.target.value as TaxType | ''); setPage(0); }} className={inputCls}>
+          <ZafebSelect value={jenis} onChange={e => { setJenis(e.target.value as TaxType | ''); setPage(0); }} className={inputCls}>
             <option value="">All PPh Types</option>{PPH.map(t => <option key={t} value={t}>{TAX_LABEL[t]}</option>)}
-          </select></label>
+          </ZafebSelect></label>
         <label className="md:col-span-5"><span className="mb-1 block text-xs font-medium">Vendor / Employee / Counterparty</span>
           <div className="relative"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input value={cari} onChange={e => { setCari(e.target.value); setPage(0); }} placeholder="Search vendor, employee, or counterparty..." className={`${inputCls} pl-9`} /></div></label>
         <label className="md:col-span-2"><span className="mb-1 block text-xs font-medium">Status</span>
-          <select value={status} onChange={e => { setStatus(e.target.value as PaymentStatus | ''); setPage(0); }} className={inputCls}>
+          <ZafebSelect value={status} onChange={e => { setStatus(e.target.value as PaymentStatus | ''); setPage(0); }} className={inputCls}>
             <option value="">All Status</option>{(Object.keys(PAYMENT_STYLE) as PaymentStatus[]).map(s => <option key={s} value={s}>{PAYMENT_STYLE[s].label}</option>)}
-          </select></label>
+          </ZafebSelect></label>
         <div className="flex md:col-span-2 md:justify-end">
           <Menu width="w-40" button={open => <button type="button" className={btnPrimary}><Download size={15} /> Export <ChevronDown size={13} className={open ? 'rotate-180' : ''} /></button>}>
             {close => <><MenuItem onClick={() => { close(); ekspor('xlsx'); }}>Excel</MenuItem><MenuItem onClick={() => { close(); ekspor('csv'); }}>CSV</MenuItem><MenuItem onClick={() => { close(); ekspor('pdf'); }}>PDF</MenuItem></>}

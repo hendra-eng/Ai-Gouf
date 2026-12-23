@@ -5,6 +5,7 @@
 // crosshair, zoom/geser sumbu waktu & harga). Bedanya hanya datanya: jumlah journal entry
 // per tanggal entry (bukan nominal Rupiah).
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer } from 'recharts';
 import type { BackendJeDraft } from '@/lib/journalEntryStore';
@@ -483,13 +484,13 @@ export default function JeTrendCard({ drafts, loading }: { drafts: BackendJeDraf
             </button>
           )}
           {availableYears.length > 1 && (
-            <select
+            <ZafebSelect
               value={trendYear}
               onChange={(e) => { setPickedYear(Number(e.target.value)); setRange(null); }}
               className="text-xs border border-neutral-300 rounded-lg px-2 py-1 bg-card text-neutral-900"
             >
               {availableYears.map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
+            </ZafebSelect>
           )}
         </div>
       </div>

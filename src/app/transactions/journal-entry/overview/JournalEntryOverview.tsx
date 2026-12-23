@@ -1,4 +1,5 @@
 'use client';
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import { formatAuditTime } from '@/lib/transactionTime';
 
 // Tab Overview halaman Transactions > Journal Entry.
@@ -544,11 +545,11 @@ export default function JournalEntryOverview() {
             <div className="flex items-center gap-3">
               <label className="flex items-center gap-2">
                 <span>Rows per page</span>
-                <select value={tablePageSize} onChange={(e) => { setTablePageSize(Number(e.target.value)); setTablePage(1); }} className="border border-border rounded-lg px-2 py-1.5 text-xs font-medium text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-neutral-700/30">
+                <ZafebSelect value={tablePageSize} onChange={(e) => { setTablePageSize(Number(e.target.value)); setTablePage(1); }} className="border border-border rounded-lg px-2 py-1.5 text-xs font-medium text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-neutral-700/30">
                   <option value={10}>10</option>
                   <option value={25}>25</option>
                   <option value={50}>50</option>
-                </select>
+                </ZafebSelect>
               </label>
               <span className="hidden sm:inline text-slate-300">|</span>
               <span>

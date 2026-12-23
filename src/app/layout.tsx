@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans, IBM_Plex_Mono, Cormorant_Garamond, Outfit } from 'next/font/google';
 import '../styles/tailwind.css';
 import '../styles/index.css';
+import '../styles/zafeb-data-tables.css';
+import '../styles/zafeb-dropdowns.css';
 import { Toaster } from 'sonner';
 import AppLayout from '@/components/AppLayout';
 

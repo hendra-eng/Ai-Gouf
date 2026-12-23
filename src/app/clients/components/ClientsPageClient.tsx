@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import { useTabSuara } from '@/lib/tabSuara';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -802,7 +803,7 @@ function AddClientModal({
             </div>
             <div>
               <label className="block text-xs font-medium text-neutral-900 mb-1">Industry *</label>
-              <select
+              <ZafebSelect
                 value={industry}
                 onChange={e => setIndustry(e.target.value)}
                 className="w-full text-sm border border-neutral-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-neutral-300 text-neutral-900"
@@ -812,7 +813,7 @@ function AddClientModal({
                   <option key={opt.id} value={opt.name}>{opt.kbli_category} · {opt.name}</option>
                 ))}
                 {industry && !industriesLoading && !industriTerpilih && <option value={industry}>{industry}</option>}
-              </select>
+              </ZafebSelect>
               {industriTerpilih && !isEditMode && (
                 <p className="mt-1 text-[11px] text-neutral-500">
                   {industriTerpilih.account_count} default COA accounts will be created ({industriTerpilih.template_sheet}).
@@ -824,7 +825,7 @@ function AddClientModal({
             </div>
             <div>
               <label className="block text-xs font-medium text-neutral-900 mb-1">Status</label>
-              <select
+              <ZafebSelect
                 value={status}
                 onChange={e => setStatus(e.target.value as ClientStatus)}
                 className="w-full text-sm border border-neutral-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-neutral-300"
@@ -832,7 +833,7 @@ function AddClientModal({
                 {(['Healthy', 'Stable', 'Attention Required', 'Critical'] as ClientStatus[]).map(s => (
                   <option key={s} value={s}>{s}</option>
                 ))}
-              </select>
+              </ZafebSelect>
             </div>
             <div>
               <label className="block text-xs font-medium text-neutral-900 mb-1">Contact Name</label>
@@ -1184,7 +1185,7 @@ export default function ClientsPageClient() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <select
+            <ZafebSelect
               value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
               className="text-sm border border-neutral-300 rounded-lg px-3 py-2 bg-white text-neutral-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-neutral-300"
@@ -1192,7 +1193,7 @@ export default function ClientsPageClient() {
               {statusOptions.map(s => (
                 <option key={`sf-${s}`} value={s}>{s === 'all' ? 'All Statuses' : s}</option>
               ))}
-            </select>
+            </ZafebSelect>
 
             <div className="flex items-center gap-1 bg-neutral-100 ring-1 ring-neutral-200 rounded-lg p-1">
               <button

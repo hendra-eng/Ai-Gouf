@@ -5,6 +5,7 @@
 // Tax Ledger vs GL. Tanpa mapping tersimpan, backend menebak dari nama &
 // kode standar akun.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, Search } from 'lucide-react';
@@ -58,10 +59,10 @@ export default function TaxSettingsDrawer({ clientId, onClose }: { clientId: str
         {akun.map(a => (
           <div key={a.id} className="flex items-center gap-3 px-3 py-2 text-sm">
             <span className="min-w-0 flex-1"><b>{kodeAkun(a.code)}</b> · {a.name}<span className="block text-[11px] text-muted-foreground">{a.classification} · {a.standard_code ?? '—'}</span></span>
-            <select value={peta[a.id] ?? ''} onChange={e => setPeta(p => ({ ...p, [a.id]: e.target.value as TaxType | '' }))} className="w-48 rounded-lg border border-border bg-card px-2 py-1.5 text-xs">
+            <ZafebSelect value={peta[a.id] ?? ''} onChange={e => setPeta(p => ({ ...p, [a.id]: e.target.value as TaxType | '' }))} className="w-48 rounded-lg border border-border bg-card px-2 py-1.5 text-xs">
               <option value="">Not a tax account</option>
               {data.data?.tax_types.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
-            </select>
+            </ZafebSelect>
           </div>
         ))}
         {!data.loading && data.data && !akun.length && <p className="px-3 py-6 text-center text-xs text-muted-foreground">No matching accounts.</p>}

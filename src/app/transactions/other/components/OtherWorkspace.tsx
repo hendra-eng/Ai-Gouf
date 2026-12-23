@@ -5,6 +5,7 @@
 // tombol Create Transaction, Transaction Templates, Import, Export.
 // Backend: modules/assets_and_equity/other_transactions_v1.py.
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -421,9 +422,9 @@ function OverviewTab({ clientId, meta, open, onTemplates }: Ctx & { onTemplates:
         </EPanel>
         <div className="space-y-5 xl:col-span-2">
           <EPanel title="Other Transactions by Month" action={
-            <select value={months} onChange={e => setMonths(Number(e.target.value))} className={E_CONTROL}>
+            <ZafebSelect value={months} onChange={e => setMonths(Number(e.target.value))} className={E_CONTROL}>
               <option value={6}>Last 6 months</option><option value={12}>Last 12 months</option>
-            </select>
+            </ZafebSelect>
           }>
             <div className="h-60 px-3 py-4">
               {!d?.trend.some(t => t.count) ? <p className="flex h-full items-center justify-center text-sm font-medium text-neutral-600">No transactions in this period.</p> : (

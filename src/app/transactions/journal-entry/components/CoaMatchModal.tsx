@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { X, AlertTriangle, CheckCircle, RefreshCw, ExternalLink, Loader2 } from 'lucide-react';
@@ -221,7 +222,7 @@ export default function CoaMatchModal({
           {!loading && !error && (check?.applied?.length ?? 0) > 0 && (
             <div className="rounded-lg border border-neutral-300">
               <p className="px-3 py-2 text-xs font-semibold text-neutral-900">Mappings applied to this file</p>
-              <table className="w-full text-xs">
+              <table data-zafeb-table="data" className="w-full text-xs">
                 <tbody className="divide-y divide-neutral-200 border-t border-neutral-200">
                   {check?.applied?.map(m => (
                     <tr key={m.code}>
@@ -297,7 +298,7 @@ function UnmatchedRow({
       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{fmtIDR(u.debit)}</td>
       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{fmtIDR(u.credit)}</td>
       <td className="px-3 py-2">
-        <select
+        <ZafebSelect
           value={value}
           onChange={e => onChange(e.target.value)}
           className="w-full rounded-lg border border-neutral-300 bg-white px-2 py-1.5 text-xs text-neutral-900 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
@@ -315,7 +316,7 @@ function UnmatchedRow({
               <option key={a.acc_no} value={a.acc_no}>{a.source_acc_no || a.acc_no} — {a.account_name}</option>
             ))}
           </optgroup>
-        </select>
+        </ZafebSelect>
       </td>
     </tr>
   );

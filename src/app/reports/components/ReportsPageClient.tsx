@@ -1,5 +1,6 @@
 'use client';
 
+import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { toast } from 'sonner';
 import { BarChart3 as TabIconOverview, TrendingUp as TabIconSales, ShoppingBag as TabIconPurchases, Boxes as TabIconInventory, Building2 as TabIconAssets, Landmark as TabIconBanking, Receipt as TabIconTax, Factory as TabIconProduction, CalendarClock as TabIconScheduled } from 'lucide-react';
@@ -192,7 +193,7 @@ function ReportPreviewPanel({ report, onClose }: { report: Report; onClose: () =
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-foreground mb-1">Period</label>
-                  <select
+                  <ZafebSelect
                     value={period}
                     onChange={e => setPeriod(e.target.value)}
                     className="w-full text-xs border border-border rounded-md px-2.5 py-1.5 bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
@@ -202,18 +203,18 @@ function ReportPreviewPanel({ report, onClose }: { report: Report; onClose: () =
                     <option>Q2 2026 (Apr – Jun)</option>
                     <option>Q1 2026 (Jan – Mar)</option>
                     <option>FY 2025</option>
-                  </select>
+                  </ZafebSelect>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-foreground mb-1">Accounting Basis</label>
-                  <select
+                  <ZafebSelect
                     value={basis}
                     onChange={e => setBasis(e.target.value)}
                     className="w-full text-xs border border-border rounded-md px-2.5 py-1.5 bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary/40"
                   >
                     <option>Accrual</option>
                     <option>Cash</option>
-                  </select>
+                  </ZafebSelect>
                 </div>
               </div>
             </div>
@@ -556,7 +557,7 @@ function CreateReportModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-foreground mb-1">Category</label>
-              <select
+              <ZafebSelect
                 value={category}
                 onChange={e => setCategory(e.target.value as ReportCategory)}
                 className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -564,7 +565,7 @@ function CreateReportModal({
                 {reportCategories.filter(c => c.id !== 'all').map(c => (
                   <option key={c.id} value={c.id}>{c.label}</option>
                 ))}
-              </select>
+              </ZafebSelect>
             </div>
             <div>
               <label className="block text-xs font-medium text-foreground mb-1">Period</label>
@@ -633,18 +634,18 @@ function AddScheduleModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-xs font-medium text-foreground mb-1">Report</label>
-            <select
+            <ZafebSelect
               value={reportName}
               onChange={e => setReportName(e.target.value)}
               className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
             >
               {reportNames.map(n => <option key={n} value={n}>{n}</option>)}
-            </select>
+            </ZafebSelect>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-foreground mb-1">Frequency</label>
-              <select
+              <ZafebSelect
                 value={frequency}
                 onChange={e => setFrequency(e.target.value as ScheduledReport['frequency'])}
                 className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -652,11 +653,11 @@ function AddScheduleModal({
                 {(['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly'] as const).map(f => (
                   <option key={f} value={f}>{f}</option>
                 ))}
-              </select>
+              </ZafebSelect>
             </div>
             <div>
               <label className="block text-xs font-medium text-foreground mb-1">Format</label>
-              <select
+              <ZafebSelect
                 value={format}
                 onChange={e => setFormat(e.target.value as Report['formats'][number])}
                 className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -664,7 +665,7 @@ function AddScheduleModal({
                 {(['PDF', 'Excel', 'CSV'] as const).map(f => (
                   <option key={f} value={f}>{f}</option>
                 ))}
-              </select>
+              </ZafebSelect>
             </div>
           </div>
           <div>
@@ -993,7 +994,7 @@ export default function ReportsPageClient() {
                 </div>
                 <div className="flex items-center gap-1.5 ml-auto">
                   <span className="text-xs text-muted-foreground">Sort:</span>
-                  <select
+                  <ZafebSelect
                     value={sortBy}
                     onChange={e => setSortBy(e.target.value as typeof sortBy)}
                     className="text-xs border border-border rounded-md px-2 py-1.5 bg-card text-foreground focus:outline-none"
@@ -1001,7 +1002,7 @@ export default function ReportsPageClient() {
                     <option value="date">Last Generated</option>
                     <option value="name">Name</option>
                     <option value="category">Category</option>
-                  </select>
+                  </ZafebSelect>
                   <span className="text-xs text-muted-foreground ml-2">{filtered.length} reports</span>
                 </div>
               </div>
