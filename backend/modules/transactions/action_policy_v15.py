@@ -27,7 +27,7 @@ AGE_DAYS=31
 def period(mode,start,end,today):
     if mode=="month":return today.replace(day=1),today
     if mode=="last30":return today-timedelta(days=29),today
-    if mode!="custom" or not isinstance(start,date) or not isinstance(end,date) or start.year<1901 or end<start or end>today or (end-start).days>=366:
+    if mode not in ("custom","header") or not isinstance(start,date) or not isinstance(end,date) or start.year<1901 or end<start or end>today or (end-start).days>=366:
         raise ValueError("Select a valid non-future custom period of up to 366 days.")
     return start,end
 

@@ -2,6 +2,7 @@
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {useActiveClient} from '@/lib/activeClient';
+import {useActivePeriod} from '@/lib/activePeriod';
 import {advanced} from '@/lib/advancedTransactions';
 import {Alert,Empty,Field,Pager,SourceLinks,Status,Table,button,primary,input,panel,tr,td,params,msg,pretty,moduleLabels,type Actor} from '../components/OperationsUI';
 
@@ -24,17 +25,19 @@ const definitions=[
 ] as const;
 type Queue=typeof definitions[number]['key'];
 type Module='all'|Exclude<keyof typeof moduleLabels,'bank-feed'>;
-type Filter={queue:Queue;module:Module;mode:'month'|'last30'|'custom';start:string;end:string;only_new:boolean;q:string};
+type Filter={queue:Queue;module:Module;mode:'header'|'month'|'last30'|'custom';start:string;end:string;only_new:boolean;q:string};
 type Row={id:string;module:Exclude<Module,'all'>|'bank-feed';resource_id?:string;number:string|null;day:string|null;party?:string;description?:string;status:string;amount?:string;currency?:string;confidence?:string;task_id?:string|null;kind?:string;priority?:string;due_date?:string;assignee_name?:string};
 type Summary={actor:Actor;counts:Record<Queue,number>;today:string;start:string;end:string};
 type Listing={rows:Row[];total:number;page:number;queue:Queue;task_kind:string|null;start:string;end:string;today:string};
 type View={id:string;name:string;payload:Omit<Filter,'start'|'end'>&{start:string|null;end:string|null}};
 type Member={id:string;name:string};
 const now=()=>{const d=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Makassar',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());return ['year','month','day'].map(k=>d.find(x=>x.type===k)?.value||'').join('-')};
-const defaults=():Filter=>({queue:'my_tasks',module:'all',mode:'month',start:now().slice(0,7)+'-01',end:now(),only_new:false,q:''});
+const defaults=():Filter=>({queue:'my_tasks',module:'all',mode:'header',start:now().slice(0,7)+'-01',end:now(),only_new:false,q:''});
 const api=<T,>(path:string,method='GET',body?:unknown,signal?:AbortSignal)=>advanced<T>('/action-center'+path,method,body,signal);
-const payload=(f:Filter):Record<string,string>=>({queue:f.queue,module:f.module,mode:f.mode,only_new:String(f.only_new),q:f.q,...(f.mode==='custom'?{start:f.start,end:f.end}:{})});
-const periodParams=(f:Filter):Record<string,string>=>({module:f.module,mode:f.mode,...(f.mode==='custom'?{start:f.start,end:f.end}:{})});
+const payload=(f:Filter):Record<string,string>=>({queue:f.queue,module:f.module,mode:f.mode,only_new:String(f.only_new),q:f.q,...(f.mode==='custom'||f.mode==='header'?{start:f.start,end:f.end}:{})});
+const periodParams=(f:Filter):Record<string,string>=>({module:f.module,mode:f.mode,...(f.mode==='custom'||f.mode==='header'?{start:f.start,end:f.end}:{})});
+// Periode header dibatasi sesuai aturan backend: tidak boleh ke masa depan dan maksimal 366 hari.
+const headerRange=(p:{start:string;end:string})=>{const today=now(),end=p.end>today?today:p.end,d=new Date(end+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-365);const min=d.toISOString().slice(0,10);return {start:p.start<min?min:p.start,end,future:p.start>today,shortened:p.start<min}};
 const exact=(v:unknown)=>v==null?'—':String(v).replace(/^-?\d+(?:\.\d+)?$/,s=>{const [a,b]=s.split('.');return a.replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(b?','+b:'')});
 const sourceLabel=(m:Row['module'])=>moduleLabels[m]||m;
 const sourceKey=(r:Row)=>r.module+':'+r.id;
@@ -45,37 +48,43 @@ export default function ActionCenter(){
  const [summary,setSummary]=useState<Summary|null>(null),[listing,setListing]=useState<Listing|null>(null),[views,setViews]=useState<View[]>([]),[viewName,setViewName]=useState('');
  const [summaryError,setSummaryError]=useState(''),[queueError,setQueueError]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const [selected,setSelected]=useState<string[]>([]),[members,setMembers]=useState<Member[]>([]),[membersReady,setMembersReady]=useState(false),[assignee,setAssignee]=useState(''),[priority,setPriority]=useState('normal'),[due,setDue]=useState(''),[note,setNote]=useState('');
+ const {period}=useActivePeriod(),header=headerRange(period);
+ const resolve=(f:Filter):Filter=>f.mode==='header'?{...f,start:header.start,end:header.end}:f;
+ const blocked=applied.mode==='header'&&header.future;
  const def=definitions.find(d=>d.key===applied.queue)!,manager=(summary?.actor.level||0)>=4,changed=JSON.stringify(form)!==JSON.stringify(applied);
- const summaryQuery=params(cid,periodParams(applied)),queueQuery=params(cid,{...payload(applied),page});
+ const summaryQuery=params(cid,periodParams(resolve(applied))),queueQuery=params(cid,{...payload(resolve(applied)),page});
  const resetSelection=()=>{setSelected([]);setNote('');setAssignee('');setDue('');setPriority('normal')};
- const apply=(f:Filter)=>{const changedQuery=JSON.stringify(payload(f))!==JSON.stringify(payload(applied))||page!==1;setForm(f);setApplied({...f});setPage(1);resetSelection();setNotice('');setError('');if(changedQuery)setListing(null)};
+ const apply=(f:Filter)=>{const changedQuery=JSON.stringify(payload(resolve(f)))!==JSON.stringify(payload(resolve(applied)))||page!==1;setForm(f);setApplied({...f});setPage(1);resetSelection();setNotice('');setError('');if(changedQuery)setListing(null)};
  const pick=(queue:Queue)=>{const next=definitions.find(x=>x.key===queue)!;apply({...applied,queue,q:'',only_new:next.family==='documents'?applied.only_new:false})};
  const reload=()=>{resetSelection();setListing(null);setRefresh(n=>n+1)};
  const run=async(fn:()=>Promise<void>)=>{setBusy(true);setError('');setNotice('');try{await fn()}catch(e){setError(msg(e))}finally{setBusy(false)}};
  useEffect(()=>{if(!cid)return;const m=new URLSearchParams(window.location.search).get('queue');if(m&&definitions.some(x=>x.key===m)){const f={...defaults(),queue:m as Queue};setForm(f);setApplied(f)}},[cid]);
- useEffect(()=>{if(!cid)return;const c=new AbortController();setSummary(null);setSummaryError('');api<Summary>('/summary'+summaryQuery,'GET',undefined,c.signal).then(x=>{if(!c.signal.aborted)setSummary(x)}).catch(e=>{if(!c.signal.aborted)setSummaryError(msg(e))});return()=>c.abort()},[cid,summaryQuery,refresh]);
- useEffect(()=>{if(!cid)return;const c=new AbortController();setListing(null);setQueueError('');api<Listing>('/queue'+queueQuery,'GET',undefined,c.signal).then(x=>{if(!c.signal.aborted)setListing(x)}).catch(e=>{if(!c.signal.aborted)setQueueError(msg(e))});return()=>c.abort()},[cid,queueQuery,refresh]);
+ useEffect(()=>{setPage(1);setSelected([])},[period.start,period.end]);
+ useEffect(()=>{if(blocked){setSummary(null);setListing(null);return}if(!cid)return;const c=new AbortController();setSummary(null);setSummaryError('');api<Summary>('/summary'+summaryQuery,'GET',undefined,c.signal).then(x=>{if(!c.signal.aborted)setSummary(x)}).catch(e=>{if(!c.signal.aborted)setSummaryError(msg(e))});return()=>c.abort()},[cid,summaryQuery,refresh,blocked]);
+ useEffect(()=>{if(!cid||blocked)return;const c=new AbortController();setListing(null);setQueueError('');api<Listing>('/queue'+queueQuery,'GET',undefined,c.signal).then(x=>{if(!c.signal.aborted)setListing(x)}).catch(e=>{if(!c.signal.aborted)setQueueError(msg(e))});return()=>c.abort()},[cid,queueQuery,refresh,blocked]);
  useEffect(()=>{if(!cid)return;const c=new AbortController();api<View[]>('/views'+params(cid),'GET',undefined,c.signal).then(x=>{if(!c.signal.aborted)setViews(x)}).catch(e=>{if(!c.signal.aborted)setError(msg(e))});return()=>c.abort()},[cid,refresh]);
  useEffect(()=>{if(!cid||!manager)return;const c=new AbortController();setMembersReady(false);advanced<{members:Member[]}>('/tasks/options'+params(cid),'GET',undefined,c.signal).then(x=>{if(!c.signal.aborted){setMembers(x.members);setMembersReady(true)}}).catch(e=>{if(!c.signal.aborted)setError(msg(e))});return()=>c.abort()},[cid,manager,refresh]);
  const eligible=listing?.rows.filter(r=>!r.task_id&&r.module!=='bank-feed'&&listing?.task_kind)||[];
  const chosen=eligible.filter(r=>selected.includes(sourceKey(r)));
  const canSelect=!!summary&&!!listing?.task_kind&&!changed&&!busy;
  const toggle=(r:Row)=>setSelected(v=>v.includes(sourceKey(r))?v.filter(k=>k!==sourceKey(r)):manager?[...v,sourceKey(r)].slice(0,30):[sourceKey(r)]);
- const save=()=>void run(async()=>{const updated=await api<View>('/views','POST',{management_client_id:cid,name:viewName,...applied,...(applied.mode==='custom'?{}:{start:null,end:null})});setViews(v=>[updated,...v]);setViewName('');setNotice('Personal view saved.')});
+ const save=()=>void run(async()=>{const updated=await api<View>('/views','POST',{management_client_id:cid,name:viewName,...resolve(applied),...(applied.mode==='custom'||applied.mode==='header'?{}:{start:null,end:null})});setViews(v=>[updated,...v]);setViewName('');setNotice('Personal view saved.')});
  const allocate=()=>void run(async()=>{
    if(!chosen.length||!listing?.task_kind||!summary||changed)throw new Error('Select available source records and apply filters first.');
    if(!manager&&chosen.length!==1)throw new Error('Staff may create one task for themselves.');
    const r=await advanced<{count:number}>('/tasks/create','POST',{management_client_id:cid,sources:chosen.map(x=>({module:x.module,id:x.id})),kind:listing.task_kind,description:note,priority,due_date:due||null,assignee_id:manager?assignee||null:summary.actor.id});
    reload();setNotice(r.count+' task(s) created in V10. No transaction was posted or approved.');
  });
- const download=()=>void run(async()=>{const res=await fetch((process.env.NEXT_PUBLIC_API_BASE_URL||'')+'/api/v1/transactions/advanced/action-center/queue.csv'+params(cid,payload(applied)),{credentials:'include',cache:'no-store'});if(!res.ok){const j=await res.json().catch(()=>null);throw new Error(typeof j?.detail==='string'?j.detail:'Export failed.')}const u=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=u;a.download='v15-action-queue.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)});
+ const download=()=>void run(async()=>{const res=await fetch((process.env.NEXT_PUBLIC_API_BASE_URL||'')+'/api/v1/transactions/advanced/action-center/queue.csv'+params(cid,payload(resolve(applied))),{credentials:'include',cache:'no-store'});if(!res.ok){const j=await res.json().catch(()=>null);throw new Error(typeof j?.detail==='string'?j.detail:'Export failed.')}const u=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=u;a.download='v15-action-queue.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)});
  if(!cid)return <main className="p-6">Select an active company.</main>;
  return <main className="max-w-screen-2xl mx-auto p-4 lg:p-6 space-y-5 text-neutral-900">
  <header className="flex flex-wrap justify-between items-start gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">Daily Action Center</h1><p className="text-sm text-neutral-500">{activeClientName||'Active company'} · Prioritize work, review exceptions and assign follow-up.</p></div><div className="flex flex-wrap gap-2"><Link className={button} href="/transactions/analytics">Analytics</Link><Link className={button} href="/transactions/tasks">Task Hub</Link><button className={primary} disabled={busy} onClick={reload}>Refresh queues</button></div></header>
  <Alert error={error} notice={notice}/>
+ {blocked&&<Alert error="The header period starts in the future. Choose another period in the header or here."/>}
+ {applied.mode==='header'&&!header.future&&header.shortened&&<Alert error="" notice="The header period is longer than 366 days. Only the latest 366 days are used."/>}
  <section className={panel}><form className="grid sm:grid-cols-2 xl:grid-cols-5 items-end gap-3" onSubmit={e=>{e.preventDefault();apply(form)}}>
  <Field label="Transaction module"><select className={input} value={form.module} onChange={e=>setForm(f=>({...f,module:e.target.value as Module}))}><option value="all">All five modules</option>{Object.entries(moduleLabels).filter(([k])=>k!=='bank-feed').map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field>
- <Field label="Evidence / bank review period"><select className={input} value={form.mode} onChange={e=>setForm(f=>({...f,mode:e.target.value as Filter['mode']}))}><option value="month">Month to date</option><option value="last30">Last 30 days</option><option value="custom">Custom dates</option></select></Field>
+ <Field label="Evidence / bank review period"><select className={input} value={form.mode} onChange={e=>setForm(f=>({...f,mode:e.target.value as Filter['mode']}))}><option value="header">Follow header period</option><option value="month">Month to date</option><option value="last30">Last 30 days</option><option value="custom">Custom dates</option></select></Field>
  {form.mode==='custom'&&<><Field label="From"><input type="date" required max={now()} className={input} value={form.start} onChange={e=>setForm(f=>({...f,start:e.target.value}))}/></Field><Field label="To"><input type="date" required min={form.start} max={now()} className={input} value={form.end} onChange={e=>setForm(f=>({...f,end:e.target.value}))}/></Field></>}
  <button className={primary} disabled={busy} type="submit">Apply filters</button></form>
  <div className="flex flex-wrap gap-2 items-center text-xs text-neutral-600">{changed&&<Status tone="amber">Unapplied filters</Status>}{summary&&<span>Evidence / bank period: {summary.start} to {summary.end} · Current queues as of {summary.today} WITA</span>}</div>
@@ -89,7 +98,7 @@ export default function ActionCenter(){
  {queueError&&<Alert error={queueError}/>}
  {listing?.task_kind&&<div className="flex items-center gap-3 text-xs flex-wrap"><span>{chosen.length} selected · suggested task: {pretty(listing.task_kind)}</span>{manager&&<button className={button} disabled={!canSelect||!eligible.length} onClick={()=>setSelected(eligible.map(sourceKey).slice(0,30))}>Select available on this page</button>}<button className={button} disabled={!selected.length||busy} onClick={resetSelection}>Clear selection</button></div>}
  <Table heads={['Select','Source / task','Document date','Status','Amount / PIC','Actions']}>{listing?.rows.map(r=><tr key={sourceKey(r)} className={tr}><td className={td}>{listing?.task_kind&&!r.task_id?<input type="checkbox" aria-label={'Select '+(r.number||r.id)} checked={selected.includes(sourceKey(r))} disabled={!canSelect} onChange={()=>toggle(r)}/>: '—'}</td><td className={td}><strong>{r.number||r.id.slice(0,8)}</strong><p>{sourceLabel(r.module)} · {r.party||r.description||'—'}</p></td><td className={td}>{r.day||'Undated'}{r.due_date&&<p>Due {r.due_date}</p>}</td><td className={td}><Status>{pretty(r.status||'unknown')}</Status>{r.confidence&&<p>Confidence: {r.confidence}</p>}{r.priority&&<p>Priority: {r.priority}</p>}</td><td className={td}>{def.family==='tasks'?r.assignee_name||'Unassigned':exact(r.amount)+' '+(r.currency||'')}</td><td className={td}>{def.family==='tasks'?<Link className="text-blue-700 underline" href={'/transactions/tasks?task='+r.id}>Open task</Link>:<><SourceLinks module={r.module} id={r.id} kind={listing?.task_kind||'review'}/>{r.task_id&&<p><Link className="text-blue-700 underline" href={'/transactions/tasks?task='+r.task_id}>Active follow-up</Link></p>}{def.family==='bank'&&<p><Link className="text-blue-700 underline" href="/transactions/bank-cash/reconciliation">Reconcile</Link></p>}</>}</td></tr>)}</Table>
- {!listing&&!queueError&&<Empty text="Loading queue…"/>}{listing&&!listing.total&&<Empty text="No records match this queue."/>}{listing&&<Pager page={page} total={listing.total} setPage={n=>{if(!busy){resetSelection();setListing(null);setPage(n)}}}/>}
+ {!listing&&!queueError&&!blocked&&<Empty text="Loading queue…"/>}{listing&&!listing.total&&<Empty text="No records match this queue."/>}{listing&&<Pager page={page} total={listing.total} setPage={n=>{if(!busy){resetSelection();setListing(null);setPage(n)}}}/>}
  {chosen.length>0&&listing?.task_kind&&<form onSubmit={e=>{e.preventDefault();allocate()}} className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-3"><h3 className="font-semibold">Create {chosen.length} follow-up task(s)</h3><div className="grid sm:grid-cols-3 gap-3">{manager?<Field label="Assign to"><select className={input} disabled={!membersReady||busy} value={assignee} onChange={e=>setAssignee(e.target.value)}><option value="">Unassigned</option>{members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>:<Field label="Assign to"><input className={input} value={summary?.actor.name||'Myself'} readOnly/></Field>}<Field label="Priority"><select className={input} value={priority} onChange={e=>setPriority(e.target.value)}>{['low','normal','high','urgent'].map(x=><option key={x}>{x}</option>)}</select></Field><Field label="Due date (optional)"><input className={input} type="date" value={due} onChange={e=>setDue(e.target.value)}/></Field></div><Field label="Follow-up instructions"><textarea className={input} minLength={5} maxLength={1000} required value={note} onChange={e=>setNote(e.target.value)} placeholder="Describe what the assigned PIC should review or resolve."/></Field><p className="text-xs text-neutral-600">Creates V10 tasks only. If any selected source already has an active task of this type or becomes unavailable, V10 rejects the entire batch. Source status may change; recheck it before native action.</p><button className={primary} disabled={busy||changed||note.trim().length<5||!summary||(manager&&!membersReady)} type="submit">Create {chosen.length} task(s)</button></form>}
  </section></main>
 }

@@ -26,7 +26,7 @@ router=APIRouter(prefix="/api/v1/transactions/advanced/action-center",tags=["tra
 input_user=_require_level_v1(3)
 Module=Literal["all","sales","purchase","bank-cash","journal-entry","other"]
 Queue=Literal["review","ready","issues","aging","missing_evidence","awaiting_evidence","bank_unmatched","bank_low","bank_invalid","my_tasks","overdue","due_today","unassigned","blocked","task_review"]
-Mode=Literal["month","last30","custom"]
+Mode=Literal["header","month","last30","custom"]
 VIEW_KIND="v15-action-view"
 
 def filters(queue,module,mode,start,end,only_new,q,now):
@@ -87,7 +87,8 @@ def summary(management_client_id:UUID,module:Module="all",mode:Mode="month",star
         docs=aggregate(s,r,[in_scope(r,module),or_(r.c.day<=now,r.c.day.is_(None))],doc_conditions(s,cid,r,module,start,end,now,evidence_needed=False))
         # Restrict evidence correlation to the requested cohort, not all historical backlog.
         ev=evidence_expr(s,cid,r,module).label("coverage")
-        evidence_counts=dict(s.execute(select(ev,func.count()).select_from(r).where(in_scope(r,module),dated(r,start,end),status_bucket(r.c.status)!="terminal").group_by(ev)).all())
+        coverage=select(ev).select_from(r).where(in_scope(r,module),dated(r,start,end),status_bucket(r.c.status)!="terminal").subquery()
+        evidence_counts=dict(s.execute(select(coverage.c.coverage,func.count()).group_by(coverage.c.coverage)).all())
         docs.update(missing_evidence=evidence_counts.get("missing",0),awaiting_evidence=evidence_counts.get("awaiting_review",0))
         M=db.BankCashMutation
         bank=aggregate(s,M,[M.client_id==cid,M.deleted_at.is_(None),M.mutation_date<=now],bank_conditions(M,cid,start,end,now))
