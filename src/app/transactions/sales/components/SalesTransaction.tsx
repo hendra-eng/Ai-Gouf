@@ -470,6 +470,17 @@ export default function SalesTransaction() {
     }
   };
 
+  const submitTrx = async (uuid: string, invoiceNo: string) => {
+    setOpenMenuId(null);
+    if (!window.confirm(`Submit ${invoiceNo} for review?`)) return;
+    try {
+      await updateSalesInvoice(uuid, { posting_status: 'Review' });
+      toast.success('Submitted for review', { description: invoiceNo });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to submit for review');
+    }
+  };
+
   const approveTrx = async (uuid: string, invoiceNo: string) => {
     try {
       await updateSalesInvoice(uuid, { posting_status: 'Approved' });
@@ -593,7 +604,7 @@ export default function SalesTransaction() {
           const sumGross = (rows: typeof transactions) => rows.reduce((acc, r) => acc + r.gross, 0);
           const pctOf = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
           const draft = transactions.filter(r => r.status === 'Draft');
-          // 'Review' tidak pernah terisi oleh alur nyata (Draft -> Approved -> Posted), jadi KPI ini membaca status Approved (Siap Posting).
+          // Ready-to-post KPI counts approved invoices; Review stays in Journal Preview.
           const review = transactions.filter(r => r.status === 'Approved');
           const posted = transactions.filter(r => r.status === 'Posted' || r.status === 'Paid' || r.status === 'Partial');
           const owing = transactions.filter(r => r.outstanding > 0);
@@ -805,7 +816,12 @@ export default function SalesTransaction() {
                           <button onClick={() => { openDetail(row); startEdit(row); }} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-900 hover:bg-neutral-100 rounded-md">
                             <Edit size={12} /> {t('Edit')}
                           </button>
-                          {(row.status === 'Draft' || row.status === 'Review') && (
+                          {row.status === 'Draft' && (
+                            <button onClick={() => submitTrx(row.uuid, row.id)} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-800 hover:bg-neutral-100 rounded-md">
+                              <Send size={12} /> Submit for Review
+                            </button>
+                          )}
+                          {row.status === 'Review' && (
                             <button onClick={() => approveTrx(row.uuid, row.id)} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-800 hover:bg-neutral-100 rounded-md">
                               <CheckCircle size={12} /> {t('Approve')}
                             </button>
@@ -981,11 +997,11 @@ export default function SalesTransaction() {
                 </div>
                 <div className="flex gap-2">
                   <button
-                    onClick={() => approveTrx(selectedTrx.uuid, selectedTrx.id)}
+                    onClick={() => selectedTrx.status === 'Draft' ? submitTrx(selectedTrx.uuid, selectedTrx.id) : approveTrx(selectedTrx.uuid, selectedTrx.id)}
                     disabled={selectedTrx.status !== 'Draft' && selectedTrx.status !== 'Review'}
                     className={`flex-1 py-1.5 ${BTN_SECONDARY} text-center disabled:opacity-40 disabled:cursor-not-allowed`}
                   >
-                    {t('Approve')}
+                    {selectedTrx.status === 'Draft' ? 'Submit for Review' : t('Approve')}
                   </button>
                   <button
                     onClick={() => postTrx(selectedTrx.uuid, selectedTrx.id)}

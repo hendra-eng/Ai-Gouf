@@ -5674,6 +5674,8 @@ CRUD_FIELDS_SALES_INVOICE = [
 def _sales_invoice_ke_dict(obj: "SalesInvoice") -> Dict[str, Any]:
     data = _sales_row_ke_dict(obj, CRUD_FIELDS_SALES_INVOICE)
     data["outstanding_amount"] = obj.outstanding_amount
+    data["journal_dpp"], data["journal_ppn"] = pecah_dpp_ppn_sales(
+        float(obj.gross_amount or 0), float(obj.dpp or 0), float(obj.ppn or 0))
     # Nomor jurnal Sales: jurnalnya TIDAK disimpan sbg Journal Entry terpisah -- GL membentuknya langsung
     # dari invoice Posted (jurnal_id "sales:<id>"). Jadi nomor ini dihitung dari status posting, hanya
     # untuk invoice yang benar-benar sudah masuk GL (bukan Draft/Review/Approved, bukan saldo awal).
@@ -5807,11 +5809,20 @@ def update_sales_invoice(invoice_id: str, data: Dict[str, Any], updated_by: Opti
         ).with_for_update().first()
         if not invoice or (expected_status is not None and invoice.posting_status != expected_status):
             return None
+        old_status = (invoice.posting_status or "").lower()
         for kolom, nilai in data.items():
             if kolom in CRUD_FIELDS_SALES_INVOICE:
                 setattr(invoice, kolom, nilai)
         invoice.edited_at = datetime.now()
         invoice.edited_by = updated_by
+        if old_status == "draft" and (invoice.posting_status or "").lower() == "review":
+            detail = session.query(SalesInvoiceDetail).filter(
+                SalesInvoiceDetail.invoice_id == invoice.id
+            ).first()
+            if detail is not None:
+                actor = session.get(User, updated_by) if updated_by else None
+                detail.submitted_at = invoice.edited_at
+                detail.submitted_by_name = (actor.nama_user or actor.username) if actor else None
         session.commit()  # commit dulu (bukan flush) supaya outstanding_amount ikut dihitung ulang DB
         session.refresh(invoice)
         return _sales_invoice_ke_dict(invoice)

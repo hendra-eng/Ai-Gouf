@@ -284,6 +284,9 @@ function CreateBillInner() {
   const bolehInput = roleLevel(user?.role) >= LEVEL_INPUT;
 
   const [opsi, setOpsi] = useState<BillFormOptions | null>(null);
+  const [optionsError, setOptionsError] = useState<string | null>(null);
+  const [optionsRetry, setOptionsRetry] = useState(0);
+  const [editError, setEditError] = useState<string | null>(null);
   const [asal, setAsal] = useState<BillEntry | null>(null);
   const [memuat, setMemuat] = useState(!!editId);
   const [nomor, setNomor] = useState('');
@@ -327,7 +330,9 @@ function CreateBillInner() {
   useEffect(() => {
     if (!kid) return;
     const ctrl = new AbortController();
+    setOptionsError(null);
     fetchBillFormOptions(kid, tglBeli, ctrl.signal).then(o => {
+      if (ctrl.signal.aborted) return;
       setOpsi(o);
       if (!editId && !nomorManual) setNomor(o.next_number);
       // Akun default dari Settings > Account Mapping -- sekali saja, untuk bill baru.
@@ -337,15 +342,20 @@ function CreateBillInner() {
         if (o.defaults.tax) setAkunVat(o.defaults.tax);
         if (o.defaults.line) setBaris(bs => bs.map(b => (b.account_code ? b : { ...b, account_code: o.defaults.line! })));
       }
-    }).catch(e => { if ((e as Error).name !== 'AbortError') toast.error((e as Error).message); });
+    }).catch(e => {
+      if (!ctrl.signal.aborted) { setOpsi(null); setOptionsError((e as Error).message || 'Unable to load bill options.'); }
+    });
     return () => ctrl.abort();
-  }, [kid, tglBeli.slice(0, 7)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [kid, tglBeli.slice(0, 7), optionsRetry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Mode edit.
   useEffect(() => {
     if (!kid || !editId) return;
+    let cancelled = false;
     setMemuat(true);
+    setEditError(null);
     fetchBill(kid, editId).then(e => {
+      if (cancelled) return;
       setAsal(e);
       setNomor(e.purchase_no); setNomorManual(true);
       setVendor(e.vendor_name); setVendorKode(e.vendor_code ?? '');
@@ -364,7 +374,9 @@ function CreateBillInner() {
         // Bill hasil import tidak menyimpan input diskon -- tampilkan nominalnya.
         discount_type: l.discount_type ?? 'amount', discount_value: l.discount_value != null ? Number(l.discount_value) : Number(l.foreign_discount ?? l.discount),
       })) : [barisKosong(e.tax_type ?? 'ppn_11')]);
-    }).catch(e => toast.error((e as Error).message)).finally(() => setMemuat(false));
+    }).catch(e => { if (!cancelled) setEditError((e as Error).message); })
+      .finally(() => { if (!cancelled) setMemuat(false); });
+    return () => { cancelled = true; };
   }, [kid, editId]);
 
   // Jatuh tempo otomatis dari termin (kecuali diubah manual).
@@ -387,7 +399,7 @@ function CreateBillInner() {
   const akun = useMemo(() => opsi?.accounts ?? [], [opsi]);
   const petaAkun = useMemo(() => new Map(akun.map(a => [a.code, a])), [akun]);
   const adaCoa = akun.length > 0;
-  const akunValid = (kode: string) => !!kode.trim() && (!adaCoa || petaAkun.has(kode.trim()));
+  const akunValid = (kode: string) => typeof kode === "string" && !!kode.trim() && (!adaCoa || petaAkun.has(kode.trim()));
 
   const pilihVendor = (v: BillVendorOption | string) => {
     if (typeof v === 'string') { setVendor(v.toUpperCase()); setVendorKode(''); return; }
@@ -447,12 +459,12 @@ function CreateBillInner() {
       { key: 'due', label: 'Due date is not before invoice date', ok: !!jatuhTempo && jatuhTempo >= tglInvoice, level: 'error' },
       { key: 'tax', label: 'Tax is charged on at least one item (Tax Mismatch)', ok: pajak === 'non_ppn' || ring.tax > 0, level: 'warning' },
     ];
-  }, [vendor, invoice, dobel, sumber, po, baris, akunAp, akunVat, ring.tax, jatuhTempo, tglInvoice, pajak, valas, kurs, mataUang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [vendor, invoice, dobel, sumber, po, baris, akunAp, akunVat, ring.tax, jatuhTempo, tglInvoice, pajak, valas, kurs, mataUang, petaAkun]); // eslint-disable-line react-hooks/exhaustive-deps
   const salah = cek.filter(c => !c.ok && c.level === 'error');
   const peringatan = cek.filter(c => !c.ok && c.level === 'warning');
 
   const simpan = async (submit: boolean) => {
-    if (!kid) return;
+    if (!kid || !opsi || editError || memuat || (editId && !asal)) return;
     if (submit && salah.length) { toast.error(`Fix ${salah.length} validation item${salah.length === 1 ? '' : 's'} before submitting.`, { description: salah[0].label }); return; }
     const input: BillInput = {
       management_client_id: kid, purchase_no: nomor.trim() || null, vendor_name: vendor.trim(), vendor_code: vendorKode.trim() || null,
@@ -486,6 +498,10 @@ function CreateBillInner() {
   if (!kid) return <div className="p-6 text-sm text-amber-800">Select a company first (Switch Company in the top bar).</div>;
   if (memuat) return <div className="flex items-center gap-2 p-8 text-sm text-muted-foreground"><Loader2 size={16} className="animate-spin" /> Loading...</div>;
 
+  if (editError) return <div className="p-6 space-y-3 text-sm" role="alert">
+    <p className="text-rose-700">Unable to open bill: {editError}</p>
+    <Link href={DAFTAR_URL} className={btnOutline}>Back to Transactions</Link>
+  </div>;
   const terkunci = !!asal && !asal.editable;
   const nonaktif = terkunci || !bolehInput;
   const status = asal?.status ?? 'draft';
@@ -507,6 +523,9 @@ function CreateBillInner() {
           </span>
           <Link href="/transactions/purchase/preview" className="font-semibold text-[#0B5E5C] underline">Open Journal Preview</Link>
         </div>
+        {!opsi && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+          {optionsError ? <>Unable to load bill options: {optionsError}<button type="button" className={btnOutline} onClick={() => setOptionsRetry(v => v + 1)}>Retry</button></> : <><Loader2 size={16} className="animate-spin" /> Loading vendor and account options...</>}
+        </div>}
         {!bolehInput && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Your role can view but not create bills (Supervisor or above).</div>
         )}
@@ -785,10 +804,10 @@ function CreateBillInner() {
         <FormActions>
             <button type="button" onClick={() => setPreview(true)} className={btnOutline}><Eye size={16} /> Bill Preview</button>
             <Link href={DAFTAR_URL} className={btnOutline}>Cancel</Link>
-            <button type="button" onClick={() => simpan(false)} disabled={!!busy || nonaktif} className={btnOutline}>
+            <button type="button" onClick={() => simpan(false)} disabled={!!busy || nonaktif || !opsi} className={btnOutline}>
               {busy === 'draft' ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save Draft
             </button>
-            <button type="button" onClick={() => simpan(true)} disabled={!!busy || nonaktif} className={btnPrimary}>
+            <button type="button" onClick={() => simpan(true)} disabled={!!busy || nonaktif || !opsi} className={btnPrimary}>
               {busy === 'submit' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Submit for Review
             </button>
         </FormActions>
@@ -806,10 +825,11 @@ function CreateBillInner() {
 }
 
 export default function CreateBillForm() {
+  const { activeClientId } = useActiveClient();
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   return (
     <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading...</div>}>
-      <CreateBillInner />
+      <CreateBillInner key={activeClientId ?? "no-company"} />
     </Suspense>
   );
 }

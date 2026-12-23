@@ -81,8 +81,8 @@ def _sales_transition(row, new_status, user):
         if old != "approved":
             raise HTTPException(409, "Approve the invoice before posting.")
     elif new == "approved":
-        if old not in {"draft", "review"}:
-            raise HTTPException(409, "Only draft or review invoices can be approved.")
+        if old != "review":
+            raise HTTPException(409, "Submit the draft for review before approving.")
         with dbc.SessionLocal() as session:
             obj = session.get(dbc.SalesInvoice,row["id"])
             if obj and str(obj.created_by or "") == str(user.get("id")) and not allow_self(session,row["management_client_id"]):

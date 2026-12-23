@@ -223,7 +223,7 @@ function downloadCSV(rows: (BackendSalesInvoice & { payStatus: PayStatus })[], f
   const headers = ['Posting Date', 'Invoice', 'Customer', 'Branch', 'Tax Base (DPP)', 'VAT', 'Gross Value', 'Journal No.', 'AR', 'Payment Status', 'Reconciliation', 'Posted By', 'Status'];
   const lines = rows.map(r => [
     r.posted_at || '', r.invoice_no, r.customer_name, r.cabang || '', r.dpp, r.ppn, r.gross_amount,
-    r.journal_entry_id ?? '', r.outstanding_amount, r.payStatus, r.reconcile_status, r.posted_by || '', r.posting_status,
+    r.journal_no ?? '', r.outstanding_amount, r.payStatus, r.reconcile_status, r.posted_by || '', r.posting_status,
   ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
   const csv = [headers.join(','), ...lines].join('\n');
   const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -286,7 +286,7 @@ export default function SalesPosted({ actionSlot }: { actionSlot?: HTMLElement |
     const start = dateStart ? new Date(dateStart) : null;
     const end = dateEnd ? new Date(dateEnd + 'T23:59:59') : null;
     return postedInvoices.filter(r => {
-      if (q && !(r.invoice_no.toLowerCase().includes(q) || r.customer_name.toLowerCase().includes(q) || String(r.journal_entry_id ?? '').includes(q))) return false;
+      if (q && !(r.invoice_no.toLowerCase().includes(q) || r.customer_name.toLowerCase().includes(q) || (r.journal_no ?? '').toLowerCase().includes(q))) return false;
       if (customerFilter !== 'all' && r.customer_name !== customerFilter) return false;
       if (branchFilter !== 'all' && r.cabang !== branchFilter) return false;
       if (payStatusFilter !== 'all' && r.payStatus !== payStatusFilter) return false;
@@ -353,9 +353,9 @@ export default function SalesPosted({ actionSlot }: { actionSlot?: HTMLElement |
     setOpenMenuId(null);
   };
 
-  const openGeneralLedger = (row?: { journal_entry_id: number | null }) => {
+  const openGeneralLedger = (row?: { journal_no?: string | null }) => {
     toast.info(t('Buka di General Ledger belum tersedia'), {
-      description: row?.journal_entry_id ? `JE-${row.journal_entry_id} — ${t('halaman General Ledger belum terhubung.')}` : t('Halaman General Ledger belum terhubung.'),
+      description: row?.journal_no ? `${row.journal_no} — ${t('halaman General Ledger belum terhubung.')}` : t('Halaman General Ledger belum terhubung.'),
     });
     setOpenMenuId(null);
   };
@@ -566,7 +566,7 @@ export default function SalesPosted({ actionSlot }: { actionSlot?: HTMLElement |
                     <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{formatIDR(row.dpp)}</td>
                     <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{formatIDR(row.ppn)}</td>
                     <td className="py-2 px-2 text-right font-semibold tabular-nums whitespace-nowrap">{formatIDR(row.gross_amount)}</td>
-                    <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.journal_entry_id ? `JE-${row.journal_entry_id}` : '—'}</td>
+                    <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.journal_no || '—'}</td>
                     <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{row.outstanding_amount > 0 ? formatIDR(row.outstanding_amount) : 'Rp 0'}</td>
                     <td className="py-2 px-2">
                       <Pill style={PAY_STATUS_STYLE[row.payStatus]} label={t(row.payStatus)} />
@@ -591,7 +591,7 @@ export default function SalesPosted({ actionSlot }: { actionSlot?: HTMLElement |
                               <button onClick={() => openDetail(row)} className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-neutral-900 hover:bg-neutral-100 text-left">
                                 <Eye size={12} /> {t('Lihat Detail')}
                               </button>
-                              <button onClick={() => copyJournal(row.journal_entry_id ? `JE-${row.journal_entry_id}` : '-')} className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-neutral-900 hover:bg-neutral-100 text-left">
+                              <button onClick={() => copyJournal(row.journal_no || '-')} className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-neutral-900 hover:bg-neutral-100 text-left">
                                 <Copy size={12} /> {t('Salin No. Jurnal')}
                               </button>
                               <button onClick={() => openGeneralLedger(row)} className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-neutral-900 hover:bg-neutral-100 text-left">
@@ -652,7 +652,7 @@ export default function SalesPosted({ actionSlot }: { actionSlot?: HTMLElement |
             ['Cabang', selected.cabang || '—'],
             ['DPP', formatIDR(selected.dpp)],
             ['PPN', formatIDR(selected.ppn)],
-            ['No. Jurnal', selected.journal_entry_id ? `JE-${selected.journal_entry_id}` : '—'],
+            ['No. Jurnal', selected.journal_no || '—'],
             ['Status Jurnal', selected.journal_sync_status === 'Synced' ? t('Synced') : t('Pending')],
             ['AR Outstanding', selected.outstanding_amount > 0 ? formatIDR(selected.outstanding_amount) : 'Rp 0'],
             ['Status Pembayaran', <Pill key="p" style={PAY_STATUS_STYLE[selected.payStatus]} label={t(selected.payStatus)} />],
@@ -695,7 +695,7 @@ export default function SalesPosted({ actionSlot }: { actionSlot?: HTMLElement |
               </div>
 
               <div className="mt-3 flex gap-2 border-t border-neutral-200 pt-3">
-                <button onClick={() => copyJournal(selected.journal_entry_id ? `JE-${selected.journal_entry_id}` : '-')} className={`${ACTION_BTN_SECONDARY} flex-1 justify-center`}>
+                <button onClick={() => copyJournal(selected.journal_no || '-')} className={`${ACTION_BTN_SECONDARY} flex-1 justify-center`}>
                   <Copy size={12} /> {t('Salin Jurnal')}
                 </button>
                 <button onClick={() => openGeneralLedger(selected)} className={`${ACTION_BTN_SECONDARY} flex-1 justify-center`}>

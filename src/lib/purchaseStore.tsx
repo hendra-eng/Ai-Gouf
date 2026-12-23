@@ -1,5 +1,7 @@
 'use client';
 
+import { normalizeBillFormOptions } from './purchaseFormOptions';
+
 // Data layer untuk fitur "Transactions > Purchase" (src/app/transactions/
 // purchase/*), terhubung ke backend/modules/transactions/purchase_v1.py:
 // /api/v1/transactions/purchase/... -- lihat file itu untuk daftar endpoint.
@@ -897,7 +899,7 @@ export interface BillEntry extends BackendPurchaseTransaction {
 
 export async function fetchBillFormOptions(managementClientId: string, purchaseDate: string, signal?: AbortSignal): Promise<BillFormOptions> {
   const res = await authenticatedFetch(`${PURCHASE_BASE_URL}/bills/form-options${qs({ management_client_id: managementClientId, purchase_date: purchaseDate })}`, { signal });
-  return baca<BillFormOptions>(res);
+  return normalizeBillFormOptions(await baca<unknown>(res));
 }
 
 export async function checkBillDuplicate(managementClientId: string, vendorName: string, invoiceNumber: string, excludeId?: string | null, signal?: AbortSignal) {

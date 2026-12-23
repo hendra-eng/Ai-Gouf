@@ -385,21 +385,30 @@ def form_options(
     session = dbc.SessionLocal()
     try:
         PT = dbc.PurchaseTransaction
-        baris = session.query(PT.vendor_name, PT.vendor_code, PT.payment_terms, PT.category).filter(
+        baris = session.query(PT.vendor_name, PT.vendor_code, PT.payment_terms, PT.category, PT.purchase_date).filter(
             PT.management_client_id == management_client_id, PT.deleted_at.is_(None),
         ).order_by(PT.purchase_date.desc()).all()
         vendors: Dict[str, Dict[str, Any]] = {}
-        for nama, kode, termin, kategori in baris:  # terbaru menang
+        for nama, kode, termin, kategori, last_date in baris:  # terbaru menang
             kunci = (nama or "").strip().upper()
             if kunci and kunci not in vendors:
-                vendors[kunci] = {"name": nama.strip(), "code": kode, "payment_terms": termin, "category": kategori}
+                vendors[kunci] = {"name": nama.strip(), "code": kode, "payment_terms": termin, "category": kategori,
+                                  "bills": 0, "last_date": last_date.isoformat() if last_date else None}
+            if kunci:
+                vendors[kunci]["bills"] += 1
         setting = dbc.akun_purchase_setting(management_client_id, session=session)
         coa = _coa_aktif(session, management_client_id)
         return sukses(data={
             "next_number": _nomor_berikut(session, management_client_id, tanggal),
             "vendors": sorted(vendors.values(), key=lambda v: v["name"]),
-            "accounts": [a for a in coa.values() if a["is_active"]],
-            "defaults": {k: (setting.get(k) or None) for k in ("ap", "tax", "line", "biaya")},
+            "accounts": [
+                {"code": a["acc_no"], "name": a["account_name"], "classification": a["account_classification"]}
+                for a in coa.values() if a["is_active"]
+            ],
+            "defaults": {
+                k: (setting.get(k) or {}).get("account_code")
+                for k in ("ap", "tax", "line", "biaya")
+            },
         }, message="OK")
     except Exception:  # noqa: BLE001
         logger.exception("Gagal memuat form-options Create Bill")

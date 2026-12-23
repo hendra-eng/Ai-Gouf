@@ -21,6 +21,7 @@ import SalesLoading from './SalesLoading';
 import { salesFont } from './salesFont';
 import { PickerPagination } from '@/app/transactions/components/PreviewLayout';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import { salesJournalAmounts } from '@/lib/salesJournalDisplay';
 
 const formatIDR = (n: number) => 'Rp ' + n.toLocaleString('id-ID');
 
@@ -279,11 +280,9 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
   const clientId = user?.id ?? null;
   const { activeClientId } = useActiveClient();
 
-  // Journal Preview cuma menampilkan invoice yang BELUM final "Paid"
-  // (masih dalam proses klasifikasi/posting) -- invoice yang sudah lunas
-  // penuh ada di tab Posted.
+  // Drafts remain in Sales Transaction until explicitly submitted. Paid invoices remain in Posted.
   const { invoices: backendInvoices, loading, refresh } = useSalesInvoices(activeClientId ?? null);
-  const invoices = useMemo(() => backendInvoices.filter(i => i.posting_status !== 'Paid'), [backendInvoices]);
+  const invoices = useMemo(() => backendInvoices.filter(i => ['Review', 'Approved', 'Posted', 'Partial'].includes(i.posting_status)), [backendInvoices]);
 
   // Mapping tersimpan per invoice; null = sudah dicek, belum ada mapping.
   const [mappings, setMappings] = useState<Record<string, BackendSalesAccountMapping | null>>({});
@@ -342,7 +341,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
   //   Approve All -> yang berstatus Diproses;  Post All -> yang berstatus Siap Posting (sudah Approved).
   // Tiap tombol hanya dirender kalau masih ada invoice yang bisa diproses; kalau sudah habis, tombolnya hilang.
   const [bulkBusy, setBulkBusy] = useState<'approve' | 'post' | null>(null);
-  const bisaDiapprove = useMemo(() => filteredInvoices.filter(i => keUiStatus(i.posting_status) === 'Diproses'), [filteredInvoices]);
+  const bisaDiapprove = useMemo(() => filteredInvoices.filter(i => i.posting_status === 'Review'), [filteredInvoices]);
   const bisaDipost = useMemo(() => filteredInvoices.filter(i => keUiStatus(i.posting_status) === 'Siap Posting'), [filteredInvoices]);
 
   // t() tidak punya parameter: kalimat utuh dengan placeholder {n}/{s}/{total} diterjemahkan dulu, baru diisi
@@ -443,7 +442,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
       <div><button className="text-sm underline" onClick={()=>{setSearch("");setStatusFilter("all");}}>Clear search and filters</button><SalesLoading
         loading={loading}
         emptyIcon={Inbox}
-        message={loading ? t('Memuat...') : t('Belum ada invoice penjualan untuk diproses ke jurnal.')}
+        message={loading ? t('Memuat...') : 'No invoices in review. Submit a draft from Sales Transaction first.'}
       /></div>
     );
   }
@@ -452,8 +451,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
   const mappingTersimpan = mappings[selectedInvoice.id] ?? null;
   const mapping = mappingTersimpan ? mappingDariBackend(mappingTersimpan, opsiAkun) : mappingUsulan(opsiAkun);
 
-  const dpp = selectedInvoice.dpp || Math.round(selectedInvoice.gross_amount / 1.11);
-  const ppn = selectedInvoice.ppn || (selectedInvoice.gross_amount - dpp);
+  const { dpp, ppn, vatRate } = salesJournalAmounts(selectedInvoice);
 
   const { piutang: piutangAcc, pendapatan: pendapatanAcc, ppn: ppnAcc, pph: pphAcc } = mapping;
 
@@ -461,7 +459,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
     { no: 1, code: piutangAcc.code as string, name: piutangAcc.name, debit: selectedInvoice.gross_amount, credit: 0 },
     { no: 2, code: pendapatanAcc.code as string, name: pendapatanAcc.name, debit: 0, credit: dpp },
     { no: 3, code: ppnAcc.code as string, name: ppnAcc.name, debit: 0, credit: ppn },
-  ];
+  ].filter(l => l.debit !== 0 || l.credit !== 0).map((l, i) => ({ ...l, no: i + 1 }));
 
   const activeStep = stepForStatus(uiStatus);
   const isPosted = uiStatus === 'Diposting';
@@ -514,7 +512,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
   };
 
   const handleApprove = async () => {
-    if (uiStatus !== 'Diproses') return;
+    if (selectedInvoice.posting_status !== 'Review') return;
     try {
       // Klien tanpa akun default: simpan usulan yang sedang tampil supaya
       // jurnal yang disetujui == jurnal yang dilihat user.
@@ -747,7 +745,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
                 { label: t('Tipe Transaksi'), value: <span className={TAG}>{t(selectedInvoice.transaction_type || 'Penjualan Jasa')}</span> },
                 { label: t('Status Pajak'), value: <span className={TAG}>{t(selectedInvoice.tax_invoice_status)}</span> },
                 { label: t('Total DPP'), value: formatIDR(dpp) },
-                { label: t('PPN (11%)'), value: formatIDR(ppn) },
+                { label: t('PPN Keluaran'), value: formatIDR(ppn) },
                 { label: t('Total Invoice'), value: formatIDR(selectedInvoice.gross_amount), strong: true },
               ]} />
             </StepCard>
@@ -766,7 +764,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
                 <Rows rows={[
                   { label: t('Akun Piutang Usaha'), acc: piutangAcc },
                   { label: t('Akun Pendapatan'), acc: pendapatanAcc },
-                  { label: t('Akun PPN Keluaran'), acc: ppnAcc },
+                  ...(ppn !== 0 ? [{ label: t('Akun PPN Keluaran'), acc: ppnAcc }] : []),
                   { label: t('Akun PPh (Jika ada)'), acc: pphAcc },
                 ].map(r => ({
                   label: r.label,
@@ -830,7 +828,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
               </div>
               <Rows rows={[
                 { label: t('Dasar Pengenaan Pajak (DPP)'), value: formatIDR(dpp) },
-                { label: t('Tarif PPN'), value: '11%' },
+                { label: t('Tarif PPN'), value: vatRate },
                 { label: t('PPN Keluaran'), value: formatIDR(ppn) },
                 { label: t('Total Termasuk PPN'), value: formatIDR(selectedInvoice.gross_amount), strong: true },
               ]} />
@@ -903,7 +901,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
               </button>
               <button
                 onClick={handleApprove}
-                disabled={uiStatus !== 'Diproses'}
+                disabled={selectedInvoice.posting_status !== 'Review'}
                 className={BTN_SECONDARY}
               >
                 <CheckCircle size={13} /> {t('Approve')}
