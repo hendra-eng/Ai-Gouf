@@ -41,7 +41,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 import db_client as dbc
 from ..auth.v1 import get_current_user_v1
@@ -185,13 +185,17 @@ def _duplikat_invoice(session, management_client_id: str, vendor: str, invoice_n
     return q.first()
 
 
-def _nomor_berikut(session, management_client_id: str, tanggal: date) -> str:
+def _nomor_berikut(session, management_client_id: str, tanggal: date, owner_id: Optional[str] = None) -> str:
     """PUR-YYYY-MM-#### -- urutan berikutnya per klien & bulan."""
     prefix = f"PUR-{tanggal.year}-{tanggal.month:02d}-"
     PT = dbc.PurchaseTransaction
+    scope = PT.management_client_id == management_client_id
+    # Legacy DB also reserves purchase numbers per user, across companies.
+    if owner_id:
+        scope = or_(scope, PT.client_id == owner_id)
     nomor = [
         r[0] for r in session.query(PT.purchase_no).filter(
-            PT.management_client_id == management_client_id, PT.purchase_no.like(f"{prefix}%"),  # termasuk yang soft-deleted
+            scope, PT.purchase_no.like(f"{prefix}%"),  # termasuk yang soft-deleted
         ).all()
     ]
     terbesar = 0
@@ -202,7 +206,7 @@ def _nomor_berikut(session, management_client_id: str, tanggal: date) -> str:
     return f"{prefix}{terbesar + 1:04d}"
 
 
-def _validasi_dan_susun(session, payload: BillIn, exclude_id: Optional[str]) -> Dict[str, Any]:
+def _validasi_dan_susun(session, payload: BillIn, exclude_id: Optional[str], owner_id: Optional[str]) -> Dict[str, Any]:
     """Validasi bisnis + hitung ulang. Return {"errors": [...]} atau {"header":..., "lines":[...]}."""
     errors: List[Dict[str, str]] = []
 
@@ -219,7 +223,10 @@ def _validasi_dan_susun(session, payload: BillIn, exclude_id: Optional[str]) -> 
 
     PT = dbc.PurchaseTransaction
     # Constraint unik (client_id, purchase_no) di DB tidak peduli soft-delete -> nomor milik bill terhapus tetap terpakai.
-    q = session.query(PT.id).filter(PT.management_client_id == mcid, PT.purchase_no == payload.purchase_no.strip())
+    scope = PT.management_client_id == mcid
+    if owner_id:
+        scope = or_(scope, PT.client_id == owner_id)
+    q = session.query(PT.id).filter(scope, PT.purchase_no == payload.purchase_no.strip())
     if exclude_id:
         q = q.filter(PT.id != exclude_id)
     if q.first():
@@ -314,7 +321,7 @@ def _validasi_dan_susun(session, payload: BillIn, exclude_id: Optional[str]) -> 
     total = sum((b["total"] for b in baris), Decimal(0))
     total_pajak = sum((b["tax_amount"] for b in baris), Decimal(0))
     header = {
-        "client_id": mcid,  # kolom client_id Purchase = FK management_clients (pola sama dgn import)
+        "client_id": owner_id,  # legacy FK management_users.id_user; company is management_client_id
         "management_client_id": mcid,
         "purchase_no": payload.purchase_no.strip(),
         "purchase_date": payload.purchase_date,
@@ -399,7 +406,7 @@ def form_options(
         setting = dbc.akun_purchase_setting(management_client_id, session=session)
         coa = _coa_aktif(session, management_client_id)
         return sukses(data={
-            "next_number": _nomor_berikut(session, management_client_id, tanggal),
+            "next_number": _nomor_berikut(session, management_client_id, tanggal, _user.get("id")),
             "vendors": sorted(vendors.values(), key=lambda v: v["name"]),
             "accounts": [
                 {"code": a["acc_no"], "name": a["account_name"], "classification": a["account_classification"]}
@@ -438,7 +445,7 @@ def check_invoice(
 def buat_bill(payload: BillIn, current_user: Dict[str, Any] = Depends(_require_level_v1(3))):
     session = dbc.SessionLocal()
     try:
-        hasil = _validasi_dan_susun(session, payload, exclude_id=None)
+        hasil = _validasi_dan_susun(session, payload, exclude_id=None, owner_id=current_user.get("id"))
         if "errors" in hasil:
             return _gagal_validasi(hasil["errors"])
         header, baris = hasil["header"], hasil["lines"]
@@ -501,7 +508,7 @@ def edit_bill(transaction_id: str, payload: BillIn, current_user: Dict[str, Any]
         if tx.management_client_id and tx.management_client_id != payload.management_client_id:
             return gagal(message="This bill belongs to another company.", errors={"code": "WRONG_COMPANY"}, status_code=409)
 
-        hasil = _validasi_dan_susun(session, payload, exclude_id=tx.id)
+        hasil = _validasi_dan_susun(session, payload, exclude_id=tx.id, owner_id=tx.client_id)
         if "errors" in hasil:
             return _gagal_validasi(hasil["errors"])
         header, baris = hasil["header"], hasil["lines"]

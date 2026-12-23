@@ -94,7 +94,7 @@ class NativeContext:
             tax_types={r["tax_code"] for r in rows}
             if len(tax_types)!=1:fail("One tax code per bill in V8; split mixed tax bills or use native entry.")
             payload=purchase.BillIn(management_client_id=cid,purchase_no=ref,purchase_date=day,invoice_date=day,invoice_number=v["invoice_number"],vendor_name=v["vendor"],source_doc_type="Invoice",source_ref=ref,description=f"V8 batch import · {ref}",currency="IDR",due_date=p.parse_date(v["due_date"]) if v["due_date"] else None,tax_inclusive=p.parse_bool(v["tax_inclusive"]),ap_account_code=ap.acc_no,tax_account_code=tax.acc_no if tax else None,submit=False,lines=[purchase.BillLineIn(description=r["description"],account_code=a.acc_no,quantity=1,unit_price=float(Decimal(r["amount"])),tax_code=r["tax_code"]) for r,a in zip(rows,expenses)])
-            built=purchase._validasi_dan_susun(s,payload,None)
+            built=purchase._validasi_dan_susun(s,payload,None,owner_id=user["id"])
             if "errors" in built:fail("; ".join(x["message"] for x in built["errors"]))
             header=built["header"];total=header["total"];vat=header["tax_amount"]
             if vat and not tax:fail("Input tax account required.")
