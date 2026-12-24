@@ -656,7 +656,7 @@ export default function SalesTransaction() {
                 {showSettings && (
                   <div className="absolute z-30 top-full mt-1 right-0 w-48 space-y-1.5 rounded-[6px] border border-neutral-300 bg-white p-3 shadow-xl">
                     <p className="text-[11px] font-semibold text-neutral-900 mb-1">{t('Tampilkan Kolom')}</p>
-                    {([['pph', 'PPh'], ['dueDate', 'Due Date'], ['journal', 'No. Jurnal']] as const).map(([key, label]) => (
+                    {([['journal', 'No. Jurnal'], ['pph', 'PPh'], ['dueDate', 'Due Date']] as const).map(([key, label]) => (
                       <label key={key} className="flex items-center gap-2 text-xs text-neutral-900">
                         <input type="checkbox" checked={visibleCols[key]} onChange={() => setVisibleCols(v => ({ ...v, [key]: !v[key] }))} className="rounded border-neutral-400 accent-neutral-800" />
                         {t(label)}
@@ -762,12 +762,13 @@ export default function SalesTransaction() {
                     <input type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAllOnPage} className="block rounded border-neutral-400 accent-neutral-800" />
                   </th>
                   {[
-                    'Tanggal', 'Invoice', 'Customer', 'Cabang', 'DPP', 'PPN',
-                    ...(visibleCols.pph ? ['PPh'] : []),
-                    'Gross', 'Paid', 'Outstanding',
-                    ...(visibleCols.dueDate ? ['Due Date'] : []),
-                    'Tipe Transaksi',
+                    'Tanggal',
                     ...(visibleCols.journal ? ['Journal No.'] : []),
+                    'Invoice', 'Customer', 'Cabang', 'Tipe Transaksi', 'DPP',
+                    'PPN',
+                    ...(visibleCols.pph ? ['PPh'] : []), 'Gross', 'Paid',
+                    'Outstanding',
+                    ...(visibleCols.dueDate ? ['Due Date'] : []),
                     'Status', 'Aksi',
                   ].map(h => (
                     <th key={h} className={`py-2 px-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800 text-center`}>{t(h)}</th>
@@ -788,9 +789,11 @@ export default function SalesTransaction() {
                       <input type="checkbox" checked={selectedRows.has(row.uuid)} onClick={ev => ev.stopPropagation()} onChange={() => toggleRow(row.uuid)} className="rounded border-neutral-400 accent-neutral-800" />
                     </td>
                     <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{row.date}</td>
+                    {visibleCols.journal && <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.journal || '—'}</td>}
                     <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.id}</td>
                     <td className="py-2 px-2 whitespace-nowrap font-medium text-neutral-900">{row.customer}</td>
                     <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.cabang}</td>
+                    <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{t(row.type)}</td>
                     <td className="py-2 px-2 whitespace-nowrap text-right tabular-nums">{formatIDR(row.dpp)}</td>
                     <td className="py-2 px-2 whitespace-nowrap text-right tabular-nums">{formatIDR(row.ppn)}</td>
                     {visibleCols.pph && <td className="py-2 px-2 whitespace-nowrap text-right tabular-nums">{formatIDR(row.pph)}</td>}
@@ -798,8 +801,6 @@ export default function SalesTransaction() {
                     <td className="py-2 px-2 whitespace-nowrap text-right tabular-nums">{formatIDR(row.paid)}</td>
                     <td className={`py-2 px-2 whitespace-nowrap text-right tabular-nums ${row.outstanding > 0 ? 'font-semibold' : ''}`}>{row.outstanding > 0 ? formatIDR(row.outstanding) : 'Rp 0'}</td>
                     {visibleCols.dueDate && <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.dueDate}</td>}
-                    <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{t(row.type)}</td>
-                    {visibleCols.journal && <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.journal || '—'}</td>}
                     <td className="py-2 px-2 whitespace-nowrap">
                       <StatusPill status={row.status} label={t(row.status)} />
                     </td>

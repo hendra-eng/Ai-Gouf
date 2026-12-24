@@ -63,9 +63,9 @@ const TABLE_COLUMNS: { label: string; field: string; align?: 'right' }[] = [
   { label: 'Source', field: 'sourceType' },
   { label: 'Debit', field: 'totalDebit', align: 'right' },
   { label: 'Credit', field: 'totalCredit', align: 'right' },
-  { label: 'Status', field: 'status' },
   { label: 'Period', field: 'period' },
   { label: 'Created By', field: 'createdBy' },
+  { label: 'Status', field: 'status' },
 ];
 
 export default function JournalEntryTransactionPage() {
@@ -398,7 +398,6 @@ export default function JournalEntryTransactionPage() {
                     </th>
                     {TABLE_COLUMNS.map(col => (
                       <React.Fragment key={col.field}>
-                      {col.field === 'status' && <th scope="col" className="py-2 px-2 min-w-[110px] text-center text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800">Journal No.</th>}
                       <th
                         key={col.field}
                         className={`py-2 px-2 ${col.align === 'right' ? 'text-right' : 'text-left'} text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800`}
@@ -412,6 +411,7 @@ export default function JournalEntryTransactionPage() {
                           <ArrowUpDown size={11} className={sortField === col.field ? 'opacity-100' : 'opacity-50'} />
                         </button>
                       </th>
+                      {col.field === 'date' && <th scope="col" className="py-2 px-2 min-w-[110px] text-center text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800">Journal No.</th>}
                       </React.Fragment>
                     ))}
                     <th className="text-left py-2 px-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800">Actions</th>
@@ -434,17 +434,17 @@ export default function JournalEntryTransactionPage() {
                         <input type="checkbox" checked={checkedIds.has(row.id)} onChange={() => toggleChecked(row.id)} aria-label={`Select ${row.jeNumber}`} className="block rounded border-neutral-400 accent-neutral-800" />
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-500">{row.date}</td>
+                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700"><JournalVoucherValue value={row.journalVoucherNo} status={row.status} /></td>
                       <td className="py-2 px-2 whitespace-nowrap text-blue-700 font-medium">{row.jeNumber}<JeAdjBadge show={row.isAdjustment} category={row.adjustmentCategory} reversalOf={row.reversalOf} className="ml-1.5 align-middle" /></td>
                       <td className="py-2 px-2 max-w-[200px] truncate text-neutral-500" title={row.description}>{row.description}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-500">{row.sourceType}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-right">{fmt(row.totalDebit)}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-right">{fmt(row.totalCredit)}</td>
-                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700"><JournalVoucherValue value={row.journalVoucherNo} status={row.status} /></td>
+                      <td className="py-2 px-2 whitespace-nowrap text-neutral-500">{row.period}</td>
+                      <td className="py-2 px-2 whitespace-nowrap text-neutral-500">{row.createdBy}</td>
                       <td className="py-2 px-2">
                         <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusColors[row.status] || 'bg-neutral-100 text-neutral-600 border-neutral-300'}`}>{statusLabels[row.status] || row.status}</span>
                       </td>
-                      <td className="py-2 px-2 whitespace-nowrap text-neutral-500">{row.period}</td>
-                      <td className="py-2 px-2 whitespace-nowrap text-neutral-500">{row.createdBy}</td>
                       <td className="py-2 px-2 relative" onClick={ev => ev.stopPropagation()}>
                         <button onClick={() => setOpenMenuId(prev => (prev === row.id ? null : row.id))} aria-label="Actions" className="p-1 hover:bg-neutral-300 rounded">
                           <MoreHorizontal size={14} className="text-neutral-600" />

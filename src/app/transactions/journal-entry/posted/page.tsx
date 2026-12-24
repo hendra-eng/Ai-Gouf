@@ -164,8 +164,8 @@ function buildPageItems(current: number, total: number): (number | '…')[] {
 
 const TABLE_COLUMNS: { label: string; field: string; align?: 'right' }[] = [
   { label: 'Posting Date', field: 'postingDate' },
-  { label: 'JE Number', field: 'jeNumber' },
   { label: 'Journal No.', field: 'journalVoucherNo' },
+  { label: 'JE Number', field: 'jeNumber' },
   { label: 'Entry Date', field: 'date' },
   { label: 'Description', field: 'description' },
   { label: 'Source', field: 'sourceType' },
@@ -487,8 +487,8 @@ export default function JournalEntryPostedPage() {
                         <input type="checkbox" checked={selectedRows.has(row.id)} onChange={() => toggleRow(row.id)} className="rounded border-neutral-400 accent-neutral-800" />
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{fmtDate(row.postingDate)}</td>
-                      <td className="py-2 px-2 whitespace-nowrap font-medium text-[#0F7D4E]">{row.jeNumber}<JeAdjBadge show={row.isAdjustment} category={row.adjustmentCategory} reversalOf={row.reversalOf} className="ml-1.5 align-middle" />{reversedBy.has(row.jeNumber) && <span title={`Reversed by ${reversedBy.get(row.jeNumber)}`} className="ml-1.5 rounded border border-neutral-400 bg-neutral-100 px-1.5 py-px text-[10px] font-bold text-neutral-700">REVERSED</span>}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-blue-700">{row.journalVoucherNo || '—'}</td>
+                      <td className="py-2 px-2 whitespace-nowrap font-medium text-[#0F7D4E]">{row.jeNumber}<JeAdjBadge show={row.isAdjustment} category={row.adjustmentCategory} reversalOf={row.reversalOf} className="ml-1.5 align-middle" />{reversedBy.has(row.jeNumber) && <span title={`Reversed by ${reversedBy.get(row.jeNumber)}`} className="ml-1.5 rounded border border-neutral-400 bg-neutral-100 px-1.5 py-px text-[10px] font-bold text-neutral-700">REVERSED</span>}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{fmtDate(row.date)}</td>
                       <td className="py-2 px-2 max-w-[200px] truncate text-neutral-600" title={row.description}>{row.description}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.sourceType}</td>

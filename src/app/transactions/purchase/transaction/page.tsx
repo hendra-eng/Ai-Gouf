@@ -376,10 +376,10 @@ export default function PurchaseTransactionPage() {
     { label: 'Subtotal', field: 'subtotal' },
     { label: 'Tax', field: 'taxAmount' },
     { label: 'Total', field: 'total' },
-    { label: 'Payment', field: 'paymentStatus' },
     { label: 'Due Date', field: 'dueDate' },
-    { label: 'Status', field: 'status' },
+    { label: 'Payment', field: 'paymentStatus' },
     { label: 'Period', field: 'period' },
+    { label: 'Status', field: 'status' },
   ];
   const COL_COUNT = columns.length + 3; // + checkbox + Journal No. + Actions
 
@@ -558,7 +558,6 @@ export default function PurchaseTransactionPage() {
                     </th>
                     {columns.map(col => (
                       <React.Fragment key={col.field}>
-                      {col.field === 'status' && <th scope="col" className={`${thCls} min-w-[110px] text-center`}>Journal No.</th>}
                       <th
                         key={col.field}
                         onClick={() => handleSort(col.field)}
@@ -577,6 +576,7 @@ export default function PurchaseTransactionPage() {
                           )}
                         </span>
                       </th>
+                      {col.field === 'purchaseDate' && <th scope="col" className={`${thCls} min-w-[110px] text-center`}>Journal No.</th>}
                       </React.Fragment>
                     ))}
                     <th className={`${thCls} text-left`}>Actions</th>
@@ -596,6 +596,7 @@ export default function PurchaseTransactionPage() {
                         <input type="checkbox" className="rounded border-neutral-400 accent-neutral-800" checked={selectedIds.has(row.id)} onChange={() => {}} />
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{formatTanggal(row.purchaseDate)}</td>
+                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.journalVoucherNo || ''}</td>
                       <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.purchaseId}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{row.invoiceNumber || <span className="text-neutral-600">—</span>}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{row.poNumber || <span className="text-neutral-600">—</span>}</td>
@@ -604,15 +605,14 @@ export default function PurchaseTransactionPage() {
                       <td className="py-2 px-2 whitespace-nowrap text-right tabular-nums">{fmt(row.subtotal)}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-right tabular-nums">{fmt(row.taxAmount)}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-right font-semibold tabular-nums">{fmt(row.total)}</td>
+                      <td className={`py-2 px-2 whitespace-nowrap ${row.paymentStatus === 'overdue' ? 'font-semibold text-red-600' : 'text-neutral-600'}`}>{formatTanggal(row.dueDate)}</td>
                       <td className="py-2 px-2 whitespace-nowrap">
                         <StatusPill tone={paymentTones[row.paymentStatus]} label={paymentLabels[row.paymentStatus]} />
                       </td>
-                      <td className={`py-2 px-2 whitespace-nowrap ${row.paymentStatus === 'overdue' ? 'font-semibold text-red-600' : 'text-neutral-600'}`}>{formatTanggal(row.dueDate)}</td>
-                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.journalVoucherNo || ''}</td>
+                      <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.period}</td>
                       <td className="py-2 px-2 whitespace-nowrap">
                         <StatusPill tone={statusTones[row.status]} label={statusLabels[row.status]} />
                       </td>
-                      <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.period}</td>
                       <td className="py-2 px-2 relative" onClick={e => e.stopPropagation()}>
                         <button
                           onClick={() => setMenuRowId(menuRowId === row.id ? null : row.id)}
@@ -748,12 +748,12 @@ export default function PurchaseTransactionPage() {
                 <thead>
                   <tr className="bg-neutral-300">
                     <th className={`${thCls} text-left`}>Item/Service</th>
+                    <th className={`${thCls} text-left`}>Account</th>
                     <th className={`${thCls} text-right`}>Qty</th>
                     <th className={`${thCls} text-right`}>Unit Price</th>
                     <th className={`${thCls} text-right`}>Discount</th>
                     <th className={`${thCls} text-right`}>Tax</th>
                     <th className={`${thCls} text-right`}>Total</th>
-                    <th className={`${thCls} text-left`}>Account</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -763,12 +763,12 @@ export default function PurchaseTransactionPage() {
                         <p className="font-medium text-neutral-900">{line.description}</p>
                         {line.itemCode && <p className="text-neutral-500">{line.itemCode}</p>}
                       </td>
+                      <td className="px-2 py-2 text-neutral-600">{kodeAkun(line.accountCode)} · {line.accountName}</td>
                       <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{line.quantity} {line.unit}</td>
                       <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{fmt(line.unitPrice)}</td>
                       <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-red-600">{line.discount > 0 ? `-${fmt(line.discount)}` : '—'}</td>
                       <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{fmt(line.taxAmount)}</td>
                       <td className="whitespace-nowrap px-2 py-2 text-right font-semibold tabular-nums">{fmt(line.total)}</td>
-                      <td className="px-2 py-2 text-neutral-600">{kodeAkun(line.accountCode)} · {line.accountName}</td>
                     </tr>
                   ))}
                 </tbody>

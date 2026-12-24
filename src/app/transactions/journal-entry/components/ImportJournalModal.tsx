@@ -457,8 +457,8 @@ export default function ImportJournalModal({
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-muted/90">
                   <tr className="border-b border-border">
-                    <th className="px-3 py-2 text-left font-semibold text-muted-foreground">JE Number</th>
                     <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Date</th>
+                    <th className="px-3 py-2 text-left font-semibold text-muted-foreground">JE Number</th>
                     <th className="px-3 py-2 text-left font-semibold text-muted-foreground">Description</th>
                     <th className="px-3 py-2 text-center font-semibold text-muted-foreground">Lines</th>
                     <th className="px-3 py-2 text-right font-semibold text-muted-foreground">Debit</th>
@@ -469,8 +469,8 @@ export default function ImportJournalModal({
                 <tbody className="divide-y divide-border">
                   {groups.map(g => (
                     <tr key={g.je_number}>
-                      <td className="px-3 py-2 font-mono text-blue-700 font-medium whitespace-nowrap">{g.je_number}</td>
                       <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{g.entry_date || '-'}</td>
+                      <td className="px-3 py-2 font-mono text-blue-700 font-medium whitespace-nowrap">{g.je_number}</td>
                       <td className="px-3 py-2 max-w-[220px] truncate" title={g.description}>{g.description || '-'}</td>
                       <td className="px-3 py-2 text-center tabular-nums">{g.lines.length}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{fmt(g.totalDebit)}</td>

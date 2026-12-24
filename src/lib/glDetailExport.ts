@@ -1,7 +1,8 @@
 import type { GeneralLedger } from './generalLedgerStore';
 import type { PrintColumn, PrintReport, PrintRow } from './printExport';
 
-// Exact prototype column order (B:BN); A is the existing optional export gutter.
+// GL Detail column order (B:BN); A is the existing optional export gutter.
+// Transaction No. follows Running Balance; renderer maps values and styles by column key.
 export const GL_DETAIL_COLUMNS: PrintColumn[] = [
   { key: 'transaction_date', header: 'Transaction Date', type: 'date', width: 19 },
   { key: 'journal_no', header: 'Journal No.', type: 'text', width: 36 },
@@ -9,13 +10,13 @@ export const GL_DETAIL_COLUMNS: PrintColumn[] = [
   { key: 'account_code', header: 'Account Code', type: 'text', width: 16 },
   { key: 'account_name', header: 'Account Name', type: 'text', width: 25 },
   { key: 'source_module', header: 'Source Module', type: 'text', width: 16 },
-  { key: 'transaction_no', header: 'Transaction No.', type: 'text', width: 36 },
   { key: 'line_description', header: 'Line Description', type: 'text', width: 46 },
   { key: 'debit_idr', header: 'Debit (IDR)', type: 'money', width: 16 },
   { key: 'credit_idr', header: 'Credit (IDR)', type: 'money', width: 16 },
   { key: 'net_movement_idr', header: 'Net Movement (IDR)', type: 'money', width: 21 },
   { key: 'opening_balance_idr', header: 'Opening Balance (IDR)', type: 'money', width: 24 },
   { key: 'running_balance_idr', header: 'Running Balance (IDR)', type: 'money', width: 24 },
+  { key: 'transaction_no', header: 'Transaction No.', type: 'text', width: 36 },
   { key: 'journal_difference_idr', header: 'Journal Difference (IDR)', type: 'money', width: 27 },
   { key: 'journal_validation', header: 'Journal Validation', type: 'text', width: 21 },
   { key: 'company_code', header: 'Company Code', type: 'text', width: 16 },

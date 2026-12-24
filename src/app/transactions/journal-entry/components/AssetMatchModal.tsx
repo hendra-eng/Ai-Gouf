@@ -238,8 +238,8 @@ export default function AssetMatchModal({
                 <table className="w-full min-w-[980px] text-xs">
                   <thead>
                     <tr className="bg-neutral-200 text-left">
-                      <th className="px-3 py-2 font-bold text-black">Journal</th>
                       <th className="px-3 py-2 font-bold text-black">Date</th>
+                      <th className="px-3 py-2 font-bold text-black">Journal</th>
                       <th className="px-3 py-2 font-bold text-black">Account</th>
                       <th className="px-3 py-2 font-bold text-black">Type</th>
                       <th className="px-3 py-2 font-bold text-black">Description</th>
@@ -280,8 +280,8 @@ export default function AssetMatchModal({
                 <tbody className="divide-y divide-neutral-200 border-t border-neutral-200">
                   {check?.decisions?.map(d => (
                     <tr key={d.key}>
-                      <td className="px-3 py-1.5 font-mono font-semibold whitespace-nowrap">{d.je_number}</td>
                       <td className="px-3 py-1.5 whitespace-nowrap">{d.date ?? '-'}</td>
+                      <td className="px-3 py-1.5 font-mono font-semibold whitespace-nowrap">{d.je_number}</td>
                       <td className="px-3 py-1.5 font-mono">{d.account_code}</td>
                       <td className="px-3 py-1.5">{d.action === 'skipped' ? 'Not a fixed asset' : `${d.action === 'created' ? 'Created' : 'Linked to'} ${d.asset_code}`}</td>
                       <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">{fmtIDR(d.amount)}</td>
@@ -309,8 +309,8 @@ export default function AssetMatchModal({
                 <tbody className="divide-y divide-violet-200 border-t border-violet-200">
                   {linkedDisposals.map(d => (
                     <tr key={d.key}>
-                      <td className="px-3 py-1.5 font-mono font-semibold text-neutral-900 whitespace-nowrap">{d.je_number}</td>
                       <td className="px-3 py-1.5 whitespace-nowrap text-neutral-700">{d.disposal_date ?? d.date ?? '-'}</td>
+                      <td className="px-3 py-1.5 font-mono font-semibold text-neutral-900 whitespace-nowrap">{d.je_number}</td>
                       <td className="px-3 py-1.5 text-neutral-800">{d.asset_code || '-'}</td>
                       <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">{fmtIDR(d.amount)}</td>
                       <td className="px-3 py-1.5 text-right">
@@ -399,8 +399,8 @@ function AssetRow({
     `${a.code} — ${a.name} (${fmtIDR(a.cost)})${a.is_draft ? ' [Draft]' : ''}${'fa_journals' in a && (a as { fa_journals?: string[] }).fa_journals?.length ? ' ⚠ FA journal exists' : ''}${depAset(a.id) ? ` ⚠ FA depreciation ${fmtIDR(depAset(a.id)!.amount)}` : ''}`;
   return (
     <tr className="align-top">
-      <td className="px-3 py-2 font-mono font-semibold text-neutral-900 whitespace-nowrap">{it.je_number}</td>
       <td className="px-3 py-2 whitespace-nowrap text-neutral-700">{it.date ?? '-'}</td>
+      <td className="px-3 py-2 font-mono font-semibold text-neutral-900 whitespace-nowrap">{it.je_number}</td>
       <td className="px-3 py-2 text-neutral-800">
         <span className="font-mono font-semibold">{it.account_code}</span>
         {it.account_name && <span className="block text-[11px] text-neutral-500">{it.account_name}</span>}

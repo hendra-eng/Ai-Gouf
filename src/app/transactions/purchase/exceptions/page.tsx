@@ -207,16 +207,16 @@ export default function PurchaseExceptionsPage() {
   ];
 
   const columns = [
+    { label: 'Date', field: 'purchaseDate' },
     { label: 'Purchase ID', field: 'purchaseId' },
+    { label: 'Invoice No.', field: 'invoiceNumber' },
+    { label: 'Vendor', field: 'vendor' },
     { label: 'Exception Type', field: 'exceptionType' },
     { label: 'Severity', field: 'severity' },
-    { label: 'Status', field: 'status' },
-    { label: 'Vendor', field: 'vendor' },
-    { label: 'Invoice No.', field: 'invoiceNumber' },
-    { label: 'Date', field: 'purchaseDate' },
-    { label: 'Detected', field: 'detectedDate' },
     { label: 'Amount', field: 'amount' },
+    { label: 'Detected', field: 'detectedDate' },
     { label: 'Assigned To', field: 'assignedTo' },
+    { label: 'Status', field: 'status' },
   ];
   const COL_COUNT = columns.length + 1; // + kolom Actions
   const thCls = 'py-2 px-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800';
@@ -382,16 +382,16 @@ export default function PurchaseExceptionsPage() {
                       onClick={() => setSelectedExc(selectedExc?.id === exc.id ? null : exc)}
                       className={`cursor-pointer [&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200 text-xs ${selectedExc?.id === exc.id ? '[&>td]:bg-neutral-100' : ''}`}
                     >
+                      <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{exc.purchaseDate}</td>
                       <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{exc.purchaseId}</td>
+                      <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{exc.invoiceNumber || <span className="text-neutral-600">—</span>}</td>
+                      <td className="py-2 px-2 whitespace-nowrap font-medium text-neutral-900 max-w-[160px] truncate">{exc.vendor}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{exc.exceptionType}</td>
                       <td className="py-2 px-2 whitespace-nowrap"><Pill style={severityStyle[exc.severity]} label={exc.severity} /></td>
-                      <td className="py-2 px-2 whitespace-nowrap"><Pill style={statusStyle[getStatus(exc)]} label={getStatus(exc)} /></td>
-                      <td className="py-2 px-2 whitespace-nowrap font-medium text-neutral-900 max-w-[160px] truncate">{exc.vendor}</td>
-                      <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{exc.invoiceNumber || <span className="text-neutral-600">—</span>}</td>
-                      <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{exc.purchaseDate}</td>
-                      <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{exc.detectedDate}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-right font-semibold tabular-nums">{fmt(exc.amount)}</td>
+                      <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{exc.detectedDate}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{exc.assignedTo}</td>
+                      <td className="py-2 px-2 whitespace-nowrap"><Pill style={statusStyle[getStatus(exc)]} label={getStatus(exc)} /></td>
                       <td className="py-2 px-2 relative" onClick={e => e.stopPropagation()}>
                         <button
                           onClick={() => setMenuRowId(menuRowId === exc.id ? null : exc.id)}

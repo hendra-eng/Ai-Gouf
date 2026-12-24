@@ -149,8 +149,8 @@ export default function OtherPostedPage() {
                       >
                         <span className="absolute left-[-3px] w-1.5 h-1.5 rounded-full bg-blue-500" />
                         <span className="font-mono text-xs w-20 shrink-0 text-muted-foreground">{formatDate(j.date)}</span>
-                        <span className="font-mono text-xs text-teal-600 w-28 shrink-0">{j.jeId}</span>
                         <span className="font-mono text-xs text-blue-700 shrink-0" title="Journal No.">{j.journalVoucherNo || '—'}</span>
+                        <span className="font-mono text-xs text-teal-600 w-28 shrink-0" title="Transaction ID">{j.jeId}</span>
                         <span className="text-xs text-foreground flex-1 truncate">{j.party ? `${j.party} — ` : ''}{j.description}</span>
                         <span className="font-mono text-xs w-24 text-right shrink-0">{formatIDR(j.amount, true)}</span>
                         <StatusBadge variant={OTHER_STATUS_VARIANT[j.status]} label={j.status} dot />

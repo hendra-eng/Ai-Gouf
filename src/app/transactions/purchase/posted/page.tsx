@@ -276,11 +276,11 @@ export default function PurchasePostedPage() {
   );
 
   const columns: { label: string; field: string; align: 'left' | 'right' }[] = [
-    { label: 'Purchase ID', field: 'purchaseId', align: 'left' },
-    { label: 'Journal No.', field: 'journalVoucherNo', align: 'left' },
     { label: 'Posting Date', field: 'postingDate', align: 'left' },
-    { label: 'Purchase Date', field: 'purchaseDate', align: 'left' },
+    { label: 'Journal No.', field: 'journalVoucherNo', align: 'left' },
+    { label: 'Purchase ID', field: 'purchaseId', align: 'left' },
     { label: 'Invoice No.', field: 'invoiceNumber', align: 'left' },
+    { label: 'Purchase Date', field: 'purchaseDate', align: 'left' },
     { label: 'Vendor', field: 'vendor', align: 'left' },
     { label: 'Category', field: 'category', align: 'left' },
     { label: 'Subtotal', field: 'subtotal', align: 'right' },
@@ -288,8 +288,8 @@ export default function PurchasePostedPage() {
     { label: 'Total', field: 'total', align: 'right' },
     { label: 'Payment', field: 'paymentStatus', align: 'left' },
     { label: 'Period', field: 'period', align: 'left' },
-    { label: 'Posted By', field: 'postedBy', align: 'left' },
     { label: 'Approved By', field: 'approvedBy', align: 'left' },
+    { label: 'Posted By', field: 'postedBy', align: 'left' },
   ];
   const COL_COUNT = columns.length + 2; // + checkbox + Actions
   const thCls = 'py-2 px-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800';
@@ -405,11 +405,11 @@ export default function PurchasePostedPage() {
                       <td className="py-2 px-3" onClick={ev => ev.stopPropagation()}>
                         <input type="checkbox" checked={selectedRows.has(row.id)} onChange={() => toggleRow(row.id)} className="rounded border-neutral-400 accent-neutral-800" />
                       </td>
-                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.purchaseId}</td>
-                      <td className="py-2 px-2 whitespace-nowrap text-blue-700">{row.journalVoucherNo || '—'}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{row.postingDate || '—'}</td>
-                      <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.purchaseDate}</td>
+                      <td className="py-2 px-2 whitespace-nowrap text-blue-700">{row.journalVoucherNo || '—'}</td>
+                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.purchaseId}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{row.invoiceNumber || '—'}</td>
+                      <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.purchaseDate}</td>
                       <td className="py-2 px-2 whitespace-nowrap font-medium text-neutral-900 max-w-[160px] truncate">{row.vendor}</td>
                       <td className="py-2 px-2 whitespace-nowrap"><CategoryPill label={row.category} /></td>
                       <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{fmt(row.subtotal)}</td>
@@ -419,8 +419,8 @@ export default function PurchasePostedPage() {
                         <Pill style={PAYMENT_STYLE[row.paymentStatus]} label={paymentLabels[row.paymentStatus] || row.paymentStatus} />
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.period}</td>
-                      <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{row.postedBy || '—'}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{row.approvedBy || '—'}</td>
+                      <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{row.postedBy || '—'}</td>
                       <td className="py-2 px-2" onClick={ev => ev.stopPropagation()}>
                         <div className="relative flex items-center gap-1">
                           <button onClick={() => openDetail(row.id)} className="text-xs font-semibold text-neutral-800 hover:text-neutral-900 hover:underline">View</button>

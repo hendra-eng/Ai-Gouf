@@ -114,8 +114,9 @@ function eksporCsv(rows: CashBankTxReal[]) {
 }
 
 const KOLOM: { label: string; field?: SortField; align?: 'right' }[] = [
-  { label: 'Journal No.', field: 'voucherNo' },
   { label: 'Journal Date', field: 'tx_date' },
+  { label: 'Journal No.', field: 'voucherNo' },
+  { label: 'Transaction No.', field: 'tx_no' },
   { label: 'Direction' },
   { label: 'Counterparty', field: 'counterparty' },
   { label: 'Linked Invoice' },
@@ -429,8 +430,9 @@ export default function CashBankPostedPage() {
                   return (
                     <React.Fragment key={row.id}>
                       <tr className={`${TR_CLS} ${row.reversal ? 'opacity-60' : ''}`}>
-                        <td className={`${TD_CLS} font-medium text-blue-700`}>{row.voucherNo || ''}<div className="text-neutral-500">{row.tx_no}</div></td>
                         <td className={`${TD_CLS} text-neutral-900`}>{formatTanggal(row.tx_date)}</td>
+                        <td className={`${TD_CLS} font-medium text-blue-700`}>{row.voucherNo || ''}</td>
+                        <td className={`${TD_CLS} font-medium text-neutral-900`}>{row.tx_no}</td>
                         <td className={TD_CLS}>
                           <StatusPill tone={isReceipt ? 'emerald' : 'red'} label={row.direction} />
                         </td>

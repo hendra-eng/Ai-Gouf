@@ -540,7 +540,7 @@ export default function SalesPosted({ actionSlot }: { actionSlot?: HTMLElement |
                   <th className="py-2 px-3 w-8 leading-none border-t border-b border-neutral-800">
                     <input type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAllOnPage} className="block rounded border-neutral-400 accent-neutral-800" />
                   </th>
-                  {['Tanggal Posting', 'Invoice', 'Pelanggan', 'Cabang', 'DPP (Rp)', 'PPN (Rp)', 'Nilai Gross (Rp)', 'No. Jurnal', 'AR (Rp)', 'Status Pembayaran', 'Rekonsiliasi', 'Diposting Oleh', 'Status', 'Aksi'].map(h => (
+                  {['Tanggal Posting', 'No. Jurnal', 'Invoice', 'Pelanggan', 'Cabang', 'DPP (Rp)', 'PPN (Rp)', 'Nilai Gross (Rp)', 'AR (Rp)', 'Status Pembayaran', 'Rekonsiliasi', 'Diposting Oleh', 'Status', 'Aksi'].map(h => (
                     <th key={h} className={`py-2 px-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800 ${POSTED_NUMERIC_COLS.includes(h) ? 'text-right' : 'text-left'}`}>{t(h)}</th>
                   ))}
                 </tr>
@@ -561,13 +561,13 @@ export default function SalesPosted({ actionSlot }: { actionSlot?: HTMLElement |
                       <input type="checkbox" checked={selectedRows.has(row.invoice_no)} onChange={() => toggleRow(row.invoice_no)} className="rounded border-neutral-400 accent-neutral-800" />
                     </td>
                     <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{formatTanggalSingkat(row.posted_at)}</td>
+                    <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.journal_no || '—'}</td>
                     <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.invoice_no}</td>
                     <td className="py-2 px-2 whitespace-nowrap font-medium text-neutral-900">{row.customer_name}</td>
                     <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.cabang || '—'}</td>
                     <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{formatIDR(row.dpp)}</td>
                     <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{formatIDR(row.ppn)}</td>
                     <td className="py-2 px-2 text-right font-semibold tabular-nums whitespace-nowrap">{formatIDR(row.gross_amount)}</td>
-                    <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.journal_no || '—'}</td>
                     <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{row.outstanding_amount > 0 ? formatIDR(row.outstanding_amount) : 'Rp 0'}</td>
                     <td className="py-2 px-2">
                       <Pill style={PAY_STATUS_STYLE[row.payStatus]} label={t(row.payStatus)} />

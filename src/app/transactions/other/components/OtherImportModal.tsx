@@ -176,16 +176,16 @@ export default function OtherImportModal({ clientId, meta, onClose }: { clientId
         <div className="max-h-[50vh] overflow-auto rounded-xl border border-border">
           <table className="w-full text-xs">
             <thead className="sticky top-0 bg-slate-50 text-left text-muted-foreground"><tr>
-              <th className="px-3 py-2">Row</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Date</th><th className="px-3 py-2">Counterparty</th>
+              <th className="px-3 py-2">Row</th><th className="px-3 py-2">Date</th><th className="px-3 py-2">Counterparty</th><th className="px-3 py-2">Type</th>
               <th className="px-3 py-2 text-right">Amount</th><th className="px-3 py-2">Check</th>
             </tr></thead>
             <tbody className="divide-y divide-border">
               {rows.map(r => (
                 <tr key={r.data.row}>
                   <td className={tdCls}>{r.data.row}</td>
-                  <td className={tdCls}>{meta.types.find(t => t.key === r.data.type_key)?.name ?? r.data.type_key}{r.data.subtype ? ` · ${r.data.subtype}` : ''}</td>
                   <td className={tdCls}>{r.data.journal_date ?? '—'}</td>
                   <td className={tdCls}>{r.data.counterparty ?? '—'}</td>
+                  <td className={tdCls}>{meta.types.find(t => t.key === r.data.type_key)?.name ?? r.data.type_key}{r.data.subtype ? ` · ${r.data.subtype}` : ''}</td>
                   <td className={`${tdCls} text-right`}>{rupiah(r.data.amount)}</td>
                   <td className={tdCls}>{r.errors.length
                     ? <span className="inline-flex items-center gap-1 text-rose-600"><XCircle size={13} /> {r.errors.join(', ')}</span>

@@ -76,13 +76,23 @@ export default function OtherSourceDataPage() {
 
   const columns = [
     { key: 'date', label: 'Tanggal', render: (r: Transaction) => <span className="font-mono text-xs">{formatDate(r.date)}</span> },
+    { key: 'journalVoucherNo', label: 'Journal No.', render: (r: Transaction) => <span className="font-mono text-xs text-blue-700">{r.journalVoucherNo || '—'}</span> },
     { key: 'txId', label: 'TX ID', render: (r: Transaction) => <span className="font-mono text-xs text-teal-600">{r.txId}</span> },
+    { key: 'je', label: 'JE Number', render: (r: Transaction) => <span className="font-mono text-xs">{(r.jeId || '').trim() || '—'}</span> },
     { key: 'source', label: 'Sumber', render: (r: Transaction) => <span className="badge badge-neutral">{sourceLabelOf(r)}</span> },
-    { key: 'je', label: 'No. Jurnal', render: (r: Transaction) => <span className="font-mono text-xs">{(r.jeId || '').trim() || '—'}</span> },
     { key: 'account', label: 'Akun', render: (r: Transaction) => <span className="text-xs"><span className="font-mono text-muted-foreground">{r.accountCode || '—'}</span> {r.accountName}</span> },
     { key: 'std', label: 'Akun Standar', render: (r: Transaction) => <span className="font-mono text-xs">{r.standardAccountCode || '—'}</span> },
     { key: 'debit', label: 'Debit', render: (r: Transaction) => <span className="font-mono text-xs">{r.debit ? formatIDR(r.debit, true) : '—'}</span> },
     { key: 'credit', label: 'Kredit', render: (r: Transaction) => <span className="font-mono text-xs">{r.credit ? formatIDR(r.credit, true) : '—'}</span> },
+    {
+      key: 'issues', label: 'Kondisi',
+      render: (r: Transaction) => {
+        const issues = lineIssues(r);
+        return issues.length === 0
+          ? <span className="badge badge-positive">Bersih</span>
+          : <span className="badge badge-warning" title={issues.join(', ')}>{issues.length} masalah</span>;
+      },
+    },
     {
       key: 'edit', label: 'Aksi',
       render: (r: Transaction) => {
@@ -94,15 +104,6 @@ export default function OtherSourceDataPage() {
             className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-border hover:bg-muted text-[11px] font-medium"
           ><Pencil size={12} /> Edit</button>
         );
-      },
-    },
-    {
-      key: 'issues', label: 'Kondisi',
-      render: (r: Transaction) => {
-        const issues = lineIssues(r);
-        return issues.length === 0
-          ? <span className="badge badge-positive">Bersih</span>
-          : <span className="badge badge-warning" title={issues.join(', ')}>{issues.length} masalah</span>;
       },
     },
   ];

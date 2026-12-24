@@ -35,7 +35,7 @@ type ExceptionStatus = 'Open' | 'In Review' | 'Resolved';
 const PRIORITY_TONE: Record<Priority, PillTone> = { High: 'red', Medium: 'amber', Low: 'emerald' };
 const STATUS_TONE: Record<ExceptionStatus, PillTone> = { Open: 'blue', 'In Review': 'amber', Resolved: 'emerald' };
 const SOURCE_TONE: Record<CashBankExceptionSource, PillTone> = { Reconciliation: 'blue', Classification: 'amber' };
-const TABLE_HEADS = ['Priority', 'Source', 'Date', 'Transaction/File ID', 'Counterparty', 'Exception Type', 'AI Confidence', 'Assigned To', 'Status', ''];
+const TABLE_HEADS = ['Date', 'Transaction/File ID', 'Counterparty', 'Source', 'Exception Type', 'Priority', 'AI Confidence', 'Assigned To', 'Status', ''];
 
 const PRIORITY_STYLE: Record<Priority, string> = {
   High: 'bg-red-100 text-red-700',
@@ -407,18 +407,18 @@ export default function CashBankExceptions() {
                       <td className={TD_CLS} onClick={ev => { ev.stopPropagation(); toggleRow(e.id); }}>
                         <input type="checkbox" checked={selectedRows.has(e.id)} onChange={() => toggleRow(e.id)} className={CHECKBOX_CLS} />
                       </td>
-                      <td className={TD_CLS}>
-                        <StatusPill tone={PRIORITY_TONE[e.priority as Priority] || 'neutral'} label={t(e.priority)} />
-                      </td>
-                      <td className={TD_CLS}>
-                        <StatusPill tone={SOURCE_TONE[e.source] || 'neutral'} label={t(SOURCE_LABEL[e.source] || e.source)} />
-                      </td>
                       <td className={`${TD_CLS} text-neutral-600`}>{e.date}</td>
                       <td className={`${TD_CLS} font-medium text-neutral-900`}>{e.displayId}</td>
                       <td className="max-w-[300px] px-2 py-2" title={e.customer}>
                         <span className="block truncate font-medium text-neutral-900">{e.customer || '—'}</span>
                       </td>
+                      <td className={TD_CLS}>
+                        <StatusPill tone={SOURCE_TONE[e.source] || 'neutral'} label={t(SOURCE_LABEL[e.source] || e.source)} />
+                      </td>
                       <td className={`${TD_CLS} text-neutral-600`}>{t(e.exception_type)}</td>
+                      <td className={TD_CLS}>
+                        <StatusPill tone={PRIORITY_TONE[e.priority as Priority] || 'neutral'} label={t(e.priority)} />
+                      </td>
                       <td className={`${TD_CLS} tabular-nums`}>
                         {e.ai_confidence == null
                           ? <span className="text-neutral-500">—</span>

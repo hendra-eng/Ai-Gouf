@@ -17,7 +17,7 @@ const layout = compile(fs.readFileSync(path.join(__dirname, '../src/lib/glExcelL
 const { buildExcel } = compile("import { formatGlExportTable } from './glExcelLayout';\nimport ExcelJS from 'exceljs';\nconst printedAt = () => 'test';\n" +
   printer.slice(printer.indexOf('async function buildExcel('), printer.indexOf('// ── PDF ──')), '\nexport { buildExcel };', id => id === './glExcelLayout' ? layout : require(id));
 const mk = (date, id, seq, lineNo, debit, credit, difference = 0) => ({
-  date, journal_id: id, number: id, source: 'Journal Entry', description: 'Test', debit, credit,
+  date, journal_id: id, number: 'TX-' + id, source: 'Journal Entry', description: 'Test', debit, credit,
   detail: { posting_sequence: seq, journal_line_no: lineNo, journal_no: 'JV-' + id, journal_difference_idr: difference, journal_validation: difference ? 'Unbalanced' : 'Balanced' },
 });
 const account = (code, initial, lines, basis = 'cumulative') => ({
@@ -34,6 +34,11 @@ async function main() {
   };
   const r = buildGlDetailReport(gl,'Test');
   assert.equal(GL_DETAIL_COLUMNS.length,65);
+  assert.equal(new Set(GL_DETAIL_COLUMNS.map(c=>c.key)).size,65);
+  assert.deepEqual(GL_DETAIL_COLUMNS.slice(5,14).map(c=>c.key),[
+    'source_module','line_description','debit_idr','credit_idr','net_movement_idr',
+    'opening_balance_idr','running_balance_idr','transaction_no','journal_difference_idr',
+  ]);
   assert.deepEqual(r.table.rows.map(x=>x.journal_id),['A','A','B','B','C']);
   assert.deepEqual(r.table.rows.map(x=>x.journal_line_no),[1,2,1,2,1]);
   assert.deepEqual(r.table.rows.map(x=>x.opening_balance_idr),[100,30,null,null,0]);
@@ -52,7 +57,20 @@ async function main() {
   assert.equal(ws.getCell('BN6').value,'Last Modified At');
   assert.equal(ws.getCell('A6').value,null);
   assert.equal(ws.getCell('B7').value.toISOString().slice(0,10),'2026-12-10');
-  assert.equal(ws.getCell('J7').value,20);
+  assert.deepEqual(['G6','H6','I6','J6','K6','L6','M6','N6','O6'].map(a=>ws.getCell(a).value),[
+    'Source Module','Line Description','Debit (IDR)','Credit (IDR)','Net Movement (IDR)',
+    'Opening Balance (IDR)','Running Balance (IDR)','Transaction No.','Journal Difference (IDR)',
+  ]);
+  assert.deepEqual(['G7','H7','I7','J7','K7','L7','M7','N7','O7'].map(a=>ws.getCell(a).value),[
+    'Journal Entry','Test',20,0,20,100,120,'TX-A',0,
+  ]);
+  assert.deepEqual([7,8,9,10,11].map(row=>ws.getCell(row,14).value),['TX-A','TX-A','TX-B','TX-B','TX-C']);
+  assert.deepEqual([7,8,9,10,11].map(row=>ws.getCell(row,13).value),[120,10,15,115,10]);
+  assert.equal(ws.getCell('H12').value,'TOTAL');
+  assert.equal(ws.getCell('I12').value,35);
+  assert.equal(ws.getCell('J12').value,25);
+  assert.equal(ws.getCell('K12').value,10);
+  assert.equal(ws.getCell('N12').value,null);
   assert.equal(ws.getCell('B6').fill.fgColor.argb,'FF1E293B');
   assert.equal(ws.autoFilter,'B6:BN11');
   for (let c=2;c<=66;c++) {
@@ -62,10 +80,16 @@ async function main() {
   }
   assert.equal(ws.getCell('B7').alignment.horizontal,'center'); // date
   assert.equal(ws.getCell('C7').alignment.horizontal,'center'); // voucher
-  assert.equal(ws.getCell('I7').alignment.horizontal,'left'); // description
-  assert.equal(ws.getCell('J7').alignment.horizontal,'right'); // debit
+  assert.equal(ws.getCell('H7').alignment.horizontal,'left'); // description
+  assert.equal(ws.getCell('I7').alignment.horizontal,'right'); // debit
+  assert.equal(ws.getCell('M7').alignment.horizontal,'right'); // running balance
+  assert.equal(ws.getCell('N7').alignment.horizontal,'center'); // transaction number
+  assert.equal(ws.getCell('I7').numFmt,'#,##0.00');
+  assert.equal(ws.getCell('M7').numFmt,'#,##0.00');
+  assert.equal(ws.getCell('N7').numFmt,undefined);
+  assert.equal(ws.getCell('O7').numFmt,'#,##0.00');
   assert.equal(ws.getCell('S7').numFmt,'0'); // fiscal year, not 2,026
-  assert.equal(ws.getCell('J7').value,20);
+  assert.equal(ws.getCell('I7').value,20);
   assert.equal(ws.getCell('A6').value,null);
   // GL by Account generic Excel branch (actual). Section rows remain left-aligned.
   const accountReport = { ...r, excelGutter:false, excelGlLayout:true, table: {
@@ -125,8 +149,13 @@ async function main() {
     layout.formatGlExportTable(sheet,{headerRow:6,firstCol:2,lastCol:66,firstDataRow:7});
     assert.equal(values(),before);
     for(let col=2;col<=66;col++) assert.equal(sheet.getCell(6,col).alignment.horizontal,'center');
-    assert.equal(sheet.getCell('J7').alignment.horizontal,'right');
-    assert.equal(sheet.getCell('I7').alignment.horizontal,'left');
+    const colOf = header => {
+      for (let col=2;col<=66;col++) if (sheet.getCell(6,col).text===header) return col;
+      throw new Error('Missing header: '+header);
+    };
+    assert.equal(sheet.getCell(7,colOf('Debit (IDR)')).alignment.horizontal,'right');
+    assert.equal(sheet.getCell(7,colOf('Line Description')).alignment.horizontal,'left');
+    assert.equal(sheet.getCell(7,colOf('Transaction No.')).alignment.horizontal,'center');
     assert.equal(sheet.getCell('B7').alignment.horizontal,'center');
     console.log('User export: all 65 headers centered; existing values, types and number formats unchanged.');
   }

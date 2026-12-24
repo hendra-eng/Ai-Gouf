@@ -34,7 +34,7 @@ const STATUS_STYLE: Record<string, { pill: string; dot: string; label: string }>
 };
 
 const NUMERIC_COLS = ['Total', 'Paid', 'Outstanding'];
-const HEADERS = ['Date', 'Purchase No.', 'Vendor', 'Description', 'Category', 'Due Date', 'Total', 'Paid', 'Outstanding', 'Bank Line', 'Journal', 'Status', 'Action'];
+const HEADERS = ['Date', 'Purchase No.', 'Vendor', 'Description', 'Category', 'Total', 'Paid', 'Outstanding', 'Due Date', 'Bank Line', 'Journal', 'Status', 'Action'];
 
 // Cash Payment = pembayaran tagihan vendor. Sumber data: transaksi Purchase
 // (lihat lib/usePurchaseCashPayments.ts) -- TIDAK membaca tabel Cash & Bank lagi.
@@ -251,10 +251,10 @@ export default function CashPaymentPage() {
                     <td className="whitespace-nowrap px-2 py-2 font-medium text-neutral-900">{r.vendor}</td>
                     <td className="max-w-xs truncate px-2 py-2 text-neutral-600" title={r.description}>{r.description || '—'}</td>
                     <td className="whitespace-nowrap px-2 py-2 text-neutral-600">{r.category}</td>
-                    <td className="whitespace-nowrap px-2 py-2 text-neutral-600">{r.dueDate ? formatTanggalSingkat(r.dueDate) : '—'}</td>
                     <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{formatIDR(r.total)}</td>
                     <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums font-semibold">{r.paid ? formatIDR(r.paid) : '—'}<PaidNote outside={r.paidOutside} mismatch={r.paidMismatch} /></td>
                     <td className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${r.outstanding > 0 ? 'font-semibold' : ''}`}>{r.outstanding ? formatIDR(r.outstanding) : '—'}</td>
+                    <td className="whitespace-nowrap px-2 py-2 text-neutral-600">{r.dueDate ? formatTanggalSingkat(r.dueDate) : '—'}</td>
                     <td className="px-2 py-2"><MutasiBankCell items={r.rekon} /></td>
                     <td className="px-2 py-2"><JurnalCell items={r.rekon} /></td>
                     <td className="whitespace-nowrap px-2 py-2">

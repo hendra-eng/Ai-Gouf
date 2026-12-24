@@ -184,42 +184,42 @@ export default function OtherWorkspace() {
 // TABEL TRANSAKSI (dipakai beberapa tab)
 // ============================================================
 
-function TxTable({ rows, loading, open, empty, select, extra, journalNo = false }: {
+function TxTable({ rows, loading, open, empty, select, extra }: {
   rows: OtherTx[]; loading?: boolean; open: (id: string) => void; empty: string;
   select?: { ids: Set<string>; toggle: (id: string) => void; all: () => void };
   extra?: (t: OtherTx) => React.ReactNode;
-  journalNo?: boolean;
 }) {
   const cols = 8 + (select ? 1 : 0) + (extra ? 1 : 0);
-  const journalHeader = <th scope="col" className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap text-center">{journalNo ? 'Journal No.' : 'Journal Result'}</th>;
+  const journalHeader = <th scope="col" className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap text-center">Journal No.</th>;
   const journalCell = (t: OtherTx) => <td className={`${tdCls} whitespace-nowrap text-xs`}>{t.journal_voucher_no
-    ? <span className={`inline-flex items-center gap-1 ${journalNo ? "font-medium text-blue-700" : "font-mono"}`}><FileText size={13} className="text-neutral-600" />{t.journal_voucher_no}{t.reversal_voucher_no && <span className="text-neutral-600"> / {t.reversal_voucher_no}</span>}</span>
+    ? <span className="inline-flex items-center gap-1 font-medium text-blue-700"><FileText size={13} className="text-neutral-600" />{t.journal_voucher_no}{t.reversal_voucher_no && <span className="text-neutral-600"> / {t.reversal_voucher_no}</span>}</span>
     : <span className="text-neutral-600">—</span>}</td>;
+  const transactionHeader = <th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Transaction ID</th>;
+  const dateHeader = <th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Date</th>;
+  const transactionCell = (t: OtherTx) => <td className={`${tdCls} whitespace-nowrap font-mono text-xs`}><button type="button" onClick={() => open(t.id)} className="whitespace-nowrap font-semibold text-neutral-900 underline-offset-2 hover:underline">{t.journal_no}</button></td>;
+  const dateCell = (t: OtherTx) => <td className={`${tdCls} whitespace-nowrap text-xs`}>{fmtDate(t.journal_date)}</td>;
   return (
     <div className="overflow-x-auto rounded-b-[10px]">
       <table className="w-full min-w-[900px] select-text border-separate border-spacing-0 text-sm">
         <thead><tr className="bg-neutral-300 text-left text-xs">
           {select && <th className="w-8 border-b border-t border-neutral-800 px-3 py-2"><input type="checkbox" checked={!!rows.length && rows.every(r => select.ids.has(r.id))} onChange={select.all} /></th>}
-          <th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Transaction ID</th><th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Date</th>
-          <th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Type</th><th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Counterparty</th>
-          <th className="px-3 py-2 text-right font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Amount</th>{journalNo && journalHeader}<th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Status</th>
-          {!journalNo && journalHeader}
+          {dateHeader}{journalHeader}{transactionHeader}
+          <th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Counterparty</th><th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Type</th>
+          <th className="px-3 py-2 text-right font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Amount</th>
           {extra && <th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Notes</th>}
+          <th className="px-3 py-2 font-bold text-black border-t border-b border-neutral-800 whitespace-nowrap">Status</th>
           <th className="border-b border-t border-neutral-800 px-3 py-2" />
         </tr></thead>
         <tbody>
           {!rows.length ? <EmptyRow cols={cols} text={empty} loading={loading} /> : rows.map(t => (
             <tr key={t.id} className="[&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200">
               {select && <td className="px-3 py-2.5"><input type="checkbox" checked={select.ids.has(t.id)} onChange={() => select.toggle(t.id)} /></td>}
-              <td className={`${tdCls} whitespace-nowrap font-mono text-xs`}><button type="button" onClick={() => open(t.id)} className="whitespace-nowrap font-semibold text-neutral-900 underline-offset-2 hover:underline">{t.journal_no}</button></td>
-              <td className={`${tdCls} whitespace-nowrap text-xs`}>{fmtDate(t.journal_date)}</td>
-              <td className={`${tdCls} whitespace-nowrap`}><span className="flex items-center gap-2"><MonoTypeIcon type={t.type_key} /><span className="whitespace-nowrap text-xs"><b className="font-semibold text-neutral-900">{t.type_name}</b><span className="block whitespace-nowrap text-neutral-600">{t.subtype_label}</span></span></span></td>
+              {dateCell(t)}{journalCell(t)}{transactionCell(t)}
               <td className={`${tdCls} whitespace-nowrap text-xs`}>{t.counterparty || '—'}</td>
+              <td className={`${tdCls} whitespace-nowrap`}><span className="flex items-center gap-2"><MonoTypeIcon type={t.type_key} /><span className="whitespace-nowrap text-xs"><b className="font-semibold text-neutral-900">{t.type_name}</b><span className="block whitespace-nowrap text-neutral-600">{t.subtype_label}</span></span></span></td>
               <td className={`${tdCls} whitespace-nowrap text-right text-xs font-medium`}>{rupiah(t.amount_idr)}</td>
-              {journalNo && journalCell(t)}
-              <td className={tdCls}><StatusPill s={t.status} /></td>
-              {!journalNo && journalCell(t)}
               {extra && <td className={`${tdCls} text-xs`}>{extra(t)}</td>}
+              <td className={tdCls}><StatusPill s={t.status} /></td>
               <td className={`${tdCls} text-right`}>
                 <span className="inline-flex gap-1">
                   {EDITABLE.includes(t.status) && t.source !== 'legacy' && <Link href={editHref(t.id)} className={btnSmall}>Edit</Link>}
@@ -509,7 +509,7 @@ function TransactionsTab({ txs, loading, open }: Ctx) {
     <EPanel title="Other Transaction List" subtitle={`${rows.length} transaction(s)`}>
       <Filters q={q} setQ={setQ} type={type} setType={setType} status={status} setStatus={setStatus}
         statuses={['draft', 'pending_review', 'approved', 'rejected', 'posted', 'reversed']} />
-      <TxTable rows={rows} loading={loading} open={open} empty="No transactions match the filter." journalNo />
+      <TxTable rows={rows} loading={loading} open={open} empty="No transactions match the filter." />
     </EPanel>
   );
 }
@@ -568,7 +568,7 @@ function CategoriesTab({ clientId, txs, loading, open }: Ctx) {
       <EPanel title={type ? `${TYPE_UI[type].title} Transactions` : 'All Other Transactions'} subtitle={`${rows.length} transaction(s)`}>
         <Filters q={q} setQ={setQ} type={type} setType={setType} status={status} setStatus={setStatus}
           statuses={['draft', 'pending_review', 'approved', 'rejected', 'posted', 'reversed']} />
-        <TxTable rows={rows} loading={loading} open={open} empty="No transactions match the filter." journalNo />
+        <TxTable rows={rows} loading={loading} open={open} empty="No transactions match the filter." />
       </EPanel>
     </div>
   );

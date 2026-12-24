@@ -764,7 +764,7 @@ export default function SalesOverview() {
   );
   // Cabang hanya ditampilkan (kolom + filter) kalau ada invoice yang cabangnya terisi.
   const tableCols = useMemo(
-    () => ['Date', 'Invoice', 'Customer', 'Tipe Transaksi', ...(branches.length > 0 ? ['Cabang'] : []), 'DPP', 'PPN', 'PPh', 'Gross', 'Paid', 'Outstanding', 'Due Date', 'Journal', 'Status'],
+    () => ['Date', 'No. Jurnal', 'Invoice', 'Customer', ...(branches.length > 0 ? ['Cabang'] : []), 'Tipe Transaksi', 'DPP', 'PPN', 'PPh', 'Gross', 'Paid', 'Outstanding', 'Due Date', 'Status'],
     [branches]
   );
   const todayWita = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -1397,10 +1397,11 @@ export default function SalesOverview() {
                   return (
                     <tr key={r.id} className="[&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200 text-xs">
                       <td className="py-2 px-2 text-foreground whitespace-nowrap">{formatTanggalSingkat(r.invoice_date)}</td>
+                      <td className="py-2 px-2 font-medium text-blue-700 whitespace-nowrap">{r.journal_no || '—'}</td>
                       <td className="py-2 px-2 font-medium text-blue-700 whitespace-nowrap">{r.invoice_no}</td>
                       <td className="py-2 px-2 font-medium text-neutral-900 whitespace-nowrap">{r.customer_name}</td>
-                      <td className="py-2 px-2 text-neutral-600 whitespace-nowrap max-w-[220px] truncate" title={r.transaction_type || ''}>{r.transaction_type || '—'}</td>
                       {branches.length > 0 && <td className="py-2 px-2 text-neutral-600 whitespace-nowrap">{r.cabang || '—'}</td>}
+                      <td className="py-2 px-2 text-neutral-600 whitespace-nowrap max-w-[220px] truncate" title={r.transaction_type || ''}>{r.transaction_type || '—'}</td>
                       {money(r.dpp)}
                       {money(r.ppn)}
                       {money(r.pph)}
@@ -1419,7 +1420,6 @@ export default function SalesOverview() {
                           </td>
                         );
                       })()}
-                      <td className="py-2 px-2 font-medium text-blue-700 whitespace-nowrap">{r.journal_no || '—'}</td>
                       <td className="py-2 px-2 whitespace-nowrap">
                         <span className={`inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full font-medium border ${st.pill}`}>
                           <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />{t(r.posting_status)}

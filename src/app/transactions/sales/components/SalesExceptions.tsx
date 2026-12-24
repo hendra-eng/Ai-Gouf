@@ -486,7 +486,7 @@ export default function SalesExceptions() {
                   <th className="py-2 px-3 w-8 border-t border-b border-neutral-800">
                     <input type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAllOnPage} className="rounded border-neutral-400 accent-neutral-800" />
                   </th>
-                  {['Priority', 'Tanggal', 'Transaction/File ID', 'Customer', 'Exception Type', 'AI Confidence', 'Assigned To', 'Status', 'Action'].map(h => (
+                  {['Tanggal', 'Transaction/File ID', 'Customer', 'Exception Type', 'Priority', 'AI Confidence', 'Assigned To', 'Status', 'Action'].map(h => (
                     <th key={h} className="text-left py-2 px-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800">{t(h)}</th>
                   ))}
                 </tr>
@@ -506,13 +506,13 @@ export default function SalesExceptions() {
                     <td className="py-2 px-3" onClick={ev => { ev.stopPropagation(); toggleRow(e.id); }}>
                       <input type="checkbox" checked={selectedRows.has(e.id)} onChange={() => toggleRow(e.id)} className="rounded border-neutral-400 accent-neutral-800" />
                     </td>
-                    <td className="py-2 px-2">
-                      <Pill style={PRIORITY_STYLE[e.priority as Priority]} label={t(e.priority)} />
-                    </td>
                     <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{e.date}</td>
                     <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{e.displayId}</td>
                     <td className="py-2 px-2 whitespace-nowrap font-medium text-neutral-900">{e.customer}</td>
                     <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{t(e.exception_type)}</td>
+                    <td className="py-2 px-2">
+                      <Pill style={PRIORITY_STYLE[e.priority as Priority]} label={t(e.priority)} />
+                    </td>
                     <td className="py-2 px-2">
                       <div className="flex items-center gap-1.5">
                         <span className={`font-semibold ${(e.ai_confidence ?? 0) < 40 ? 'text-red-600' : (e.ai_confidence ?? 0) < 60 ? 'text-amber-600' : 'text-emerald-600'}`}>{e.ai_confidence ?? 0}%</span>

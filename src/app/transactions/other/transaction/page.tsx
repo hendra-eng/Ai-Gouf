@@ -89,19 +89,20 @@ export default function OtherTransactionTabPage() {
           <div className="max-h-[620px] overflow-auto">
             <table className="w-full min-w-[560px] select-text border-separate border-spacing-0 text-xs">
               <thead><tr className="bg-neutral-300">
-                {['Date', 'Party / Description', 'Amount', 'Journal No.', 'Status'].map(label => (
+                {['Date', 'Journal No.', 'Transaction ID', 'Party / Description', 'Amount', 'Status'].map(label => (
                   <th key={label} scope="col" className="py-2 px-2 whitespace-nowrap text-center text-xs font-bold text-black border-y border-neutral-800">{label}</th>
                 ))}
               </tr></thead>
               <tbody>
-                {list.length === 0 && <tr><td colSpan={5} className="text-xs text-muted-foreground py-14 text-center">{ws.loading ? 'Memuat jurnal Other…' : journals.length === 0 ? 'Belum ada jurnal Other. Klik "Jurnal Baru" untuk menambah.' : 'Tidak ada jurnal yang cocok.'}</td></tr>}
+                {list.length === 0 && <tr><td colSpan={6} className="text-xs text-muted-foreground py-14 text-center">{ws.loading ? 'Memuat jurnal Other…' : journals.length === 0 ? 'Belum ada jurnal Other. Klik "Jurnal Baru" untuk menambah.' : 'Tidak ada jurnal yang cocok.'}</td></tr>}
                 {list.slice(0, limit).map(j => {
                   const active = selected?.id === j.id;
                   return <tr key={j.id} onClick={() => setSelectedId(j.id)} className={`cursor-pointer [&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200 ${active ? '[&>td]:bg-neutral-100' : ''}`}>
                     <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{formatDate(j.date)}</td>
+                    <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700"><button type="button" onClick={e => { e.stopPropagation(); setSelectedId(j.id); }} aria-label={`Select journal ${j.jeId}`} aria-pressed={active} className="hover:underline">{j.journalVoucherNo || '—'}</button></td>
+                    <td className="py-2 px-2 whitespace-nowrap font-medium text-neutral-900">{j.jeId}</td>
                     <td className="py-2 px-2 min-w-[150px] max-w-[240px]"><span className="block truncate font-medium">{j.party || '—'}</span><span className="block truncate text-neutral-600" title={j.description}>{j.description}</span><span className="text-[11px] text-neutral-500">{j.lines.length} baris</span></td>
                     <td className="py-2 px-2 whitespace-nowrap text-right tabular-nums font-semibold">{formatIDR(j.amount, true)}</td>
-                    <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700"><button type="button" onClick={e => { e.stopPropagation(); setSelectedId(j.id); }} aria-label={`Select journal ${j.jeId}`} aria-pressed={active} className="hover:underline">{j.journalVoucherNo || ''}</button></td>
                     <td className="py-2 px-2 whitespace-nowrap"><StatusBadge variant={OTHER_STATUS_VARIANT[j.status]} label={workflowLabel(j)} dot /></td>
                   </tr>;
                 })}

@@ -50,7 +50,8 @@ export default function OtherJournalTable({
 
   const columns = [
     { key: 'date', label: 'Tanggal', render: (r: OtherJournal) => <span className="font-mono text-xs">{formatDate(r.date)}</span> },
-    { key: 'jeId', label: 'No. Jurnal', render: (r: OtherJournal) => <span className="font-mono text-xs text-teal-600">{r.jeId}</span> },
+    { key: 'journalVoucherNo', label: 'Journal No.', render: (r: OtherJournal) => <span className="font-mono text-xs text-blue-700">{r.journalVoucherNo || '—'}</span> },
+    { key: 'jeId', label: 'Transaction ID', render: (r: OtherJournal) => <span className="font-mono text-xs text-teal-600">{r.jeId}</span> },
     { key: 'party', label: 'Pihak', render: (r: OtherJournal) => <span className="font-medium text-xs">{r.party || '—'}</span> },
     { key: 'description', label: 'Deskripsi', render: (r: OtherJournal) => <span className="text-xs text-muted-foreground max-w-xs truncate block">{r.description}</span> },
     { key: 'category', label: 'Kategori', render: (r: OtherJournal) => <span className="badge badge-neutral">{r.category}</span> },

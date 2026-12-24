@@ -1,5 +1,6 @@
 'use client';
 
+import JournalVoucherValue from '@/app/transactions/components/JournalVoucherValue';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import {jeControl} from "@/lib/jeControls";
 import {jeRoleLevel} from "@/lib/journalEntryStore";
@@ -218,7 +219,7 @@ export default function JournalEntryExceptionsPage() {
     }));
   }, [flaggedEntries]);
 
-  const headers = ['Type', 'Date', 'JE Number', 'Description', 'Source Type', 'Debit', 'Credit', 'Created By', 'Action'];
+  const headers = ['Date', 'Journal No.', 'JE Number', 'Description', 'Source Type', 'Type', 'Debit', 'Credit', 'Created By', 'Action'];
   const numericCols = ['Debit', 'Credit'];
 
   return (
@@ -328,11 +329,12 @@ export default function JournalEntryExceptionsPage() {
                       onClick={() => setSelectedId(entry.id)}
                       className={`cursor-pointer [&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200 text-xs ${selectedId === entry.id ? '[&>td]:bg-neutral-100' : ''}`}
                     >
-                      <td className="py-2 px-2"><Pill style={KIND_STYLE[kind]} label={kind} /></td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{entry.date}</td>
+                      <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700"><JournalVoucherValue value={entry.journalVoucherNo} status={entry.status} /></td>
                       <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{entry.jeNumber}<JeAdjBadge show={entry.isAdjustment} category={entry.adjustmentCategory} reversalOf={entry.reversalOf} className="ml-1.5 align-middle" /></td>
                       <td className="py-2 px-2 max-w-[240px] truncate font-medium text-neutral-900" title={entry.description}>{entry.description}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{entry.sourceType}</td>
+                      <td className="py-2 px-2"><Pill style={KIND_STYLE[kind]} label={kind} /></td>
                       <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{entry.totalDebit.toLocaleString('id-ID')}</td>
                       <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{entry.totalCredit.toLocaleString('id-ID')}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{entry.createdBy || '—'}</td>
