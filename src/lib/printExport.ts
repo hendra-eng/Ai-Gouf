@@ -3,6 +3,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import ExcelJS from 'exceljs';
 import { formatGlExportTable } from './glExcelLayout';
+import { buildGlDetailExcel } from './glDetailExcel';
 import { downloadBlob } from '@/app/transactions/components/exportTemplates/exportExcelShared';
 import { loadLogo } from '@/lib/imageUtils';
 
@@ -51,6 +52,10 @@ export interface PrintReport {
   excelGutter?: boolean;
   /** Header/body alignment and widths for the General Ledger downloads only. */
   excelGlLayout?: boolean;
+  /** Dedicated compact GL Detail Excel design; never affects other reports. */
+  excelGlDetail?: boolean;
+  /** Compact workbook with grouped account sections, opening and closing balances. */
+  excelGlByAccount?: boolean;
   /** GL Working exports retain the existing report workbook brand palette. */
   excelGlWorking?: boolean;
   title: string;
@@ -136,6 +141,7 @@ function buildCsv(r: PrintReport): string {
 // ── Excel ────────────────────────────────────────────────────────────
 
 async function buildExcel(r: PrintReport): Promise<Blob> {
+  if (r.excelGlDetail || r.excelGlByAccount) return buildGlDetailExcel(r, printedAt());
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(r.title.slice(0, 31).replace(/[\\/?*[\]:]/g, ' '));
   const cols = r.table.columns;

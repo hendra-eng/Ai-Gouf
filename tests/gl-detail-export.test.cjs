@@ -14,8 +14,9 @@ function compile(source, suffix = '', resolver = require) {
 const { buildGlDetailReport, GL_DETAIL_COLUMNS } = compile(fs.readFileSync(path.join(__dirname, '../src/lib/glDetailExport.ts'), 'utf8'));
 const printer = fs.readFileSync(path.join(__dirname, '../src/lib/printExport.ts'), 'utf8');
 const layout = compile(fs.readFileSync(path.join(__dirname, '../src/lib/glExcelLayout.ts'), 'utf8'));
-const { buildExcel } = compile("import { formatGlExportTable } from './glExcelLayout';\nimport ExcelJS from 'exceljs';\nconst printedAt = () => 'test';\n" +
-  printer.slice(printer.indexOf('async function buildExcel('), printer.indexOf('// ── PDF ──')), '\nexport { buildExcel };', id => id === './glExcelLayout' ? layout : require(id));
+const detailExcel = compile(fs.readFileSync(path.join(__dirname, '../src/lib/glDetailExcel.ts'), 'utf8'));
+const { buildExcel } = compile("import { buildGlDetailExcel } from './glDetailExcel';\nimport { formatGlExportTable } from './glExcelLayout';\nimport ExcelJS from 'exceljs';\nconst printedAt = () => 'test';\n" +
+  printer.slice(printer.indexOf('async function buildExcel('), printer.indexOf('// ── PDF ──')), '\nexport { buildExcel };', id => id === './glExcelLayout' ? layout : id === './glDetailExcel' ? detailExcel : require(id));
 const mk = (date, id, seq, lineNo, debit, credit, difference = 0) => ({
   date, journal_id: id, number: 'TX-' + id, source: 'Journal Entry', description: 'Test', debit, credit,
   detail: { posting_sequence: seq, journal_line_no: lineNo, journal_no: 'JV-' + id, journal_difference_idr: difference, journal_validation: difference ? 'Unbalanced' : 'Balanced' },
@@ -32,14 +33,19 @@ async function main() {
       account('600', 30, [mk('2026-12-10','A',1,2,0,20), mk('2026-12-10','B',2,1,5,0), mk('2027-01-01','C',3,1,10,0,10)], 'ytd'),
     ],
   };
+  const longDescription = 'Full description that must be preserved in the Excel formula bar. '.repeat(15);
+  gl.accounts[0].lines[1].description = longDescription;
+  gl.accounts[0].lines[1].detail.reference_no = '001-REF';
+  gl.accounts[0].lines[1].detail.journal_status = 'Posted';
+  gl.accounts[0].lines[1].detail.posted_at = '2026-12-10T12:00:00.123456+00:00';
   const r = buildGlDetailReport(gl,'Test');
-  assert.equal(GL_DETAIL_COLUMNS.length,65);
-  assert.equal(new Set(GL_DETAIL_COLUMNS.map(c=>c.key)).size,65);
+  assert.equal(GL_DETAIL_COLUMNS.length,18);
+  assert.equal(new Set(GL_DETAIL_COLUMNS.map(c=>c.key)).size,18);
   assert.deepEqual(GL_DETAIL_COLUMNS.slice(5,14).map(c=>c.key),[
     'source_module','line_description','debit_idr','credit_idr','net_movement_idr',
     'opening_balance_idr','running_balance_idr','transaction_no','journal_difference_idr',
   ]);
-  assert.deepEqual(r.table.rows.map(x=>x.journal_id),['A','A','B','B','C']);
+  assert.deepEqual(r.table.rows.map(x=>x.journal_no),['JV-A','JV-A','JV-B','JV-B','JV-C']);
   assert.deepEqual(r.table.rows.map(x=>x.journal_line_no),[1,2,1,2,1]);
   assert.deepEqual(r.table.rows.map(x=>x.opening_balance_idr),[100,30,null,null,0]);
   assert.deepEqual(r.table.rows.map(x=>x.running_balance_idr),[120,10,15,115,10]);
@@ -53,46 +59,75 @@ async function main() {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(Buffer.from(await blob.arrayBuffer()));
   const ws = wb.getWorksheet(1);
-  assert.equal(ws.getCell('B6').value,'Transaction Date');
-  assert.equal(ws.getCell('BN6').value,'Last Modified At');
+  const expectedHeaders = ['Transaction Date','Journal No.','Journal Line No.','Account Code','Account Name','Source Module','Line Description','Debit (IDR)','Credit (IDR)','Net Movement (IDR)','Opening Balance (IDR)','Running Balance (IDR)','Transaction No.','Journal Difference (IDR)','Journal Validation','Reference No.','Journal Status','Posted At'];
+  assert.equal(ws.columnCount,19); // 18 data columns + existing gutter
+  assert.deepEqual(Array.from({length:18},(_,i)=>ws.getCell(6,i+2).value),expectedHeaders);
   assert.equal(ws.getCell('A6').value,null);
   assert.equal(ws.getCell('B7').value.toISOString().slice(0,10),'2026-12-10');
-  assert.deepEqual(['G6','H6','I6','J6','K6','L6','M6','N6','O6'].map(a=>ws.getCell(a).value),[
-    'Source Module','Line Description','Debit (IDR)','Credit (IDR)','Net Movement (IDR)',
-    'Opening Balance (IDR)','Running Balance (IDR)','Transaction No.','Journal Difference (IDR)',
-  ]);
-  assert.deepEqual(['G7','H7','I7','J7','K7','L7','M7','N7','O7'].map(a=>ws.getCell(a).value),[
-    'Journal Entry','Test',20,0,20,100,120,'TX-A',0,
+  assert.equal(ws.getCell('B7').numFmt,'dd/mm/yyyy');
+  assert.deepEqual(['G7','H7','I7','J7','K7','L7','M7','N7','O7','P7','Q7','R7','S7'].map(a=>ws.getCell(a).value),[
+    'Journal Entry',longDescription,20,0,20,100,120,'TX-A',0,'Balanced','001-REF','Posted','2026-12-10T12:00:00.123456+00:00',
   ]);
   assert.deepEqual([7,8,9,10,11].map(row=>ws.getCell(row,14).value),['TX-A','TX-A','TX-B','TX-B','TX-C']);
   assert.deepEqual([7,8,9,10,11].map(row=>ws.getCell(row,13).value),[120,10,15,115,10]);
+  assert.equal(ws.getCell('L9').value,'-'); // no repeated opening amount, not an invented zero
+  assert.equal(ws.getCell('L11').value,0); // fiscal reset stays numeric
+  assert.equal(ws.getCell('Q8').value,'-');
+  assert.equal(ws.getCell('R8').value,'-');
+  assert.equal(ws.getCell('S8').value,'-');
   assert.equal(ws.getCell('H12').value,'TOTAL');
   assert.equal(ws.getCell('I12').value,35);
   assert.equal(ws.getCell('J12').value,25);
   assert.equal(ws.getCell('K12').value,10);
-  assert.equal(ws.getCell('N12').value,null);
-  assert.equal(ws.getCell('B6').fill.fgColor.argb,'FF1E293B');
-  assert.equal(ws.autoFilter,'B6:BN11');
-  for (let c=2;c<=66;c++) {
-    assert.equal(ws.getCell(6,c).alignment.horizontal,'center');
-    assert.equal(ws.getCell(6,c).alignment.vertical,'middle');
-    assert.equal(ws.getCell(6,c).alignment.wrapText,true);
+  assert.equal(ws.getCell('N12').value,'-');
+  assert.equal(ws.getCell('B1').font.name,'Calibri');
+  assert.equal(ws.getCell('B1').font.size,14);
+  assert.equal(ws.getCell('B2').font.size,12);
+  assert.equal(ws.getCell('B3').font.size,10);
+  assert.equal(ws.getCell('B4').font.size,9);
+  assert.equal(ws.getRow(6).height,28);
+  assert.equal(ws.autoFilter,'B6:S11');
+  assert.equal(ws.views[0].showGridLines,false);
+  assert.equal(ws.views[0].ySplit,6);
+  const aligned = ['center','left','center','center','left','left','left','right','right','right','right','right','left','right','center','left','center','center'];
+  for (let c=2;c<=19;c++) {
+    const h = ws.getCell(6,c);
+    assert.equal(h.fill.fgColor.argb,'FF203648');
+    assert.equal(h.font.bold,true);
+    assert.equal(h.font.size,11);
+    assert.equal(h.alignment.horizontal,'center');
+    assert.equal(h.alignment.vertical,'middle');
+    assert.equal(h.alignment.wrapText,true);
+    for(let row=7;row<=11;row++){
+      const cell=ws.getCell(row,c);
+      assert.notEqual(cell.value,null);
+      assert.equal(cell.alignment.horizontal,aligned[c-2]);
+      assert.equal(cell.alignment.vertical,'middle');
+      assert.ok(!cell.alignment.wrapText);
+      assert.ok(!cell.alignment.shrinkToFit);
+      assert.equal(cell.font.name,'Calibri');
+      assert.equal(cell.font.size,11);
+      assert.equal(ws.getRow(row).height,15);
+      assert.equal(cell.fill.fgColor.argb,row%2===1?'FFFFFFFF':'FFF3F6F8');
+    }
+    const total=ws.getCell(12,c);
+    assert.equal(total.font.bold,true);
+    assert.equal(total.fill.fgColor.argb,'FFE2EBF2');
+    assert.equal(total.border.top.style,'thin');
   }
-  assert.equal(ws.getCell('B7').alignment.horizontal,'center'); // date
-  assert.equal(ws.getCell('C7').alignment.horizontal,'center'); // voucher
-  assert.equal(ws.getCell('H7').alignment.horizontal,'left'); // description
-  assert.equal(ws.getCell('I7').alignment.horizontal,'right'); // debit
-  assert.equal(ws.getCell('M7').alignment.horizontal,'right'); // running balance
-  assert.equal(ws.getCell('N7').alignment.horizontal,'center'); // transaction number
-  assert.equal(ws.getCell('I7').numFmt,'#,##0.00');
-  assert.equal(ws.getCell('M7').numFmt,'#,##0.00');
-  assert.equal(ws.getCell('N7').numFmt,undefined);
-  assert.equal(ws.getCell('O7').numFmt,'#,##0.00');
-  assert.equal(ws.getCell('S7').numFmt,'0'); // fiscal year, not 2,026
-  assert.equal(ws.getCell('I7').value,20);
-  assert.equal(ws.getCell('A6').value,null);
+  assert.equal(ws.getColumn(8).width,48);
+  assert.equal(ws.getColumn(17).width,22);
+  assert.equal(ws.getCell('I7').numFmt,'#,##0.00;-#,##0.00;"-"');
+  assert.equal(ws.getCell('J7').value,0); // numeric zero is retained, displayed as dash
+  assert.equal(ws.getCell('E7').value,'100'); // account code is preserved as text
+  assert.equal(ws.getCell('H7').value,longDescription); // no truncation in stored value
+  const empty = buildGlDetailReport({...gl,accounts:[]},'Test');
+  const we = new ExcelJS.Workbook(); await we.xlsx.load(Buffer.from(await (await buildExcel(empty)).arrayBuffer()));
+  assert.equal(we.getWorksheet(1).autoFilter,'B6:S6');
+  assert.equal(we.getWorksheet(1).getCell('H7').value,'TOTAL');
+  assert.equal(we.getWorksheet(1).getCell('I7').value,0);
   // GL by Account generic Excel branch (actual). Section rows remain left-aligned.
-  const accountReport = { ...r, excelGutter:false, excelGlLayout:true, table: {
+  const accountReport = { ...r, excelGlDetail:false, excelGutter:false, excelGlLayout:true, table: {
     columns: [{key:'date',header:'Date',width:14},{key:'description',header:'Description',width:48},{key:'debit',header:'Debit',type:'money',width:18}],
     rows:[{date:'100 – Account name'},{date:'2026-12-10',description:'A long description '.repeat(18),debit:80500000000}],
     rowStyles:['section',undefined], totals:{description:'GRAND TOTAL',debit:80500000000}
@@ -126,39 +161,44 @@ async function main() {
   assert.ok(w.getColumn(7).width>w.getColumn(1).width);
   assert.ok(w.getCell('A3').isMerged);
   assert.ok(w.getRow(4).height>30);
-  // Working detail retains green header; generic non-GL exports remain unchanged.
-  const wg = new ExcelJS.Workbook(); await wg.xlsx.load(Buffer.from(await (await buildExcel({...r,excelGlWorking:true})).arrayBuffer()));
-  assert.equal(wg.getWorksheet(1).getCell('B6').fill.fgColor.argb,'FF0F7D4E');
+  // Both detail scopes share the new navy design; generic non-GL exports remain unchanged.
+  const workingDetail=buildGlDetailReport({...gl,filter:{...gl.filter,status_filter:'all'}},'Test');
+  assert.match(workingDetail.subtitle,/Working/);
+  const wg = new ExcelJS.Workbook(); await wg.xlsx.load(Buffer.from(await (await buildExcel(workingDetail)).arrayBuffer()));
+  assert.equal(wg.getWorksheet(1).getCell('B6').fill.fgColor.argb,'FF203648');
   const wn = new ExcelJS.Workbook(); await wn.xlsx.load(Buffer.from(await (await buildExcel({...accountReport,excelGlLayout:false})).arrayBuffer()));
   assert.equal(wn.getWorksheet(1).getCell('A6').alignment.horizontal,undefined);
 
   if (process.env.GL_DETAIL_TEST_XLSX) fs.writeFileSync(process.env.GL_DETAIL_TEST_XLSX,Buffer.from(await blob.arrayBuffer()));
-  // Optional: validate alignment against the real exported file provided by the user, without changing that file.
+  // Optional: exercise the real uploaded export's existing values through the actual
+  // compact renderer. Preserve IDs, date/amount types, transaction order and totals.
   if (process.env.GL_DETAIL_INPUT_XLSX) {
     const actual = new ExcelJS.Workbook(); await actual.xlsx.readFile(process.env.GL_DETAIL_INPUT_XLSX);
     const sheet = actual.getWorksheet(1);
-    const values = () => {
-      const result = [];
-      for (let row=1;row<=sheet.rowCount;row++) for (let col=1;col<=66;col++) {
-        const cell = sheet.getCell(row,col);
-        result.push([cell.address,cell.value,cell.numFmt]);
-      }
-      return JSON.stringify(result);
-    };
-    const before = values();
-    layout.formatGlExportTable(sheet,{headerRow:6,firstCol:2,lastCol:66,firstDataRow:7});
-    assert.equal(values(),before);
-    for(let col=2;col<=66;col++) assert.equal(sheet.getCell(6,col).alignment.horizontal,'center');
     const colOf = header => {
-      for (let col=2;col<=66;col++) if (sheet.getCell(6,col).text===header) return col;
+      for (let col=2;col<=sheet.columnCount;col++) if (sheet.getCell(6,col).text===header) return col;
       throw new Error('Missing header: '+header);
     };
-    assert.equal(sheet.getCell(7,colOf('Debit (IDR)')).alignment.horizontal,'right');
-    assert.equal(sheet.getCell(7,colOf('Line Description')).alignment.horizontal,'left');
-    assert.equal(sheet.getCell(7,colOf('Transaction No.')).alignment.horizontal,'center');
-    assert.equal(sheet.getCell('B7').alignment.horizontal,'center');
-    console.log('User export: all 65 headers centered; existing values, types and number formats unchanged.');
+    const readRow = row => Object.fromEntries(GL_DETAIL_COLUMNS.map(c=>{
+      const v = sheet.getCell(row,colOf(c.header)).value;
+      return [c.key,v instanceof Date ? v.toISOString().slice(0,10) : v];
+    }));
+    const realRows = Array.from({length:sheet.rowCount-7},(_,i)=>readRow(i+7));
+    const realReport = {...r,table:{columns:GL_DETAIL_COLUMNS,rows:realRows,totals:readRow(sheet.rowCount)}};
+    const actualBlob = await buildExcel(realReport);
+    const output = new ExcelJS.Workbook(); await output.xlsx.load(Buffer.from(await actualBlob.arrayBuffer()));
+    const result=output.getWorksheet(1);
+    assert.equal(result.columnCount,19);
+    assert.equal(result.rowCount,sheet.rowCount);
+    assert.equal(result.getColumn(17).width,22);
+    for(let row=7;row<=result.rowCount;row++) for(let c=0;c<18;c++){
+      let expected=sheet.getCell(row,colOf(expectedHeaders[c])).value;
+      if(expected==null || typeof expected==='string'&&!expected.trim()) expected='-';
+      assert.deepEqual(result.getCell(row,c+2).value,expected);
+    }
+    if(process.env.GL_DETAIL_REAL_TEST_XLSX) fs.writeFileSync(process.env.GL_DETAIL_REAL_TEST_XLSX,Buffer.from(await actualBlob.arrayBuffer()));
+    console.log('User export: all 18 retained fields, transaction order, numeric values, original descriptions, and totals verified after write/read.');
   }
-  console.log('GL Detail + GL by Account: XLSX alignment, widths, wrapping, totals, formulas, scope and original export checks passed.');
+  console.log('GL Detail: 18 columns, both scopes, missing/zero values, dates, order, totals, compact design and generic export regressions passed.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

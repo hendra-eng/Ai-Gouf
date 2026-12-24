@@ -19,7 +19,8 @@ import {
 } from '@/lib/generalLedgerStore';
 import { buildGlDetailReport } from '@/lib/glDetailExport';
 import { printReport, type PrintFormat, type PrintReport, type PrintRow, type PrintRowStyle } from '@/lib/printExport';
-import { downloadReportsSheet } from '@/lib/reportsWorkbook';
+import { buildGlByAccountReport, buildGlByAccountWorkingExcel } from '@/lib/glByAccountExport';
+import { downloadBlob } from '@/app/transactions/components/exportTemplates/exportExcelShared';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 
 // Reports > General Ledger. Data baru diambil setelah user menekan "Apply"
@@ -628,19 +629,17 @@ export default function GeneralLedgerClient() {
           include: f.include, accountCodes: f.account_codes, statusFilter: f.status_filter, detail: true,
         });
         await printReport(buildGlDetailReport(detail, companyName, user?.nama || user?.username), 'excel');
-      } else if (format === 'excel' && data.filter.status_filter !== "posted") {
-        // Excel = sheet "GL" saja, dengan template yang sama seperti sheet GL di workbook Financial Statement (halaman Reports).
-        // Periode = Start date s.d. End date yang sedang tampil di halaman ini.
-        const y = Number(data.filter.end_date.slice(0, 4));
-        const m = Number(data.filter.end_date.slice(5, 7));
-        const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const label = `${data.filter.start_date} – ${data.filter.end_date}`;
-        // Isi file = rentang tanggal yang sedang tampil di layar (bukan 1 Januari s.d. akhir bulan).
-        await downloadReportsSheet({
-          companyName, periodLabel: label, year: y, endMonth: m,
-          startDate: data.filter.start_date, endDate: data.filter.end_date,
-          managementClientId: activeClientId ?? null,
-        }, 'GL');
+      } else if (format === 'excel') {
+        // Both scopes use the applied GL snapshot (including selected-account filters).
+        // Both Excel scopes share the compact design without changing the Financial Statement workbook.
+        const report = buildGlByAccountReport(data, companyName, user?.nama || user?.username, kodeAkun);
+        if (data.filter.status_filter === 'all') {
+          const blob = await buildGlByAccountWorkingExcel(data, report);
+          const company = companyName.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, '_') || 'Company';
+          downloadBlob(blob, `GL_${company}_${data.filter.start_date}_to_${data.filter.end_date}.xlsx`);
+        } else {
+          await printReport(report, 'excel');
+        }
       } else {
         await printReport(buildPrintReport(data, companyName, user?.nama || user?.username), format);
       }
