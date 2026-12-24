@@ -28,7 +28,7 @@ function cellValue(column: PrintColumn, row: PrintRow, structural = false): stri
 export async function buildGlDetailExcel(report: PrintReport, printedAt: string): Promise<Blob> {
   const wb = new ExcelJS.Workbook();
   const byAccount = report.excelGlByAccount === true;
-  const ws = wb.addWorksheet(byAccount && report.excelGlWorking ? 'GL' : 'General Ledger');
+  const ws = wb.addWorksheet(byAccount ? 'GL by Account' : 'GL Detail');
   const columns = report.table.columns;
   const firstCol = report.excelGutter ? 2 : 1;
   const lastCol = firstCol + columns.length - 1;

@@ -640,6 +640,9 @@ export default function GeneralLedgerClient() {
         } else {
           await printReport(report, 'excel');
         }
+      } else if (format === 'pdf') {
+        // Same data and design as the "GL by Account" Excel, rendered as PDF.
+        await printReport(buildGlByAccountReport(data, companyName, user?.nama || user?.username, kodeAkun), 'pdf');
       } else {
         await printReport(buildPrintReport(data, companyName, user?.nama || user?.username), format);
       }

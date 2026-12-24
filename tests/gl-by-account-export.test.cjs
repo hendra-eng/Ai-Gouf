@@ -136,7 +136,7 @@ async function main(){
   const wr=buildGlByAccountReport(working,'Test Co','Tester');
   assert.equal(wr.excelGlWorking,true);
   const w=await readSheet(await buildGlByAccountWorkingExcel(working,wr));
-  assert.equal(w.name,'GL');
+  assert.equal(w.name,'GL by Account');
   assert.equal(w.getCell('A1').value,'Test Co');
   assert.equal(w.getCell('A2').value,'General Ledger');
   checkSheet(w,6,'FF203648');

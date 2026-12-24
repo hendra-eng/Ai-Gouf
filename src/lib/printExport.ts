@@ -4,6 +4,7 @@ import autoTable from 'jspdf-autotable';
 import ExcelJS from 'exceljs';
 import { formatGlExportTable } from './glExcelLayout';
 import { buildGlDetailExcel } from './glDetailExcel';
+import { buildGlByAccountPdf } from './glByAccountPdf';
 import { downloadBlob } from '@/app/transactions/components/exportTemplates/exportExcelShared';
 import { loadLogo } from '@/lib/imageUtils';
 
@@ -623,6 +624,8 @@ export async function printReport(report: PrintReport, format: PrintFormat): Pro
     downloadBlob(await (report.template === 'statement' ? buildStatementExcel(report) : buildExcel(report)), `${name}.xlsx`);
   } else {
     const pdfReport: PrintReport = { ...report, table: { ...report.table, columns: report.table.columns.filter(c => !c.excelOnly) } };
-    (report.template === 'statement' ? await buildStatementPdf(pdfReport) : buildPdf(pdfReport)).save(`${name}.pdf`);
+    const doc = report.excelGlByAccount ? buildGlByAccountPdf(pdfReport, printedAt())
+      : report.template === 'statement' ? await buildStatementPdf(pdfReport) : buildPdf(pdfReport);
+    doc.save(`${name}.pdf`);
   }
 }
