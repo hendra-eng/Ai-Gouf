@@ -54,7 +54,7 @@ def _katalog(client_id: str) -> Dict[str, Any]:
 @router.get("", summary="Mapping laporan keuangan semua akun COA 1 klien")
 def daftar_mapping(client_id: str = Query(...), _u: Dict[str, Any] = Depends(get_current_user_v1)):
     try:
-        kid = _klien(client_id)
+        kid = _klien(client_id, _u)
     except GagalValidasi as e:
         return _respon_gagal(e)
     coa = {c["id"]: c for c in dbc.list_management_client_coa(kid)}
@@ -92,7 +92,7 @@ class MappingRequest(BaseModel):
 @router.put("/{coa_id}", summary="Simpan mapping 1 akun (Tahap 3+). Field kosong = ikut default.")
 def simpan_mapping(coa_id: str, body: MappingRequest, current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_UBAH_MAPPING))):
     try:
-        kid = _klien(body.client_id)
+        kid = _klien(body.client_id, current_user)
         cid = _uuid_atau_gagal(coa_id, "coa_id")
     except GagalValidasi as e:
         return _respon_gagal(e)
@@ -124,7 +124,7 @@ def simpan_mapping(coa_id: str, body: MappingRequest, current_user: Dict[str, An
 @router.delete("/{coa_id}", summary="Kembalikan mapping 1 akun ke default (Tahap 3+)")
 def hapus_mapping(coa_id: str, client_id: str = Query(...), _c: Dict[str, Any] = Depends(_require_level_v1(LEVEL_UBAH_MAPPING))):
     try:
-        kid = _klien(client_id)
+        kid = _klien(client_id, _c)
         cid = _uuid_atau_gagal(coa_id, "coa_id")
     except GagalValidasi as e:
         return _respon_gagal(e)
@@ -140,7 +140,7 @@ class ApplyDefaultsRequest(BaseModel):
 @router.post("/apply-defaults", summary="Salin aturan default ke mapping semua akun klien (Tahap 3+)")
 def apply_defaults(body: ApplyDefaultsRequest, current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_UBAH_MAPPING))):
     try:
-        kid = _klien(body.client_id)
+        kid = _klien(body.client_id, current_user)
     except GagalValidasi as e:
         return _respon_gagal(e)
     try:

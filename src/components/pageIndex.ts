@@ -19,7 +19,6 @@ type Row = [href: string, title: string, context: string];
 const PAGES: Row[] = [
   // Overview
   ['/', 'Financial Overview', 'Overview'],
-  ['/memori-ai', 'Memori AI', 'Overview'],
 
   // Financial Statements
   ['/financial-statements/profit-loss', 'Profit & Loss', 'Financial Statements'],

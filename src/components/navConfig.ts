@@ -5,7 +5,7 @@
 // `id` dipakai backend (nav_badges_v1.py) untuk badge angka, jadi JANGAN diganti sembarangan.
 import type { ComponentType } from 'react';
 import {
-  LayoutDashboard, Brain, FileText, TrendingUp, Scale, Activity, RefreshCcw, NotebookText, Link2,
+  LayoutDashboard, FileText, TrendingUp, Scale, Activity, RefreshCcw, NotebookText, Link2,
   ArrowLeftRight, ShoppingCart, ShoppingBag, BookOpen, Landmark, MoreHorizontal,
   ReceiptText, CreditCard, Repeat, Send,
   Package, Boxes, Wallet, PieChart,
@@ -38,7 +38,6 @@ export const navGroups: NavGroup[] = [
     label: 'Overview',
     items: [
       { id: 'nav-overview', label: 'Overview', icon: LayoutDashboard, href: '/' },
-      { id: 'nav-memori-ai', label: 'Memori AI', icon: Brain, href: '/memori-ai' },
     ],
   },
   {

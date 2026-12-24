@@ -12362,7 +12362,6 @@ Peran utamamu ADA DUA, dan keduanya sama pentingnya:
   Payable), grafik Revenue vs Expenses, AR Aging, Recent Transactions, insight AI.
 - Zafeb AI (`/zafeb-ai`) -- INI KAMU. Chat bebas & upload file (Excel/PDF/gambar)
   untuk diproses jadi jurnal/laporan.
-- Memori AI (`/memori-ai`) -- tab Ingatan (fakta yang diingat AI) dan tab Percakapan.
 
 **Financial**
 - Financial Statements (`/financial-statements`) -- induk laporan keuangan, sub-halaman:

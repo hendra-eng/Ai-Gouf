@@ -1,7 +1,7 @@
 {
  "ringkas": {
   "dibuat": "2026-11-27T02:18:18",
-  "jumlah_halaman": 86,
+  "jumlah_halaman": 85,
   "jumlah_menu": 0,
   "jumlah_grup_menu": 0,
   "jumlah_file_tsx": 417,
@@ -8915,99 +8915,6 @@
     "text / password:Enter your password",
     "label:Username",
     "label:Password"
-   ],
-   "navigasi": [],
-   "hak_akses": [],
-   "catatan": ""
-  },
-  {
-   "rute": "/memori-ai",
-   "menu": null,
-   "grup_menu": null,
-   "file": "app/memori-ai/page.tsx",
-   "jumlah_file_komponen": 1,
-   "komponen": [
-    "MemoriAIView"
-   ],
-   "judul": [
-    "Memori AI"
-   ],
-   "tab": [],
-   "label_lain": [],
-   "tombol": [
-    {
-     "label": "ingatan / Ingatan / Percakapan",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "Batal / + Tambah informasi",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "Simpan",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": true,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "Batal",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "Edit",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "Nonaktifkan / Aktifkan",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "Hapus",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "suara / Suara / Zafeb AI (kosong)",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": false
-    }
-   ],
-   "tombol_tanpa_label": 0,
-   "link": [],
-   "field": [
-    "input:Cari ingatan…",
-    "select",
-    "textarea:Tulis satu informasi, mis. “PT Maju Jaya menutup buku setiap ",
-    "input:Klien terkait (opsional)",
-    "textarea"
    ],
    "navigasi": [],
    "hak_akses": [],

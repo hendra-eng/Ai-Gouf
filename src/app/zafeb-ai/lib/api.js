@@ -2765,45 +2765,6 @@ export function postJurnalEntry(clientId, journalEntryId) {
   return request(`/api/client/${clientId}/journal-entries/${journalEntryId}/post`, { method: "POST" });
 }
 
-// ------------------------------------------------------------
-// Memori AI (ingatan jangka panjang) -- backend/memori_ai.py
-// ------------------------------------------------------------
-export async function daftarFaktaMemori({ q = "", status = "aktif" } = {}) {
-  const p = new URLSearchParams({ q, status });
-  return request(`/api/ai-memory/facts?${p.toString()}`);
-}
-
-export async function tambahFaktaMemori(data) {
-  return request("/api/ai-memory/facts", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-}
-
-export async function ubahFaktaMemori(id, data) {
-  return request(`/api/ai-memory/facts/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-}
-
-export async function hapusFaktaMemori(id) {
-  return request(`/api/ai-memory/facts/${id}`, { method: "DELETE" });
-}
-
-export async function daftarPercakapanMemori(limit = 30) {
-  return request(`/api/ai-memory/conversations?limit=${limit}`);
-}
-
-export async function pesanPercakapanMemori(id) {
-  return request(`/api/ai-memory/conversations/${id}/messages`);
-}
-
-export async function hapusPercakapanMemori(id) {
-  return request(`/api/ai-memory/conversations/${id}`, { method: "DELETE" });
-}
 
 /**
  * [BARU] Tugas agen Agentic AI 3D disimpan di DATABASE: /api/kantor-tugas (lihat backend/kantor_tugas_route.py).

@@ -1110,21 +1110,6 @@ Tombol/aksi (1):
 - Hide password / Show password
 Isian/filter: input:Enter your username; text / password:Enter your password; label:Username; label:Password
 
-### `/memori-ai` — Memori AI
-Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Memori AI
-Komponen (1): MemoriAIView
-Tombol/aksi (8):
-- ingatan / Ingatan / Percakapan
-- Batal / + Tambah informasi
-- Simpan (bisa nonaktif sesuai kondisi)
-- Batal
-- Edit
-- Nonaktifkan / Aktifkan
-- Hapus
-- suara / Suara / Zafeb AI (kosong)
-Isian/filter: input:Cari ingatan…; select; textarea:Tulis satu informasi, mis. “PT Maju Jaya menutup buku setiap ; input:Klien terkait (opsional); textarea
-
 ### `/payroll` — Payroll
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Payroll
