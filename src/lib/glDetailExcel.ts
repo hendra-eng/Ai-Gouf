@@ -11,7 +11,7 @@ const MONEY_FORMAT = '#,##0.00;-#,##0.00;"-"';
 const GRAND_TOTAL_MONEY_FORMAT = '#,##0.00;-#,##0.00;0.00';
 const amountDisplay = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const RIGHT = new Set(['debit','credit','balance','debit_idr','credit_idr','net_movement_idr','opening_balance_idr','running_balance_idr','journal_difference_idr']);
-const CENTER = new Set(['date','transaction_date','journal_line_no','account_code','journal_validation','journal_status','posted_at']);
+const CENTER = new Set(['date','transaction_date','journal_line_no','account_code','journal_validation','journal_status']);
 const alignment = (key: string): 'left' | 'center' | 'right' =>
   RIGHT.has(key) ? 'right' : CENTER.has(key) ? 'center' : 'left';
 
@@ -111,7 +111,7 @@ export async function buildGlDetailExcel(report: PrintReport, printedAt: string)
       cell.font = { name: FONT, size: 11, bold: isTotal, italic: opening, color: { argb: COLORS.text } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fill } };
       cell.alignment = { horizontal: alignment(col.key), vertical: 'middle', wrapText: false, shrinkToFit: false };
-      if (col.type === 'money') cell.numFmt = total ? GRAND_TOTAL_MONEY_FORMAT : MONEY_FORMAT;
+      if (col.type === 'money') cell.numFmt = total || col.key === 'journal_difference_idr' ? GRAND_TOTAL_MONEY_FORMAT : MONEY_FORMAT;
       else if (col.type === 'date') cell.numFmt = 'dd/mm/yyyy';
       else if (col.type === 'number') cell.numFmt = col.numberFormat || '0';
       if (isTotal && !closing) cell.border = { top: { style: 'thin', color: { argb: COLORS.border } } };

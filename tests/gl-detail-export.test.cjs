@@ -39,8 +39,8 @@ async function main() {
   gl.accounts[0].lines[1].detail.journal_status = 'Posted';
   gl.accounts[0].lines[1].detail.posted_at = '2026-12-10T12:00:00.123456+00:00';
   const r = buildGlDetailReport(gl,'Test');
-  assert.equal(GL_DETAIL_COLUMNS.length,18);
-  assert.equal(new Set(GL_DETAIL_COLUMNS.map(c=>c.key)).size,18);
+  assert.equal(GL_DETAIL_COLUMNS.length,17);
+  assert.equal(new Set(GL_DETAIL_COLUMNS.map(c=>c.key)).size,17);
   assert.deepEqual(GL_DETAIL_COLUMNS.slice(5,14).map(c=>c.key),[
     'source_module','line_description','debit_idr','credit_idr','net_movement_idr',
     'opening_balance_idr','running_balance_idr','transaction_no','journal_difference_idr',
@@ -59,14 +59,14 @@ async function main() {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(Buffer.from(await blob.arrayBuffer()));
   const ws = wb.getWorksheet(1);
-  const expectedHeaders = ['Transaction Date','Journal No.','Journal Line No.','Account Code','Account Name','Source Module','Line Description','Debit (IDR)','Credit (IDR)','Net Movement (IDR)','Opening Balance (IDR)','Running Balance (IDR)','Transaction No.','Journal Difference (IDR)','Journal Validation','Reference No.','Journal Status','Posted At'];
-  assert.equal(ws.columnCount,19); // 18 data columns + existing gutter
-  assert.deepEqual(Array.from({length:18},(_,i)=>ws.getCell(6,i+2).value),expectedHeaders);
+  const expectedHeaders = ['Transaction Date','Journal No.','Journal Line No.','Account Code','Account Name','Source Module','Line Description','Debit (IDR)','Credit (IDR)','Net Movement (IDR)','Opening Balance (IDR)','Running Balance (IDR)','Transaction No.','Journal Difference (IDR)','Journal Validation','Reference No.','Journal Status'];
+  assert.equal(ws.columnCount,18); // 17 data columns + existing gutter
+  assert.deepEqual(Array.from({length:17},(_,i)=>ws.getCell(6,i+2).value),expectedHeaders);
   assert.equal(ws.getCell('A6').value,null);
   assert.equal(ws.getCell('B7').value.toISOString().slice(0,10),'2026-12-10');
   assert.equal(ws.getCell('B7').numFmt,'dd/mm/yyyy');
-  assert.deepEqual(['G7','H7','I7','J7','K7','L7','M7','N7','O7','P7','Q7','R7','S7'].map(a=>ws.getCell(a).value),[
-    'Journal Entry',longDescription,20,0,20,100,120,'TX-A',0,'Balanced','001-REF','Posted','2026-12-10T12:00:00.123456+00:00',
+  assert.deepEqual(['G7','H7','I7','J7','K7','L7','M7','N7','O7','P7','Q7','R7'].map(a=>ws.getCell(a).value),[
+    'Journal Entry',longDescription,20,0,20,100,120,'TX-A',0,'Balanced','001-REF','Posted',
   ]);
   assert.deepEqual([7,8,9,10,11].map(row=>ws.getCell(row,14).value),['TX-A','TX-A','TX-B','TX-B','TX-C']);
   assert.deepEqual([7,8,9,10,11].map(row=>ws.getCell(row,13).value),[120,10,15,115,10]);
@@ -74,24 +74,23 @@ async function main() {
   assert.equal(ws.getCell('L11').value,0); // fiscal reset stays numeric
   assert.equal(ws.getCell('Q8').value,'-');
   assert.equal(ws.getCell('R8').value,'-');
-  assert.equal(ws.getCell('S8').value,'-');
   assert.equal(ws.getCell('H12').value,'TOTAL');
   assert.equal(ws.getCell('I12').value,35);
   assert.equal(ws.getCell('J12').value,25);
   assert.equal(ws.getCell('K12').value,10);
   assert.equal(ws.getCell('N12').value,null);
-  for(const c of [2,3,4,5,6,7,12,13,14,15,16,17,18,19]) assert.equal(ws.getCell(12,c).value,null);
+  for(const c of [2,3,4,5,6,7,12,13,14,15,16,17,18]) assert.equal(ws.getCell(12,c).value,null);
   assert.equal(ws.getCell('B1').font.name,'Calibri');
   assert.equal(ws.getCell('B1').font.size,14);
   assert.equal(ws.getCell('B2').font.size,12);
   assert.equal(ws.getCell('B3').font.size,10);
   assert.equal(ws.getCell('B4').font.size,9);
   assert.equal(ws.getRow(6).height,28);
-  assert.equal(ws.autoFilter,'B6:S11');
+  assert.equal(ws.autoFilter,'B6:R11');
   assert.equal(ws.views[0].showGridLines,false);
   assert.equal(ws.views[0].ySplit,6);
-  const aligned = ['center','left','center','center','left','left','left','right','right','right','right','right','left','right','center','left','center','center'];
-  for (let c=2;c<=19;c++) {
+  const aligned = ['center','left','center','center','left','left','left','right','right','right','right','right','left','right','center','left','center'];
+  for (let c=2;c<=18;c++) {
     const h = ws.getCell(6,c);
     assert.equal(h.fill.fgColor.argb,'FF203648');
     assert.equal(h.font.bold,true);
@@ -126,7 +125,7 @@ async function main() {
   assert.equal(ws.getCell('H7').value,longDescription); // no truncation in stored value
   const empty = buildGlDetailReport({...gl,accounts:[]},'Test');
   const we = new ExcelJS.Workbook(); await we.xlsx.load(Buffer.from(await (await buildExcel(empty)).arrayBuffer()));
-  assert.equal(we.getWorksheet(1).autoFilter,'B6:S6');
+  assert.equal(we.getWorksheet(1).autoFilter,'B6:R6');
   assert.equal(we.getWorksheet(1).getCell('H7').value,'TOTAL');
   assert.equal(we.getWorksheet(1).getCell('I7').value,0);
   assert.equal(we.getWorksheet(1).getCell('I7').numFmt,'#,##0.00;-#,##0.00;0.00');
@@ -196,14 +195,14 @@ async function main() {
     assert.equal(result.columnCount,19);
     assert.equal(result.rowCount,sheet.rowCount);
     assert.equal(result.getColumn(17).width,22);
-    for(let row=7;row<=result.rowCount;row++) for(let c=0;c<18;c++){
+    for(let row=7;row<=result.rowCount;row++) for(let c=0;c<17;c++){
       let expected=sheet.getCell(row,colOf(expectedHeaders[c])).value;
       if(expected==null || typeof expected==='string'&&!expected.trim()) expected=row===result.rowCount?null:'-';
       assert.deepEqual(result.getCell(row,c+2).value,expected);
     }
     if(process.env.GL_DETAIL_REAL_TEST_XLSX) fs.writeFileSync(process.env.GL_DETAIL_REAL_TEST_XLSX,Buffer.from(await actualBlob.arrayBuffer()));
-    console.log('User export: all 18 retained fields, transaction order, numeric values, original descriptions, and totals verified after write/read.');
+    console.log('User export: all 17 retained fields, transaction order, numeric values, original descriptions, and totals verified after write/read.');
   }
-  console.log('GL Detail: 18 columns, both scopes, missing/zero values, dates, order, totals, compact design and generic export regressions passed.');
+  console.log('GL Detail: 17 columns, both scopes, missing/zero values, dates, order, totals, compact design and generic export regressions passed.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

@@ -33,6 +33,36 @@ def _source(journal_id):
     return prefix.removesuffix("_rv"), identity, prefix.endswith("_rv")
 
 
+def _bank_ref(value):
+    """Referensi dari rekening koran. Kolom CBG/TELLER/KODE/KATEGORI ikut terbaca
+    sebagai referensi, jadi hanya teks >= 6 karakter yang mengandung angka."""
+    value = str(value or "").strip()
+    return value if len(value) >= 6 and any(c.isdigit() for c in value) else None
+
+
+def _reference(kind, obj, row):
+    """Reference No. dari data asli sistem; None bila memang tidak ada."""
+    extra = row.get("tambahan") or {}
+    if kind == "sales":
+        return _get(obj, "invoice_no")
+    if kind == "purchase":
+        own = _get(obj, "purchase_no")
+        # Import Center mengisi source_ref dengan purchase_no sendiri: lewati.
+        source_ref = _get(obj, "source_ref")
+        return (source_ref if source_ref != own else None) or _get(obj, "invoice_number", "po_number")
+    if kind == "cash_bank":
+        own = _get(obj, "tx_number")
+        ref = _get(obj, "reference")
+        if _get(obj, "source") == "bank_feed":  # disalin dari mutasi bank
+            ref = _bank_ref(ref)
+        if ref == own:
+            ref = None
+        return ref or _bank_ref(extra.get("payment_id")) or extra.get("order_id") or None
+    if kind == "je" and str(_get(obj, "source_type") or "") in ("Import", "Settlement"):
+        return None  # source_reference berisi ID internal (batch / event)
+    return _get(obj, "source_reference", "source_ref", "reference_no", "reference")
+
+
 def attach_detail(session, rows, company_id, start, end, coa):
     period = [r for r in rows if r.get("tanggal") and start <= r["tanggal"] <= end]
     groups = defaultdict(list)
@@ -157,7 +187,7 @@ def attach_detail(session, rows, company_id, start, end, coa):
         journal_type = ("Reversal" if is_reversal else "Closing" if first.get("sumber") == "year_end_closing" else
                         "Opening Balance" if "opening" in source_type.lower() else "Adjustment" if first.get("is_adjustment") else
                         _get(obj, "journal_type") or "Standard")
-        reference = _get(obj, "source_reference", "source_ref", "po_number", "reference_no", "reference")
+        reference = _reference(kind, obj, first)
         document = _get(obj, "invoice_no", "invoice_number")
         if kind == "cash_bank":
             document = (first.get("tambahan") or {}).get("order_id") or None

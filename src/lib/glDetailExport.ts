@@ -1,7 +1,7 @@
 import type { GeneralLedger } from './generalLedgerStore';
 import type { PrintColumn, PrintReport, PrintRow } from './printExport';
 
-// Exactly 18 data columns (B:S); A is the existing narrow visual gutter.
+// Exactly 17 data columns (B:R); A is the existing narrow visual gutter.
 export const GL_DETAIL_COLUMNS: PrintColumn[] = [
   { key: 'transaction_date', header: 'Transaction Date', type: 'date', width: 16, numberFormat: 'dd/mm/yyyy' },
   { key: 'journal_no', header: 'Journal No.', type: 'text', width: 25 },
@@ -20,7 +20,6 @@ export const GL_DETAIL_COLUMNS: PrintColumn[] = [
   { key: 'journal_validation', header: 'Journal Validation', type: 'text', width: 18 },
   { key: 'reference_no', header: 'Reference No.', type: 'text', width: 22 },
   { key: 'journal_status', header: 'Journal Status', type: 'text', width: 16 },
-  { key: 'posted_at', header: 'Posted At', type: 'text', width: 34 },
 ];
 
 const cents = (v: number) => Math.round((v + Number.EPSILON) * 100);
@@ -56,7 +55,6 @@ export function buildGlDetailReport(gl: GeneralLedger, companyName: string, prin
       journal_validation: meta.journal_validation,
       reference_no: meta.reference_no,
       journal_status: meta.journal_status,
-      posted_at: meta.posted_at,
       transaction_date: line.date,
       journal_no: meta.journal_no || line.journal_voucher_no,
       account_code: meta.account_code ?? code,
