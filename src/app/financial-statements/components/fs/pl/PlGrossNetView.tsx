@@ -6,8 +6,8 @@ import { BarChart3, Database, PieChart as PieIcon, TrendingUp } from 'lucide-rea
 import { MappingNotice, SegmentCoverageNotice, WarningsPanel } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { FS_SERIES } from '../ui/tokens';
-import { fmtAmount, fmtDate, todayIso } from '../fsFormat';
-import { fmtCompact, pctChange } from '../bs/bsData';
+import { fmtAmount, fmtDate, todayIso, fmtRp } from '../fsFormat';
+import { fmtCompact, pctChange, fmtRpCompact } from '../bs/bsData';
 import { BsToolbar, ChartTooltip, Delta, Panel, Select, filterLabelCls, yearAsOf } from '../bs/BsMono';
 import { PL_COLORS, margin, usePlSeries, yearPeriod, type Period, type PlMerged, type ViewProps } from './plData';
 import { KpiDelta, PlKpiRow, PlKpiTile, ratioPct } from './PlUi';
@@ -106,22 +106,22 @@ function Body({ m, lyLbl, year }: { m: PlMerged; lyLbl: string; year: number }) 
   return (
     <div className="space-y-4">
       <PlKpiRow>
-        <PlKpiTile label="Total Revenue" icon={Database} value={`IDR ${fmtAmount(m.revenue[CUR])}`}
+        <PlKpiTile label="Total Revenue" icon={Database} value={`${fmtRp(m.revenue[CUR])}`}
           sub={<KpiDelta pct={pctChange(m.revenue[CUR], m.revenue[LY])} suffix={sfx} />}
           pct={ratioPct(m.revenue[CUR], m.revenue[LY])} pctLabel={`of ${lyLbl}`} />
-        <PlKpiTile label="Gross Profit" icon={BarChart3} value={`IDR ${fmtAmount(m.grossProfit[CUR])}`}
+        <PlKpiTile label="Gross Profit" icon={BarChart3} value={`${fmtRp(m.grossProfit[CUR])}`}
           sub={<KpiDelta pct={pctChange(m.grossProfit[CUR], m.grossProfit[LY])} suffix={sfx} />}
           pct={gm} pctLabel="of revenue" />
-        <PlKpiTile label="Operating Profit" icon={TrendingUp} value={`IDR ${fmtAmount(m.operatingProfit[CUR])}`}
+        <PlKpiTile label="Operating Profit" icon={TrendingUp} value={`${fmtRp(m.operatingProfit[CUR])}`}
           sub={<KpiDelta pct={pctChange(m.operatingProfit[CUR], m.operatingProfit[LY])} suffix={sfx} />}
           pct={margin(m.operatingProfit[CUR], m.revenue[CUR])} pctLabel="of revenue" />
-        <PlKpiTile color={PL_COLORS.profit} label="Net Profit" icon={PieIcon} value={`IDR ${fmtAmount(m.netProfit[CUR])}`}
+        <PlKpiTile color={PL_COLORS.profit} label="Net Profit" icon={PieIcon} value={`${fmtRp(m.netProfit[CUR])}`}
           sub={<KpiDelta pct={pctChange(m.netProfit[CUR], m.netProfit[LY])} suffix={sfx} />}
           pct={nm} pctLabel="of revenue" />
       </PlKpiRow>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_320px] gap-4 items-stretch">
-        <Panel title="Income" icon={TrendingUp} tone="brand" right={<span className="text-xs font-medium text-neutral-500">Amount (IDR)</span>} className="flex flex-col" bodyClass="p-4 pt-3 flex-1 flex flex-col">
+        <Panel title="Income" icon={TrendingUp} tone="brand" right={<span className="text-xs font-medium text-neutral-500">Amount (Rp)</span>} className="flex flex-col" bodyClass="p-4 pt-3 flex-1 flex flex-col">
           <div className="space-y-4 flex-1">
             <Block m={m} sec="revenue" total="Total Revenue" />
             <Block m={m} sec="cost_of_sales" total="Total Cost of Sales" />
@@ -129,7 +129,7 @@ function Body({ m, lyLbl, year }: { m: PlMerged; lyLbl: string; year: number }) 
           <BigTotal label="Gross Profit" v={m.grossProfit[CUR]} note={gm === null ? undefined : `Gross margin ${gm.toFixed(1)}%`} />
         </Panel>
 
-        <Panel title="Expenses & Profitability" icon={BarChart3} tone="rose" right={<span className="text-xs font-medium text-neutral-500">Amount (IDR)</span>} className="flex flex-col" bodyClass="p-4 pt-3 flex-1 flex flex-col">
+        <Panel title="Expenses & Profitability" icon={BarChart3} tone="rose" right={<span className="text-xs font-medium text-neutral-500">Amount (Rp)</span>} className="flex flex-col" bodyClass="p-4 pt-3 flex-1 flex flex-col">
           <div className="space-y-3 flex-1">
             <Block m={m} sec="operating_expenses" total="Total Operating Expenses" />
             <BigTotal label="Operating Profit" v={m.operatingProfit[CUR]} small />
@@ -152,7 +152,7 @@ function Body({ m, lyLbl, year }: { m: PlMerged; lyLbl: string; year: number }) 
                       <Pie data={comp} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="95%" paddingAngle={2} stroke="none" isAnimationActive={false}>
                         {comp.map((c, i) => <Cell key={c.name} fill={c.name === 'Other' ? DONUT[5] : DONUT[i]} />)}
                       </Pie>
-                      <Tooltip content={<ChartTooltip fmt={v => `IDR ${fmtAmount(v)}`} />} />
+                      <Tooltip content={<ChartTooltip fmt={v => `${fmtRp(v)}`} />} />
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
@@ -175,14 +175,14 @@ function Body({ m, lyLbl, year }: { m: PlMerged; lyLbl: string; year: number }) 
 
           <Panel title="Net Profit Trend" icon={BarChart3}>
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-xl font-semibold tracking-tight tabular-nums text-neutral-900">IDR {fmtCompact(m.netProfit[CUR])}</span>
+              <span className="text-xl font-semibold tracking-tight tabular-nums text-neutral-900">{fmtRpCompact(m.netProfit[CUR])}</span>
               <Delta pct={pctChange(m.netProfit[CUR], m.netProfit[LY])} suffix={`vs ${year - 1}`} />
             </div>
             <div className="h-28 mt-2">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={trend} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
                   <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#737373' }} tickLine={false} axisLine={false} />
-                  <Tooltip cursor={{ fill: '#F5F5F5' }} content={<ChartTooltip fmt={v => `IDR ${fmtAmount(v)}`} />} />
+                  <Tooltip cursor={{ fill: '#F5F5F5' }} content={<ChartTooltip fmt={v => `${fmtRp(v)}`} />} />
                   <Bar dataKey="value" name="Net Profit" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false}>
                     {trend.map((d, i) => <Cell key={i} fill={d.value < 0 ? '#DC2626' : d.last ? PL_COLORS.profit : '#A9D5EC'} />)}
                   </Bar>

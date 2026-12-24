@@ -15,7 +15,7 @@ import {
 import FsShell, { ErrorBlock, LoadingBlock, NoClient } from './FsShell';
 import { Field, Select } from './PeriodPicker';
 import { Segmented, inputCls, thCls, thRowCls, trCls } from './bs/BsMono';
-import { fmtAmount, fmtDate } from './fsFormat';
+import { fmtAmount, fmtDate, fmtRp } from './fsFormat';
 import { Card, StatementSummary } from './ui/kit';
 import { FS, btnGhost, btnIcon, btnPrimary, cardCls } from './ui/tokens';
 
@@ -116,7 +116,7 @@ function Body({ clientId }: { clientId: string }) {
           >
             {d.period.lines === 0 ? 'No income or costs were posted in this period.'
               : d.untagged.lines === 0 ? `Every income and cost line has a ${label}, so profit per ${label} adds up to the company total.`
-              : `Income of IDR ${fmtAmount(d.untagged.income)} and costs of IDR ${fmtAmount(d.untagged.expense)} are missing from profit per ${label}.`}
+              : `Income of ${fmtRp(d.untagged.income)} and costs of ${fmtRp(d.untagged.expense)} are missing from profit per ${label}.`}
           </StatementSummary>
 
           <section className={`${cardCls} ${q.isPlaceholderData ? 'opacity-60' : ''}`}>

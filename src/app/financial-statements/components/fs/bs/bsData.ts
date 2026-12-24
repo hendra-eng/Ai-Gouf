@@ -55,23 +55,27 @@ export function monthLabel(d: string, withYear = true): string {
 
 // ── Format ───────────────────────────────────────────────────────────
 
-/** 12.450.320.000 -> "12.45B"; 340.100.000 -> "340.1M". */
+/** Singkatan rupiah: T = triliun, M = miliar, Jt = juta, Rb = ribu. 12.450.320.000 -> "12,45M"; 340.100.000 -> "340,1Jt". */
 export function fmtCompact(n: number | null | undefined, digits = 2): string {
   if (n === null || n === undefined) return '–';
   const a = Math.abs(n);
   const sign = n < 0 ? '-' : '';
-  if (a >= 1e12) return `${sign}${(a / 1e12).toFixed(digits)}T`;
-  if (a >= 1e9) return `${sign}${(a / 1e9).toFixed(digits)}B`;
-  if (a >= 1e6) return `${sign}${(a / 1e6).toFixed(1)}M`;
-  if (a >= 1e3) return `${sign}${(a / 1e3).toFixed(0)}K`;
+  const f = (v: number, d: number) => v.toFixed(d).replace('.', ',');
+  if (a >= 1e12) return `${sign}${f(a / 1e12, digits)}T`;
+  if (a >= 1e9) return `${sign}${f(a / 1e9, digits)}M`;
+  if (a >= 1e6) return `${sign}${f(a / 1e6, 1)}Jt`;
+  if (a >= 1e3) return `${sign}${f(a / 1e3, 0)}Rb`;
   return `${sign}${a.toFixed(0)}`;
 }
 
-/** Jutaan: 11.050.000.000 -> "11.050M". */
+/** Singkatan dengan Rp untuk kalimat & grafik: "Rp 12,45M" / "-Rp 340,1Jt". Kartu KPI memakai fmtRp (lengkap). */
+export const fmtRpCompact = (v: number, digits = 2): string => `${v < 0 ? '-' : ''}Rp ${fmtCompact(Math.abs(v), digits)}`;
+
+/** Dalam jutaan: 11.050.000.000 -> "11.050Jt". */
 export function fmtMillions(n: number): string {
   if (Math.abs(n) < 0.005) return '–';
   const s = Math.abs(Math.round(n / 1e6)).toLocaleString('id-ID');
-  return n < 0 ? `(${s}M)` : `${s}M`;
+  return n < 0 ? `(${s}Jt)` : `${s}Jt`;
 }
 
 export function pctChange(cur: number, prev: number | null | undefined): number | null {

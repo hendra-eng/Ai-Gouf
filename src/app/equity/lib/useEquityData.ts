@@ -17,7 +17,7 @@
 
 import { useMemo } from 'react';
 import { useNeracaAccounts, teksAkun, bulatkanJuta, NAMA_BULAN, type AkunNeraca, type NeracaAccounts } from '@/lib/neracaBridge';
-import { formatMoney } from '@/lib/currency';
+import { formatMoneyKpi } from '@/lib/currency';
 
 export interface EquityKpiCard {
   label: string;
@@ -119,7 +119,7 @@ export function useEquityData(): EquityData {
     };
 
     const equityGrowthPct = pctChange(totalNow, totalPrev);
-    const rp = (v: number) => formatMoney(v, 'IDR');
+    const rp = (v: number) => formatMoneyKpi(v, 'IDR');
     const pctStr = (p: number) => `${p >= 0 ? '+' : ''}${p.toFixed(1)}%`;
 
     const kpiCards: EquityKpiCard[] = [

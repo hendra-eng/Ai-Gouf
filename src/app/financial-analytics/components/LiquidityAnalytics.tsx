@@ -1,20 +1,16 @@
 'use client';
+import { Coins, Hourglass, Scale, Wallet, Zap } from 'lucide-react';
 import React from 'react';
 import dynamic from 'next/dynamic';
 
-import { formatIDR } from '@/lib/financialData';
+import { formatIDRFull } from '@/lib/financialData';
 import { useCurrency } from '@/lib/currency';
 import { useAnalyticsData } from '../lib/useAnalyticsData';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 
 const LiquidityChartInner = dynamic(() => import('./LiquidityChartInner'), { ssr: false, loading: () => (
   <div className="h-52 animate-pulse bg-muted rounded-xl" />
 ) });
-
-const STATUS_COLORS: Record<string, string> = {
-  Healthy: 'text-positive',
-  Watch: 'text-warning',
-  Risk: 'text-negative',
-};
 
 export default function LiquidityAnalytics() {
   const { fx } = useCurrency();
@@ -27,11 +23,11 @@ export default function LiquidityAnalytics() {
   const cashRunway = Math.round(liquidity.cashRunwayMonths.current);
 
   const METRICS = [
-    { label: 'Current Ratio', value: currentRatio.toFixed(2), status: currentRatio >= 2 ? 'Healthy' : currentRatio >= 1.5 ? 'Watch' : 'Risk' },
-    { label: 'Quick Ratio', value: quickRatio.toFixed(2), status: quickRatio >= 1 ? 'Healthy' : quickRatio >= 0.8 ? 'Watch' : 'Risk' },
-    { label: 'Cash Ratio', value: cashRatio.toFixed(2), status: cashRatio >= 0.5 ? 'Healthy' : 'Watch' },
-    { label: 'Working Capital', value: formatIDR(workingCapital, true), status: workingCapital > 0 ? 'Healthy' : 'Risk' },
-    { label: 'Cash Runway', value: `${cashRunway}mo`, status: cashRunway >= 6 ? 'Healthy' : 'Watch' },
+    { label: 'Current Ratio', icon: Scale, value: currentRatio.toFixed(2), status: currentRatio >= 2 ? 'Healthy' : currentRatio >= 1.5 ? 'Watch' : 'Risk' },
+    { label: 'Quick Ratio', icon: Zap, value: quickRatio.toFixed(2), status: quickRatio >= 1 ? 'Healthy' : quickRatio >= 0.8 ? 'Watch' : 'Risk' },
+    { label: 'Cash Ratio', icon: Coins, value: cashRatio.toFixed(2), status: cashRatio >= 0.5 ? 'Healthy' : 'Watch' },
+    { label: 'Working Capital', icon: Wallet, value: formatIDRFull(workingCapital), status: workingCapital > 0 ? 'Healthy' : 'Risk' },
+    { label: 'Cash Runway', icon: Hourglass, value: `${cashRunway}mo`, status: cashRunway >= 6 ? 'Healthy' : 'Watch' },
   ];
 
   const overallHealthy = METRICS.every((m) => m.status === 'Healthy');
@@ -52,14 +48,8 @@ export default function LiquidityAnalytics() {
         </span>
       </div>
 
-      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-4">
-        {METRICS.map((m) => (
-          <div key={`liq-${m.label}`} className="bg-muted rounded-xl p-3 text-center">
-            <p className="text-2xs text-muted-foreground mb-1 leading-tight">{m.label}</p>
-            <p className={`text-base font-bold tabular-nums ${STATUS_COLORS[m.status]}`}>{fx(m.value)}</p>
-            <span className={`text-2xs font-medium ${STATUS_COLORS[m.status]}`}>{m.status}</span>
-          </div>
-        ))}
+      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {METRICS.map((m) => <SimpleKpiCard key={`liq-${m.label}`} label={m.label} value={fx(m.value)} icon={m.icon} note={m.status} danger={m.status === 'Risk'} />)}
       </div>
 
       <LiquidityChartInner monthlyTrend={monthlyTrend} />

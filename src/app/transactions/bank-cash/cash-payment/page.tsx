@@ -117,10 +117,10 @@ export default function CashPaymentPage() {
       {/* KPI Cards -- desain sama dengan KPI di Sales Overview */}
       <div>
         {kpiLabel(t('Payment Performance'))}
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <OverviewKpiTile
             label={t('Total Paid')} value={formatIDR(totalPaid)} tone="green" icon={ArrowUpRight}
-            sub={totalDalamProses > 0 ? `${formatIDR(totalDalamProses, true)} ${t('in process')}` : undefined}
+            sub={totalDalamProses > 0 ? `${formatIDR(totalDalamProses)} ${t('in process')}` : undefined}
             pct={pctOf(totalPaid, totalBilled)} pctLabel={t('of bills paid')}
           />
           <OverviewKpiTile
@@ -134,12 +134,12 @@ export default function CashPaymentPage() {
           />
           <OverviewKpiTile
             label={t('Average / Bill')} value={formatIDR(avgTxValue)} tone="sky" icon={Calculator}
-            sub={maxBill > 0 ? `${t('Largest')} ${formatIDR(maxBill, true)}` : undefined}
+            sub={maxBill > 0 ? `${t('Largest')} ${formatIDR(maxBill)}` : undefined}
             pct={pctOf(avgTxValue, maxBill)} pctLabel={t('of largest bill')}
           />
           <OverviewKpiTile
             label={t('Overdue')} value={String(overdueCount)} tone={overdueCount > 0 ? 'danger' : 'sky'} icon={AlertTriangle}
-            sub={overdueCount > 0 ? `${t('Worth')} ${formatIDR(overdueTotal, true)}` : undefined}
+            sub={overdueCount > 0 ? `${t('Worth')} ${formatIDR(overdueTotal)}` : undefined}
             pct={pctOf(overdueCount, txCount)} pctLabel={t('of all bills')}
           />
         </div>

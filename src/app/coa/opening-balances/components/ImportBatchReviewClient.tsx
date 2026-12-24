@@ -14,8 +14,7 @@ import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   AlertTriangle, ArrowLeft, Ban, CheckCircle2, ChevronRight, CircleDot, Inbox, ListTree, Loader2, Search, Send,
-  ShieldCheck, Upload, X, XCircle,
-} from 'lucide-react';
+  ShieldCheck, Upload, X, XCircle, Layers} from 'lucide-react';
 import { formatAmount } from '@/lib/openingBalanceStore';
 import {
   approveImportBatch,
@@ -30,6 +29,7 @@ import {
 import { BatchStatusBadge, formatDateTime, metaModul } from './importUi';
 import { branchLabel } from './obUi';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 
 type Aksi = 'submit' | 'approve' | 'reject' | 'cancel' | null;
 type Filter = 'all' | ImportRowStatus;
@@ -295,20 +295,15 @@ export default function ImportBatchReviewClient() {
 
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_340px]">
           {/* Ringkasan validasi */}
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          <div className="grid grid-cols-1 content-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {([
-              ['Total rows', b.total_rows, 'text-foreground'],
-              ['Valid', b.valid_rows, 'text-emerald-600'],
-              ['Warnings', b.warning_rows, 'text-amber-600'],
-              ['Errors', b.error_rows, 'text-red-600'],
-            ] as const).map(([label, val, cls]) => (
-              <div key={label} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-                <p className="text-xs font-medium text-muted-foreground">{label}</p>
-                <p className={`mt-1 text-2xl font-bold tabular-nums ${cls}`}>{val}</p>
-              </div>
-            ))}
+              ['Total rows', b.total_rows, Layers],
+              ['Valid', b.valid_rows, CheckCircle2],
+              ['Warnings', b.warning_rows, AlertTriangle],
+              ['Errors', b.error_rows, XCircle],
+            ] as const).map(([label, val, icon]) => <SimpleKpiCard key={label} label={label} value={val} icon={icon} danger={(label === 'Errors' || label === 'Warnings') && val > 0} />)}
             {isCoa && (
-              <div className="col-span-2 flex flex-wrap items-center gap-x-8 gap-y-2 rounded-2xl border border-border bg-card p-4 shadow-sm md:col-span-4">
+              <div className="col-span-2 flex flex-wrap items-center gap-x-8 gap-y-2 rounded-2xl border border-border bg-card p-4 shadow-sm sm:col-span-2 xl:col-span-4">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Total debit</p>
                   <p className="font-mono text-base font-bold tabular-nums text-foreground">{formatAmount(b.total_debit)}</p>
@@ -326,7 +321,7 @@ export default function ImportBatchReviewClient() {
               </div>
             )}
             {!isCoa && (
-              <div className="col-span-2 flex flex-wrap items-center gap-x-8 gap-y-2 rounded-2xl border border-border bg-card p-4 shadow-sm md:col-span-4">
+              <div className="col-span-2 flex flex-wrap items-center gap-x-8 gap-y-2 rounded-2xl border border-border bg-card p-4 shadow-sm sm:col-span-2 xl:col-span-4">
                 {(isAset
                   ? [['Original cost', b.total_debit], ['Accumulated depreciation', b.total_credit], ['Net book value', b.total_debit - b.total_credit]] as const
                   : meta.amounts.map(a => [a.label, b[a.field]] as const)

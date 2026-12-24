@@ -285,7 +285,7 @@ export default function DebtAnalysisSection({ isSampleData, companyName, metrics
                   tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                   axisLine={false}
                   tickLine={false}
-                  tickFormatter={v => `${v}M`}
+                  tickFormatter={v => `${v}Jt`}
                   width={56}
                   ticks={yTicks}
                   domain={yDomain}
@@ -293,7 +293,7 @@ export default function DebtAnalysisSection({ isSampleData, companyName, metrics
                 />
                 <Tooltip
                   contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, fontSize: 11 }}
-                  formatter={(v: number) => [fx(`Rp ${v.toLocaleString('id-ID')}M`), 'Obligations']}
+                  formatter={(v: number) => [fx(`Rp ${v.toLocaleString('id-ID')}Jt`), 'Obligations']}
                   cursor={false}
                 />
                 <Bar

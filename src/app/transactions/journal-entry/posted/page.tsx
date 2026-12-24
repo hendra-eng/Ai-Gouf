@@ -363,7 +363,7 @@ export default function JournalEntryPostedPage() {
         )}
 
         {/* KPI Cards -- desain sama dengan Sales > Posted */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <JePostedKpiTile label="Total Posted" value={String(totalPosted)} pct={pctOf(totalPosted, allEntries.length)} pctLabel="of all entries" icon={FileText} />
           <JePostedKpiTile label="Posted Value" value={fmt(totalDebit)} pct={pctOf(totalDebit, allDebit)} pctLabel="of all entry value" icon={BookOpen} />
           <JePostedKpiTile label="Posted Today" value={String(postedToday)} pct={pctOf(postedToday, totalPosted)} pctLabel="of total posted" icon={CalendarDays} />

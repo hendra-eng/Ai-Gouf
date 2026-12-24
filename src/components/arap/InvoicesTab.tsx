@@ -17,6 +17,7 @@ import {
 } from './arapSalesUi';
 import FilterSelect from '@/app/transactions/purchase/components/FilterSelect';
 import type { TabId } from './ArApWorkspace';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 // Tab Invoices / Bills (dataset/picture/Template UI/Account Receivable/8.jpeg):
 // semua dokumen posted per tanggal as_of, filter tanggal / pihak / status /
@@ -118,10 +119,10 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
   };
 
   const kartu = [
-    { label: `Total ${cfg.docs}`, value: ring.total, n: ring.totalN, icon: FileText, tone: 'bg-neutral-100 text-neutral-600', pct: null as number | null, danger: false },
-    { label: `Open ${cfg.docs}`, value: ring.open, n: ring.openN, icon: Clock, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200', pct: pct(ring.open), danger: false },
-    { label: `Overdue ${cfg.docs}`, value: ring.overdue, n: ring.overdueN, icon: Timer, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200', pct: pct(ring.overdue), danger: true },
-    { label: `${cfg.settled} Amount`, value: ring.paid, n: ring.paidN, icon: CheckCircle2, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200', pct: pct(ring.paid), danger: false },
+    { label: `Total ${cfg.docs}`, value: ring.total, n: ring.totalN, icon: FileText, pct: null as number | null, danger: false },
+    { label: `Open ${cfg.docs}`, value: ring.open, n: ring.openN, icon: Clock, pct: pct(ring.open), danger: false },
+    { label: `Overdue ${cfg.docs}`, value: ring.overdue, n: ring.overdueN, icon: Timer, pct: pct(ring.overdue), danger: true },
+    { label: `${cfg.settled} Amount`, value: ring.paid, n: ring.paidN, icon: CheckCircle2, pct: pct(ring.paid), danger: false },
   ];
 
   return (
@@ -331,23 +332,11 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
         <DocDrawer cfg={cfg} doc={lihat} settlements={settlements} onClose={() => setLihat(null)} />
       </Card>
 
-      <div className="grid grid-cols-1 gap-0 overflow-hidden relative rounded-xl border border-neutral-300 bg-white before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 shadow-sm sm:grid-cols-2 xl:grid-cols-4">
-        {kartu.map((k, i) => {
-          const Ikon = k.icon;
-          return (
-            <div key={k.label} className={`flex items-center gap-4 px-5 py-4 ${i ? 'border-t border-neutral-300 sm:border-l sm:border-t-0' : ''}`}>
-              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${k.tone}`}><Ikon size={20} /></span>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs text-neutral-500">{k.label}</p>
-                <p className={`truncate text-lg font-semibold ${k.danger && k.value > 0 ? 'text-rose-600' : 'text-neutral-900'}`}>{rupiah(k.value)}</p>
-                <p className="text-[11px] text-neutral-500">{k.n} {k.n === 1 ? cfg.doc.toLowerCase() : cfg.docs.toLowerCase()}</p>
-              </div>
-              {k.pct !== null && (
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${k.danger ? 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200' : i === 3 ? 'bg-emerald-50 text-emerald-700' : 'bg-sky-50 text-sky-700'}`}>{k.pct}%</span>
-              )}
-            </div>
-          );
-        })}
+      <div className={kpiGridClass(kartu.length)}>
+        {kartu.map(k => (
+          <SimpleKpiCard key={k.label} label={k.label} value={rupiah(k.value)} icon={k.icon} danger={k.danger && k.value > 0}
+            note={`${k.n} ${k.n === 1 ? cfg.doc.toLowerCase() : cfg.docs.toLowerCase()}${k.pct !== null ? ` · ${k.pct}% of total` : ''}`} />
+        ))}
       </div>
     </div>
   );

@@ -208,7 +208,7 @@ function QuarterComparisonChart() {
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
           <YAxis
-            tickFormatter={(v) => `${v}M`}
+            tickFormatter={(v) => `${v}Jt`}
             tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
             axisLine={false}
             tickLine={false}
@@ -274,14 +274,14 @@ export default function QuarterComparison() {
                 <tr key={`qc-${row.metric}`} className="border-b border-border hover:bg-secondary/40 transition-colors">
                   <td className="py-2.5 font-medium text-foreground">{row.metric}</td>
                   <td className="py-2.5 text-right tabular-nums text-muted-foreground">
-                    {row.unit === '%' ? `${row.q1}%` : `Rp ${row.q1}M`}
+                    {row.unit === '%' ? `${row.q1}%` : `Rp ${row.q1}Jt`}
                   </td>
                   <td className="py-2.5 text-right tabular-nums font-semibold text-foreground">
-                    {row.unit === '%' ? `${row.q2}%` : `Rp ${row.q2}M`}
+                    {row.unit === '%' ? `${row.q2}%` : `Rp ${row.q2}Jt`}
                   </td>
                   <td className="py-2.5 text-right tabular-nums">
                     <span className={isNeutral ? 'text-muted-foreground' : isPositive ? 'text-success' : 'text-danger'}>
-                      {row.change > 0 ? '+' : ''}{row.unit === '%' ? `${row.change}pp` : `Rp ${Math.abs(row.q2 - row.q1)}M`}
+                      {row.change > 0 ? '+' : ''}{row.unit === '%' ? `${row.change}pp` : `Rp ${Math.abs(row.q2 - row.q1)}Jt`}
                     </span>
                   </td>
                   <td className="py-2.5 text-right">

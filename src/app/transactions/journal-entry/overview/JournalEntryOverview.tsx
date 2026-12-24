@@ -47,7 +47,6 @@ const STATUS_LABEL: Record<string, string> = {
 const STATUS_DONUT_LABEL: Record<string, string> = { ...STATUS_LABEL, pending: 'Pending Review' };
 
 const fmtInt = (n: number) => Math.round(n).toLocaleString('en-US');
-const fmtIdrCompact = (n: number) => formatIDR(n, true);
 
 const dateTimeFmt = new Intl.DateTimeFormat('en-GB', {
   day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -356,7 +355,7 @@ export default function JournalEntryOverview() {
       {/* KPI Cards */}
       <div>
         <SectionLabel>Journal Status</SectionLabel>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <OverviewKpiTile
             label="Total Journal Entries" value={fmtInt(stats.total)} icon={BookOpen}
             sub={stats.total > 0 ? `${fmtInt(stats.posted)} posted` : undefined}
@@ -382,7 +381,7 @@ export default function JournalEntryOverview() {
 
       <div>
         <SectionLabel>Balance & Exceptions</SectionLabel>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <OverviewKpiTile
             label="Unbalanced Entries" value={fmtInt(stats.unbalanced)} icon={Scale}
             sub={stats.unbalanced > 0 ? 'Require correction' : undefined}
@@ -400,7 +399,7 @@ export default function JournalEntryOverview() {
           />
           <OverviewKpiTile
             label="Total Credits" value={formatIDR(stats.totalCredit)} icon={TrendingDown}
-            sub={Math.abs(stats.imbalance) > 0.01 ? `${fmtIdrCompact(Math.abs(stats.imbalance))} imbalance` : 'Balanced'}
+            sub={Math.abs(stats.imbalance) > 0.01 ? `${formatIDR(Math.abs(stats.imbalance))} imbalance` : 'Balanced'}
             pct={pctOf(stats.totalCredit, Math.max(stats.totalDebit, stats.totalCredit))} pctLabel="of the larger side"
           />
         </div>
@@ -408,7 +407,7 @@ export default function JournalEntryOverview() {
 
       <div>
         <SectionLabel>Adjustments</SectionLabel>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <OverviewKpiTile
             label="Adjusting Entries" value={fmtInt(adj.count)} icon={Layers}
             sub={adj.count > 0 ? `${fmtInt(adj.posted)} posted` : undefined}

@@ -8,28 +8,16 @@ import React from 'react';
 import { AlertTriangle, Boxes } from 'lucide-react';
 import type { InvOverview } from '@/lib/inventoryStore';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 
 const OK_COLOR = '#16A34A';   // = seri "Stock Value" di chart tren
 const LOW_COLOR = '#F59E0B';
 const OUT_COLOR = '#DC2626';  // = seri "Stock Out" di chart tren
 
-function Tile({ icon: Icon, label, value, sub, tone = 'neutral', onClick }: {
+function Tile({ icon, label, value, sub, tone = 'neutral', onClick }: {
   icon: React.ElementType; label: string; value: string; sub: string; tone?: 'neutral' | 'amber'; onClick?: () => void;
 }) {
-  const body = (
-    <>
-      <div className="flex items-center gap-1.5 text-[10.5px] font-medium text-neutral-500">
-        <span className={`flex h-5 w-5 items-center justify-center rounded-md ${tone === 'amber' ? 'bg-amber-50 text-amber-600' : 'bg-white text-neutral-600 ring-1 ring-neutral-200'}`}><Icon size={12} /></span>
-        {label}
-      </div>
-      <div className="mt-1.5 truncate text-sm font-semibold leading-tight text-neutral-900" title={value}>{value}</div>
-      <div className="mt-0.5 truncate text-[10.5px] text-neutral-500" title={sub}>{sub}</div>
-    </>
-  );
-  const cls = 'min-w-0 rounded-lg bg-neutral-50 px-3 py-2.5 text-left ring-1 ring-neutral-200';
-  return onClick
-    ? <button type="button" onClick={onClick} className={`${cls} transition-colors hover:bg-neutral-100`}>{body}</button>
-    : <div className={cls}>{body}</div>;
+  return <SimpleKpiCard label={label} value={value} icon={icon} note={sub} onClick={onClick} danger={tone === 'amber' ? true : undefined} />;
 }
 
 export default function InvCategoryInsights({ data, onItems }: { data: InvOverview | null; onItems: () => void }) {

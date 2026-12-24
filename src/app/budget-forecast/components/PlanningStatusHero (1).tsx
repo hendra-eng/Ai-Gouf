@@ -1,0 +1,82 @@
+'use client';
+import { Banknote, BarChart3, CheckCircle2, Package, ShieldCheck, TrendingUp } from 'lucide-react';
+import React from 'react';
+import Icon from '@/components/ui/AppIcon';
+import { formatIDR, formatIDRFull } from '@/lib/financialData';
+import { useCurrency } from '@/lib/currency';
+import { useActiveClient } from '@/lib/activeClient';
+import { useBudgetData } from '../lib/budgetBridge';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
+
+export default function PlanningStatusHero() {
+  const { fx } = useCurrency();
+  const { activeClientName } = useActiveClient();
+  const { kpis, lines, periodLabel, isSampleData, capexBudget, expectedCollections } = useBudgetData();
+
+  const achievement = kpis.totalBudget !== 0 ? Math.round((kpis.totalActual / kpis.totalBudget) * 1000) / 10 : 0;
+  const forecastVsBudget = lines.revenue.budget !== 0 ? ((lines.revenue.forecast - lines.revenue.budget) / lines.revenue.budget) * 100 : 0;
+  const isOnTrack = achievement >= 95;
+  const forecastConfidence = Math.max(50, Math.min(95, 95 - Math.abs(forecastVsBudget) * 2));
+
+  const STATUS_ITEMS = [
+    { label: 'Budget Achievement', value: `${achievement}%`, trend: kpis.variance >= 0 ? 'Above budget' : 'Below budget', icon: CheckCircle2 },
+    { label: 'Forecast vs Budget', value: `${forecastVsBudget >= 0 ? '+' : ''}${forecastVsBudget.toFixed(1)}%`, trend: forecastVsBudget >= 0 ? 'Above Plan' : 'Below Plan', icon: TrendingUp },
+    { label: 'Actual Revenue', value: formatIDRFull(kpis.totalActual), trend: `YTD ${periodLabel || ''}`, icon: Banknote },
+    { label: 'Forecast Revenue', value: formatIDRFull(lines.revenue.forecast), trend: 'Full Year', icon: BarChart3 },
+    { label: 'Forecast Confidence', value: `${forecastConfidence.toFixed(1)}%`, trend: forecastConfidence >= 80 ? 'High Confidence' : 'Moderate Confidence', icon: ShieldCheck },
+    // [BARU] Dari asumsi tersimpan (forecast_assumption.collection_rate_pct
+    // & .capex) -- sebelumnya kedua kolom ini tersimpan di database tapi
+    // tidak dipakai perhitungan/tampilan apa pun.
+    { label: 'Expected Collections', value: formatIDRFull(expectedCollections), trend: 'From revenue budget × collection rate', icon: Banknote },
+    { label: 'CapEx Budget', value: formatIDRFull(capexBudget), trend: 'Planned, not yet in Assets module', icon: Package },
+  ];
+
+  return (
+    <div className="card-base p-6 bg-gradient-to-br from-card to-muted/40 border-primary/20">
+      <div className="flex flex-col gap-6">
+        {/* Left: Title + progress */}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center">
+              <Icon name="FlagIcon" size={20} className="text-primary" />
+            </div>
+            <div>
+              <h2 data-zafeb-type="section-title" className="text-xl font-bold text-foreground">Financial Plan</h2>
+              <p data-zafeb-type="section-description" className="text-xs text-muted-foreground">
+                {activeClientName || 'No active client'} · {periodLabel || 'Year to date'}
+                {isSampleData ? ' · Sample data' : ''}
+              </p>
+            </div>
+            <span className={`ml-auto px-2.5 py-1 rounded-full text-xs font-semibold border flex items-center gap-1 ${isOnTrack ? 'bg-positive-subtle text-positive border-positive/20' : 'bg-warning-subtle text-warning border-warning/20'}`}>
+              <Icon name={isOnTrack ? 'CheckCircleIcon' : 'ExclamationCircleIcon'} size={12} />
+              {isOnTrack ? 'On Track' : 'Behind Plan'}
+            </span>
+          </div>
+
+          {/* Progress bar */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground font-medium">Budget Achievement</span>
+              <span className="font-bold text-foreground tabular-nums">{achievement}%</span>
+            </div>
+            <div className="h-3 bg-muted rounded-full overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-primary to-chart-2 transition-all duration-700"
+                style={{ width: `${Math.min(100, Math.max(0, achievement))}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>{fx(formatIDR(kpis.totalActual, true))}</span>
+              <span>{fx(`Budget: ${formatIDR(kpis.totalBudget, true)}`)}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Status items */}
+        <div className={kpiGridClass(STATUS_ITEMS.length + 1)}>
+          {STATUS_ITEMS.map((item) => <SimpleKpiCard key={`status-${item.label}`} label={item.label} value={fx(item.value)} icon={item.icon} note={item.trend} />)}
+        </div>
+      </div>
+    </div>
+  );
+}

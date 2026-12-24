@@ -12,13 +12,6 @@ import { rupiah } from '../lib/payrollExport';
 const TrendChart = dynamic(() => import('./PayrollCharts').then(m => m.TrendChart), { ssr: false });
 const DepartmentChart = dynamic(() => import('./PayrollCharts').then(m => m.DepartmentChart), { ssr: false });
 
-const compact = (n: number) => {
-  const a = Math.abs(n);
-  if (a >= 1e9) return `Rp ${(a / 1e9).toFixed(2).replace('.', ',')}M`;
-  if (a >= 1e6) return `Rp ${(a / 1e6).toFixed(1).replace('.', ',')}Jt`;
-  return `Rp ${Math.round(a).toLocaleString('id-ID')}`;
-};
-
 function pct(now: number, prev: number | undefined) {
   if (!prev) return undefined;
   return ((now - prev) / prev) * 100;
@@ -92,22 +85,22 @@ export default function PayrollOverview({ store, goTo }: { store: PayrollStore; 
     <div>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
         <KpiCard
-          title="Karyawan Aktif" value={String(active.length)} icon="UsersIcon" iconBg="bg-blue-50" iconColor="text-blue-600"
+          title="Karyawan Aktif" value={String(active.length)} icon="UsersIcon"
           subLabel={`${employees.length - active.length} nonaktif`} changeNeutral change={latest ? `${latest.lines.length} di payroll terakhir` : undefined}
         />
         <KpiCard
-          title="Gaji Bruto" value={t ? compact(t.grossCash) : '—'} icon="BanknotesIcon" iconBg="bg-green-50" iconColor="text-green-600"
+          title="Gaji Bruto" value={t ? rupiah(t.grossCash) : '—'} icon="BanknotesIcon"
           subLabel={latest ? periodLabel(latest.period) : 'Belum ada payroll run'}
           change={t && tp ? pct(t.grossCash, tp.grossCash) : undefined} changeLabel="vs bulan lalu"
         />
         <KpiCard
-          title="Take Home Pay" value={t ? compact(t.netPay) : '—'} icon="CreditCardIcon" iconBg="bg-emerald-50" iconColor="text-emerald-600"
+          title="Take Home Pay" value={t ? rupiah(t.netPay) : '—'} icon="CreditCardIcon"
           subLabel="Total transfer ke karyawan"
           change={t && tp ? pct(t.netPay, tp.netPay) : undefined} changeLabel="vs bulan lalu"
         />
         <KpiCard
-          title="Kewajiban Pajak & BPJS" value={t ? compact(t.pph21 + t.bpjsPayable) : '—'} icon="ReceiptPercentIcon" iconBg="bg-amber-50" iconColor="text-amber-600"
-          subLabel={t ? `PPh 21 ${compact(t.pph21)} • BPJS ${compact(t.bpjsPayable)}` : 'Setor setelah payroll dibayar'}
+          title="Kewajiban Pajak & BPJS" value={t ? rupiah(t.pph21 + t.bpjsPayable) : '—'} icon="ReceiptPercentIcon"
+          subLabel={t ? `PPh 21 ${rupiah(t.pph21)} • BPJS ${rupiah(t.bpjsPayable)}` : 'Setor setelah payroll dibayar'}
           changeNeutral change={undefined}
         />
       </div>

@@ -28,6 +28,7 @@ import {
 } from '@/lib/openingBalanceImportStore';
 import { ObClientSwitcher } from './ObClientSwitcher';
 import { BatchStatusBadge, ControlStatusBanner, ControlStatusLine, IMPORT_MODULE_META, type ImportModuleMeta } from './importUi';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 
 const fmtPeriode = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' });
 
@@ -139,14 +140,7 @@ export default function OpeningBalanceImportTab({ ob, clientName, onGantiClient,
           ['Pending', total - imported, Clock],
           ['Reconciled', kontrol.filter(k => k.status === 'reconciled').length, BarChart3],
         ] as const).map(([label, val, Icon]) => (
-          <div key={label} className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
-            <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
-            <div className="flex items-start justify-between gap-2">
-              <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200"><Icon size={16} /></span>
-            </div>
-            <p className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{ringkasan ? val : '–'}</p>
-          </div>
+          <SimpleKpiCard key={label} label={label} value={ringkasan ? val : '–'} icon={Icon} />
         ))}
       </div>
 

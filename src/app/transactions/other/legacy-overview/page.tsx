@@ -305,14 +305,12 @@ export default function OtherTransactionsPage() {
           title="Total Other"
           value={totalOther}
           icon="Squares2X2Icon"
-          iconColor="text-slate-600"
-          iconBg="bg-slate-100"
-          subLabel={draftCount > 0 ? `+ ${formatIDR(draftTotal, true)} pending approval` : undefined}
+          subLabel={draftCount > 0 ? `+ ${formatIDR(draftTotal)} pending approval` : undefined}
         />
-        <KpiCard title="Jumlah Transaksi" value={String(txCount)} icon="DocumentTextIcon" iconColor="text-blue-600" iconBg="bg-blue-50" />
-        <KpiCard title="Rata-rata / Transaksi" value={avgTxValue} icon="CalculatorIcon" iconColor="text-purple-600" iconBg="bg-purple-50" />
-        <KpiCard title="Belum Diposting" value={String(unpostedCount)} icon="ClockIcon" iconColor="text-amber-600" iconBg="bg-amber-50" alert={unpostedCount > 0} />
-        <KpiCard title="Perlu Ditinjau" value={String(needsReview)} icon="ExclamationTriangleIcon" iconColor="text-rose-600" iconBg="bg-rose-50" alert={needsReview > 0} />
+        <KpiCard title="Jumlah Transaksi" value={String(txCount)} icon="DocumentTextIcon" />
+        <KpiCard title="Rata-rata / Transaksi" value={avgTxValue} icon="CalculatorIcon" />
+        <KpiCard title="Belum Diposting" value={String(unpostedCount)} icon="ClockIcon" alert={unpostedCount > 0} />
+        <KpiCard title="Perlu Ditinjau" value={String(needsReview)} icon="ExclamationTriangleIcon" alert={needsReview > 0} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">

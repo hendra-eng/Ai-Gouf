@@ -252,7 +252,7 @@ export default function CashBankExceptions() {
       )}
 
       {/* KPI Cards -- ukuran & posisi sama dengan Source Data (SourceKpiTile) */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {kpiTiles.map(k => (
           <SourceKpiTile
             key={k.label}

@@ -19,6 +19,7 @@ import SalesChartCrosshair from './SalesChartCrosshair';
 import { salesFont } from './salesFont';
 import SalesLoading from './SalesLoading';
 import SalesCandleLayer, { type SalesChartType } from './SalesCandleLayer';
+import SimpleKpiCard, { kpiNote } from '@/components/shared/SimpleKpiCard';
 
 // ── Sumbu Y: lebarnya dihitung otomatis dari label harga terlebar (lihat salesAxisWidth di
 // dalam komponen), dan margin kiri chart = 0, supaya label harga terlebar mulai tepat di
@@ -38,19 +39,8 @@ const SALES_POSTED_COLOR = '#10B981'; // hijau: bagian sales yang sudah dipostin
 const SALES_LINE_COLOR = '#2563EB';  // biru garis chart (sama dengan warna nomor invoice)
 const salesEaseOutQuint = (t: number) => 1 - Math.pow(1 - t, 5);
 
-// Kartu KPI Overview -- desain sama dengan kartu KPI di tab Source Data, Sales
-// Transaction & Posted (garis aksen atas, gradasi hijau lembut, kilau di sudut,
-// ikon, bar proporsi). Nada hijau brand; 'warn'/'danger' hanya dipakai saat ada
-// peringatan (belum diposting, piutang, jatuh tempo).
+// Kartu KPI Overview: kartu standar aplikasi (sama dengan AR/AP).
 type KpiTone = 'slate' | 'amber' | 'green' | 'sky' | 'warn' | 'danger';
-const KPI_TONE: Record<KpiTone, { strip: string; iconBg: string; iconText: string; bar: string; glow: string; border: string }> = {
-  slate: { strip: 'bg-blue-600', iconBg: 'bg-blue-50', iconText: 'text-blue-600', bar: 'bg-blue-600', glow: '', border: 'border-neutral-300' },
-  amber: { strip: 'bg-amber-500', iconBg: 'bg-amber-50', iconText: 'text-amber-600', bar: 'bg-amber-500', glow: '', border: 'border-neutral-300' },
-  green: { strip: 'bg-teal-600', iconBg: 'bg-teal-50', iconText: 'text-teal-600', bar: 'bg-teal-600', glow: '', border: 'border-neutral-300' },
-  sky: { strip: 'bg-sky-500', iconBg: 'bg-sky-50', iconText: 'text-sky-600', bar: 'bg-sky-500', glow: '', border: 'border-neutral-300' },
-  warn: { strip: 'bg-orange-500', iconBg: 'bg-orange-50', iconText: 'text-orange-600', bar: 'bg-orange-500', glow: '', border: 'border-neutral-300' },
-  danger: { strip: 'bg-red-600', iconBg: 'bg-red-50', iconText: 'text-red-600', bar: 'bg-red-600', glow: '', border: 'border-neutral-300' },
-};
 
 function OverviewKpiTile({ label, value, sub, pct, pctLabel, tone, icon: Icon }: {
   label: string;
@@ -61,25 +51,7 @@ function OverviewKpiTile({ label, value, sub, pct, pctLabel, tone, icon: Icon }:
   tone: KpiTone;
   icon: React.ElementType;
 }) {
-  const c = KPI_TONE[tone];
-  const p = Math.min(100, Math.max(0, Math.round(Number.isFinite(pct) ? pct : 0)));
-  return (
-    <div className={`relative overflow-hidden rounded-[10px] border ${c.border} bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700`}>
-      <span className={`absolute inset-x-0 top-0 h-0.5 ${c.strip}`} />
-      <div className="relative flex items-start justify-between gap-2">
-        <p data-zafeb-type="kpi-label" className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
-        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-neutral-200 ${c.iconBg}`}>
-          <Icon size={16} className={c.iconText} />
-        </span>
-      </div>
-      <p data-zafeb-type="kpi-compact" className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900" title={value}>{value}</p>
-      <p className="relative h-4 truncate text-[11px] font-medium text-neutral-500">{sub ?? '\u00A0'}</p>
-      <div className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
-        <div className={`h-full rounded-full ${c.bar}`} style={{ width: `${p > 0 ? Math.max(p, 3) : 0}%` }} />
-      </div>
-      <p className="relative mt-1 truncate text-[11px] font-medium text-neutral-600">{p}% {pctLabel}</p>
-    </div>
-  );
+  return <SimpleKpiCard label={label} value={value} icon={Icon} note={kpiNote(sub, pct, pctLabel)} />;
 }
 
 const pctOf = (n: number, d: number) => (d > 0 ? (n / d) * 100 : 0);
@@ -1095,15 +1067,15 @@ export default function SalesOverview() {
       )}
 
       {/* KPI Cards -- 5 kartu inti: penjualan, pajak keluaran, kas masuk, piutang, tunggakan */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <OverviewKpiTile
           label={t('Total Sales')} value={formatIDR(grossSales)} tone="green" icon={ShoppingCart}
-          sub={txCount > 0 ? `${txCount} ${t('invoices')} · ${formatIDR(postedTotal, true)} ${t('posted')}` : undefined}
+          sub={txCount > 0 ? `${txCount} ${t('invoices')} · ${formatIDR(postedTotal)} ${t('posted')}` : undefined}
           pct={pctOf(postedTotal, grossSales)} pctLabel={t('of sales posted')}
         />
         <OverviewKpiTile
           label={t('VAT Output')} value={formatIDR(totalPPN)} tone="amber" icon={Percent}
-          sub={totalDPP > 0 ? `${t('DPP')} ${formatIDR(totalDPP, true)}` : undefined}
+          sub={totalDPP > 0 ? `${t('DPP')} ${formatIDR(totalDPP)}` : undefined}
           pct={pctOf(totalPPN, totalDPP)} pctLabel={t('of tax base')}
         />
         <OverviewKpiTile
@@ -1116,7 +1088,7 @@ export default function SalesOverview() {
         />
         <OverviewKpiTile
           label={t('Overdue Invoices')} value={String(overdue.count)} tone={overdue.count > 0 ? 'danger' : 'sky'} icon={AlertTriangle}
-          sub={overdue.count > 0 ? `${t('Worth')} ${formatIDR(overdue.total, true)}` : undefined}
+          sub={overdue.count > 0 ? `${t('Worth')} ${formatIDR(overdue.total)}` : undefined}
           pct={pctOf(overdue.count, postedInvoices.length)} pctLabel={t('of posted invoices')}
         />
       </div>

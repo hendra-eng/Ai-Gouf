@@ -34,7 +34,7 @@ export default function OverviewTab({ clientId, range, goTab }: TaxTabProps) {
       <KpiGrid loading={loading} cards={[
         { label: 'Total Tax Base (DPP)', value: rupiah(k?.total_dpp), icon: Coins, tone: 'green', delta: <Delta now={k?.total_dpp} prev={p?.total_dpp} suffix={vs} /> },
         { label: 'Total PPh Payable', value: rupiah(k?.pph_payable), icon: FileText, tone: 'green', delta: <Delta now={k?.pph_payable} prev={p?.pph_payable} suffix={vs} /> },
-        { label: 'VAT Output', value: rupiah(k?.vat_output), icon: ReceiptText, tone: 'red', delta: <Delta now={k?.vat_output} prev={p?.vat_output} suffix={vs} /> },
+        { label: 'VAT Output', value: rupiah(k?.vat_output), icon: ReceiptText, tone: 'green', delta: <Delta now={k?.vat_output} prev={p?.vat_output} suffix={vs} /> },
         { label: 'VAT Input', value: rupiah(k?.vat_input), icon: FileText, tone: 'blue', delta: <Delta now={k?.vat_input} prev={p?.vat_input} suffix={vs} /> },
         { label: 'Tax Paid', value: rupiah(k?.tax_paid), icon: CreditCard, tone: 'green', delta: <Delta now={k?.tax_paid} prev={p?.tax_paid} suffix={vs} /> },
         { label: 'Unpaid Tax', value: rupiah(k?.unpaid), icon: AlertTriangle, tone: 'red', delta: <Delta now={k?.unpaid} prev={p?.unpaid} goodWhenDown suffix={vs} /> },

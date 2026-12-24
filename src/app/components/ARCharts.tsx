@@ -24,7 +24,7 @@ interface ARChartsProps {
   dso: number;
 }
 
-const fmt = (v: number) => `${(v / 1000000).toFixed(0)}M`;
+const fmt = (v: number) => `${(v / 1000000).toFixed(0)}Jt`;
 
 const CustomTooltip = ({ active, payload, label }: any) => {
   const { fx } = useCurrency();
@@ -37,7 +37,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
           <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: p.color || p.stroke || p.fill }} />
           <span className="text-muted-foreground">{p.name}:</span>
           <span className="font-semibold text-foreground">
-            {typeof p.value === 'number' && p.value > 1000 ? fx(`Rp ${(p.value / 1000000).toFixed(0)}M`) : `${p.value}d`}
+            {typeof p.value === 'number' && p.value > 1000 ? fx(`Rp ${(p.value / 1000000).toFixed(0)}Jt`) : `${p.value}d`}
           </span>
         </div>
       ))}

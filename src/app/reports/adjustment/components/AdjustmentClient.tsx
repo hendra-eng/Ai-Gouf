@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { KpiSectionLabel, PurchaseKpiTile } from '@/app/transactions/purchase/components/PurchaseKpiTile';
+import { rupiah } from '@/lib/receivablesPayablesStore';
 import { useActiveClient } from '@/lib/activeClient';
 import { useAuth } from '@/lib/auth';
 import { fetchTrialBalancePeriods, type TbPeriods } from '@/lib/trialBalanceStore';
@@ -476,12 +477,12 @@ export default function AdjustmentClient() {
 
               <div>
                 <KpiSectionLabel>Adjustment Summary · Jan – {MONTH_NAMES[data.periode.end_month - 1]} {data.periode.year}</KpiSectionLabel>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   <PurchaseKpiTile label="Adjusting Entries" value={s.entry_count.toLocaleString('id-ID')} icon={SlidersHorizontal} sub={`${s.line_count.toLocaleString('id-ID')} journal lines`} pct={100} pctLabel="in this period" />
-                  <PurchaseKpiTile label="Total Debit" value={fmtNumber(s.total_debit)} icon={Scale} sub="Adjusting journals" pct={s.total_debit ? 100 : 0} pctLabel="debit side" />
-                  <PurchaseKpiTile label="Total Credit" value={fmtNumber(s.total_kredit)} icon={Scale} sub={s.balanced ? 'Balanced' : 'Needs review'} pct={s.balanced ? 100 : 0} pctLabel={s.balanced ? 'balanced' : 'out of balance'} />
+                  <PurchaseKpiTile label="Total Debit" value={rupiah(s.total_debit)} icon={Scale} sub="Adjusting journals" pct={s.total_debit ? 100 : 0} pctLabel="debit side" />
+                  <PurchaseKpiTile label="Total Credit" value={rupiah(s.total_kredit)} icon={Scale} sub={s.balanced ? 'Balanced' : 'Needs review'} pct={s.balanced ? 100 : 0} pctLabel={s.balanced ? 'balanced' : 'out of balance'} />
                   <PurchaseKpiTile
-                    label="Effect on Net Profit" value={`${profitEffect < 0 ? '−' : profitEffect > 0 ? '+' : ''}${fmtNumber(profitEffect)}`}
+                    label="Effect on Net Profit" value={`${profitEffect > 0 ? '+' : ''}${rupiah(profitEffect)}`}
                     icon={profitEffect < 0 ? TrendingDown : TrendingUp}
                     sub={profitEffect < 0 ? 'Profit decreases' : profitEffect > 0 ? 'Profit increases' : 'No P&L impact'} pct={profitEffect ? 100 : 0} pctLabel="P&L accounts only"
                   />

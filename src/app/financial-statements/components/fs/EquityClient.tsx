@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { ChevronDown, ChevronRight, ExternalLink, Printer } from 'lucide-react';
+import { ChevronDown, ChevronRight, ExternalLink, History, Landmark, Printer, TrendingDown, TrendingUp } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import { useAuth } from '@/lib/auth';
 import { fetchChangesInEquity, type ChangesInEquity, type EquityRow, type PeriodQuery } from '@/lib/fsStore';
@@ -129,10 +129,10 @@ function Dashboard({ d }: { d: ChangesInEquity }) {
   if (c < 0) findings.push({ tone: 'bad', text: 'Equity is negative: the company owes more than it owns.' });
 
   const kpis: Kpi[] = [
-    { key: 'open', label: 'Opening equity', value: o, color: '#94A3B8' },
-    { key: 'up', label: 'Added', value: added, color: FS.own },
-    { key: 'down', label: 'Taken out', value: taken, color: FS.owe },
-    { key: 'close', label: 'Closing equity', value: c, color: FS.keep, prev: o, suffix: 'vs opening' },
+    { key: 'open', label: 'Opening equity', value: o, icon: History, sub: `At ${fmtDate(d.period.start)}` },
+    { key: 'up', label: 'Added', value: added, icon: TrendingUp, sub: 'Profit, capital and other increases' },
+    { key: 'down', label: 'Taken out', value: taken, icon: TrendingDown, sub: 'Losses, dividends and other decreases' },
+    { key: 'close', label: 'Closing equity', value: c, icon: Landmark, prev: o, suffix: 'vs opening' },
   ];
 
   return (

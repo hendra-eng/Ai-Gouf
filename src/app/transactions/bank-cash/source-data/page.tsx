@@ -310,7 +310,7 @@ export default function BankFeedPage() {
       <CashBankTabs />
 
       {/* KPI Cards -- ukuran & posisi sama dengan Source Data Sales / Purchase */}
-      <div className="!mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="!mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpiTiles.map((k) => (
           <SourceKpiTile
             key={k.label}

@@ -5,8 +5,8 @@ import Icon from '@/components/ui/AppIcon';
 import { formatIDR } from '@/lib/financialData';
 import { useCurrency, formatMoney } from '@/lib/currency';
 import { useAnalyticsData } from '../lib/useAnalyticsData';
-import { useTransactions } from '@/app/transactions/context/TransactionsContext';
-import { invoicesFromTransactions, customersFromInvoices } from '@/app/transactions/lib/arBridge';
+import { useOfficialInvoices } from '@/lib/officialInvoices';
+import { customersFromInvoices } from '@/app/transactions/lib/arBridge';
 import { generateAnomalies, countBySeverity, type FinancialAnomaly } from '../lib/anomalyDetection';
 
 // [BARU] Anomali sekarang di-generate dari data REAL client aktif -- lihat
@@ -37,12 +37,9 @@ export default function AnomalyDetection() {
   const { fx } = useCurrency();
   const [expanded, setExpanded] = useState<string | null>(null);
   const analytics = useAnalyticsData();
-  const { transactions } = useTransactions();
+  const { invoices } = useOfficialInvoices('ar');
 
-  const customers = useMemo(() => {
-    const invoices = invoicesFromTransactions(transactions);
-    return customersFromInvoices(invoices);
-  }, [transactions]);
+  const customers = useMemo(() => customersFromInvoices(invoices), [invoices]);
 
   const rp = (v: number) => fx(formatMoney(v, 'IDR'));
 

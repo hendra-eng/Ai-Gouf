@@ -1,11 +1,13 @@
 'use client';
+import { ArrowRightLeft, CalendarClock, Clock, FileText, Percent, RefreshCw, Repeat, ShieldCheck } from 'lucide-react';
 import { useTabSuara } from '@/lib/tabSuara';
 import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
 
-import { formatIDR } from '@/lib/financialData';
+import { formatIDRFull } from '@/lib/financialData';
 import { useCurrency } from '@/lib/currency';
 import { useAnalyticsData } from '../lib/useAnalyticsData';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 
 const SolvencyChartInner = dynamic(() => import('./SolvencyChartInner'), { ssr: false, loading: () => (
   <div className="h-44 animate-pulse bg-muted rounded-xl" />
@@ -20,17 +22,17 @@ export default function SolvencyEfficiencyAnalytics() {
   const { solvency, efficiency, monthlyTrend, isSampleData } = useAnalyticsData();
 
   const SOLVENCY = [
-    { label: 'Debt-to-Equity', value: solvency.debtToEquity.current.toFixed(2), sub: solvency.debtToEquity.current < 0.5 ? 'Low leverage' : solvency.debtToEquity.current < 1 ? 'Moderate leverage' : 'High leverage' },
-    { label: 'Debt Ratio', value: solvency.debtRatio.current.toFixed(3), sub: 'Assets financed by debt' },
-    { label: 'Interest Coverage', value: `${solvency.interestCoverage.current.toFixed(1)}x`, sub: 'EBITDA / Interest' },
-    { label: 'Total Liabilities', value: formatIDR(solvency.totalDebt.current, true), sub: isSampleData ? 'Rp 1.80M' : 'Current + Non-Current' },
+    { label: 'Debt-to-Equity', icon: ArrowRightLeft, value: solvency.debtToEquity.current.toFixed(2), sub: solvency.debtToEquity.current < 0.5 ? 'Low leverage' : solvency.debtToEquity.current < 1 ? 'Moderate leverage' : 'High leverage' },
+    { label: 'Debt Ratio', icon: Percent, value: solvency.debtRatio.current.toFixed(3), sub: 'Assets financed by debt' },
+    { label: 'Interest Coverage', icon: ShieldCheck, value: `${solvency.interestCoverage.current.toFixed(1)}x`, sub: 'EBITDA / Interest' },
+    { label: 'Total Liabilities', icon: FileText, value: formatIDRFull(solvency.totalDebt.current), sub: isSampleData ? 'Rp 1.80M' : 'Current + Non-Current' },
   ];
 
   const EFFICIENCY = [
-    { label: 'Asset Turnover', value: `${efficiency.assetTurnover.current.toFixed(2)}x`, sub: 'Revenue / Assets' },
-    { label: 'DSO', value: `${Math.round(efficiency.dso.current)}d`, sub: 'Days Sales Outstanding' },
-    { label: 'DPO', value: `${Math.round(efficiency.dpo.current)}d`, sub: 'Days Payable Outstanding' },
-    { label: 'Cash Conv. Cycle', value: `${Math.round(efficiency.cashConversionCycle.current)}d`, sub: 'DSO - DPO' },
+    { label: 'Asset Turnover', icon: RefreshCw, value: `${efficiency.assetTurnover.current.toFixed(2)}x`, sub: 'Revenue / Assets' },
+    { label: 'DSO', icon: Clock, value: `${Math.round(efficiency.dso.current)}d`, sub: 'Days Sales Outstanding' },
+    { label: 'DPO', icon: CalendarClock, value: `${Math.round(efficiency.dpo.current)}d`, sub: 'Days Payable Outstanding' },
+    { label: 'Cash Conv. Cycle', icon: Repeat, value: `${Math.round(efficiency.cashConversionCycle.current)}d`, sub: 'DSO - DPO' },
   ];
 
   const items = tab === 'solvency' ? SOLVENCY : EFFICIENCY;
@@ -59,14 +61,8 @@ export default function SolvencyEfficiencyAnalytics() {
         <p className="text-xs text-muted-foreground -mt-2 mb-3">Showing sample data</p>
       )}
 
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        {items.map((item) => (
-          <div key={`solv-${item.label}`} className="bg-muted rounded-xl p-3">
-            <p className="text-2xs text-muted-foreground mb-1">{item.label}</p>
-            <p className="number-display text-xl font-bold text-foreground leading-none">{fx(item.value)}</p>
-            <p className="text-2xs text-muted-foreground mt-0.5">{fx(item.sub)}</p>
-          </div>
-        ))}
+      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {items.map((item) => <SimpleKpiCard key={`solv-${item.label}`} label={item.label} value={fx(item.value)} icon={item.icon} note={fx(item.sub)} />)}
       </div>
 
       <SolvencyChartInner mode={tab} monthlyTrend={monthlyTrend} />

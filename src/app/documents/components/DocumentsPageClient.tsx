@@ -21,6 +21,7 @@ import { useCurrency } from '@/lib/currency';
 import PageHeading from '@/components/shared/PageHeading';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { btnOutline, btnPrimary, btnSmall, Card, inputCls, NumberPager } from '@/components/arap/arapSalesUi';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 // [BARU] Sambungkan ke client aktif -- lihat lib/useDocumentsData.ts untuk
 // sumber backend & keterbatasan pemetaan (folder/status/confidence).
 import { useDocumentsData } from '../lib/useDocumentsData';
@@ -84,23 +85,8 @@ type Kartu = { label: string; value: string; icon: React.ElementType; note: stri
 
 function KpiGrid({ kartu, loading }: { kartu: Kartu[]; loading: boolean }) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {kartu.map(c => {
-        const Ikon = c.icon;
-        return (
-          <div key={c.label} className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
-            <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
-            <div className="flex items-start justify-between gap-2">
-              <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={c.label}>{c.label}</p>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200"><Ikon size={16} /></span>
-            </div>
-            {loading ? <div className="mt-2 h-6 w-20 animate-pulse rounded bg-neutral-100" /> : (
-              <p className={`mt-1 truncate text-lg font-semibold tabular-nums tracking-tight ${c.danger ? 'text-rose-600' : 'text-neutral-900'}`}>{c.value}</p>
-            )}
-            <div className="mt-1 min-h-4"><span className="text-[11px] text-neutral-500">{c.note}</span></div>
-          </div>
-        );
-      })}
+    <div className={kpiGridClass(kartu.length)}>
+      {kartu.map(c => <SimpleKpiCard key={c.label} label={c.label} value={c.value} icon={c.icon} note={c.note} danger={!!c.danger} loading={loading} />)}
     </div>
   );
 }

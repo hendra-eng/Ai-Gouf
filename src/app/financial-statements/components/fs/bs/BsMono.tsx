@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, Loader2, Minus, Printer } from 'lucide-react';
+import { Check, ChevronDown, Loader2, Printer } from 'lucide-react';
 import DownloadMenu from '../DownloadMenu';
 import type { PrintReport } from '@/lib/printExport';
 import { useActiveClient } from '@/lib/activeClient';
@@ -9,6 +9,7 @@ import { clientLetterhead } from '../statementTemplate';
 import { fmtCompact } from './bsData';
 import { FS, btnIcon, cardCls, controlCls } from '../ui/tokens';
 import { FsActions } from '../ui/kit';
+import SimpleKpiCard, { KpiDelta, kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 // Komponen UI dasar halaman Financial Statements (toolbar, dropdown, panel, KPI,
 // tabel). Warna & ukuran kontrol diambil dari ../ui/tokens supaya keenam halaman
@@ -184,46 +185,27 @@ export function Delta({ pct, abs, upIsGood = true, suffix, className = '' }: {
   className?: string;
 }) {
   const val = pct ?? abs ?? null;
-  if (val === null || val === undefined) return <span className={`text-[11px] font-medium text-neutral-500 ${className}`}>– {suffix}</span>;
-  const flat = Math.abs(val) < 0.05;
-  const up = val > 0;
-  const good = flat ? null : up === upIsGood;
-  const color = good === null ? 'text-neutral-500' : good ? 'text-emerald-700' : 'text-red-700';
-  const Icon = flat ? Minus : up ? ArrowUpRight : ArrowDownRight;
-  const text = pct !== undefined && pct !== null
-    ? `${up ? '+' : ''}${pct.toFixed(1)}%`
-    : `${up ? '+' : ''}${fmtCompact(abs ?? 0)}`;
-  return (
-    <span className={`inline-flex items-center gap-1 text-[11px] ${className}`}>
-      <span className={`inline-flex items-center gap-0.5 font-semibold ${color}`}><Icon size={13} /> {text}</span>
-      {suffix && <span className="ml-1 font-medium text-neutral-500">{suffix}</span>}
-    </span>
-  );
+  if (val === null || val === undefined) return <span className={`text-[11px] text-neutral-500 ${className}`}>– {suffix}</span>;
+  const text = pct !== undefined && pct !== null ? undefined : fmtCompact(Math.abs(abs ?? 0));
+  return <span className={className}><KpiDelta value={val} text={text} good={(val > 0) === upIsGood} suffix={suffix} /></span>;
 }
 
-/** Satu angka di dalam KpiRow. */
-export function KpiCard({ label, value, delta, tone = 'brand', color, children }: {
+/** Kartu KPI laporan: kartu standar aplikasi (sama dengan AR/AP). */
+export function KpiCard({ label, value, icon, delta, danger }: {
   label: string;
-  value: React.ReactNode;
+  value: string;
   icon?: React.ElementType;
+  /** Dipertahankan agar API sama; kartu KPI monokrom. */
   tone?: Tone;
-  color?: string;
   delta?: React.ReactNode;
-  children?: React.ReactNode;
+  danger?: boolean;
 }) {
-  return (
-    <div className="min-w-0 bg-white px-5 py-4">
-      <p className="flex items-center gap-2 text-xs font-medium text-neutral-600" title={label}><span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: color ?? TONE_COLOR[tone] }} /><span className="truncate">{label}</span></p>
-      <p data-zafeb-type="kpi-value" className="mt-1.5 text-neutral-900">{value}</p>
-      {delta && <div className="mt-1 min-h-4">{delta}</div>}
-      {children}
-    </div>
-  );
+  return <SimpleKpiCard label={label} value={value} icon={icon} note={delta} danger={danger} />;
 }
 
-/** Empat angka utama dalam satu kartu, dipisah garis tipis. */
+/** Empat kartu KPI sejajar. */
 export function KpiRow({ children }: { children: React.ReactNode }) {
-  return <div className={`${cardCls} grid grid-cols-1 gap-px overflow-hidden !bg-neutral-200 sm:grid-cols-2 xl:grid-cols-4`}>{children}</div>;
+  return <div className={kpiGridClass(4)}>{children}</div>;
 }
 
 export function Legend({ items }: { items: { label: string; color: string }[] }) {

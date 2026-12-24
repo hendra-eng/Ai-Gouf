@@ -7,8 +7,8 @@ import { MappingNotice } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { FS_SERIES } from '../ui/tokens';
 import { Select, inputCls } from './BsMono';
-import { fmtAmount, fmtDate, todayIso } from '../fsFormat';
-import { ASSET_SECTIONS, BS_COLORS, LIAB_SECTIONS, fmtCompact, parts, pctChange, prevMonthEnd, shiftYear, useBsSeries, yearEnd, type Merged } from './bsData';
+import { fmtAmount, fmtDate, todayIso, fmtRp } from '../fsFormat';
+import { ASSET_SECTIONS, BS_COLORS, LIAB_SECTIONS, fmtCompact, parts, pctChange, prevMonthEnd, shiftYear, useBsSeries, yearEnd, type Merged, fmtRpCompact } from './bsData';
 import { BsToolbar, ChartTooltip, Delta, KpiCard, KpiRow, Panel, filterLabelCls, type ViewProps } from './BsMono';
 import { bsTemplateReport, fmtLongDate } from '../statementTemplate';
 
@@ -88,9 +88,9 @@ function Body({ m, cmpLbl, asOf }: { m: Merged; cmpLbl: string; asOf: string }) 
   return (
     <div className="space-y-4">
       <KpiRow>
-        <KpiCard label="Total Assets" icon={Database} tone="brand" value={`IDR ${fmtAmount(m.assets[CUR])}`} delta={<Delta pct={pctChange(m.assets[CUR], m.assets[CMP])} suffix={sfx} />} />
-        <KpiCard label="Total Liabilities" icon={FileText} tone="rose" value={`IDR ${fmtAmount(m.liabilities[CUR])}`} delta={<Delta pct={pctChange(m.liabilities[CUR], m.liabilities[CMP])} upIsGood={false} suffix={sfx} />} />
-        <KpiCard label="Total Equity" icon={BarChart3} tone="violet" value={`IDR ${fmtAmount(m.equity[CUR])}`} delta={<Delta pct={pctChange(m.equity[CUR], m.equity[CMP])} suffix={sfx} />} />
+        <KpiCard label="Total Assets" icon={Database} tone="brand" value={`${fmtRp(m.assets[CUR])}`} delta={<Delta pct={pctChange(m.assets[CUR], m.assets[CMP])} suffix={sfx} />} />
+        <KpiCard label="Total Liabilities" icon={FileText} tone="rose" value={`${fmtRp(m.liabilities[CUR])}`} delta={<Delta pct={pctChange(m.liabilities[CUR], m.liabilities[CMP])} upIsGood={false} suffix={sfx} />} />
+        <KpiCard label="Total Equity" icon={BarChart3} tone="violet" value={`${fmtRp(m.equity[CUR])}`} delta={<Delta pct={pctChange(m.equity[CUR], m.equity[CMP])} suffix={sfx} />} />
         <KpiCard label="Current Ratio" icon={PieIcon} tone="sky" value={cr === null ? '–' : cr.toFixed(2)}
           delta={cr !== null && crPrev !== null
             ? <span className="inline-flex items-center gap-1 text-xs"><span className={`font-semibold ${cr >= crPrev ? 'text-neutral-900' : 'text-red-700'}`}>{cr >= crPrev ? '+' : ''}{(cr - crPrev).toFixed(2)}</span><span className="text-neutral-500 ml-1">{sfx}</span></span>
@@ -111,7 +111,7 @@ function Body({ m, cmpLbl, asOf }: { m: Merged; cmpLbl: string; asOf: string }) 
                       <Pie data={comp} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="95%" paddingAngle={2} stroke="none" isAnimationActive={false}>
                         {comp.map((c, i) => <Cell key={c.name} fill={c.name === 'Other Assets' ? DONUT[5] : DONUT[i]} />)}
                       </Pie>
-                      <Tooltip content={<ChartTooltip fmt={v => `IDR ${fmtAmount(v)}`} />} />
+                      <Tooltip content={<ChartTooltip fmt={v => `${fmtRp(v)}`} />} />
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
@@ -129,7 +129,7 @@ function Body({ m, cmpLbl, asOf }: { m: Merged; cmpLbl: string; asOf: string }) 
                   ))}
                 </ul>
                 {Math.abs(compTotal - m.assets[CUR]) > 0.5 && (
-                  <p className="mt-2 text-xs text-neutral-500">Shows positive balances only. Total Assets: IDR {fmtAmount(m.assets[CUR])}.</p>
+                  <p className="mt-2 text-xs text-neutral-500">Shows positive balances only. Total Assets: {fmtRp(m.assets[CUR])}.</p>
                 )}
               </>
             )}
@@ -137,14 +137,14 @@ function Body({ m, cmpLbl, asOf }: { m: Merged; cmpLbl: string; asOf: string }) 
 
           <Panel title="Total Assets Trend" icon={BarChart3}>
             <div className="flex items-baseline gap-2 flex-wrap">
-              <span className="text-xl font-bold text-neutral-900">IDR {fmtCompact(m.assets[CUR])}</span>
+              <span className="text-xl font-bold text-neutral-900">{fmtRpCompact(m.assets[CUR])}</span>
               <Delta pct={pctChange(m.assets[CUR], m.assets[YEARS + 3])} suffix={`vs ${y - 1}`} />
             </div>
             <div className="h-28 mt-2">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={trend} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
                   <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#737373' }} tickLine={false} axisLine={false} />
-                  <Tooltip cursor={{ fill: '#F5F5F5' }} content={<ChartTooltip fmt={v => `IDR ${fmtAmount(v)}`} />} />
+                  <Tooltip cursor={{ fill: '#F5F5F5' }} content={<ChartTooltip fmt={v => `${fmtRp(v)}`} />} />
                   <Bar dataKey="value" name="Total Assets" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false}>
                     {trend.map((d, i) => <Cell key={i} fill={d.last ? BS_COLORS.assets : BS_COLORS.muted} />)}
                   </Bar>
@@ -162,7 +162,7 @@ function SideCard({ title, icon, tone, m, sections, total }: {
   title: string; icon: React.ElementType; tone: 'brand' | 'rose'; m: Merged; sections: string[]; total: { label: string; v: number };
 }) {
   return (
-    <Panel title={title} icon={icon} tone={tone} right={<span className="text-xs text-neutral-500">Amount (IDR)</span>} className="flex flex-col" bodyClass="p-4 pt-3 flex-1 flex flex-col">
+    <Panel title={title} icon={icon} tone={tone} right={<span className="text-xs text-neutral-500">Amount (Rp)</span>} className="flex flex-col" bodyClass="p-4 pt-3 flex-1 flex flex-col">
       <div className="space-y-4 flex-1">
         {sections.map(k => {
           const s = m.sec(k);

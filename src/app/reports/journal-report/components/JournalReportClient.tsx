@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { KpiSectionLabel, PurchaseKpiTile } from '@/app/transactions/purchase/components/PurchaseKpiTile';
+import { rupiah } from '@/lib/receivablesPayablesStore';
 import { useActiveClient } from '@/lib/activeClient';
 import { useAuth } from '@/lib/auth';
 import { fetchGeneralLedger, type GeneralLedger } from '@/lib/generalLedgerStore';
@@ -445,7 +446,7 @@ export default function JournalReportClient() {
         <div className={`space-y-4 ${loading ? 'opacity-60 pointer-events-none' : ''}`}>
           <div>
             <KpiSectionLabel>Journal Summary</KpiSectionLabel>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <PurchaseKpiTile
                 label="Journals" value={visible.length.toLocaleString('id-ID')} icon={Layers}
                 sub={`${sources.length} source${sources.length === 1 ? '' : 's'}`}
@@ -457,13 +458,13 @@ export default function JournalReportClient() {
                 pct={visible.length > 0 ? (unposted / visible.length) * 100 : 0} pctLabel="of journals"
               />
               <PurchaseKpiTile
-                label="Total Debit" value={fmtNumber(totalDebit)} icon={ArrowDownToLine}
-                sub={balanced ? 'Balanced with credit' : `Difference ${fmtNumber(totalDebit - totalCredit)}`}
+                label="Total Debit" value={rupiah(totalDebit)} icon={ArrowDownToLine}
+                sub={balanced ? 'Balanced with credit' : `Difference ${rupiah(totalDebit - totalCredit)}`}
                 pct={totalCredit > 0 ? (totalDebit / totalCredit) * 100 : totalDebit > 0 ? 100 : 0} pctLabel="of total credit"
               />
               <PurchaseKpiTile
-                label="Total Credit" value={fmtNumber(totalCredit)} icon={ArrowUpFromLine}
-                sub={balanced ? 'Balanced with debit' : `Difference ${fmtNumber(totalCredit - totalDebit)}`}
+                label="Total Credit" value={rupiah(totalCredit)} icon={ArrowUpFromLine}
+                sub={balanced ? 'Balanced with debit' : `Difference ${rupiah(totalCredit - totalDebit)}`}
                 pct={totalDebit > 0 ? (totalCredit / totalDebit) * 100 : totalCredit > 0 ? 100 : 0} pctLabel="of total debit"
               />
             </div>

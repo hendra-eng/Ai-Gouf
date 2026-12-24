@@ -1,11 +1,22 @@
 'use client';
 import React from 'react';
+import { Coins, Landmark, Layers, Percent, PiggyBank, TrendingUp } from 'lucide-react';
+import { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 import FinancialKPICard from '@/components/ui/FinancialKPICard';
 import { useCurrency } from '@/lib/currency';
 import type { EquityKpiCard } from '../lib/useEquityData';
 
 // [UBAH] Data contoh di bawah cuma FALLBACK -- lihat EquityContent.tsx
 // (useEquityData()) untuk sumber data ASLI client aktif.
+const KPI_ICON: Record<string, React.ElementType> = {
+  'TOTAL EQUITY': Landmark,
+  'PAID-IN CAPITAL': Coins,
+  'RETAINED EARNINGS': PiggyBank,
+  'CURRENT YEAR PROFIT': TrendingUp,
+  'OTHER EQUITY': Layers,
+  'EQUITY GROWTH': Percent,
+};
+
 const ZERO_SPARK: { v: number }[] = Array(8).fill({ v: 0 });
 
 const mockKpiCards: EquityKpiCard[] = [
@@ -21,9 +32,9 @@ export default function EquityKPIGrid({ cards }: { cards?: EquityKpiCard[] }) {
   const { fx } = useCurrency();
   const kpiCards = cards && cards.length > 0 ? cards : mockKpiCards;
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-6 gap-3 mb-6">
+    <div className={`${kpiGridClass(kpiCards.length)} mb-6`}>
       {kpiCards.map((kpi, i) => (
-        <FinancialKPICard key={`equity-kpi-${i}`} {...kpi} value={fx(kpi.value)} subValue={fx(kpi.subValue)} />
+        <FinancialKPICard key={`equity-kpi-${i}`} label={kpi.label} icon={KPI_ICON[kpi.label]} change={kpi.change} changeLabel={kpi.changeLabel} status={kpi.status} value={fx(kpi.value)} subValue={fx(kpi.subValue)} />
       ))}
     </div>
   );

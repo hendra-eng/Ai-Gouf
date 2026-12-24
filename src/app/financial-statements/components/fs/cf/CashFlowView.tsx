@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from 'recharts';
-import { AlertTriangle, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ExternalLink } from 'lucide-react';
+import { AlertTriangle, Building2, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ExternalLink, Landmark, RefreshCw, Wallet } from 'lucide-react';
 import { CheckBanner, MappingNotice } from '../CheckBanner';
 import { useBsPeriod } from '../bs/BsPeriodFilter';
 import { PeriodFilter } from '../ui/PeriodFilter';
@@ -12,7 +12,7 @@ import { Waterfall } from '../ui/charts';
 import { FS, btnGhost } from '../ui/tokens';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { fmtAmount, fmtDate, glHref, todayIso } from '../fsFormat';
-import { fmtCompact, iso, monthEnd, pctChange } from '../bs/bsData';
+import { iso, monthEnd, pctChange, fmtRpCompact } from '../bs/bsData';
 import { BsToolbar, Panel, Segmented, filterLabelCls, thCls, thRowCls, trCls } from '../bs/BsMono';
 import { CF_COLORS, MAX_COLUMNS, cfReport, fmtRange, mergeSeries, splitRange, useCfSeries, type CfMerged, type CfRow, type Granularity, type Method, type Tone } from './cfData';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
@@ -104,6 +104,7 @@ export default function CashFlowView({ clientId, method, printedBy }: CfViewProp
 
 type Activity = 'operating' | 'investing' | 'financing';
 type Focus = Activity | 'net';
+const KPI_ICON: Record<Focus, React.ElementType> = { operating: RefreshCw, investing: Building2, financing: Landmark, net: Wallet };
 const ACT: { id: Focus; label: string; short: string; color: string }[] = [
   { id: 'operating', label: 'Operating activities', short: 'Operating', color: CF_MONO.operating },
   { id: 'investing', label: 'Investing activities', short: 'Investing', color: CF_MONO.investing },
@@ -131,7 +132,7 @@ function Body({ clientId, m, method, labels, totalLabel, range, showCmp, setShow
   const trendYear = Number(range.start.slice(0, 4));
   const trendLast = Number(range.end.slice(0, 4));
   const net = V.net[T];
-  const kpis: Kpi[] = ACT.map(a => ({ key: a.id, label: a.label, value: V[a.id][T], prev: V[a.id][C], suffix: cmpShort, color: a.color, spark: V[a.id].slice(0, m.cols) }));
+  const kpis: Kpi[] = ACT.map(a => ({ key: a.id, label: a.label, value: V[a.id][T], prev: V[a.id][C], suffix: cmpShort, icon: KPI_ICON[a.id] }));
   const act = ACT.find(a => a.id === step)!;
   const lines = m.rows[method].filter(r => r.kind === 'line' && r.tone === step);
 
@@ -181,11 +182,12 @@ function Body({ clientId, m, method, labels, totalLabel, range, showCmp, setShow
         </div>
       )}
 
+      <KpiStrip items={kpis} active={focus} onSelect={k => {
+        setFocus(p => (p === k ? null : k as Focus));
+        if (k !== 'net') setStep(k as Activity);
+      }} />
+
       <section className="card-elevated-md relative rounded-xl">
-        <KpiStrip embedded items={kpis} active={focus} onSelect={k => {
-          setFocus(p => (p === k ? null : k as Focus));
-          if (k !== 'net') setStep(k as Activity);
-        }} />
         <TrendChart clientId={clientId} method={method} key={range.start + range.end} defaultYear={trendYear} lastYear={trendLast} range={range} focus={focus} />
       </section>
 
@@ -278,10 +280,10 @@ function useCfYearCache(clientId: string, range: { start: string; end: string })
   return { cache, load, loading: pending > 0, error };
 }
 
-// Rupiah nominal penuh; negatif ditulis dengan tanda minus (-IDR 100.000.000).
+// Rupiah nominal penuh; negatif ditulis dengan tanda minus (-Rp 100.000.000).
 const cfRp = (v: number) => {
   const full = Math.round(v);
-  const t = `IDR ${Math.abs(full).toLocaleString('id-ID')}`;
+  const t = `Rp ${Math.abs(full).toLocaleString('id-ID')}`;
   return full < 0 ? `-${t}` : t;
 };
 
@@ -454,7 +456,7 @@ function TrendChart({ clientId, method, defaultYear, lastYear, range, focus }: {
     return [mid - half, mid + half];
   }, [yBase, yZoom, yShift]);
   const yTicks = useMemo(() => cfNiceTicks(yDomain[0], yDomain[1], 6), [yDomain]);
-  // Label sumbu harga selalu nominal penuh (mis. IDR 10.000.000.000), negatif dalam kurung.
+  // Label sumbu harga selalu nominal penuh (mis. Rp 10.000.000.000), negatif dalam kurung.
   const fmtAxisFull = (v: number) => cfRp(v * div);
   const yAxisW = Math.max(48, Math.ceil(Math.max(...yTicks.map(t => fmtAxisFull(t).length)) * 6.6) + 12);
   const plotLeft = yAxisW + CF_MARGIN_LEFT;
@@ -612,14 +614,14 @@ function Composition({ m, method }: { m: CfMerged; method: Method }) {
             onLiveChange={setLive}
             rawValue
             minVisibleDeg={5}
-            formatValue={(v, i) => `IDR ${fmtCompact(sgn(i) * v, 1)}`}
+            formatValue={(v, i) => `${fmtRpCompact(sgn(i) * v, 1)}`}
             formatPct={(pc, i) => fmtShare(sgn(i) * pc)}
           />
         ) : <div className="absolute inset-[12%] rounded-full border-[14px] border-neutral-200" />}
         {active === null && live === null && (
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
             <span className="text-[11px] font-medium text-neutral-500">Net change</span>
-            <span className={`text-lg font-semibold tracking-tight ${m.net[T] < 0 ? NEG : 'text-neutral-900'}`}>IDR {fmtCompact(m.net[T], 1)}</span>
+            <span className={`text-lg font-semibold tracking-tight ${m.net[T] < 0 ? NEG : 'text-neutral-900'}`}>{fmtRpCompact(m.net[T], 1)}</span>
             {p !== null && <span className={`text-[11px] font-semibold ${m.net[T] >= m.net[m.PREV] ? 'text-emerald-700' : NEG}`}>{m.net[T] >= m.net[m.PREV] ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span>}
           </div>
         )}

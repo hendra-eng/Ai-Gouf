@@ -14,7 +14,7 @@
 
 import { useMemo } from 'react';
 import { useNeracaAccounts, teksAkun, bulatkanJuta, NAMA_BULAN, type AkunNeraca, type NeracaAccounts } from '@/lib/neracaBridge';
-import { formatMoney } from '@/lib/currency';
+import { formatMoneyKpi } from '@/lib/currency';
 
 export interface LiabKpiCard {
   label: string;
@@ -124,7 +124,7 @@ export function useLiabilitiesData(): LiabilitiesData {
       return pts.slice(-8);
     };
 
-    const rp = (v: number) => formatMoney(v, 'IDR');
+    const rp = (v: number) => formatMoneyKpi(v, 'IDR');
 
     const kpiCards: LiabKpiCard[] = [
       {

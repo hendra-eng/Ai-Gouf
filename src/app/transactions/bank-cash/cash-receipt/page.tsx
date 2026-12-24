@@ -116,10 +116,10 @@ export default function CashReceiptPage() {
       {/* KPI Cards -- desain sama dengan KPI di Sales Overview */}
       <div>
         {kpiLabel(t('Receipt Performance'))}
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <OverviewKpiTile
             label={t('Total Received')} value={formatIDR(totalReceived)} tone="green" icon={ArrowDownLeft}
-            sub={totalDalamProses > 0 ? `${formatIDR(totalDalamProses, true)} ${t('in process')}` : undefined}
+            sub={totalDalamProses > 0 ? `${formatIDR(totalDalamProses)} ${t('in process')}` : undefined}
             pct={pctOf(totalReceived, totalInvoiced)} pctLabel={t('of invoices received')}
           />
           <OverviewKpiTile
@@ -133,12 +133,12 @@ export default function CashReceiptPage() {
           />
           <OverviewKpiTile
             label={t('Average / Invoice')} value={formatIDR(avgTxValue)} tone="sky" icon={Calculator}
-            sub={maxInvoice > 0 ? `${t('Largest')} ${formatIDR(maxInvoice, true)}` : undefined}
+            sub={maxInvoice > 0 ? `${t('Largest')} ${formatIDR(maxInvoice)}` : undefined}
             pct={pctOf(avgTxValue, maxInvoice)} pctLabel={t('of largest invoice')}
           />
           <OverviewKpiTile
             label={t('Overdue')} value={String(overdueCount)} tone={overdueCount > 0 ? 'danger' : 'sky'} icon={AlertTriangle}
-            sub={overdueCount > 0 ? `${t('Worth')} ${formatIDR(overdueTotal, true)}` : undefined}
+            sub={overdueCount > 0 ? `${t('Worth')} ${formatIDR(overdueTotal)}` : undefined}
             pct={pctOf(overdueCount, txCount)} pctLabel={t('of all invoices')}
           />
         </div>

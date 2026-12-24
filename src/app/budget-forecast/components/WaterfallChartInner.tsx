@@ -44,7 +44,7 @@ const CustomTooltip = ({ active, payload, label, raw }: { active?: boolean; payl
       <p className={`text-sm font-bold tabular-nums ${item.value >= 0 ? 'text-positive' : 'text-negative'}`}>
         {item.value >= 0 ? '+' : ''}Rp {item.value}M
       </p>
-      <p className="text-xs text-muted-foreground">Running: Rp {item.cumulative}M</p>
+      <p className="text-xs text-muted-foreground">Running: Rp {item.cumulative}Jt</p>
     </div>
   );
 };
@@ -259,7 +259,7 @@ export default function WaterfallChartInner({ items }: { items: WaterfallItem[] 
             tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }}
             axisLine={false}
             tickLine={false}
-            tickFormatter={(v) => `${v}M`}
+            tickFormatter={(v) => `${v}Jt`}
             width={WF_AXIS_WIDTH}
             ticks={yTicks}
             domain={yDomain}

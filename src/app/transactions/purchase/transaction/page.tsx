@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { jeRoleLevel } from '@/lib/journalEntryStore';
 import { deletePurchaseTransaction, usePurchaseTransactions, usePurchaseTransactionLines, mapTransactionToUi, mapTransactionLineToUi } from '@/lib/purchaseStore';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import SimpleKpiCard, { kpiNote } from '@/components/shared/SimpleKpiCard';
 
 // Status yang masih bisa diubah lewat form Create Bill (sama dengan purchase_bill_v1.STATUS_BISA_DIUBAH).
 const BILL_EDITABLE: PurchaseStatus[] = ['draft', 'pending_review', 'rejected', 'exception'];
@@ -121,25 +122,7 @@ function PurchaseKpiTile({ label, value, detail, pct, pctLabel, icon: Icon, barA
   icon: React.ElementType;
   barActive: boolean;
 }) {
-  const p = Math.min(100, Math.max(0, Math.round(Number.isFinite(pct) ? pct : 0)));
-  const shown = typeof value === 'number' ? value.toLocaleString('id-ID') : value;
-  return (
-    <div className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
-      <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
-      <div className="relative flex items-start justify-between gap-2">
-        <p data-zafeb-type="kpi-label" className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 ring-1 ring-blue-100">
-          <Icon size={16} className="text-blue-600" />
-        </span>
-      </div>
-      <p data-zafeb-type="kpi-compact" className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900" title={shown}>{shown}</p>
-      <p className="relative h-4 truncate text-[11px] font-medium text-neutral-500">{detail}</p>
-      <div className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
-        <div className="h-full rounded-full bg-blue-600" style={{ width: `${barActive && p > 0 ? Math.max(p, 3) : 0}%` }} />
-      </div>
-      <p className="relative mt-1 truncate text-[11px] font-medium text-neutral-600">{p}% {pctLabel}</p>
-    </div>
-  );
+  return <SimpleKpiCard label={label} value={value} icon={Icon} note={kpiNote(detail, pct, pctLabel)} />;
 }
 
 // Panel detail -- sama dengan SourcePanel di Source Data Sales (border neutral-300, garis aksen hitam tipis
@@ -151,7 +134,7 @@ function SourcePanel({ title, leading, action, children }: {
 }) {
   return (
     <div className="relative flex flex-col overflow-hidden rounded-xl border border-neutral-300 bg-white shadow-sm">
-      <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
+      <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
       <div className="flex items-center justify-between gap-3 border-b border-neutral-300 bg-neutral-50 px-4 pb-3 pt-4">
         <div className="flex min-w-0 items-center gap-3">
           {leading}
@@ -391,7 +374,7 @@ export default function PurchaseTransactionPage() {
 
       <div className={`${salesFont.className} pt-5 space-y-4`}>
         {/* KPI Cards -- desain sama dengan Sales Transaction, grid 6 kartu */}
-        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {kpiTiles.map(k => (
             <PurchaseKpiTile
               key={k.label}

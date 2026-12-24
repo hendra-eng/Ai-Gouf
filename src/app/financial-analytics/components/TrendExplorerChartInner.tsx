@@ -43,7 +43,7 @@ const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?:
             <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }} />
             <span className="text-xs text-muted-foreground">{p.name}</span>
           </div>
-          <span className="text-xs font-semibold tabular-nums text-foreground">{p.value}M</span>
+          <span className="text-xs font-semibold tabular-nums text-foreground">{p.value}Jt</span>
         </div>
       ))}
     </div>
@@ -76,7 +76,7 @@ export default function TrendExplorerChartInner({ selected, horizon, data: rows 
           tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }}
           axisLine={false}
           tickLine={false}
-          tickFormatter={(v) => `${v}M`}
+          tickFormatter={(v) => `${v}Jt`}
           width={50}
         />
         <Tooltip content={<CustomTooltip />} />

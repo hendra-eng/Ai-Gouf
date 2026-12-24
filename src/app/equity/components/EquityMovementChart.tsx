@@ -50,7 +50,7 @@ const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?:
       </div>
       <div className="flex justify-between gap-4 mt-1">
         <span className="text-muted-foreground">Cumulative</span>
-        <span className="font-semibold text-foreground">Rp {d.cumulative.toLocaleString('id-ID')}M</span>
+        <span className="font-semibold text-foreground">Rp {d.cumulative.toLocaleString('id-ID')}Jt</span>
       </div>
     </div>
   );
@@ -302,7 +302,7 @@ export default function EquityMovementChart({ steps, periodLabel }: EquityMoveme
               tick={{ fontSize: 10, fill: 'var(--muted-foreground)' }}
               axisLine={false}
               tickLine={false}
-              tickFormatter={v => `${v}M`}
+              tickFormatter={v => `${v}Jt`}
               width={WF_AXIS_WIDTH}
               ticks={yTicks}
               domain={yDomain}

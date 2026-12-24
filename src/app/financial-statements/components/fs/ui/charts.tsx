@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { fmtAmount } from '../fsFormat';
+import { fmtAmount, fmtRp } from '../fsFormat';
 import { fmtCompact } from '../bs/bsData';
 import { Change, idr, signed, useWidth } from './kit';
 import { FS } from './tokens';
@@ -19,7 +19,7 @@ function TimeTip({ active, payload, compareName, upIsGood }: { active?: boolean;
   return (
     <div className="min-w-[200px] rounded-lg border border-neutral-200 bg-white p-3 text-xs shadow-lg">
       <p className="font-semibold text-neutral-900">{p.label}</p>
-      <p className="mt-1 font-semibold tabular-nums text-neutral-900">IDR {fmtAmount(p.value)}</p>
+      <p className="mt-1 font-semibold tabular-nums text-neutral-900">{fmtRp(p.value)}</p>
       {p.compare !== null && <><p className="mt-1 flex justify-between gap-4 text-neutral-500"><span>{compareName}</span><span className="tabular-nums">{fmtAmount(p.compare)}</span></p><p className="mt-1"><Change cur={p.value} prev={p.compare} upIsGood={upIsGood} /></p></>}
     </div>
   );
@@ -63,7 +63,7 @@ export function Timeline({ name, points, color, kind, selected, onSelect, compar
       </div>
       {/* Pilihan bulan untuk keyboard & pembaca layar; tampilannya = penanda bulan terpilih. */}
       <div className="sr-only">
-        {points.map((p, i) => <button key={p.label} type="button" aria-pressed={i === selected} onClick={() => onSelect(i)}>{p.label}: IDR {fmtAmount(p.value)}</button>)}
+        {points.map((p, i) => <button key={p.label} type="button" aria-pressed={i === selected} onClick={() => onSelect(i)}>{p.label}: {fmtRp(p.value)}</button>)}
       </div>
     </div>
   );
@@ -122,7 +122,7 @@ export function Waterfall({ start, end, steps, selected, onSelect, height = 260 
     const yy = Math.min(y(t.value), zero), h = Math.max(2, Math.abs(zero - y(t.value)));
     return (
       <g>
-        <rect x={x(i)} y={yy} width={bw} height={h} rx={4} fill={t.value < 0 ? FS.neg : t.color ?? FS.ink}><title>{`${t.label}: IDR ${fmtAmount(t.value)}`}</title></rect>
+        <rect x={x(i)} y={yy} width={bw} height={h} rx={4} fill={t.value < 0 ? FS.neg : t.color ?? FS.ink}><title>{`${t.label}: ${fmtRp(t.value)}`}</title></rect>
         {broken && <path d={`M${x(i) - 3},${height - B - 12} l${bw / 4 + 1.5},-6 l${bw / 4 + 1.5},6 l${bw / 4 + 1.5},-6 l${bw / 4 + 1.5},6`} stroke="#fff" strokeWidth={4} fill="none" />}
         <text x={x(i) + bw / 2} y={yy - 7} textAnchor="middle" fontSize={12} fontWeight={650} fill={FS.ink}>{fmtCompact(t.value)}</text>
         {label(i, t.label, true)}
@@ -146,7 +146,7 @@ export function Waterfall({ start, end, steps, selected, onSelect, height = 260 
                 onPointerEnter={() => setHover(m.key)} onPointerLeave={() => setHover(null)} className={onSelect ? 'cursor-pointer outline-none [&:focus-visible>rect:first-child]:stroke-primary' : ''}>
                 <rect x={slot * i + 2} y={4} width={slot - 4} height={height - 6} rx={8} fill={on ? '#F5F5F5' : hover === m.key ? '#FAFAFA' : 'transparent'} strokeWidth={1.5} />
                 <line x1={x(i - 1) + bw} x2={x(i)} y1={y(m.a)} y2={y(m.a)} stroke="#A3A3A3" strokeDasharray="2 3" />
-                <rect x={x(i)} y={top} width={bw} height={h} rx={Math.min(4, h / 2)} fill={m.color ?? (m.delta < 0 ? FS.neg : FS.own)}><title>{`${m.label}: ${m.delta < 0 ? '-' : '+'}IDR ${fmtAmount(Math.abs(m.delta))}`}</title></rect>
+                <rect x={x(i)} y={top} width={bw} height={h} rx={Math.min(4, h / 2)} fill={m.color ?? (m.delta < 0 ? FS.neg : FS.own)}><title>{`${m.label}: ${m.delta < 0 ? '-' : '+'}${fmtRp(Math.abs(m.delta))}`}</title></rect>
                 <text x={x(i) + bw / 2} y={top - 7} textAnchor="middle" fontSize={12} fontWeight={600} fill={m.delta < -0.5 ? '#B91C1C' : FS.ink}>{Math.abs(m.delta) < 0.5 ? '–' : signed(m.delta)}</text>
                 {label(i, m.label)}
               </g>

@@ -228,6 +228,12 @@ export function formatIDR(value: number, compact = true): string {
   return `${sign}Rp ${abs.toLocaleString('id-ID')}`;
 }
 
+/** Nominal lengkap untuk kartu KPI; `value` dalam jutaan. 271,14 -> "Rp 271.140.000". */
+export function formatIDRFull(value: number): string {
+  const n = Math.round(value * 1e6);
+  return `${n < 0 ? '-' : ''}Rp ${Math.abs(n).toLocaleString('id-ID')}`;
+}
+
 export function formatPct(value: number): string {
   return `${value > 0 ? '+' : ''}${value.toFixed(1)}%`;
 }

@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { AlertTriangle, BookOpen, CheckCircle2, Download, FileText, Landmark, Plus, RefreshCcw, Trash2, Undo2, Wallet } from 'lucide-react';
+import { AlertTriangle, BookOpen, CheckCircle2, Download, FileText, Landmark, Plus, RefreshCcw, Trash2, Undo2, Wallet,Users,Banknote,ReceiptText,Building2 } from 'lucide-react';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { MoneyInput, Modal, SectionCard, TD, TH } from './payrollUi';
@@ -9,6 +9,7 @@ import { currentPeriod, periodLabel, type PayrollStore } from '../lib/payrollSto
 import { buildJournal, runTotals } from '../lib/payrollCalc';
 import { exportBankTransferCsv, exportRunCsv, printPayslip, rupiah } from '../lib/payrollExport';
 import type { PayrollRun, RunStatus } from '../lib/payrollTypes';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 const STATUS: Record<RunStatus, { label: string; variant: 'neutral' | 'warning' | 'positive' }> = {
   draft: { label: 'Draft', variant: 'neutral' },
@@ -158,19 +159,14 @@ export default function PayrollRunTab({ store }: { store: PayrollStore }) {
           </div>
 
           {/* Ringkasan */}
-          <div className="grid grid-cols-2 xl:grid-cols-5 gap-3 mb-5">
-            {[
-              ['Karyawan', String(t.headcount)],
-              ['Gaji Bruto', rupiah(t.grossCash)],
-              ['PPh 21', rupiah(t.pph21)],
-              ['Take Home Pay', rupiah(t.netPay)],
-              ['Biaya Perusahaan', rupiah(t.companyCost)],
-            ].map(([k, v]) => (
-              <div key={k} className="rounded-xl border border-border bg-card p-3">
-                <div className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{k}</div>
-                <div className="number-display font-bold text-[15px] text-foreground mt-1 truncate">{v}</div>
-              </div>
-            ))}
+          <div className={`${kpiGridClass(5)} mb-5`}>
+            {([
+              ['Karyawan', String(t.headcount), Users],
+              ['Gaji Bruto', rupiah(t.grossCash), Banknote],
+              ['PPh 21', rupiah(t.pph21), ReceiptText],
+              ['Take Home Pay', rupiah(t.netPay), Wallet],
+              ['Biaya Perusahaan', rupiah(t.companyCost), Building2],
+            ] as const).map(([k, v, icon]) => <SimpleKpiCard key={k} label={k} value={v} icon={icon} />)}
           </div>
 
           <SectionCard

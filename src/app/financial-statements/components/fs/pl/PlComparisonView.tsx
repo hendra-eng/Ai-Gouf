@@ -5,7 +5,7 @@ import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, 
 import { BarChart3, Database, FileText, Percent } from 'lucide-react';
 import { MappingNotice, SegmentCoverageNotice } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
-import { fmtAmount, todayIso } from '../fsFormat';
+import { fmtAmount, todayIso, fmtRp } from '../fsFormat';
 import { fmtCompact, pctChange } from '../bs/bsData';
 import { BsToolbar, ChartTooltip, EmptyData, Legend, Panel, filterLabelCls, Select, thCls, thRowCls, yearAsOf } from '../bs/BsMono';
 import { PL_COLORS, margin, quarterPeriod, usePlSeries, type Period, type PlMerged, type ViewProps } from './plData';
@@ -116,16 +116,16 @@ function ComparisonBody({ m, qn, B, labels, basisLabel, year, glRange }: {
   return (
     <div className="space-y-4">
       <PlKpiRow>
-        <PlKpiTile label={`Total Revenue${qn < 4 ? ' (YTD)' : ''}`} icon={Database} value={`IDR ${fmtAmount(ytd(m.revenue))}`}
+        <PlKpiTile label={`Total Revenue${qn < 4 ? ' (YTD)' : ''}`} icon={Database} value={`${fmtRp(ytd(m.revenue))}`}
           sub={<KpiDelta pct={pctChange(ytd(m.revenue), lyYtd(m.revenue))} suffix={sfx} />}
           pct={ratioPct(ytd(m.revenue), lyYtd(m.revenue))} pctLabel={`of ${lyLbl}`} />
-        <PlKpiTile label={`Gross Profit${qn < 4 ? ' (YTD)' : ''}`} icon={FileText} value={`IDR ${fmtAmount(ytd(m.grossProfit))}`}
+        <PlKpiTile label={`Gross Profit${qn < 4 ? ' (YTD)' : ''}`} icon={FileText} value={`${fmtRp(ytd(m.grossProfit))}`}
           sub={<KpiDelta pct={pctChange(ytd(m.grossProfit), lyYtd(m.grossProfit))} suffix={sfx} />}
           pct={margin(ytd(m.grossProfit), ytd(m.revenue))} pctLabel="of revenue" />
-        <PlKpiTile label={`Operating Profit${qn < 4 ? ' (YTD)' : ''}`} icon={BarChart3} value={`IDR ${fmtAmount(ytd(m.operatingProfit))}`}
+        <PlKpiTile label={`Operating Profit${qn < 4 ? ' (YTD)' : ''}`} icon={BarChart3} value={`${fmtRp(ytd(m.operatingProfit))}`}
           sub={<KpiDelta pct={pctChange(ytd(m.operatingProfit), lyYtd(m.operatingProfit))} suffix={sfx} />}
           pct={margin(ytd(m.operatingProfit), ytd(m.revenue))} pctLabel="of revenue" />
-        <PlKpiTile color={PL_COLORS.profit} label={`Net Profit Change Q${qn} vs ${basisLabel}`} icon={Percent} value={`${dNp >= 0 ? '+' : '-'}IDR ${fmtAmount(Math.abs(dNp))}`}
+        <PlKpiTile color={PL_COLORS.profit} label={`Net Profit Change Q${qn} vs ${basisLabel}`} icon={Percent} value={`${dNp >= 0 ? '+' : '-'}${fmtRp(Math.abs(dNp))}`}
           sub={<KpiDelta pct={pctChange(m.netProfit[L], m.netProfit[B])} suffix={`vs ${basisLabel}`} />}
           pct={margin(m.netProfit[L], m.revenue[L])} pctLabel={`of Q${qn} revenue`} />
       </PlKpiRow>
@@ -161,7 +161,7 @@ function ComparisonBody({ m, qn, B, labels, basisLabel, year, glRange }: {
             {labels.map(l => (
               <th key={l} className={`${thCls} py-3 text-right`}>
                 <span className="block">{l}</span>
-                <span className="block text-[10px] font-medium text-neutral-700">(IDR)</span>
+                <span className="block text-[10px] font-medium text-neutral-700">(Rp)</span>
               </th>
             ))}
             <th className={`${thCls} py-3 text-right`}>

@@ -357,7 +357,7 @@ export default function BudgetChartInner({ metric, horizon, monthlyRows }: Props
             tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
             axisLine={false}
             tickLine={false}
-            tickFormatter={(v) => `${v}M`}
+            tickFormatter={(v) => `${v}Jt`}
             width={55}
             domain={zoom.yDomain}
             ticks={zoom.yTicks}

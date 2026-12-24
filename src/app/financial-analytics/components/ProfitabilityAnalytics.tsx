@@ -1,9 +1,11 @@
 'use client';
+import { History, Percent, Target } from 'lucide-react';
 import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import Icon from '@/components/ui/AppIcon';
 import { useAnalyticsData } from '../lib/useAnalyticsData';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 
 const ProfitabilityChartInner = dynamic(() => import('./ProfitabilityChartInner'), { ssr: false, loading: () => (
   <div className="h-52 animate-pulse bg-muted rounded-xl" />
@@ -59,17 +61,10 @@ export default function ProfitabilityAnalytics() {
       </div>
 
       {/* Summary row */}
-      <div className="grid grid-cols-3 gap-3 mb-4">
-        {[
-          { label: 'Current', value: `${val.current.toFixed(1)}%`, color: val.current >= (BENCHMARK[metric] || 0) ? 'text-positive' : 'text-warning' },
-          { label: isSampleData ? 'Previous' : 'Prev. Month', value: `${val.previous.toFixed(1)}%`, color: 'text-muted-foreground' },
-          { label: 'Internal Target', value: `>${BENCHMARK[metric]}%`, color: 'text-info' },
-        ].map((s) => (
-          <div key={`prof-sum-${s.label}`} className="bg-muted rounded-xl p-3 text-center">
-            <p className="text-2xs text-muted-foreground mb-1">{s.label}</p>
-            <p className={`text-base font-bold tabular-nums ${s.color}`}>{s.value}</p>
-          </div>
-        ))}
+      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <SimpleKpiCard label="Current" value={`${val.current.toFixed(1)}%`} icon={Percent} note={val.current >= (BENCHMARK[metric] || 0) ? 'On target' : 'Below target'} />
+        <SimpleKpiCard label={isSampleData ? 'Previous' : 'Prev. Month'} value={`${val.previous.toFixed(1)}%`} icon={History} note="Comparison" />
+        <SimpleKpiCard label="Internal Target" value={`>${BENCHMARK[metric]}%`} icon={Target} note="Benchmark" />
       </div>
 
       <ProfitabilityChartInner metric={metric} monthlyTrend={monthlyTrend} benchmark={BENCHMARK[metric] || 15} />

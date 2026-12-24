@@ -5,8 +5,7 @@ import Icon from '@/components/ui/AppIcon';
 import { formatIDR } from '@/lib/financialData';
 import { useCurrency } from '@/lib/currency';
 import { useBudgetData } from '../lib/budgetBridge';
-import { useTransactions } from '@/app/transactions/context/TransactionsContext';
-import { invoicesFromTransactions } from '@/app/transactions/lib/arBridge';
+import { useOfficialInvoices } from '@/lib/officialInvoices';
 import { useCashFlowData } from '@/app/financial-statements/lib/useCashFlowData';
 
 const SEVERITY_STYLES: Record<string, string> = {
@@ -20,7 +19,7 @@ export default function ForecastRisks() {
   const router = useRouter();
   const { fx } = useCurrency();
   const { kpis, expenseCategoryVariance } = useBudgetData();
-  const { transactions } = useTransactions();
+  const { invoices } = useOfficialInvoices('ar');
   const { CF_CORE } = useCashFlowData();
 
   const RISKS = useMemo(() => {
@@ -71,8 +70,7 @@ export default function ForecastRisks() {
       });
     }
 
-    // AR collection risk (real, dari arBridge -- invoice overdue > 60 hari)
-    const invoices = invoicesFromTransactions(transactions);
+    // AR collection risk (invoice resmi AR, overdue > 60 hari)
     const overdue60 = invoices.filter((i) => i.daysOverdue > 60 && i.outstanding > 0);
     if (overdue60.length > 0) {
       const total = overdue60.reduce((s, i) => s + i.outstanding, 0);
@@ -90,7 +88,7 @@ export default function ForecastRisks() {
     }
 
     return risks;
-  }, [kpis, expenseCategoryVariance, transactions, CF_CORE, fx]);
+  }, [kpis, expenseCategoryVariance, invoices, CF_CORE, fx]);
 
   const counts = { High: RISKS.filter((r) => r.severity === 'High').length, Medium: RISKS.filter((r) => r.severity === 'Medium').length, Low: RISKS.filter((r) => r.severity === 'Low').length };
 

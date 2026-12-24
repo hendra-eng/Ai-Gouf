@@ -1,4 +1,5 @@
 'use client';
+import { Scale, Search, ShieldAlert } from 'lucide-react';
 import React, { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -7,6 +8,7 @@ import { useCurrency } from '@/lib/currency';
 import { formatRupiah } from '@/lib/mockData';
 import { useTransactions } from '@/app/transactions/context/TransactionsContext';
 import type { Transaction } from '@/app/transactions/components/transactionData';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 // [BARU] Sambungkan ke data ASLI -- sebelumnya modul ini pakai 5 anomali
 // hardcoded. Sekarang anomali dihitung langsung dari transaksi kelompok
@@ -135,16 +137,13 @@ export default function ExpenseAnomalyAnalysis() {
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
-        {[
-          { label: 'Anomalies Detected', value: String(anomalies.length), color: 'text-foreground', bg: 'bg-card' },
-          { label: 'Total Variance', value: fx(formatRupiah(totalVariance, true)), color: 'text-danger', bg: 'bg-danger-bg' },
-          { label: 'High Risk Items', value: String(highRiskCount), color: 'text-danger', bg: 'bg-danger-bg' },
-        ].map((m) => (
-          <div key={`anom-m-${m.label}`} className={`${m.bg} border border-border rounded-lg p-4`}>
-            <p className="text-2xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">{m.label}</p>
-            <p className={`text-3xl font-bold tabular-nums ${m.color}`}>{m.value}</p>
-          </div>
+      <div className={kpiGridClass(3)}>
+        {([
+          { label: 'Anomalies Detected', value: String(anomalies.length), icon: Search },
+          { label: 'Total Variance', value: fx(formatRupiah(totalVariance)), icon: Scale, danger: true },
+          { label: 'High Risk Items', value: String(highRiskCount), icon: ShieldAlert, danger: true },
+        ] as { label: string; value: string; icon: React.ElementType; danger?: boolean }[]).map((m) => (
+          <SimpleKpiCard key={`anom-m-${m.label}`} label={m.label} value={m.value} icon={m.icon} danger={!!m.danger && /[1-9]/.test(m.value)} />
         ))}
       </div>
 

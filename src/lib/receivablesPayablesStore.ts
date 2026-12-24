@@ -289,6 +289,20 @@ async function kirim<T>(side: ArApSide, method: 'POST' | 'PUT' | 'DELETE', path:
 
 export const fetchArApOverview = (side: ArApSide, clientId: string, asOf?: string, months = 6, signal?: AbortSignal) =>
   ambil<ArApOverview>(side, '/overview', { client_id: clientId, as_of: asOf, months }, signal);
+export type LedgerCheckReason = 'direct_journal' | 'fx_revaluation' | 'opening_balance' | 'not_linked' | 'settled_without_cash'
+  | 'date_differs' | 'amount_differs' | 'overpaid' | 'other_module';
+/** AR / AP dibanding akun kontrolnya di Balance Sheet. `items` hanya ada kalau detail diminta. */
+export interface LedgerCheck {
+  as_of: string; ledger: number; subledger: number; difference: number; matched: boolean;
+  accounts: { code: string; name: string; balance: number }[];
+  items?: {
+    source_kind: string; source_id: string; reason: LedgerCheckReason; date: string | null; document_no: string | null; party: string | null;
+    description: string | null; ledger: number; subledger: number; difference: number;
+  }[];
+  item_count?: number;
+}
+export const fetchLedgerCheck = (side: ArApSide, clientId: string, asOf: string, detail: boolean, signal?: AbortSignal) =>
+  ambil<LedgerCheck>(side, '/ledger-check', { client_id: clientId, as_of: asOf, detail }, signal);
 export const fetchArApDocs = (
   side: ArApSide, clientId: string,
   f: { as_of?: string; party?: string; only_open?: boolean; exclude_settlement?: string } = {}, signal?: AbortSignal,
@@ -853,14 +867,15 @@ export const money = (n: number | null | undefined, currency?: string | null) =>
   return `${v < 0 ? '-' : ''}${mu} ${new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(v))}`;
 };
 
-/** "Rp 1,28 M" / "Rp 450 jt" -> versi English: "Rp 1.28B" / "Rp 450M". */
+/** Singkatan untuk grafik: T = triliun, M = miliar, Jt = juta, Rb = ribu. "Rp 1,3M" / "Rp 450Jt". */
 export const rupiahShort = (n: number) => {
   const a = Math.abs(n);
   const s = n < 0 ? '-' : '';
-  if (a >= 1e12) return `${s}Rp ${(a / 1e12).toFixed(1).replace(/\.0$/, '')}T`;
-  if (a >= 1e9) return `${s}Rp ${(a / 1e9).toFixed(1).replace(/\.0$/, '')}B`;
-  if (a >= 1e6) return `${s}Rp ${(a / 1e6).toFixed(0)}M`;
-  if (a >= 1e3) return `${s}Rp ${(a / 1e3).toFixed(0)}K`;
+  const f = (v: number) => v.toFixed(1).replace(/\.0$/, '').replace('.', ',');
+  if (a >= 1e12) return `${s}Rp ${f(a / 1e12)}T`;
+  if (a >= 1e9) return `${s}Rp ${f(a / 1e9)}M`;
+  if (a >= 1e6) return `${s}Rp ${(a / 1e6).toFixed(0)}Jt`;
+  if (a >= 1e3) return `${s}Rp ${(a / 1e3).toFixed(0)}Rb`;
   return `${s}Rp ${a}`;
 };
 

@@ -23,12 +23,14 @@ import {
 import { downloadAgingXlsx, downloadDocsCsv, downloadDocsXlsx } from './arapExport';
 import { btnOutline, btnPrimary, Menu, MenuItem, tabBadgeCls, tabCls, tabListCls } from './arapSalesUi';
 import PageHeading from '@/components/shared/PageHeading';
+import LedgerCheckBar from './LedgerCheckBar';
 import OverviewTab from './OverviewTab';
 import InvoicesTab from './InvoicesTab';
 import AgingTab from './AgingTab';
 import SettlementsTab from './SettlementsTab';
 import StatementsTab from './StatementsTab';
 import CollectionsTab from './CollectionsTab';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 export type TabId = 'overview' | 'invoices' | 'aging' | 'settlements' | 'statements' | 'posted';
 
@@ -163,6 +165,8 @@ export default function ArApWorkspace({ side }: { side: ArApSide }) {
           ? <CollectionKpiRow ov={overview.data} col={collections.data} loading={collections.loading && !collections.data} />
           : <KpiRow side={side} ov={overview.data} loading={overview.loading && !overview.data} variant={tab === 'invoices' ? 'invoices' : 'default'} />}
 
+        {kid && (tab === 'overview' || tab === 'invoices') && <LedgerCheckBar key={`${kid}:${side}`} cfg={cfg} clientId={kid} asOf={asOf} />}
+
         {kid && tab === 'overview' && (
           <OverviewTab cfg={cfg} clientId={kid} asOf={asOf} ov={overview.data} docs={docs.data} loading={docs.loading && !docs.data.length}
             settlements={settlements.data} trendMonths={trendMonths} onTrendMonths={setTrendMonths} goTab={setTab} />
@@ -211,27 +215,12 @@ function Delta({ now, prev, goodWhenDown, unit = 'pct', suffix }: {
   );
 }
 
-type Kartu = { label: string; value: string; icon: React.ElementType; tone: string; delta: React.ReactNode; danger?: boolean };
+type Kartu = { label: string; value: string; icon: React.ElementType; delta: React.ReactNode; danger?: boolean };
 
 function KartuGrid({ kartu, loading }: { kartu: Kartu[]; loading: boolean }) {
   return (
-    <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${kartu.length === 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-5'}`}>
-      {kartu.map(c => {
-        const Ikon = c.icon;
-        return (
-          <div key={c.label} className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
-            <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
-            <div className="flex items-start justify-between gap-2">
-              <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={c.label}>{c.label}</p>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200"><Ikon size={16} /></span>
-            </div>
-            {loading ? <div className="mt-2 h-6 w-28 animate-pulse rounded bg-neutral-100" /> : (
-              <p className={`mt-1 truncate text-lg font-semibold tabular-nums tracking-tight ${c.danger ? 'text-rose-600' : 'text-neutral-900'}`}>{c.value}</p>
-            )}
-            <div className="mt-1 min-h-4">{c.delta}</div>
-          </div>
-        );
-      })}
+    <div className={kpiGridClass(kartu.length)}>
+      {kartu.map(c => <SimpleKpiCard key={c.label} label={c.label} value={c.value} icon={c.icon} note={c.delta} danger={!!c.danger} loading={loading} />)}
     </div>
   );
 }
@@ -241,19 +230,19 @@ function CollectionKpiRow({ ov, col, loading }: { ov: ArApOverview | null; col: 
   const p = col?.performance;
   const kartu: Kartu[] = [
     {
-      label: 'Total Receivables', value: rupiah(k?.total_outstanding), icon: Wallet, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200',
+      label: 'Total Receivables', value: rupiah(k?.total_outstanding), icon: Wallet,
       delta: <Delta now={k?.total_outstanding ?? null} prev={k?.total_outstanding_prev ?? null} goodWhenDown suffix="vs last month-end" />,
     },
     {
-      label: 'Collected This Month', value: rupiah(p?.collected), icon: History, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200',
+      label: 'Collected This Month', value: rupiah(p?.collected), icon: History,
       delta: <Delta now={p?.collected ?? null} prev={p?.collected_prev ?? null} goodWhenDown={false} suffix="vs last month" />,
     },
     {
-      label: 'Promise to Pay', value: rupiah(p?.promise_to_pay), icon: Handshake, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200',
+      label: 'Promise to Pay', value: rupiah(p?.promise_to_pay), icon: Handshake,
       delta: <span className="text-[11px] text-neutral-500"><b className="text-sky-700">{p?.promise_count ?? 0} accounts</b> in commitment</span>,
     },
     {
-      label: 'High Priority Accounts', value: `${p?.high_priority_count ?? 0} customers`, icon: UserRound, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200',
+      label: 'High Priority Accounts', value: `${p?.high_priority_count ?? 0} customers`, icon: UserRound,
       danger: (p?.high_priority_count ?? 0) > 0,
       delta: <span className="text-[11px] text-neutral-500">{rupiah(p?.high_priority_amount)} · {(p?.high_priority_pct ?? 0).toFixed(0)}% of receivables</span>,
     },
@@ -266,26 +255,26 @@ function KpiRow({ side, ov, loading, variant }: { side: ArApSide; ov: ArApOvervi
   const k = ov?.kpi;
   const kartu: Kartu[] = [
     {
-      label: cfg.kpi.total, value: rupiah(k?.total_outstanding), icon: Wallet, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200',
+      label: cfg.kpi.total, value: rupiah(k?.total_outstanding), icon: Wallet,
       delta: <Delta now={k?.total_outstanding ?? null} prev={k?.total_outstanding_prev ?? null} goodWhenDown suffix="vs last month-end" />,
     },
     {
-      label: cfg.kpi.overdue, value: rupiah(k?.overdue), icon: Timer, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200', danger: (k?.overdue ?? 0) > 0,
+      label: cfg.kpi.overdue, value: rupiah(k?.overdue), icon: Timer, danger: (k?.overdue ?? 0) > 0,
       delta: <Delta now={k?.overdue ?? null} prev={k?.overdue_prev ?? null} goodWhenDown suffix={`${k?.overdue_count ?? 0} ${(k?.overdue_count ?? 0) === 1 ? cfg.doc.toLowerCase() : cfg.docs.toLowerCase()} overdue`} />,
     },
     variant === 'invoices' ? {
-      label: `Open ${cfg.docs} (Not Yet Due)`, value: rupiah((k?.total_outstanding ?? 0) - (k?.overdue ?? 0)), icon: FileText, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200',
+      label: `Open ${cfg.docs} (Not Yet Due)`, value: rupiah((k?.total_outstanding ?? 0) - (k?.overdue ?? 0)), icon: FileText,
       delta: <span className="text-[11px] text-neutral-500">{(k?.open_count ?? 0) - (k?.overdue_count ?? 0)} {cfg.docs.toLowerCase()} not yet due</span>,
     } : {
-      label: cfg.kpi.month, value: rupiah(k?.collected_month), icon: History, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200',
+      label: cfg.kpi.month, value: rupiah(k?.collected_month), icon: History,
       delta: <Delta now={k?.collected_month ?? null} prev={k?.collected_prev_month ?? null} goodWhenDown={false} suffix="vs last month" />,
     },
     {
-      label: cfg.kpi.avgDays, value: k?.avg_days_to_settle != null ? `${Math.round(k.avg_days_to_settle)} days` : '—', icon: ListChecks, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200',
+      label: cfg.kpi.avgDays, value: k?.avg_days_to_settle != null ? `${Math.round(k.avg_days_to_settle)} days` : '—', icon: ListChecks,
       delta: <Delta now={k?.avg_days_to_settle ?? null} prev={k?.avg_days_to_settle_prev ?? null} goodWhenDown={side === 'ar'} unit="abs" suffix="vs last month" />,
     },
     {
-      label: cfg.kpi.parties, value: String(k?.parties_with_balance ?? 0), icon: Users, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200',
+      label: cfg.kpi.parties, value: String(k?.parties_with_balance ?? 0), icon: Users,
       delta: <Delta now={k?.parties_with_balance ?? null} prev={k?.parties_with_balance_prev ?? null} goodWhenDown unit="abs" suffix="vs last month-end" />,
     },
   ];

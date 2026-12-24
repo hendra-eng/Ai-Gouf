@@ -212,7 +212,7 @@ export default function ARAgingChartInner({
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis dataKey="bucket" tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
           <YAxis
-            tickFormatter={(v) => `${(v / 1000000).toFixed(0)}M`}
+            tickFormatter={(v) => `${(v / 1000000).toFixed(0)}Jt`}
             tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
             axisLine={false}
             tickLine={false}

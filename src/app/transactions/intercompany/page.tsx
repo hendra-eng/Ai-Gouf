@@ -1,9 +1,12 @@
 'use client';
+import { Building2, Scale } from 'lucide-react';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {useActiveClient} from '@/lib/activeClient';
 import {Alert,Empty,Field,Pager,SourceLinks,Status,Table,button,primary,danger,input,panel,tr,td,load,post,params,msg,money,monthRange,download,type Account,type Actor} from '../components/OperationsUI';
+import { rupiah } from '@/lib/receivablesPayablesStore';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 type Company={id:string;name:string;code:string;level:number};
 type Movement={journal_id:string;module:string|null;resource_id:string;number:string;day:string;party:string;description:string;status:string;account_code:string;debit:string;credit:string;net:string;eligible:boolean;claimed?:boolean};
@@ -50,7 +53,7 @@ export default function Intercompany(){
  {!companies.length&&<Empty text="No other eligible companies. Access is required to both companies."/>}{changed&&<Status tone="amber">Filters changed — compare again before proposing or exporting.</Status>}</section>
  {applied&&!data&&!error&&<Empty text="Reading both company ledgers…"/>}
  {data&&applied&&<>
- <div className="grid grid-cols-1 md:grid-cols-3 gap-3">{[{label:activeClientName||'Active company',value:data.totals.left.net,count:data.totals.left.count},{label:otherName,value:data.totals.right.net,count:data.totals.right.count},{label:'Net movement difference',value:data.totals.net_difference,count:null}].map(x=><div key={x.label} className="border rounded-xl bg-white p-4"><p className="text-xs text-neutral-500">{x.label}</p><p className="text-2xl font-semibold tabular-nums">{money(x.value)}</p><p className="text-xs">{x.count==null?'Sum of both signed movements':x.count+' account movements (IDR)'}</p></div>)}</div>
+ <div className={kpiGridClass(3)}>{[{label:activeClientName||'Active company',value:data.totals.left.net,count:data.totals.left.count},{label:otherName,value:data.totals.right.net,count:data.totals.right.count},{label:'Net movement difference',value:data.totals.net_difference,count:null}].map((x,i)=><SimpleKpiCard key={x.label} label={x.label} value={rupiah(Number(x.value))} icon={i===2?Scale:Building2} note={x.count==null?'Sum of both signed movements':x.count+' account movements'}/>)}</div>
  <label className="text-xs flex items-center gap-2"><input type="checkbox" checked={onlyUnclaimed} onChange={e=>{setOnlyUnclaimed(e.target.checked);setLeftPage(1);setRightPage(1)}}/> Show unreserved account movements only</label>
  <div className="grid xl:grid-cols-2 gap-4">{movements(activeClientName||'Active company',data.left,leftPage,setLeftPage,true)}{movements(otherName,data.right,rightPage,setRightPage,false)}</div>
  <section className={panel}><h2 data-zafeb-type="section-heading" className="font-semibold">Suggested reciprocal pairs</h2><p data-zafeb-type="section-description" className="text-xs text-neutral-500">At most 200 ranked candidates. Exact opposite signed amount and date window; identical amounts may be unrelated. Verify legal entity, contract and corresponding invoice before proposing. Switch active company to open its native source.</p>

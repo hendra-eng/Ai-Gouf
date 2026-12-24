@@ -5,8 +5,8 @@ import { toast } from 'sonner';
 import Icon from '@/components/ui/AppIcon';
 import { useCurrency, formatMoney } from '@/lib/currency';
 import { useAnalyticsData } from '../lib/useAnalyticsData';
-import { useTransactions } from '@/app/transactions/context/TransactionsContext';
-import { invoicesFromTransactions, customersFromInvoices } from '@/app/transactions/lib/arBridge';
+import { useOfficialInvoices } from '@/lib/officialInvoices';
+import { customersFromInvoices } from '@/app/transactions/lib/arBridge';
 import { generateFinancialInsights, type FinancialInsight } from '../lib/financialInsights';
 
 // [BARU] Kartu "AI Financial Insights" sekarang di-generate dari data REAL
@@ -31,12 +31,9 @@ export default function FinancialAIInsights() {
   const router = useRouter();
   const { fx } = useCurrency();
   const analytics = useAnalyticsData();
-  const { transactions } = useTransactions();
+  const { invoices } = useOfficialInvoices('ar');
 
-  const customers = useMemo(() => {
-    const invoices = invoicesFromTransactions(transactions);
-    return customersFromInvoices(invoices);
-  }, [transactions]);
+  const customers = useMemo(() => customersFromInvoices(invoices), [invoices]);
 
   const rp = (v: number) => fx(formatMoney(v, 'IDR'));
 

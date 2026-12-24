@@ -87,7 +87,7 @@ export default function PurchaseOverviewPage() {
         {/* KPI Cards -- desain & pengelompokan sama dengan Sales Overview */}
         <div>
           <KpiSectionLabel>{t('Purchase Performance')}</KpiSectionLabel>
-          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <PurchaseKpiTile
               label={t('Total Purchases')} value={fmt(kpis.totalAmount)} icon={ShoppingBag}
               sub={nTx > 0 ? `${fmt(kpis.postedAmount)} ${t('posted')}` : undefined}
@@ -123,7 +123,7 @@ export default function PurchaseOverviewPage() {
 
         <div>
           <KpiSectionLabel>{t('Tax & Payables')}</KpiSectionLabel>
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <PurchaseKpiTile
               label="Input Tax (VAT)" value={fmt(kpis.totalTax)} icon={Receipt}
               sub="Recoverable input tax"

@@ -4,7 +4,7 @@ import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Link2, X, Zap, EyeOff, Database, FileText, Info, Scale, Wand2, Search, Sparkles, ChevronDown, Download } from 'lucide-react';
+import { Link2, X, Zap, EyeOff, Database, FileText, Info, Scale, Wand2, Search, Sparkles, ChevronDown, Download,BookOpen,Landmark } from 'lucide-react';
 import { downloadCsv } from '@/app/transactions/purchase/purchaseExport';
 import CashBankTabs from '../components/CashBankTabs';
 import NonInvoiceForm from '../components/NonInvoiceForm';
@@ -23,13 +23,9 @@ import {
 import { useCashPaymentsFromPurchase } from '../lib/usePurchaseCashPayments';
 import { useCashReceiptsFromSales } from '../lib/useSalesCashReceipts';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 // Gaya elegant (sama dengan kartu KPI Sales Overview & tab Cash & Bank lain).
-const SUM_CARD = 'relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700';
-const SUM_HEAD = 'flex h-5 items-center justify-between gap-2';
-const SUM_LABEL = 'min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600';
-const SUM_VALUE = 'mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900';
-const SUM_SUB = 'mt-1 text-[11px] font-medium text-neutral-500';
 const TBL_TH = 'whitespace-nowrap border-b border-t border-neutral-800 px-2 py-2 text-xs font-bold text-black';
 const TBL_ROW = 'text-xs [&:hover>td]:bg-neutral-200 [&>td]:shadow-[inset_0_-1px_0_#b4b4b4]';
 const PILL = 'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium';
@@ -233,32 +229,11 @@ function ReconciliationSummary({ accounts }: { accounts: BcOverviewAccount[] }) 
   const balance = Math.abs(selisih) < 1;
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className={SUM_CARD}>
-          <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
-          <div className={SUM_HEAD}><p className={SUM_LABEL}>Balance per Bank</p></div>
-          <p className={SUM_VALUE}>{formatIDR(totalBank)}</p>
-          <p className={SUM_SUB}>Latest bank statement balance in Source Data</p>
-        </div>
-        <div className={SUM_CARD}>
-          <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
-          <div className={SUM_HEAD}><p className={SUM_LABEL}>Balance per Books</p></div>
-          <p className={SUM_VALUE}>{formatIDR(totalBuku)}</p>
-          <p className={SUM_SUB}>Bank account balance in the ledger (posted transactions)</p>
-        </div>
-        <div className={SUM_CARD}>
-          <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
-          <div className={SUM_HEAD}>
-            <p className={SUM_LABEL}>Difference</p>
-            <span className={`${PILL} shrink-0 ${balance ? 'border-emerald-300 bg-emerald-100 text-emerald-800' : 'border-amber-300 bg-amber-100 text-amber-900'}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${balance ? 'bg-emerald-600' : 'bg-amber-600'}`} />{balance ? 'Balanced' : 'Unbalanced'}
-            </span>
-          </div>
-          <p className={SUM_VALUE}>{formatIDR(selisih)}</p>
-          <p className={SUM_SUB}>
-            {balance ? 'BALANCED — bank balance equals book balance' : 'Match & post the lines below until the difference is 0'}
-          </p>
-        </div>
+      <div className={kpiGridClass(3)}>
+        <SimpleKpiCard label="Balance per Bank" value={formatIDR(totalBank)} icon={Landmark} note="Latest bank statement balance in Source Data" />
+        <SimpleKpiCard label="Balance per Books" value={formatIDR(totalBuku)} icon={BookOpen} note="Bank account balance in the ledger (posted transactions)" />
+        <SimpleKpiCard label="Difference" value={formatIDR(selisih)} icon={Scale} danger={!balance}
+          note={balance ? 'Balanced: bank balance equals book balance' : 'Match & post the lines below until the difference is 0'} />
       </div>
       {rekening.length > 1 && (
         <div className="card overflow-hidden">

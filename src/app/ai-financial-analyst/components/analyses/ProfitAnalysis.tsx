@@ -1,4 +1,5 @@
 'use client';
+import { TrendingUp, TrendingDown, AlertTriangle } from 'lucide-react';
 import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -6,6 +7,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsi
 import Icon from '@/components/ui/AppIcon';
 import { useCurrency } from '@/lib/currency';
 import { getNiceTicksFromZero } from '@/lib/chartTicks';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 // [UBAH] Data contoh dikosongkan -- diisi backend P&L setelah client aktif
 // punya jurnal yang cukup untuk periode ini.
@@ -59,7 +61,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
         <div key={`ptt-${i}`} className="flex items-center gap-2 py-0.5">
           <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: p.color || p.stroke }} />
           <span className="text-muted-foreground">{p.name}:</span>
-          <span className="font-semibold text-foreground">{fx(`Rp ${p.value}M`)}</span>
+          <span className="font-semibold text-foreground">{fx(`Rp ${p.value}Jt`)}</span>
         </div>
       ))}
     </div>
@@ -271,21 +273,10 @@ export default function ProfitAnalysis() {
       </div>
 
       {/* Key Findings */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {[
-          { icon: 'ArrowTrendingUpIcon', color: 'text-success', bg: 'bg-success-bg', label: 'Revenue Growth', value: '0%', desc: 'vs previous period' },
-          { icon: 'ArrowTrendingDownIcon', color: 'text-danger', bg: 'bg-danger-bg', label: 'Margin Compression', value: '0pp', desc: 'Gross margin vs prior period' },
-          { icon: 'ExclamationTriangleIcon', color: 'text-warning', bg: 'bg-warning-bg', label: 'Opex Growth', value: '0%', desc: 'vs revenue growth rate' },
-        ].map((f) => (
-          <div key={`finding-${f.label}`} className={`${f.bg} border rounded-lg p-4`}>
-            <div className="flex items-center gap-2 mb-2">
-              <Icon name={f.icon as any} size={16} className={f.color} />
-              <span className="text-sm font-semibold text-foreground">{f.label}</span>
-            </div>
-            <p className={`text-2xl font-bold tabular-nums ${f.color}`}>{f.value}</p>
-            <p className="text-xs text-muted-foreground mt-0.5">{f.desc}</p>
-          </div>
-        ))}
+      <div className={kpiGridClass(3)}>
+        <SimpleKpiCard label="Revenue Growth" value="0%" icon={TrendingUp} note="vs previous period" />
+        <SimpleKpiCard label="Margin Compression" value="0pp" icon={TrendingDown} note="Gross margin vs prior period" />
+        <SimpleKpiCard label="Opex Growth" value="0%" icon={AlertTriangle} note="vs revenue growth rate" />
       </div>
 
       {/* Monthly Trend Chart */}
@@ -389,7 +380,7 @@ export default function ProfitAnalysis() {
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-foreground">{d.category}</p>
                   <span className={`text-sm font-bold tabular-nums flex-shrink-0 ${d.type === 'positive' ? 'text-success' : 'text-danger'}`}>
-                    {d.impact < 0 ? '-' : '+'}{fx(`Rp ${(Math.abs(d.impact) / 1000000).toFixed(0)}M`)}
+                    {d.impact < 0 ? '-' : '+'}{fx(`Rp ${(Math.abs(d.impact) / 1000000).toFixed(0)}Jt`)}
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">{fx(d.description)}</p>
@@ -439,7 +430,7 @@ export default function ProfitAnalysis() {
                     <span className="text-sm font-medium text-foreground">{item.name}</span>
                     <div className="flex items-center gap-3">
                       <span className={`text-xs font-semibold ${item.change.startsWith('+') ? 'text-danger' : 'text-success'}`}>{item.change}</span>
-                      <span className="text-sm font-semibold tabular-nums text-foreground">{fx(`Rp ${(item.amount / 1000000).toFixed(0)}M`)}</span>
+                      <span className="text-sm font-semibold tabular-nums text-foreground">{fx(`Rp ${(item.amount / 1000000).toFixed(0)}Jt`)}</span>
                     </div>
                   </div>
                   <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
@@ -464,7 +455,7 @@ export default function ProfitAnalysis() {
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-foreground">{item.vendor}</span>
-                    <span className="text-sm font-semibold tabular-nums text-foreground">{fx(`Rp ${(item.amount / 1000000).toFixed(0)}M`)}</span>
+                    <span className="text-sm font-semibold tabular-nums text-foreground">{fx(`Rp ${(item.amount / 1000000).toFixed(0)}Jt`)}</span>
                   </div>
                   <div className="flex items-center gap-3 mt-0.5">
                     <span className="text-xs text-muted-foreground">{item.category}</span>
@@ -492,7 +483,7 @@ export default function ProfitAnalysis() {
                 <div className="flex-1">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold text-primary">{bill.number}</span>
-                    <span className="text-sm font-semibold tabular-nums text-danger">{fx(`Rp ${(bill.amount / 1000000).toFixed(0)}M`)}</span>
+                    <span className="text-sm font-semibold tabular-nums text-danger">{fx(`Rp ${(bill.amount / 1000000).toFixed(0)}Jt`)}</span>
                   </div>
                   <div className="flex items-center gap-3 mt-0.5">
                     <span className="text-xs text-muted-foreground">Due: {bill.due}</span>

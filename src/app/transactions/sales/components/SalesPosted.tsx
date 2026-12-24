@@ -17,6 +17,7 @@ import {
   useSalesInvoices, useSalesActivityLogs, formatTanggalSingkat, formatTanggalWaktu,
   type BackendSalesInvoice,
 } from '@/lib/salesStore';
+import SimpleKpiCard, { kpiNote } from '@/components/shared/SimpleKpiCard';
 
 const formatIDR = (n: number) => 'Rp ' + n.toLocaleString('id-ID');
 
@@ -156,24 +157,7 @@ function PostedKpiTile({ label, value, sub, pct, pctLabel, icon: Icon }: {
   pctLabel: string;
   icon: React.ElementType;
 }) {
-  const p = Math.min(100, Math.max(0, Math.round(Number.isFinite(pct) ? pct : 0)));
-  return (
-    <div className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
-      <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
-      <div className="relative flex items-start justify-between gap-2">
-        <p data-zafeb-type="kpi-label" className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 ring-1 ring-blue-100">
-          <Icon size={16} className="text-blue-600" />
-        </span>
-      </div>
-      <p data-zafeb-type="kpi-compact" className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{value}</p>
-      <p className="relative h-4 truncate text-[11px] font-medium text-neutral-500">{sub ?? ''}</p>
-      <div className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
-        <div className="h-full rounded-full bg-blue-600" style={{ width: `${p > 0 ? Math.max(p, 3) : 0}%` }} />
-      </div>
-      <p className="relative mt-1 truncate text-[11px] font-medium text-neutral-600">{p}% {pctLabel}</p>
-    </div>
-  );
+  return <SimpleKpiCard label={label} value={value} icon={Icon} note={kpiNote(sub, pct, pctLabel)} />;
 }
 
 // Panel putih dengan garis aksen hitam & header abu -- sama dengan SourcePanel di Source Data.
@@ -186,7 +170,7 @@ function PostedPanel({ title, leading, action, children, className = '' }: {
 }) {
   return (
     <div className={`relative flex flex-col overflow-hidden rounded-xl border border-neutral-300 bg-white shadow-sm ${className}`}>
-      <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
+      <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
       <div className="flex items-center justify-between gap-3 border-b border-neutral-300 bg-neutral-50 px-4 pb-3 pt-4">
         <div className="flex min-w-0 items-center gap-3">
           {leading}
@@ -432,7 +416,7 @@ export default function SalesPosted({ actionSlot }: { actionSlot?: HTMLElement |
       {actionSlot === undefined ? actionBar : actionSlot ? createPortal(actionBar, actionSlot) : null}
 
       {/* KPI Cards -- desain sama dengan tab Sales Transaction & Source Data */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <PostedKpiTile label={t('Total Posted')} value={String(totalPosted)} pct={pctOf(totalPosted, allInvoices.length)} pctLabel={t('dari semua invoice')} icon={FileText} />
         <PostedKpiTile label={t('Nilai Terposting')} value={formatIDR(totalPostedValue)} pct={pctOf(totalPostedValue - outstandingAR, totalPostedValue)} pctLabel={t('sudah terbayar')} icon={BookOpen} />
         <PostedKpiTile label={t('Fully Paid')} value={String(fullyPaid)} pct={pctOf(fullyPaid, totalPosted)} pctLabel={t('dari total posted')} icon={CheckCircle} />

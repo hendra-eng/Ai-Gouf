@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Search, Download, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, Search, Download, Plus,Calculator,CheckCircle2 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import StatusBadge from '@/components/ui/StatusBadge';
 import TransactionDrawer from '../../components/TransactionDrawer';
@@ -10,6 +10,7 @@ import { formatIDR, formatDate } from '../../lib/groupAnalytics';
 import OtherTabs from '../components/OtherTabs';
 import { useOtherWorkspace } from '../components/OtherJournalWorkspace';
 import { buildOtherExceptions, monthKeyOf, monthLabelOf, OTHER_STATUS_VARIANT, type OtherJournal } from '../lib/otherJournals';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 
 // POSTED = arsip buku besar. Fokus: ritme posting dari waktu ke waktu (grafik
 // bulanan), tingkat rekonsiliasi, lalu linimasa jurnal dikelompokkan per bulan.
@@ -88,22 +89,13 @@ export default function OtherPostedPage() {
           )}
         </div>
 
-        <div className="card-elevated-md rounded-xl p-5 flex flex-col justify-between">
-          <div>
-            <p className="text-xs text-muted-foreground">Total Terposting</p>
-            <p className="text-2xl font-bold font-mono text-foreground mt-1">{formatIDR(total, true)}</p>
-            <p className="text-xs text-muted-foreground mt-1">{posted.length} jurnal{latest ? ` · terakhir ${formatDate(latest)}` : ''}</p>
-          </div>
-          <div className="mt-6">
-            <div className="flex items-baseline justify-between">
-              <p className="text-sm font-semibold text-foreground">Rata-rata per Jurnal</p>
-              <p className="text-lg font-bold font-mono text-emerald-600">{posted.length ? formatIDR(avg, true) : '—'}</p>
-            </div>
-            <p className="text-xs text-muted-foreground mt-1.5">
-              Jurnal terposting otomatis masuk Buku Besar & Financial Statements.
-              {waiting > 0 ? ` ${waiting} jurnal disetujui masih menunggu posting.` : ''}
-            </p>
-          </div>
+        <div className="flex flex-col gap-4">
+          <SimpleKpiCard label="Total Terposting" value={formatIDR(total)} icon={CheckCircle2} note={`${posted.length} jurnal${latest ? ` · terakhir ${formatDate(latest)}` : ''}`} />
+          <SimpleKpiCard label="Rata-rata per Jurnal" value={posted.length ? formatIDR(avg) : '—'} icon={Calculator} note={`${posted.length} jurnal terposting`} />
+          <p className="text-xs text-muted-foreground">
+            Jurnal terposting otomatis masuk Buku Besar & Financial Statements.
+            {waiting > 0 ? ` ${waiting} jurnal disetujui masih menunggu posting.` : ''}
+          </p>
         </div>
       </div>
 

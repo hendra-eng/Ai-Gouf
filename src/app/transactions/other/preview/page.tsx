@@ -1,21 +1,22 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, CheckCircle2, AlertTriangle, XCircle, ChevronRight, Plus, Download } from 'lucide-react';
+import { Search, CheckCircle2, AlertTriangle, XCircle, ChevronRight, Plus, Download,FileText } from 'lucide-react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { formatIDR, formatDate } from '../../lib/groupAnalytics';
 import OtherTabs from '../components/OtherTabs';
 import { useOtherWorkspace, OtherActionButtons, type OtherWorkspace } from '../components/OtherJournalWorkspace';
 import { buildOtherExceptions, journalChecks, readinessOf, workflowLabel, OTHER_STATUS_VARIANT, type Readiness, type OtherJournal } from '../lib/otherJournals';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 
 // JOURNAL PREVIEW = antrian posting. Setiap jurnal belum-posting tampil seperti
 // voucher yang siap ditinjau: baris debit-kredit + checklist kesiapan. Bagian
 // atas memperlihatkan alur Draft → Perlu Perbaikan → Siap Diposting.
 
-const STAGES: { key: Readiness; label: string; hint: string; bar: string; text: string; ring: string }[] = [
-  { key: 'draft', label: 'Draft', hint: 'Menunggu approval', bar: 'border-purple-500', text: 'text-purple-600', ring: 'ring-purple-300' },
-  { key: 'fix', label: 'Perlu Perbaikan', hint: 'Ada pemeriksaan gagal', bar: 'border-rose-500', text: 'text-rose-600', ring: 'ring-rose-300' },
-  { key: 'ready', label: 'Siap Diposting', hint: 'Lolos semua pemeriksaan', bar: 'border-emerald-500', text: 'text-emerald-600', ring: 'ring-emerald-300' },
+const STAGES: { key: Readiness; label: string; hint: string; icon: React.ElementType; bar: string }[] = [
+  { key: 'draft', label: 'Draft', hint: 'Menunggu approval', bar: 'border-purple-500', icon: FileText },
+  { key: 'fix', label: 'Perlu Perbaikan', hint: 'Ada pemeriksaan gagal', bar: 'border-rose-500', icon: AlertTriangle },
+  { key: 'ready', label: 'Siap Diposting', hint: 'Lolos semua pemeriksaan', bar: 'border-emerald-500', icon: CheckCircle2 },
 ];
 const PAGE = 12;
 
@@ -120,17 +121,10 @@ export default function OtherJournalPreviewPage() {
           const active = stageFilter === s.key;
           return (
             <React.Fragment key={s.key}>
-              <button
-                onClick={() => setStageFilter(active ? null : s.key)}
-                className={`flex-1 text-left card-elevated-md rounded-xl px-5 py-4 border-t-4 ${s.bar} transition-shadow ${active ? `ring-2 ${s.ring}` : ''}`}
-              >
-                <p className="text-xs text-muted-foreground">{s.hint}</p>
-                <p className="text-sm font-semibold text-foreground mt-0.5">{s.label}</p>
-                <div className="flex items-baseline justify-between mt-2">
-                  <span className={`text-3xl font-bold font-mono ${s.text}`}>{items.length}</span>
-                  <span className="text-xs font-mono text-muted-foreground">{formatIDR(total, true)}</span>
-                </div>
-              </button>
+              <div className="min-w-0 flex-1">
+                <SimpleKpiCard label={s.label} value={items.length} icon={s.icon} note={`${s.hint} · ${formatIDR(total)}`} danger={s.key === 'fix' && items.length > 0}
+                  active={active} onClick={() => setStageFilter(active ? null : s.key)} />
+              </div>
               {i < STAGES.length - 1 && <ChevronRight className="hidden md:block self-center text-muted-foreground shrink-0" size={20} />}
             </React.Fragment>
           );

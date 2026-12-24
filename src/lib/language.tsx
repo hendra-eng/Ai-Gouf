@@ -44,6 +44,9 @@ const translations: Dict = {
   // ─── KPIBentoGrid ───
   'Cash & Bank': { en: 'Cash & Bank', id: 'Kas & Bank', zh: '现金与银行' },
   'vs Jan–Aug 2025': { en: 'vs Jan–Aug 2025', id: 'vs Jan–Ags 2025', zh: '较2025年1-8月' },
+  'No posted invoices yet': { en: 'No posted invoices yet', id: 'Belum ada invoice yang di-post', zh: '尚无已过账发票' },
+  'No posted bills yet': { en: 'No posted bills yet', id: 'Belum ada bill yang di-post', zh: '尚无已过账账单' },
+  'vs last month-end': { en: 'vs last month-end', id: 'vs akhir bulan lalu', zh: '较上月末' },
   'vs prev period': { en: 'vs prev period', id: 'vs periode sebelumnya', zh: '较上期' },
   'Jan–Aug 2026 YTD': { en: 'Jan–Aug 2026 YTD', id: 'Jan–Ags 2026 YTD', zh: '2026年1-8月至今' },
   'Margin 21.8%': { en: 'Margin 21.8%', id: 'Margin 21,8%', zh: '利润率 21.8%' },

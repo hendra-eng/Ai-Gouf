@@ -9,6 +9,12 @@ export function fmtAmount(n: number | null | undefined): string {
   return n < 0 ? `(${s})` : s;
 }
 
+/** Nominal lengkap dengan Rp, sama seperti AR/AP: "Rp 271.141.133" / "-Rp 5.000". */
+export function fmtRp(n: number | null | undefined): string {
+  const v = Math.round(n || 0);
+  return `${v < 0 ? '-' : ''}Rp ${Math.abs(v).toLocaleString('id-ID')}`;
+}
+
 export function fmtDate(iso: string | null | undefined): string {
   if (!iso) return '';
   const [y, m, d] = iso.split('-').map(Number);

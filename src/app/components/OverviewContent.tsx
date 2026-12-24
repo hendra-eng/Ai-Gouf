@@ -1,17 +1,18 @@
 'use client';
+import { ArrowRight } from 'lucide-react';
 import ZafebSelect from '@/components/shared/ZafebSelect';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import Icon from '@/components/ui/AppIcon';
 import dynamic from 'next/dynamic';
 import { useLanguage } from '@/lib/language';
-import { CURRENCIES, useCurrency, formatMoney } from '@/lib/currency';
+import { CURRENCIES, useCurrency, formatMoneyKpi } from '@/lib/currency';
 import { useActiveClient } from '@/lib/activeClient';
 import { COMPANY } from '@/lib/financialData';
 import { useTransactions } from '@/app/transactions/context/TransactionsContext';
-import { invoicesFromTransactions, customersFromInvoices, arKpisFromInvoices } from '@/app/transactions/lib/arBridge';
-import { billsFromTransactions, vendorsFromBills, apKpisFromBills } from '@/app/transactions/lib/apBridge';
+import { dueWithinWeek, useOfficialInvoices } from '@/lib/officialInvoices';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 // [BARU] Import file (rekening koran/Excel) langsung dari Financial Overview,
 // tanpa perlu pindah ke halaman Transaksi. Pakai modal yang sama persis
 // dengan yang dipakai halaman Transaksi & 5 sub halamannya, mode "append"
@@ -77,7 +78,7 @@ export default function OverviewContent() {
   const [viewMode, setViewMode] = useState<'Actual' | 'Budget' | 'Previous Year'>('Actual');
   const [branch, setBranch] = useState('All Branches');
   const { t } = useLanguage();
-  const { currency, setCurrency, fx } = useCurrency();
+  const { currency, setCurrency } = useCurrency();
   const { activeClientId, activeClientName } = useActiveClient();
   const companyName = activeClientName || COMPANY.name;
 
@@ -105,7 +106,7 @@ export default function OverviewContent() {
   // AR Aging Donut di OverviewCharts.tsx & halaman AR/AP), jadi ikut
   // ter-update otomatis begitu Zafeb AI selesai upload (TransactionsContext
   // sudah dengarkan listenClientDataChanged).
-  const { transactions, isSampleData: txIsSample, addTransactions, refetch: refetchTransactions, loading: transactionsLoading } = useTransactions();
+  const { transactions, addTransactions, refetch: refetchTransactions, loading: transactionsLoading } = useTransactions();
   // [BARU] State modal import di Financial Overview. Toast konfirmasi sudah
   // ditampilkan oleh ImportRekeningKoranModal sendiri (lihat handleConfirm
   // di dalamnya) -- tidak perlu toast tambahan di sini, sama seperti pola
@@ -145,18 +146,20 @@ export default function OverviewContent() {
     setIsRefreshing(true);
     toast.info(t('Memperbarui data dashboard...'));
     refetchTransactions();
+    ar.refresh();
+    ap.refresh();
     setRefreshKey((k) => k + 1);
   };
   const formatLastUpdated = (d: Date) =>
     `${d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}, ${d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB`;
 
-  const invoices = useMemo(() => invoicesFromTransactions(transactions), [transactions]);
-  const arKpis = useMemo(() => arKpisFromInvoices(invoices, customersFromInvoices(invoices)), [invoices]);
-  const bills = useMemo(() => billsFromTransactions(transactions), [transactions]);
+  // Piutang & utang dari buku pembantu resmi, sama dengan halaman Accounts Receivable / Payable.
+  const ar = useOfficialInvoices('ar');
+  const ap = useOfficialInvoices('ap');
+  const totalAR = ar.invoices.reduce((n, i) => n + i.outstanding, 0);
+  const overdueAR = ar.invoices.reduce((n, i) => n + (i.daysOverdue > 0 ? i.outstanding : 0), 0);
+  const totalAP = ap.invoices.reduce((n, i) => n + i.outstanding, 0);
   const { periodLabel } = useProfitLossData();
-  const apKpis = useMemo(() => apKpisFromBills(bills, vendorsFromBills(bills)), [bills]);
-  const punyaDataAR = !txIsSample && invoices.length > 0;
-  const punyaDataAP = !txIsSample && bills.length > 0;
 
   return (
     <div className={`${salesFont.className} px-6 py-5 lg:px-8 xl:px-10 max-w-screen-2xl mx-auto space-y-0`}>
@@ -256,42 +259,12 @@ export default function OverviewContent() {
 
       {/* Quick links — kartu monokrom seperti kartu KPI Sales */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Link href="/accounts-receivable" className="group relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
-          <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
-          <div className="mb-1 flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-neutral-600">{t('Accounts Receivable')}</span>
-            <Icon name="ArrowRightIcon" size={14} className="text-neutral-500 transition-colors group-hover:text-neutral-900" />
-          </div>
-          {punyaDataAR ? (
-            <>
-              <p className="text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{formatMoney(arKpis.totalAR, currency)}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-danger">{formatMoney(arKpis.overdueAR, currency)} {t('overdue')} — {t('action required')}</p>
-            </>
-          ) : (
-            <>
-              <p className="text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{fx('Rp 0')}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-neutral-500">{t('No data yet')}</p>
-            </>
-          )}
-        </Link>
-        <Link href="/accounts-payable" className="group relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
-          <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
-          <div className="mb-1 flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-neutral-600">{t('Accounts Payable')}</span>
-            <Icon name="ArrowRightIcon" size={14} className="text-neutral-500 transition-colors group-hover:text-neutral-900" />
-          </div>
-          {punyaDataAP ? (
-            <>
-              <p className="text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{formatMoney(apKpis.totalAP, currency)}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-warning">{formatMoney(apKpis.dueThisWeek, currency)} {t('due this week')}</p>
-            </>
-          ) : (
-            <>
-              <p className="text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{fx('Rp 0')}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-neutral-500">{t('No data yet')}</p>
-            </>
-          )}
-        </Link>
+        <SimpleKpiCard href="/accounts-receivable" label={t('Accounts Receivable')} icon={ArrowRight} loading={ar.loading && !ar.invoices.length}
+          value={ar.error ? '—' : formatMoneyKpi(totalAR, currency)}
+          note={ar.error ? ar.error : overdueAR > 0 ? `${formatMoneyKpi(overdueAR, currency)} ${t('overdue')} — ${t('action required')}` : ar.invoices.length ? `${formatMoneyKpi(0, currency)} ${t('overdue')}` : t('No posted invoices yet')} />
+        <SimpleKpiCard href="/accounts-payable" label={t('Accounts Payable')} icon={ArrowRight} loading={ap.loading && !ap.invoices.length}
+          value={ap.error ? '—' : formatMoneyKpi(totalAP, currency)}
+          note={ap.error ? ap.error : ap.invoices.length ? `${formatMoneyKpi(dueWithinWeek(ap.invoices), currency)} ${t('due this week')}` : t('No posted bills yet')} />
         <Link href="/ai-financial-analyst" className="group relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
           <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
           <div className="mb-1 flex items-center justify-between">

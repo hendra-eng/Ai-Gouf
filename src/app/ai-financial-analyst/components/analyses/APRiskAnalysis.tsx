@@ -1,4 +1,5 @@
 'use client';
+import { AlertTriangle, CalendarClock, CheckCircle2, Clock, FileText, ShieldAlert, Timer, Wallet } from 'lucide-react';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -11,6 +12,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { vendors, bills, apAgingData, formatRupiah, riskColors } from '@/lib/mockData';
 import { useCurrency } from '@/lib/currency';
 import InteractiveDonutChart, { DonutLivePreview } from '@/components/shared/InteractiveDonutChart';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 const CONC_COLORS = ['#DC2626', '#D97706', '#2563EB', '#16A34A', '#94A3B8'];
 
@@ -84,21 +86,18 @@ export default function APRiskAnalysis() {
       </div>
 
       {/* Key Metrics */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: 'Total AP', value: formatRupiah(totalAP, true), color: 'text-foreground', bg: 'bg-card' },
-          { label: 'Overdue AP', value: formatRupiah(overdueAPTotal, true), color: 'text-danger', bg: 'bg-danger-bg' },
-          { label: '90+ Days', value: formatRupiah(over90Bucket, true), color: 'text-danger', bg: 'bg-danger-bg' },
-          { label: 'DPO', value: `${dpo} days`, color: 'text-warning', bg: 'bg-warning-bg' },
-          { label: 'On-Time Payment Rate', value: `${onTimeRate}%`, color: 'text-warning', bg: 'bg-warning-bg' },
-          { label: 'Payment Risk Exposure', value: formatRupiah(overdueAPTotal, true), color: 'text-danger', bg: 'bg-danger-bg' },
-          { label: 'Current AP', value: formatRupiah(currentAPTotal, true), color: 'text-success', bg: 'bg-success-bg' },
-          { label: 'Due Soon', value: formatRupiah(dueSoonTotal, true), color: 'text-info', bg: 'bg-info-bg' },
-        ].map((m) => (
-          <div key={`apm-${m.label}`} className={`${m.bg} border border-border rounded-lg p-3`}>
-            <p className="text-2xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">{m.label}</p>
-            <p className={`text-xl font-bold tabular-nums ${m.color}`}>{m.label.includes('DPO') || m.label.includes('Rate') ? m.value : fx(m.value)}</p>
-          </div>
+      <div className={kpiGridClass(8)}>
+        {([
+          { label: 'Total AP', value: formatRupiah(totalAP), icon: Wallet },
+          { label: 'Overdue AP', value: formatRupiah(overdueAPTotal), icon: Timer, danger: true },
+          { label: '90+ Days', value: formatRupiah(over90Bucket), icon: AlertTriangle, danger: true },
+          { label: 'DPO', value: `${dpo} days`, icon: Clock },
+          { label: 'On-Time Payment Rate', value: `${onTimeRate}%`, icon: CheckCircle2 },
+          { label: 'Payment Risk Exposure', value: formatRupiah(overdueAPTotal), icon: ShieldAlert, danger: true },
+          { label: 'Current AP', value: formatRupiah(currentAPTotal), icon: FileText },
+          { label: 'Due Soon', value: formatRupiah(dueSoonTotal), icon: CalendarClock },
+        ] as { label: string; value: string; icon: React.ElementType; danger?: boolean }[]).map((m) => (
+          <SimpleKpiCard key={`apm-${m.label}`} label={m.label} value={fx(m.value)} icon={m.icon} danger={!!m.danger && /[1-9]/.test(m.value)} />
         ))}
       </div>
 

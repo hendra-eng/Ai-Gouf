@@ -35,8 +35,8 @@ import { useLanguage } from '@/lib/language';
 import { useCurrency, formatMoney } from '@/lib/currency';
 import { useProfitLossData, fetchMonthlyPLForYear, type MonthlyPLRow } from '@/app/financial-statements/lib/useProfitLossData';
 import { useActiveClient } from '@/lib/activeClient';
-import { useTransactions } from '@/app/transactions/context/TransactionsContext';
-import { invoicesFromTransactions, arAgingFromInvoices } from '@/app/transactions/lib/arBridge';
+import { useOfficialInvoices } from '@/lib/officialInvoices';
+import { arAgingFromInvoices } from '@/app/transactions/lib/arBridge';
 // [FIX] Chart "Actual vs Budget" ini sebelumnya masih pakai konstanta
 // BUDGET hardcoded (src/lib/financialData.tsx, isinya semua 0) --
 // sekarang disambungkan ke data ASLI overview_overview_financial_budget
@@ -363,7 +363,7 @@ export default function OverviewCharts({ viewMode = 'Actual', branchId }: { view
 
   const { isSampleData: plIsSample, MONTHLY_PL, companyName } = useProfitLossData();
   const { activeClientId } = useActiveClient();
-  const { transactions, isSampleData: txIsSample } = useTransactions();
+  const { invoices: arInvoices } = useOfficialInvoices('ar');
 
   // ── Anchor "bulan berjalan" (dari jam sistem, ex: Sep 2026) — ini yang
   // jadi patokan ujung PALING KANAN chart untuk semua filter periode. ──
@@ -521,15 +521,12 @@ export default function OverviewCharts({ viewMode = 'Actual', branchId }: { view
     return out;
   }, [timelineView.from, timelineView.to, timelineGran, intervalDef, sumMonths]);
 
-  // ── AR Aging (dari transaksi Sales client aktif, lewat arBridge -- sama seperti halaman AR) ──
+  // ── AR Aging: invoice resmi, sama dengan halaman Accounts Receivable ──
   const agingData = useMemo(() => {
-    if (txIsSample) return SAMPLE_AGING;
-    const invoices = invoicesFromTransactions(transactions);
-    if (invoices.length === 0) return SAMPLE_AGING;
-    const aging = arAgingFromInvoices(invoices);
+    const aging = arAgingFromInvoices(arInvoices);
     if (aging.every((a) => a.amount === 0)) return SAMPLE_AGING;
     return aging.map((a) => ({ name: a.bucket, value: a.amount / 1e6, color: a.color, percentage: a.percentage }));
-  }, [txIsSample, transactions]);
+  }, [arInvoices]);
   const isAgingSample = agingData === SAMPLE_AGING;
   const totalAgingJt = agingData.reduce((s, a) => s + a.value, 0);
 

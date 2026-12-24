@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { KpiSectionLabel, PurchaseKpiTile } from '@/app/transactions/purchase/components/PurchaseKpiTile';
+import { rupiah } from '@/lib/receivablesPayablesStore';
 import { useActiveClient } from '@/lib/activeClient';
 import { useAuth } from '@/lib/auth';
 import {
@@ -642,23 +643,23 @@ export default function TrialBalanceClient() {
           {/* KPI */}
           <div>
             <KpiSectionLabel>Trial Balance Summary · {data.periode.months[Math.min(viewFrom, data.periode.months.length) - 1]} – {data.periode.months[data.periode.months.length - 1]} {data.periode.year}</KpiSectionLabel>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <PurchaseKpiTile
-                label="Total Assets" value={fmtNumber(data.totals.total_asset_ytd)} icon={Wallet}
+                label="Total Assets" value={rupiah(data.totals.total_asset_ytd)} icon={Wallet}
                 sub={`${accountCount.toLocaleString('id-ID')} accounts listed`}
                 pct={data.totals.total_liabilities_equity_ytd !== 0 ? (data.totals.total_asset_ytd / data.totals.total_liabilities_equity_ytd) * 100 : 0} pctLabel="of liabilities + equities"
               />
               <PurchaseKpiTile
-                label="Liabilities + Equities" value={fmtNumber(data.totals.total_liabilities_equity_ytd)} icon={Landmark}
+                label="Liabilities + Equities" value={rupiah(data.totals.total_liabilities_equity_ytd)} icon={Landmark}
                 sub="Incl. current year profit / loss"
                 pct={data.totals.total_asset_ytd !== 0 ? (data.totals.total_liabilities_equity_ytd / data.totals.total_asset_ytd) * 100 : 0} pctLabel="of total assets"
               />
               <PurchaseKpiTile
-                label="Control" value={fmtNumber(data.totals.control_ytd)} icon={ShieldCheck}
+                label="Control" value={rupiah(data.totals.control_ytd)} icon={ShieldCheck}
                 sub={balanced ? 'Balanced' : 'Needs review'} pct={balanced ? 100 : 0} pctLabel={balanced ? 'balanced' : 'out of balance'}
               />
               <PurchaseKpiTile
-                label={data.current_year_profit.ytd >= 0 ? 'Profit (YTD)' : 'Loss (YTD)'} value={fmtNumber(data.current_year_profit.ytd)} icon={TrendingUp}
+                label={data.current_year_profit.ytd >= 0 ? 'Profit (YTD)' : 'Loss (YTD)'} value={rupiah(data.current_year_profit.ytd)} icon={TrendingUp}
                 sub="Revenue − costs − expenses" pct={data.current_year_profit.ytd > 0 ? 100 : 0} pctLabel="current year result"
               />
             </div>

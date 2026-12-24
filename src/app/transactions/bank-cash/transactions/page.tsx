@@ -3,7 +3,7 @@
 import JournalVoucherValue from '@/app/transactions/components/JournalVoucherValue';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Eye, Pencil, Search, Download, RefreshCw, X } from 'lucide-react';
+import { CheckCircle2, Eye, Pencil, Search, Download, RefreshCw, X,Clock,FileText,Undo2 } from 'lucide-react';
 import Link from 'next/link';
 import { useActiveClient } from '@/lib/activeClient';
 import { useAuth } from '@/lib/auth';
@@ -17,6 +17,7 @@ import { formatAuditTime, formatAccountingDate } from '@/lib/transactionTime';
 import { kodeAkun } from '@/lib/accountCode';
 import { jeRoleLevel } from '@/lib/journalEntryStore';
 import { cashListFilter, cashListCsv } from '../lib/cashTransactionList';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 const field = 'rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm';
 const btn = 'inline-flex gap-1.5 items-center rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold hover:bg-neutral-50 disabled:opacity-50';
@@ -48,8 +49,8 @@ function CashList({clientId, editable}:{clientId:string|null;editable:boolean}) 
   const download=()=>{const url=URL.createObjectURL(new Blob(['\uFEFF'+cashListCsv(filtered)],{type:'text/csv;charset=utf-8;'}));const a=document.createElement('a');a.href=url;a.download='cash-bank-transactions.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
   return <>
     <CashBankTabs/>
-    <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
-      {(['draft','approved','posted','reversed'] as const).map(s=><button key={s} onClick={()=>{setStatus(s===status?'all':s);setPage(1)}} aria-pressed={s===status} className={'text-left bg-white border rounded-xl p-4 border-t-2 border-t-[#0F7D4E] '+(s===status?'ring-2 ring-[#0F7D4E]':'border-neutral-200')}><p className="text-xs uppercase font-semibold text-neutral-600">{title(s)}</p><p className="mt-2 text-xl font-semibold tabular-nums">{scoped.filter(t=>t.status===s).length}</p><p className="text-xs text-neutral-500">{s==='posted'?'Finalized':s==='reversed'?'Reversal recorded':s==='approved'?'Ready to post':'Awaiting approval'}</p></button>)}
+    <div className={`${kpiGridClass(4)} mb-4`}>
+      {([['draft',FileText,'Awaiting approval'],['approved',Clock,'Ready to post'],['posted',CheckCircle2,'Finalized'],['reversed',Undo2,'Reversal recorded']] as const).map(([s,icon,note])=><SimpleKpiCard key={s} label={title(s)} value={scoped.filter(t=>t.status===s).length} icon={icon} note={note} active={s===status} onClick={()=>{setStatus(s===status?'all':s);setPage(1)}}/>)}
     </div>
     <section className="rounded-xl border border-neutral-200 bg-white overflow-hidden">
       <div className="flex flex-wrap gap-3 items-center justify-between p-4 border-b border-neutral-200"><div><h2 data-zafeb-type="section-heading" className="text-lg font-semibold">Cash &amp; Bank Transaction List</h2><p data-zafeb-type="section-description" className="text-xs text-neutral-500">{filtered.length} transactions · all workflow statuses</p></div><div className="flex gap-2"><button className={btn} onClick={refresh}><RefreshCw size={14}/>Refresh</button><button className={btn} onClick={download} disabled={!filtered.length||loading}><Download size={14}/>Export CSV</button></div></div>

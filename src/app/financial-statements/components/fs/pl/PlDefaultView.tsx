@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { BarChart3, Database, PieChart, TrendingUp } from 'lucide-react';
 import { MappingNotice, SegmentCoverageNotice, WarningsPanel } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
-import { fmtAmount, fmtDate, todayIso } from '../fsFormat';
+import { fmtDate, todayIso, fmtRp } from '../fsFormat';
 import { useBsPeriod } from '../bs/BsPeriodFilter';
 import { fmtCompact, monthEnd, pctChange, shiftYear, type MSection } from '../bs/bsData';
 import { BsToolbar, Segmented, filterLabelCls, thCls, thRowCls } from '../bs/BsMono';
@@ -27,6 +28,7 @@ const MONTHS_LY = 15;   // index 15..26 = bulan yang sama tahun lalu
 
 type Basis = 'prev' | 'ly';
 type Metric = 'revenue' | 'gross_profit' | 'operating_profit' | 'net_profit';
+const KPI_ICON: Record<Metric, React.ElementType> = { revenue: Database, gross_profit: BarChart3, operating_profit: TrendingUp, net_profit: PieChart };
 const METRICS: { id: Metric; label: string; color: string }[] = [
   { id: 'revenue', label: 'Revenue', color: FS.own },
   { id: 'gross_profit', label: 'Gross profit', color: FS.own },
@@ -97,13 +99,12 @@ function Dashboard({ m, periods, basis, warnings }: { m: PlMerged; periods: Peri
   const empty = [rev, net, m.cogs[CUR], m.opex[CUR]].every(v => Math.abs(v) < 0.5);
   const dNet = net - m.netProfit[C];
   const pNet = pctChange(net, m.netProfit[C]);
-  const months = (v: number[]) => v.slice(MONTHS, MONTHS + 12);
   const monthLabels = periods.slice(MONTHS, MONTHS + 12).map(p => monthName(...ym(p.start)));
   const def = METRICS.find(x => x.id === metric)!;
 
   const f: FlowValues = { revenue: rev, cogs: m.cogs[CUR], gross: m.grossProfit[CUR], opex: m.opex[CUR], operating: m.operatingProfit[CUR], other: m.otherNet[CUR], tax: m.tax[CUR], net };
   const flowOk = canFlow(f);
-  const kpis: Kpi[] = METRICS.map(x => ({ key: x.id, label: x.label, value: series(m, x.id)[CUR], prev: series(m, x.id)[C], suffix: cmpShort, color: x.color, spark: months(series(m, x.id)) }));
+  const kpis: Kpi[] = METRICS.map(x => ({ key: x.id, label: x.label, value: series(m, x.id)[CUR], prev: series(m, x.id)[C], suffix: cmpShort, icon: KPI_ICON[x.id] }));
 
   // Ke mana setiap 100 rupiah pendapatan pergi; saat rugi, yang ditampilkan adalah susunan bebannya.
   const costSegs = [
@@ -133,8 +134,9 @@ function Dashboard({ m, periods, basis, warnings }: { m: PlMerged; periods: Peri
 
       <WarningsPanel warnings={warnings} />
 
+      <KpiStrip items={kpis} active={metric} onSelect={k => setMetric(k as Metric)} />
+
       <section className="card-elevated-md rounded-xl">
-        <KpiStrip embedded items={kpis} active={metric} onSelect={k => setMetric(k as Metric)} />
         <div className="grid gap-x-8 gap-y-5 p-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
           <Timeline height={296} name={def.label} color={def.color} kind="flow" selected={month} onSelect={setMonth}
             points={monthLabels.map((label, i) => ({ label, value: series(m, metric)[MONTHS + i], compare: series(m, metric)[MONTHS_LY + i] }))} />
@@ -236,7 +238,7 @@ function MonthDetail({ m, i, label, onOpen }: { m: PlMerged; i: number; label: s
       <ul className="mt-3 flex-1 space-y-3">
         {rows.map(r => (
           <li key={r.label} className="text-xs">
-            <span className="flex items-baseline justify-between gap-2"><span className="text-neutral-600">{r.label}</span><span className={`font-semibold tabular-nums ${r.v[a] < -0.004 ? 'text-red-700' : 'text-neutral-900'}`} title={`IDR ${fmtAmount(r.v[a])}`}>{fmtCompact(r.v[a])}</span></span>
+            <span className="flex items-baseline justify-between gap-2"><span className="text-neutral-600">{r.label}</span><span className={`font-semibold tabular-nums ${r.v[a] < -0.004 ? 'text-red-700' : 'text-neutral-900'}`} title={`${fmtRp(r.v[a])}`}>{fmtCompact(r.v[a])}</span></span>
             <span className="mt-1 block h-1.5 rounded-full bg-neutral-100"><span className="block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${(Math.abs(r.v[a]) / max) * 100}%`, background: r.v[a] < 0 ? FS.neg : r.color }} /></span>
             <span className="mt-0.5 block"><Change cur={r.v[a]} prev={r.v[b]} upIsGood={r.good} suffix="vs last year" /></span>
           </li>

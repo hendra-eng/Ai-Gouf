@@ -29,6 +29,7 @@ import { MoneyInput } from './SettlementForm';
 import SettlementsTab from './SettlementsTab';
 import type { TabId } from './ArApWorkspace';
 import FilterSelect from '@/app/transactions/purchase/components/FilterSelect';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 
 const STATUS: CollectionStatus[] = ['to_contact', 'promised', 'escalated', 'resolved'];
 const PRIORITAS: CollectionPriority[] = ['high', 'medium', 'low'];
@@ -36,12 +37,7 @@ const METODE: ContactMethod[] = ['call', 'email', 'whatsapp', 'visit', 'meeting'
 const IKON_METODE: Record<ContactMethod, React.ElementType> = {
   call: Phone, email: Mail, whatsapp: MessageCircle, visit: UserRound, meeting: Users, letter: FileText, other: MessageCircle,
 };
-const TILE: Record<CollectionStatus, { icon: React.ElementType; tone: string; bar: string }> = {
-  to_contact: { icon: Phone, tone: 'bg-sky-50/70 text-sky-600', bar: 'bg-sky-500' },
-  promised: { icon: CalendarDays, tone: 'bg-emerald-50/70 text-emerald-600', bar: 'bg-emerald-500' },
-  escalated: { icon: AlertTriangle, tone: 'bg-amber-50/70 text-amber-600', bar: 'bg-orange-500' },
-  resolved: { icon: CheckCircle2, tone: 'bg-violet-50/70 text-violet-600', bar: 'bg-violet-500' },
-};
+const TILE: Record<CollectionStatus, React.ElementType> = { to_contact: Phone, promised: CalendarDays, escalated: AlertTriangle, resolved: CheckCircle2 };
 const PRIORITAS_URUT: Record<CollectionPriority, number> = { high: 0, medium: 1, low: 2 };
 const STATUS_URUT: Record<CollectionStatus, number> = { escalated: 0, to_contact: 1, promised: 2, resolved: 3 };
 
@@ -147,21 +143,22 @@ export default function CollectionsTab({ cfg, clientId, asOf, month, onMonth, re
     if (nama !== null) aksi(nama.trim());
   };
 
-  const kartuPerf = [
+  const kartuPerf: { label: string; value: string; icon: React.ElementType; sub: React.ReactNode; danger?: boolean }[] = [
     {
-      label: 'Collected This Month', value: rupiah(perf?.collected), icon: Wallet, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200',
+      label: 'Collected This Month', value: rupiah(perf?.collected), icon: Wallet,
       sub: <Delta now={perf?.collected ?? null} prev={perf?.collected_prev ?? null} goodWhenDown={false} />,
     },
     {
-      label: 'Promise to Pay', value: rupiah(perf?.promise_to_pay), icon: Handshake, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200',
+      label: 'Promise to Pay', value: rupiah(perf?.promise_to_pay), icon: Handshake,
       sub: <span className="text-[11px]"><b className="text-sky-700">{perf?.promise_count ?? 0} account{perf?.promise_count === 1 ? '' : 's'}</b> <span className="text-neutral-500">in commitment</span></span>,
     },
     {
-      label: 'High Priority Accounts', value: `${perf?.high_priority_count ?? 0} customer${perf?.high_priority_count === 1 ? '' : 's'}`, icon: UserRound, tone: 'bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200',
+      label: 'High Priority Accounts', value: `${perf?.high_priority_count ?? 0} customer${perf?.high_priority_count === 1 ? '' : 's'}`, icon: UserRound,
+      danger: (perf?.high_priority_count ?? 0) > 0,
       sub: <span className="text-[11px]"><b className="text-rose-600">{(perf?.high_priority_pct ?? 0).toFixed(0)}%</b> <span className="text-neutral-500">of total receivables</span></span>,
     },
     {
-      label: 'Avg. Days to Collect', value: perf?.avg_days_to_collect != null ? `${Math.round(perf.avg_days_to_collect)} days` : '—', icon: Clock, tone: 'bg-violet-50 text-violet-600',
+      label: 'Avg. Days to Collect', value: perf?.avg_days_to_collect != null ? `${Math.round(perf.avg_days_to_collect)} days` : '—', icon: Clock,
       sub: <Delta now={perf?.avg_days_to_collect ?? null} prev={perf?.avg_days_to_collect_prev ?? null} goodWhenDown unit="abs" />,
     },
   ];
@@ -180,42 +177,19 @@ export default function CollectionsTab({ cfg, clientId, asOf, month, onMonth, re
               options={bulan.map(b => ({ value: b.value, label: b.label }))}
             />
           }>
-          <div className="grid grid-cols-1 gap-3 px-5 pb-5 sm:grid-cols-2 2xl:grid-cols-4">
-            {kartuPerf.map(k => {
-              const Ikon = k.icon;
-              return (
-                <div key={k.label} className="rounded-lg border border-neutral-300 p-3">
-                  <div className="flex items-start gap-3">
-                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${k.tone}`}><Ikon size={18} /></span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs text-neutral-500">{k.label}</p>
-                      {loading && !report ? <div className="mt-1 h-5 w-24 animate-pulse rounded bg-neutral-100" /> : <p className="truncate text-base font-semibold text-neutral-900">{k.value}</p>}
-                    </div>
-                  </div>
-                  <div className="mt-2">{k.sub}</div>
-                </div>
-              );
-            })}
+          <div className="grid grid-cols-1 gap-4 px-5 pb-5 sm:grid-cols-2">
+            {kartuPerf.map(k => <SimpleKpiCard key={k.label} label={k.label} value={k.value} icon={k.icon} note={k.sub} danger={k.danger} loading={loading && !report} />)}
           </div>
         </Card>
 
         <Card title="Follow-up Status" subtitle="Collection follow-up status."
           action={adaFilter ? <button type="button" onClick={() => { setFStatus('all'); setFPrioritas('all'); setFKolektor(''); setFJatuh(false); }} className="text-xs font-medium text-sky-700 hover:underline">See all</button> : null}>
-          <div className="grid grid-cols-2 gap-3 px-5 pb-5 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 px-5 pb-5 sm:grid-cols-2">
             {STATUS.map(s => {
-              const t = TILE[s];
-              const Ikon = t.icon;
               const n = counts?.[s] ?? 0;
-              const p = totalAkun ? (n / totalAkun) * 100 : 0;
               return (
-                <button key={s} type="button" onClick={() => setFStatus(fStatus === s ? 'all' : s)}
-                  className={`rounded-lg p-3 text-left transition ${t.tone} ${fStatus === s ? 'ring-2 ring-offset-1 ring-current' : 'hover:brightness-95'}`}>
-                  <Ikon size={18} />
-                  <p className="mt-2 text-xs text-neutral-600">{COLLECTION_STATUS_LABEL[s]}</p>
-                  <p className="text-xl font-semibold text-neutral-900">{n}</p>
-                  <p className="text-[11px]">{p.toFixed(0)}%</p>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/80"><div className={`h-full rounded-full ${t.bar}`} style={{ width: `${p}%` }} /></div>
-                </button>
+                <SimpleKpiCard key={s} label={COLLECTION_STATUS_LABEL[s]} value={n} icon={TILE[s]} note={`${(totalAkun ? (n / totalAkun) * 100 : 0).toFixed(0)}% of accounts`}
+                  danger={s === 'escalated' && n > 0} active={fStatus === s} onClick={() => setFStatus(fStatus === s ? 'all' : s)} />
               );
             })}
           </div>

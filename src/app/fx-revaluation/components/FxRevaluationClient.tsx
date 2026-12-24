@@ -6,7 +6,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Info, Loader2, RefreshCcw, TriangleAlert, Undo2 } from 'lucide-react';
+import { Info, Loader2, RefreshCcw, TriangleAlert, Undo2,Scale,TrendingDown,TrendingUp } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { useActiveClient } from '@/lib/activeClient';
 import { fmtRate } from '@/lib/exchangeRateStore';
@@ -16,6 +16,8 @@ import {
 } from '@/lib/fxRevaluationStore';
 import { btnOutline, btnPrimary, btnSmall, FormField, inputCls } from '@/components/arap/arapSalesUi';
 import PageHeading from '@/components/shared/PageHeading';
+import { rupiah } from '@/lib/receivablesPayablesStore';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 const LEVEL_POST = 4;
 const KOSONG_RUN: RevalRun[] = [];
@@ -36,7 +38,6 @@ function bisaPosting(role: string | undefined): boolean {
   return Number(role.match(/^tahap_(\d+)$/)?.[1] ?? 0) >= LEVEL_POST;
 }
 
-const warnaSelisih = (n: number) => (n > 0 ? 'text-emerald-700' : n < 0 ? 'text-red-600' : 'text-neutral-500');
 
 export default function FxRevaluationClient() {
   const { user } = useAuth();
@@ -153,10 +154,10 @@ export default function FxRevaluationClient() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Kartu judul="Unrealized gain" nilai={hasil.totals.gain} warna="text-emerald-700" />
-              <Kartu judul="Unrealized loss" nilai={hasil.totals.loss} warna="text-red-600" />
-              <Kartu judul="Net effect on profit" nilai={hasil.totals.net} warna={warnaSelisih(hasil.totals.net)} />
+            <div className={kpiGridClass(3)}>
+              <SimpleKpiCard label="Unrealized gain" value={rupiah(hasil.totals.gain)} icon={TrendingUp} note="Open items valued at the closing rate" />
+              <SimpleKpiCard label="Unrealized loss" value={rupiah(hasil.totals.loss)} icon={TrendingDown} danger={Math.abs(hasil.totals.loss) > 0.004} note="Open items valued at the closing rate" />
+              <SimpleKpiCard label="Net effect on profit" value={rupiah(hasil.totals.net)} icon={Scale} note="Gain less loss" />
             </div>
 
             <section className="relative rounded-xl border border-neutral-300 bg-white before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 shadow-sm">
@@ -286,16 +287,6 @@ export default function FxRevaluationClient() {
           </div>
         </section>
       </div>
-    </div>
-  );
-}
-
-function Kartu({ judul, nilai, warna }: { judul: string; nilai: number; warna: string }) {
-  return (
-    <div className="relative rounded-xl border border-neutral-300 bg-white before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 p-5 shadow-sm">
-      <div className="text-xs font-medium text-neutral-500">{judul}</div>
-      <div className={`mt-1 text-2xl font-semibold tabular-nums ${warna}`}>{idr(nilai)}</div>
-      <div className="mt-0.5 text-[11px] text-neutral-500">IDR</div>
     </div>
   );
 }

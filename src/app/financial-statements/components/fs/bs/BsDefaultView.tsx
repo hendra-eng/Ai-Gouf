@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ExternalLink, Pause, Play } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Database, ExternalLink, FileText, Landmark, Pause, Play, Wallet } from 'lucide-react';
 import { CheckBanner, MappingNotice, WarningsPanel } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { useBsPeriod } from './BsPeriodFilter';
@@ -40,6 +40,7 @@ function dayBefore(d: string): string {
 
 type Basis = 'open' | 'ly';
 type Metric = 'assets' | 'liabilities' | 'equity' | 'workingCapital';
+const KPI_ICON: Record<Metric, React.ElementType> = { assets: Database, liabilities: FileText, equity: Landmark, workingCapital: Wallet };
 const METRICS: { id: Metric; label: string; color: string; upIsGood: boolean }[] = [
   { id: 'assets', label: 'Total assets', color: FS.own, upIsGood: true },
   { id: 'liabilities', label: 'Total liabilities', color: FS.owe, upIsGood: false },
@@ -121,7 +122,7 @@ function Dashboard({ m, basis, balanced, from, warnings }: { m: Merged; basis: B
   const A = m.assets[CUR], L = m.liabilities[CUR], E = m.equity[CUR];
   const pA = pctChange(A, m.assets[C]);
 
-  const kpis: Kpi[] = METRICS.map(x => ({ key: x.id, label: x.label, value: m[x.id][CUR], prev: m[x.id][C], suffix: cmpShort, upIsGood: x.upIsGood, color: x.color, spark: MONTH_IDX.map(i => m[x.id][i]) }));
+  const kpis: Kpi[] = METRICS.map(x => ({ key: x.id, label: x.label, value: m[x.id][CUR], prev: m[x.id][C], suffix: cmpShort, upIsGood: x.upIsGood, icon: KPI_ICON[x.id] }));
 
   // Neraca visual mengikuti bulan yang dipilih di grafik / slider.
   const at = MONTH_IDX[month];
@@ -147,8 +148,9 @@ function Dashboard({ m, basis, balanced, from, warnings }: { m: Merged; basis: B
 
       <WarningsPanel warnings={warnings} />
 
+      <KpiStrip items={kpis} active={metric} onSelect={k => setMetric(k as Metric)} />
+
       <section className="card-elevated-md rounded-xl">
-        <KpiStrip embedded items={kpis} active={metric} onSelect={k => setMetric(k as Metric)} />
         <div className="p-5">
           <Timeline name={def.label} color={def.color} kind="balance" upIsGood={def.upIsGood} selected={month} onSelect={pickMonth} height={220}
             points={MONTH_IDX.map((i, k) => ({ label: monthLabel(m.dates[i]), value: m[metric][i], compare: m[metric][MONTH_LY_IDX[k]] }))} />

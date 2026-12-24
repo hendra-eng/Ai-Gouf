@@ -10,7 +10,7 @@ import { PL_LAYOUT, type PlMerged, type Segment } from './plData';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { KpiCard, KpiRow, Select, filterLabelCls, trCls } from '../bs/BsMono';
-import { FS, btnGhost, cardCls } from '../ui/tokens';
+import { btnGhost, cardCls } from '../ui/tokens';
 
 // Potongan UI bersama tampilan Profit & Loss: tabel laporan yang bisa
 // dibuka per seksi -> baris -> akun, waterfall bridge, filter segment.
@@ -238,23 +238,16 @@ export const ratioPct = (n: number, d: number): number | null => (d > 0.004 ? (n
 
 export const PlKpiRow = KpiRow;
 
-export function PlKpiTile({ label, value, sub, pct, pctLabel, color = FS.own }: {
+export function PlKpiTile({ label, value, sub, pct, pctLabel, icon }: {
   label: string;
-  value: React.ReactNode;
+  value: string;
   sub?: React.ReactNode;
   pct: number | null;
   pctLabel: string;
   icon?: React.ElementType;
+  /** Dipertahankan agar API sama; kartu KPI monokrom. */
   color?: string;
 }) {
-  const raw = pct !== null && Number.isFinite(pct) ? pct : 0;
-  const bar = Math.min(100, Math.max(0, raw));
-  return (
-    <KpiCard label={label} value={value} color={color} delta={sub}>
-      <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-100">
-        <div className="h-full rounded-full" style={{ width: `${bar > 0 ? Math.max(bar, 2) : 0}%`, background: color }} />
-      </div>
-      <p className="mt-1 truncate text-[11px] text-neutral-500">{pct === null ? '–' : `${Math.round(raw)}%`} {pctLabel}</p>
-    </KpiCard>
-  );
+  const share = pct !== null && Number.isFinite(pct) ? `${Math.round(pct)}% ${pctLabel}` : null;
+  return <KpiCard label={label} value={value} icon={icon} delta={<>{sub}{share && <span title={share}> · {share}</span>}</>} />;
 }

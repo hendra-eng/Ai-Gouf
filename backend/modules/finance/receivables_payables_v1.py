@@ -602,6 +602,17 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
             }
         return bc._respon(aksi)
 
+    @router.get("/ledger-check", summary=f"Cocokkan total {tag} dengan akun kontrol di buku besar (Balance Sheet)")
+    def cocokkan_buku_besar(client_id: UUID = Query(...), as_of: Optional[date] = Query(None),
+                            detail: bool = Query(False, description="Sertakan dokumen / jurnal penyebab selisih"),
+                            _u: Dict[str, Any] = Depends(get_current_user_v1)):
+        kid = str(client_id)
+        from ..transactions.je_controls import company_access
+        from . import control_check
+        company_access(_u, kid)
+        return bc._respon(lambda session: control_check.periksa(
+            session, kid, sisi.kode, _muat_dokumen(session, kid, sisi), as_of or _hari_ini(), detail))
+
     @router.get("/invoices", summary=f"Daftar {D} posted + saldo, aging & status per tanggal (as_of)")
     def daftar_dokumen(
         client_id: UUID = Query(...),

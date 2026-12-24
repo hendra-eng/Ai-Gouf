@@ -174,7 +174,7 @@ export default function AssetMatchModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-neutral-300 bg-white shadow-xl">
         <div className="relative flex items-start justify-between gap-3 border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-5">
-          <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
+          <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
           <div className="min-w-0">
             <h3 data-zafeb-type="card-title" className="text-base font-semibold text-neutral-900">Match Journal Lines to Fixed Assets</h3>
             <p className="mt-0.5 truncate text-xs text-neutral-500">{file.file_name}</p>

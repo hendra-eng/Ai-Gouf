@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { fmtAmount } from '../fsFormat';
+import { fmtRp } from '../fsFormat';
 import { fmtCompact } from '../bs/bsData';
 import { idr, useWidth } from '../ui/kit';
 import { FS } from '../ui/tokens';
@@ -86,10 +86,10 @@ export default function ProfitFlow({ f, selected, onSelect }: { f: FlowValues; s
           {nodes.map(n => {
             const x = cx(n.col), ly = labelY.get(n)!, on = selected === n.key;
             return (
-              <g key={n.key} role="button" tabIndex={0} aria-pressed={on} aria-label={`${n.label} IDR ${fmtAmount(n.v)}`} className="group cursor-pointer outline-none"
+              <g key={n.key} role="button" tabIndex={0} aria-pressed={on} aria-label={`${n.label} ${fmtRp(n.v)}`} className="group cursor-pointer outline-none"
                 onClick={() => onSelect(n.key)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(n.key); } }}
                 onPointerEnter={() => setHover(n.key)} onPointerLeave={() => setHover(null)}>
-                <title>{`${n.label}: IDR ${fmtAmount(n.v)}`}</title>
+                <title>{`${n.label}: ${fmtRp(n.v)}`}</title>
                 <rect x={x} y={n.y} width={NW} height={Math.max(2, n.h)} rx={Math.min(3, n.h / 2)} fill={n.color} />
                 <rect x={x + NW + 4} y={ly - 17} width={LABEL_W - 8} height={35} rx={6} fill={on ? '#fff' : 'transparent'} stroke={on ? n.color : 'transparent'} strokeWidth={1.5} className="group-focus-visible:stroke-neutral-900" />
                 <text x={x + NW + 12} y={ly - 3} fontSize={11.5} fontWeight={500} fill="#404040">{n.label}</text>

@@ -5,7 +5,7 @@ import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveCont
 import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Database, FileText, Lightbulb, LineChart, Trophy } from 'lucide-react';
 import { MappingNotice, SegmentCoverageNotice } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
-import { fmtAmount, todayIso } from '../fsFormat';
+import { fmtAmount, todayIso, fmtRp } from '../fsFormat';
 import { fmtCompact, fmtMillions, pctChange } from '../bs/bsData';
 import { BsToolbar, ChartTooltip, EmptyData, InsightCard, Legend, filterLabelCls, Panel, Select, thCls, thRowCls, trCls, yearAsOf } from '../bs/BsMono';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
@@ -53,7 +53,7 @@ export default function PlTrendView({ clientId, segment, printedBy, filters }: V
               <div className="w-28"><Select value={year} onChange={v => { setYear(Number(v)); setPicked(null); }}>{years.map(y => <option key={y} value={y}>{y}</option>)}</Select></div>
             </label>
             {filters}
-            <span className="pb-2.5 text-xs text-neutral-500">Monthly performance across {n || 12} months · IDR</span>
+            <span className="pb-2.5 text-xs text-neutral-500">Monthly performance across {n || 12} months · Rp</span>
           </>
         }
         loading={loading}
@@ -108,23 +108,23 @@ function TrendBody({ m, n, sel, onPick, year, millions, setMillions, label }: {
   return (
     <div className="space-y-4">
       <PlKpiRow>
-        <PlKpiTile label="Average Monthly Revenue" icon={Database} value={`IDR ${fmtAmount(avg(R))}`}
+        <PlKpiTile label="Average Monthly Revenue" icon={Database} value={`${fmtRp(avg(R))}`}
           sub={<KpiDelta pct={pctChange(avg(R), avg(pick(m.revenue, prevIdx)))} suffix={sfx} />}
           pct={ratioPct(avg(R), avg(pick(m.revenue, prevIdx)))} pctLabel={`of ${year - 1} average`} />
-        <PlKpiTile label="Average Gross Profit" icon={FileText} value={`IDR ${fmtAmount(avg(GP))}`}
+        <PlKpiTile label="Average Gross Profit" icon={FileText} value={`${fmtRp(avg(GP))}`}
           sub={<KpiDelta pct={pctChange(avg(GP), avg(pick(m.grossProfit, prevIdx)))} suffix={sfx} />}
           pct={margin(avg(GP), avg(R))} pctLabel="of avg revenue" />
-        <PlKpiTile label="Average Operating Profit" icon={BarChart3} value={`IDR ${fmtAmount(avg(OP))}`}
+        <PlKpiTile label="Average Operating Profit" icon={BarChart3} value={`${fmtRp(avg(OP))}`}
           sub={<KpiDelta pct={pctChange(avg(OP), avg(pick(m.operatingProfit, prevIdx)))} suffix={sfx} />}
           pct={margin(avg(OP), avg(R))} pctLabel="of avg revenue" />
         <PlKpiTile color={PL_COLORS.profit} label="Best Month (Net Profit)" icon={Trophy} value={label(bestI)}
-          sub={<span className="text-[11px] tabular-nums text-neutral-600">Net profit IDR {fmtAmount(NP[bestI])}</span>}
+          sub={<span className="text-[11px] tabular-nums text-neutral-600">Net profit {fmtRp(NP[bestI])}</span>}
           pct={margin(NP[bestI], R[bestI])} pctLabel="of revenue that month" />
       </PlKpiRow>
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
         <div className="space-y-5 min-w-0">
-          <Panel title="Profit & Loss Trend (IDR)" icon={LineChart}
+          <Panel title="Profit & Loss Trend (Rp)" icon={LineChart}
             right={<Legend items={[{ label: 'Revenue', color: PL_COLORS.revenue }, { label: 'Operating Expense', color: PL_COLORS.expense }, { label: 'Net Profit', color: PL_COLORS.profit }]} />}>
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
@@ -157,16 +157,16 @@ function TrendBody({ m, n, sel, onPick, year, millions, setMillions, label }: {
 
         <Panel title="Insights" icon={Lightbulb} tone="sky" bodyClass="p-4 space-y-3">
           <InsightCard icon={ArrowUpRight} tone="brand" title="Largest Revenue Increase"
-            value={up.i < 0 ? 'No increase' : `+ IDR ${fmtAmount(up.d)}`} sub={up.i < 0 ? undefined : `from ${up.from} to ${label(up.i)}`}
+            value={up.i < 0 ? 'No increase' : `+ ${fmtRp(up.d)}`} sub={up.i < 0 ? undefined : `from ${up.from} to ${label(up.i)}`}
             badge={up.i < 0 || up.p === null ? null : <span className="text-neutral-900">+{up.p.toFixed(1)}%</span>} />
           <InsightCard icon={ArrowDownRight} tone="rose" title="Largest Revenue Decrease"
-            value={down.i < 0 ? 'No decrease' : `- IDR ${fmtAmount(Math.abs(down.d))}`} sub={down.i < 0 ? undefined : `from ${down.from} to ${label(down.i)}`}
+            value={down.i < 0 ? 'No decrease' : `- ${fmtRp(Math.abs(down.d))}`} sub={down.i < 0 ? undefined : `from ${down.from} to ${label(down.i)}`}
             badge={down.i < 0 || down.p === null ? null : <span className="text-red-700">{down.p.toFixed(1)}%</span>} />
           <InsightCard icon={BarChart3} tone="sky" title={npGrowth >= 0 ? 'Net Profit Growth' : 'Net Profit Decline'}
-            value={`${npGrowth >= 0 ? '+' : '-'} IDR ${fmtAmount(Math.abs(npGrowth))}`} sub={`from ${label(0)} to ${label(n - 1)}`}
+            value={`${npGrowth >= 0 ? '+' : '-'} ${fmtRp(Math.abs(npGrowth))}`} sub={`from ${label(0)} to ${label(n - 1)}`}
             badge={npPct === null ? null : <span className={npGrowth >= 0 ? 'text-neutral-900' : 'text-red-700'}>{npPct > 0 ? '+' : ''}{npPct.toFixed(1)}%</span>} />
-          <InsightCard icon={Trophy} tone="violet" title="Highest Revenue" value={`IDR ${fmtAmount(R[hiR])}`} sub={`in ${label(hiR)}`} />
-          <InsightCard icon={CalendarDays} tone="rose" title="Highest Net Profit" value={`IDR ${fmtAmount(NP[bestI])}`} sub={`in ${label(bestI)}`} />
+          <InsightCard icon={Trophy} tone="violet" title="Highest Revenue" value={`${fmtRp(R[hiR])}`} sub={`in ${label(hiR)}`} />
+          <InsightCard icon={CalendarDays} tone="rose" title="Highest Net Profit" value={`${fmtRp(NP[bestI])}`} sub={`in ${label(bestI)}`} />
         </Panel>
       </div>
 
@@ -192,7 +192,7 @@ function MonthlyTable({ m, n, sel, onPick, millions, setMillions, label }: {
   ];
 
   return (
-    <Panel title={`Monthly Profit & Loss Details (IDR${millions ? ' millions' : ''})`} icon={BarChart3} bodyClass="p-3 pt-2"
+    <Panel title={`Monthly Profit & Loss Details (Rp${millions ? ' millions' : ''})`} icon={BarChart3} bodyClass="p-3 pt-2"
       right={
         <label className="flex items-center gap-2 text-xs text-neutral-500 cursor-pointer select-none">
           Show amount in millions

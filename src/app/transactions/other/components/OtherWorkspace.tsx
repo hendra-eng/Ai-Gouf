@@ -29,6 +29,7 @@ import {
 import TemplatesModal from './TemplatesModal';
 import OtherImportModal from './OtherImportModal';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 
 type Tab = 'overview' | 'categories' | 'transaction' | 'review' | 'preview' | 'exceptions' | 'posted';
 // Gaya tab -- disamakan dengan halaman Sales (tema monokrom: garis bawah hitam, ikon garis tipis).
@@ -332,26 +333,7 @@ function EKpiTile({ label, value, pct, note, icon: Icon, loading, onClick, activ
   label: string; value: string; pct: number; note: React.ReactNode; icon: React.ElementType; loading?: boolean;
   onClick?: () => void; active?: boolean; title?: string;
 }) {
-  const p = Math.min(100, Math.max(0, Math.round(Number.isFinite(pct) ? pct : 0)));
-  const interactive = !!onClick;
-  const cls = `relative block w-full overflow-hidden rounded-[10px] border bg-white p-4 pt-5 text-left shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700 ${active ? 'border-neutral-700 ring-1 ring-neutral-700' : 'border-neutral-300'} ${interactive ? 'cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700' : ''}`;
-  const body = (
-    <>
-      <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
-      <div className="flex items-start justify-between gap-2">
-        <p data-zafeb-type="kpi-label" className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-700" title={label}>{label}</p>
-        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${active ? 'bg-blue-600' : 'bg-blue-50'}`}><Icon size={16} className={active ? 'text-white' : 'text-blue-600'} /></span>
-      </div>
-      {loading ? <div className="mt-2 h-6 w-24 animate-pulse rounded bg-neutral-100" /> : <p data-zafeb-type="kpi-compact" className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{value}</p>}
-      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
-        <div className="h-full rounded-full bg-blue-600" style={{ width: `${p > 0 ? Math.max(p, 3) : 0}%` }} />
-      </div>
-      <p className="mt-1 truncate text-[11px] font-semibold text-neutral-700">{note}</p>
-    </>
-  );
-  return interactive
-    ? <button type="button" onClick={onClick} aria-pressed={!!active} title={title} className={cls}>{body}</button>
-    : <div className={cls}>{body}</div>;
+  return <SimpleKpiCard label={label} value={value} icon={Icon} note={note} loading={loading} onClick={onClick} active={active} title={title} />;
 }
 
 const E_CONTROL = 'rounded-[6px] border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300';

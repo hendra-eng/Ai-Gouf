@@ -71,14 +71,40 @@ def test_arus_kas_sama_dengan_metode_langsung():
 
 def test_kpi_overview():
     k = {x["label"]: x for x in rc.susun_kpi(_buku2(), hari_ini=HARI_INI)["kartu"]}
-    assert k["Total Revenue"]["nilai"] == 100
-    assert k["Net Profit"]["nilai"] == 100 + 10 + 25 - 15 - 5  # 10 = akun 9999 (di luar COA)
-    assert k["EBITDA"]["nilai"] == 100
+    assert k["Total Revenue"]["nilai"] == 600  # Januari s.d. Maret
+    assert k["Net Profit"]["nilai"] == mapped.susun_laba_rugi(_buku2(), date(2026, 1, 1), date(2026, 3, 31))["summary"]["net_profit"]["amount"]
+    assert k["EBITDA"]["nilai"] == 300  # sebelum penyusutan 40
     assert k["Accounts Receivable"]["nilai"] == 611
     assert k["Accounts Payable"]["nilai"] == 200
     assert k["Tax Payable"]["nilai"] == 11
     assert k["Cash & Bank"]["nilai"] == mapped.susun_arus_kas(_buku2(), date(2026, 1, 1), date(2026, 3, 31))["ending_cash"]
     assert len(k) == 8
+
+
+def test_kpi_laba_rugi_ytd_sama_dengan_profit_loss():
+    """Jan + Feb + Mar, bukan bulan terakhir saja; pembandingnya tanggal yang sama tahun lalu."""
+    b = mapped.Buku(
+        BARIS2 + _j(date(2026, 1, 9), "Y1", ("1102", 700, 0), ("4101", 0, 700)) + _j(date(2026, 3, 31), "Y3", ("1102", 50, 0), ("4101", 0, 50))
+        + _j(date(2025, 3, 15), "L1", ("1102", 400, 0), ("4101", 0, 400)) + _j(date(2025, 6, 1), "L2", ("1102", 9000, 0), ("4101", 0, 9000)),
+        mapped.susun_peta_akun(COA2, {}, ATURAN))
+    for hari_ini, sampai in ((HARI_INI, date(2026, 3, 31)), (date(2026, 3, 20), date(2026, 3, 20))):
+        h = rc.susun_kpi(b, hari_ini=hari_ini)
+        k = {x["label"]: x for x in h["kartu"]}
+        kini = mapped.susun_laba_rugi(b, date(2026, 1, 1), sampai)
+        lalu = mapped.susun_laba_rugi(b, date(2025, 1, 1), sampai.replace(year=2025))
+        rev = lambda l: next(r["total"] for r in l["rows"] if r.get("key") == "revenue")  # noqa: E731
+        assert h["sampai"] == sampai.isoformat()
+        assert k["Total Revenue"]["nilai"] == rev(kini) >= 700
+        assert k["Total Revenue"]["perubahan_persen"] == round((rev(kini) - rev(lalu)) / rev(lalu) * 100, 1)
+        assert k["Net Profit"]["nilai"] == kini["summary"]["net_profit"]["amount"]
+        assert k["Cash & Bank"]["nilai"] == mapped.susun_arus_kas(b, date(2026, 1, 1), sampai)["ending_cash"]
+        assert (k["Total Revenue"]["pembanding"], k["Cash & Bank"]["pembanding"]) == ("last_year", "last_month_end")
+
+
+def test_kpi_tanpa_pembanding_bukan_nol_persen():
+    k = {x["label"]: x for x in rc.susun_kpi(_buku2(), hari_ini=HARI_INI)["kartu"]}
+    assert k["Tax Payable"]["perubahan_persen"] is None
+    assert rc._tahun_lalu(date(2028, 2, 29)) == date(2027, 2, 28) and rc._tahun_lalu(date(2025, 2, 28)) == date(2024, 2, 29)
 
 
 def test_penggolongan_ikut_mapping_bukan_nama():

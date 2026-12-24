@@ -1,10 +1,12 @@
 'use client';
+import { Building2, Coins, FileText, Hourglass, Landmark, RefreshCw, Scale, Wallet } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine } from 'recharts';
 import Icon from '@/components/ui/AppIcon';
 import { useCurrency } from '@/lib/currency';
 import { getNiceSymmetricTicks, formatAxisValue } from '@/lib/chartTicks';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 // [UBAH] Data contoh dikosongkan -- diisi backend cash flow bulanan setelah
 // client aktif punya jurnal yang cukup untuk periode ini.
@@ -19,7 +21,7 @@ const cashFlowData = [
   { month: 'Aug', operating: 0, investing: 0, financing: 0, net: 0 },
 ];
 
-const fmtM = (v: number) => `${(v / 1000000).toFixed(0)}M`;
+const fmtM = (v: number) => `${(v / 1000000).toFixed(0)}Jt`;
 
 type CFKey = 'operating' | 'investing' | 'financing' | 'net';
 
@@ -284,21 +286,18 @@ export default function CashFlowAnalysis() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: 'Opening Cash (Jan)', value: 'Rp 0', color: 'text-foreground', bg: 'bg-card' },
-          { label: 'Operating CF', value: 'Rp 0', color: 'text-success', bg: 'bg-success-bg' },
-          { label: 'Investing CF', value: 'Rp 0', color: 'text-danger', bg: 'bg-danger-bg' },
-          { label: 'Financing CF', value: 'Rp 0', color: 'text-warning', bg: 'bg-warning-bg' },
-          { label: 'Net Cash Flow', value: 'Rp 0', color: 'text-success', bg: 'bg-success-bg' },
-          { label: 'Closing Cash (Aug)', value: 'Rp 0', color: 'text-primary', bg: 'bg-info-bg' },
-          { label: 'Cash Runway', value: '0 months', color: 'text-success', bg: 'bg-success-bg' },
-          { label: 'AR Impact', value: 'Rp 0', color: 'text-warning', bg: 'bg-warning-bg' },
-        ].map((m) => (
-          <div key={`cfm-${m.label}`} className={`${m.bg} border border-border rounded-lg p-3`}>
-            <p className="text-2xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">{m.label}</p>
-            <p className={`text-xl font-bold tabular-nums ${m.color}`}>{fx(m.value)}</p>
-          </div>
+      <div className={kpiGridClass(8)}>
+        {([
+          { label: 'Opening Cash (Jan)', value: 'Rp 0', icon: Landmark },
+          { label: 'Operating CF', value: 'Rp 0', icon: RefreshCw },
+          { label: 'Investing CF', value: 'Rp 0', icon: Building2, danger: true },
+          { label: 'Financing CF', value: 'Rp 0', icon: Coins },
+          { label: 'Net Cash Flow', value: 'Rp 0', icon: Scale },
+          { label: 'Closing Cash (Aug)', value: 'Rp 0', icon: Wallet },
+          { label: 'Cash Runway', value: '0 months', icon: Hourglass },
+          { label: 'AR Impact', value: 'Rp 0', icon: FileText },
+        ] as { label: string; value: string; icon: React.ElementType; danger?: boolean }[]).map((m) => (
+          <SimpleKpiCard key={`cfm-${m.label}`} label={m.label} value={fx(m.value)} icon={m.icon} danger={!!m.danger && /[1-9]/.test(m.value)} />
         ))}
       </div>
 

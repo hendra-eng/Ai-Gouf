@@ -20,6 +20,7 @@ import {
 import { useCurrency } from '@/lib/currency';
 import { fileToLogoDataUrl } from '@/lib/imageUtils';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 const PAGE_SIZE = 8;
 
@@ -1115,21 +1116,13 @@ export default function ClientsPageClient() {
           </div>
         )}
         {/* Portfolio Summary */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-          {[
-            { label: 'Total Clients', value: portfolioSummary.total, color: 'text-neutral-900', bg: 'bg-white' },
-            { label: 'Healthy', value: portfolioSummary.healthy, color: 'text-emerald-700', bg: 'bg-emerald-50' },
-            { label: 'Stable', value: portfolioSummary.stable, color: 'text-neutral-900', bg: 'bg-blue-50' },
-            { label: 'Needs Attention', value: portfolioSummary.attention, color: 'text-amber-600', bg: 'bg-amber-50' },
-            { label: 'Critical', value: portfolioSummary.critical, color: 'text-red-600', bg: 'bg-red-50' },
-            { label: 'Avg Health Score', value: portfolioSummary.avgHealth, color: 'text-violet-600', bg: 'bg-violet-50' },
-          ].map(item => (
-            <div key={`ps-${item.label}`} className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
-              <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-600">{item.label}</p>
-              <p className="text-2xl font-semibold tabular-nums tracking-tight text-neutral-900">{item.value}</p>
-            </div>
-          ))}
+        <div className={kpiGridClass(6)}>
+          <SimpleKpiCard label="Total Clients" value={portfolioSummary.total} icon={Users} />
+          <SimpleKpiCard label="Healthy" value={portfolioSummary.healthy} icon={CheckCircle} />
+          <SimpleKpiCard label="Stable" value={portfolioSummary.stable} icon={Activity} />
+          <SimpleKpiCard label="Needs Attention" value={portfolioSummary.attention} icon={AlertTriangle} />
+          <SimpleKpiCard label="Critical" value={portfolioSummary.critical} icon={AlertCircle} danger={Number(portfolioSummary.critical) > 0} />
+          <SimpleKpiCard label="Avg Health Score" value={portfolioSummary.avgHealth} icon={HeartPulse} />
         </div>
 
         {/* Health Distribution Visual */}

@@ -73,6 +73,17 @@ export function formatMoneyFull(rawIDR: number, currency: CurrencyCode): string 
   }).format(value);
 }
 
+/** Nominal lengkap untuk kartu KPI, sama dengan AR/AP: "Rp 271.141.133" (desimal hanya bila ada). */
+export function formatMoneyKpi(rawIDR: number, currency: CurrencyCode): string {
+  if (!isFinite(rawIDR)) return '';
+  const value = rawIDR / EXCHANGE_RATES[currency];
+  const angka = new Intl.NumberFormat(currency === 'IDR' ? 'id-ID' : 'en-US', {
+    minimumFractionDigits: currency === 'IDR' ? 0 : 2,
+    maximumFractionDigits: currency === 'IDR' ? 0 : 2,
+  }).format(Math.abs(value));
+  return `${value < 0 && /[1-9]/.test(angka) ? '-' : ''}${SYMBOLS[currency]}${currency === 'IDR' ? ' ' : ''}${angka}`;
+}
+
 /** Formats a raw IDR amount into the target currency's display shorthand. */
 export function formatMoney(rawIDR: number, currency: CurrencyCode): string {
   if (!isFinite(rawIDR)) return '';
@@ -106,7 +117,8 @@ export function convertText(text: string, currency: CurrencyCode): string {
   return text.replace(RP_PATTERN, (match) => {
     const raw = parseRupiah(match);
     if (isNaN(raw)) return match;
-    return formatMoney(raw, currency);
+    // Teks asal tanpa singkatan (nominal lengkap) tetap lengkap setelah dikonversi.
+    return /(Jt|Rb|K|M|B|T)$/i.test(match) ? formatMoney(raw, currency) : formatMoneyKpi(raw, currency);
   });
 }
 

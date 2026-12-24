@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { KpiSectionLabel, PurchaseKpiTile } from '@/app/transactions/purchase/components/PurchaseKpiTile';
+import { rupiah } from '@/lib/receivablesPayablesStore';
 import { useActiveClient } from '@/lib/activeClient';
 import { useAuth } from '@/lib/auth';
 import { useClientCoa } from '@/lib/coaStore';
@@ -785,7 +786,7 @@ export default function GeneralLedgerClient() {
         <div className={`space-y-4 ${loading ? 'opacity-60 pointer-events-none' : ''}`}>
           <div>
             <KpiSectionLabel>Ledger Summary</KpiSectionLabel>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <PurchaseKpiTile
                 label="Accounts" value={data.totals.accounts.toLocaleString('id-ID')} icon={Layers}
                 sub={`${withLines.toLocaleString('id-ID')} with transactions`}
@@ -797,13 +798,13 @@ export default function GeneralLedgerClient() {
                 pct={data.totals.lines > 0 ? 100 : 0} pctLabel="of ledger lines"
               />
               <PurchaseKpiTile
-                label="Total Debit" value={fmtNumber(data.totals.debit)} icon={ArrowDownToLine}
-                sub={balanced ? 'Balanced with credit' : `Difference ${fmtNumber(data.totals.debit - data.totals.credit)}`}
+                label="Total Debit" value={rupiah(data.totals.debit)} icon={ArrowDownToLine}
+                sub={balanced ? 'Balanced with credit' : `Difference ${rupiah(data.totals.debit - data.totals.credit)}`}
                 pct={data.totals.credit > 0 ? (data.totals.debit / data.totals.credit) * 100 : data.totals.debit > 0 ? 100 : 0} pctLabel="of total credit"
               />
               <PurchaseKpiTile
-                label="Total Credit" value={fmtNumber(data.totals.credit)} icon={ArrowUpFromLine}
-                sub={balanced ? 'Balanced with debit' : `Difference ${fmtNumber(data.totals.credit - data.totals.debit)}`}
+                label="Total Credit" value={rupiah(data.totals.credit)} icon={ArrowUpFromLine}
+                sub={balanced ? 'Balanced with debit' : `Difference ${rupiah(data.totals.credit - data.totals.debit)}`}
                 pct={data.totals.debit > 0 ? (data.totals.credit / data.totals.debit) * 100 : data.totals.credit > 0 ? 100 : 0} pctLabel="of total debit"
               />
             </div>

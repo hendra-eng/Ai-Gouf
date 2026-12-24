@@ -5,14 +5,15 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronRight, ExternalLink, Info, ListTree, Minus } from 'lucide-react';
 import { kodeAkun } from '@/lib/accountCode';
-import { fmtAmount, glHref } from '../fsFormat';
-import { fmtCompact, pctChange } from '../bs/bsData';
+import { fmtAmount, glHref, fmtRp } from '../fsFormat';
+import { fmtCompact, pctChange, fmtRpCompact } from '../bs/bsData';
 import { FS, FS_ON_DARK, btnGhost, cardCls, focusCls } from './tokens';
+import SimpleKpiCard, { KpiDelta, kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 // Komponen dashboard bersama 6 halaman Financial Statements.
 
-/** "IDR 70.32B" / "-IDR 1.20B" */
-export const idr = (v: number, digits = 2) => `${v < 0 ? '-' : ''}IDR ${fmtCompact(Math.abs(v), digits)}`;
+/** Singkatan untuk kalimat ringkasan: "Rp 70,32M" / "-Rp 1,20T". */
+export const idr = fmtRpCompact;
 export const signed = (v: number, digits = 2) => `${v < 0 ? '-' : '+'}${fmtCompact(Math.abs(v), digits)}`;
 
 // ── Slot aksi di header (Print / Download) ───────────────────────────
@@ -139,56 +140,28 @@ export function Change({ cur, prev, upIsGood = true, suffix }: { cur: number; pr
   );
 }
 
-export function Spark({ values, color, className = 'hidden h-7 w-20 sm:block' }: { values: number[]; color: string; className?: string }) {
-  if (values.length < 2) return null;
-  const lo = Math.min(...values), hi = Math.max(...values), r = hi - lo || 1;
-  const pts = values.map((v, i) => `${((i / (values.length - 1)) * 100).toFixed(2)},${(28 - ((v - lo) / r) * 24).toFixed(2)}`);
-  return (
-    <svg viewBox="0 0 100 32" preserveAspectRatio="none" className={`shrink-0 ${className}`} aria-hidden="true">
-      <polygon points={`0,32 ${pts.join(' ')} 100,32`} fill={color} opacity={0.1} />
-      <polyline points={pts.join(' ')} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 // ── Baris KPI ────────────────────────────────────────────────────────
 
 export interface Kpi {
-  key: string; label: string; value: number; prev?: number | null; suffix?: string; upIsGood?: boolean; color: string; spark?: number[];
-  /** Mengganti teks nilai besar (mis. rasio, nama bulan). */
-  text?: string;
-  /** Baris kedua di bawah nilai; default = nominal penuh. */
+  key: string; label: string; value: number; icon: React.ElementType; prev?: number | null; suffix?: string; upIsGood?: boolean;
+  /** Baris kecil di bawah nilai bila tidak ada pembanding (`prev`). */
   sub?: React.ReactNode;
 }
 
 /**
- * Empat angka utama. Kalau `onSelect` diisi, tiap angka jadi tab yang mengatur grafik
- * di bawahnya; tanpa itu hanya tampilan.
+ * Angka utama halaman, memakai kartu KPI standar aplikasi (sama dengan AR/AP), nominal lengkap.
+ * Kalau `onSelect` diisi, tiap kartu bisa diklik untuk mengatur grafik di bawahnya.
  */
-export function KpiStrip({ items, active, onSelect, embedded }: { items: Kpi[]; active?: string | null; onSelect?: (key: string) => void; embedded?: boolean }) {
-  const shell = embedded ? 'rounded-t-xl border-b border-neutral-200' : cardCls;
+export function KpiStrip({ items, active, onSelect }: { items: Kpi[]; active?: string | null; onSelect?: (key: string) => void }) {
   return (
-    <div className={`grid grid-cols-2 gap-px overflow-hidden !bg-neutral-200 xl:grid-cols-4 ${shell}`} {...(onSelect ? { role: 'group', 'aria-label': 'Choose the figure shown in the chart' } : {})}>
+    <div className={kpiGridClass(items.length)} {...(onSelect ? { role: 'group', 'aria-label': 'Choose the figure shown in the chart' } : {})}>
       {items.map(k => {
-        const on = active === k.key;
-        const body = (
-          <>
-            <span className="flex items-center gap-2 text-xs font-medium text-neutral-600"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: k.color }} />{k.label}</span>
-            <span className="mt-1.5 flex items-end justify-between gap-3">
-              <span data-zafeb-type="kpi-hero" style={{ whiteSpace: 'nowrap' }} className={k.value < -0.004 && !k.text ? 'text-red-700' : 'text-neutral-900'}>{k.text ?? idr(k.value)}</span>
-              {k.spark && <Spark values={k.spark} color={k.color} />}
-            </span>
-            <span className="mt-0.5 block truncate text-[11px] tabular-nums text-neutral-500">{k.sub ?? `IDR ${fmtAmount(k.value)}`}</span>
-            {k.prev !== undefined && <span className="mt-1.5 flex min-w-0"><Change cur={k.value} prev={k.prev} upIsGood={k.upIsGood} suffix={k.suffix} /></span>}
-          </>
+        const p = k.prev === undefined ? null : pctChange(k.value, k.prev);
+        return (
+          <SimpleKpiCard key={k.key} label={k.label} value={fmtRp(k.value)} icon={k.icon} active={active === k.key} onClick={onSelect ? () => onSelect(k.key) : undefined}
+            note={k.prev === undefined ? k.sub : p === null ? 'No comparison'
+              : <KpiDelta value={p} text={Math.abs(p) >= 1000 ? '>999%' : undefined} good={(p > 0) === (k.upIsGood ?? true)} suffix={k.suffix} />} />
         );
-        return onSelect ? (
-          <button key={k.key} type="button" aria-pressed={on} onClick={() => onSelect(k.key)}
-            className={`relative min-w-0 px-4 py-4 text-left sm:px-5 transition-colors ${on ? 'bg-white' : 'bg-neutral-50 hover:bg-white'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50`}>
-            <span className="absolute inset-x-0 bottom-0 h-[3px] motion-safe:transition-opacity" style={{ background: k.color, opacity: on ? 1 : 0 }} />
-            {body}
-          </button>
-        ) : <div key={k.key} className="min-w-0 bg-white px-4 py-4 sm:px-5">{body}</div>;
       })}
     </div>
   );
@@ -210,7 +183,7 @@ export function DrillPanel({ title, color, total, prev, compareLabel, upIsGood =
   return (
     <section className={`${cardCls} flex min-w-0 flex-col p-5 ${className}`} aria-live="polite">
       <p className="flex items-center gap-2 text-xs font-medium text-neutral-600"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} />{title}</p>
-      <p data-zafeb-type="kpi-value" className={`mt-1 ${total < -0.004 ? 'text-red-700' : 'text-neutral-900'}`}>IDR {fmtAmount(total)}</p>
+      <p data-zafeb-type="kpi-value" className={`mt-1 ${total < -0.004 ? 'text-red-700' : 'text-neutral-900'}`}>{fmtRp(total)}</p>
       <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
         {prev !== undefined && <Change cur={total} prev={prev} upIsGood={upIsGood} suffix={compareLabel} />}
         {share && <span className="text-[11px] font-medium text-neutral-500">{share}</span>}

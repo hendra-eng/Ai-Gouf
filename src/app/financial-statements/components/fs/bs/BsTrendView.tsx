@@ -6,7 +6,7 @@ import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, ChevronDown, Che
 import { MappingNotice } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { Select } from './BsMono';
-import { fmtAmount } from '../fsFormat';
+import { fmtAmount, fmtRp } from '../fsFormat';
 import { BS_COLORS, capToday, fmtCompact, fmtMillions, monthEnd, monthLabel, pctChange, useBsSeries, type Merged } from './bsData';
 import { BsToolbar, ChartTooltip, Delta, EmptyData, InsightCard, KpiCard, KpiRow, Legend, Panel, filterLabelCls, thCls, thRowCls, trCls, type ViewProps } from './BsMono';
 import { todayIso } from '../fsFormat';
@@ -52,7 +52,7 @@ export default function BsTrendView({ clientId, companyName, printedBy }: ViewPr
               Year
               <div className="w-28"><Select value={year} onChange={v => { setYear(Number(v)); setPicked(null); }}>{years.map(y => <option key={y} value={y}>{y}</option>)}</Select></div>
             </label>
-            <span className="pb-2.5 text-xs text-neutral-500">Monthly position across {n || 12} months · IDR</span>
+            <span className="pb-2.5 text-xs text-neutral-500">Monthly position across {n || 12} months · Rp</span>
           </>
         }
         loading={loading}
@@ -101,16 +101,16 @@ function TrendBody({ m, n, sel, onPick, year, millions, setMillions }: {
   return (
     <div className="space-y-4">
       <KpiRow>
-        <KpiCard label="Average Total Assets" icon={Database} tone="brand" value={`IDR ${fmtAmount(avgA)}`} delta={<Delta pct={pctChange(avgA, pavgA)} suffix={sfx} />} />
-        <KpiCard label="Average Total Liabilities" icon={FileText} tone="rose" value={`IDR ${fmtAmount(avgL)}`} delta={<Delta pct={pctChange(avgL, pavgL)} upIsGood={false} suffix={sfx} />} />
-        <KpiCard label="Average Equity" icon={BarChart3} tone="violet" value={`IDR ${fmtAmount(avgE)}`} delta={<Delta pct={pctChange(avgE, pavgE)} suffix={sfx} />} />
+        <KpiCard label="Average Total Assets" icon={Database} tone="brand" value={`${fmtRp(avgA)}`} delta={<Delta pct={pctChange(avgA, pavgA)} suffix={sfx} />} />
+        <KpiCard label="Average Total Liabilities" icon={FileText} tone="rose" value={`${fmtRp(avgL)}`} delta={<Delta pct={pctChange(avgL, pavgL)} upIsGood={false} suffix={sfx} />} />
+        <KpiCard label="Average Equity" icon={BarChart3} tone="violet" value={`${fmtRp(avgE)}`} delta={<Delta pct={pctChange(avgE, pavgE)} suffix={sfx} />} />
         <KpiCard label="Highest Month (Total Assets)" icon={Trophy} tone="amber" value={lbl(hiI)}
-          delta={<span className="text-[11px] tabular-nums text-neutral-600">Total assets IDR {fmtAmount(A[hiI])}</span>} />
+          delta={<span className="text-[11px] tabular-nums text-neutral-600">Total assets {fmtRp(A[hiI])}</span>} />
       </KpiRow>
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
         <div className="space-y-5 min-w-0">
-          <Panel title="Balance Sheet Trend (IDR)" icon={LineChart}
+          <Panel title="Balance Sheet Trend (Rp)" icon={LineChart}
             right={<Legend items={[{ label: 'Total Assets', color: BS_COLORS.assets }, { label: 'Total Liabilities', color: BS_COLORS.liabilities }, { label: 'Total Equity', color: BS_COLORS.equity }]} />}>
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
@@ -143,16 +143,16 @@ function TrendBody({ m, n, sel, onPick, year, millions, setMillions }: {
 
         <Panel title="Insights" icon={Lightbulb} bodyClass="p-4 space-y-3">
           <InsightCard icon={ArrowUpRight} tone="brand" title="Largest Assets Increase"
-            value={up.i < 0 ? 'No increase' : `+ IDR ${fmtAmount(up.d)}`} sub={up.i < 0 ? undefined : `from ${up.from} to ${lbl(up.i)}`}
+            value={up.i < 0 ? 'No increase' : `+ ${fmtRp(up.d)}`} sub={up.i < 0 ? undefined : `from ${up.from} to ${lbl(up.i)}`}
             badge={up.i < 0 ? null : <span className="text-neutral-900">{up.p === null ? '' : `+${up.p.toFixed(1)}%`}</span>} />
           <InsightCard icon={ArrowDownRight} tone="rose" title="Largest Assets Decrease"
-            value={down.i < 0 ? 'No decrease' : `- IDR ${fmtAmount(Math.abs(down.d))}`} sub={down.i < 0 ? undefined : `from ${down.from} to ${lbl(down.i)}`}
+            value={down.i < 0 ? 'No decrease' : `- ${fmtRp(Math.abs(down.d))}`} sub={down.i < 0 ? undefined : `from ${down.from} to ${lbl(down.i)}`}
             badge={down.i < 0 ? null : <span className="text-red-700">{down.p === null ? '' : `${down.p.toFixed(1)}%`}</span>} />
           <InsightCard icon={BarChart3} tone="violet" title={eqGrowth >= 0 ? 'Equity Growth' : 'Equity Decline'}
-            value={`${eqGrowth >= 0 ? '+' : '-'} IDR ${fmtAmount(Math.abs(eqGrowth))}`} sub={`from ${lbl(0)} to ${lbl(n - 1)}`}
+            value={`${eqGrowth >= 0 ? '+' : '-'} ${fmtRp(Math.abs(eqGrowth))}`} sub={`from ${lbl(0)} to ${lbl(n - 1)}`}
             badge={<span className={eqGrowth >= 0 ? 'text-neutral-900' : 'text-red-700'}>{(() => { const p = pctChange(E[n - 1], E[0]); return p === null ? '' : `${p > 0 ? '+' : ''}${p.toFixed(1)}%`; })()}</span>} />
-          <InsightCard icon={CalendarDays} tone="brand" title="Highest Total Assets" value={`IDR ${fmtAmount(A[hiI])}`} sub={`in ${lbl(hiI)}`} />
-          <InsightCard icon={CalendarDays} tone="rose" title="Lowest Total Assets" value={`IDR ${fmtAmount(A[loI])}`} sub={`in ${lbl(loI)}`} />
+          <InsightCard icon={CalendarDays} tone="brand" title="Highest Total Assets" value={`${fmtRp(A[hiI])}`} sub={`in ${lbl(hiI)}`} />
+          <InsightCard icon={CalendarDays} tone="rose" title="Lowest Total Assets" value={`${fmtRp(A[loI])}`} sub={`in ${lbl(loI)}`} />
         </Panel>
       </div>
 
@@ -180,7 +180,7 @@ function MonthlyTable({ m, n, sel, onPick, millions, setMillions }: {
   ));
 
   return (
-    <Panel title={`Monthly Balance Sheet Details (IDR${millions ? ' millions' : ''})`} icon={BarChart3} bodyClass="p-3 pt-2"
+    <Panel title={`Monthly Balance Sheet Details (Rp${millions ? ' millions' : ''})`} icon={BarChart3} bodyClass="p-3 pt-2"
       right={
         <label className="flex items-center gap-2 text-xs text-neutral-500 cursor-pointer select-none">
           Show amount in millions

@@ -6,7 +6,7 @@ import { BarChart3, ChevronDown, ChevronRight, Database, FileText, Percent } fro
 import { MappingNotice } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { Select } from './BsMono';
-import { fmtAmount, todayIso } from '../fsFormat';
+import { fmtAmount, todayIso, fmtRp } from '../fsFormat';
 import { ASSET_SECTIONS, BS_COLORS, LIAB_SECTIONS, capToday, fmtCompact, monthEnd, pctChange, shiftYear, useBsSeries, yearEnd, type Merged } from './bsData';
 import { BsToolbar, ChartTooltip, Delta, EmptyData, KpiCard, KpiRow, Legend, Panel, filterLabelCls, thCls, thRowCls, trCls, type ViewProps } from './BsMono';
 import { bsTemplateReport } from '../statementTemplate';
@@ -100,10 +100,10 @@ function ComparisonBody({ m, qn, labels, basisLabel }: { m: Merged; qn: number; 
   return (
     <div className="space-y-4">
       <KpiRow>
-        <KpiCard label="Total Assets" icon={Database} tone="brand" value={`IDR ${fmtAmount(m.assets[L])}`} delta={<Delta pct={pctChange(m.assets[L], m.assets[B])} suffix={sfx} />} />
-        <KpiCard label="Total Liabilities" icon={FileText} tone="rose" value={`IDR ${fmtAmount(m.liabilities[L])}`} delta={<Delta pct={pctChange(m.liabilities[L], m.liabilities[B])} upIsGood={false} suffix={sfx} />} />
-        <KpiCard label="Total Equity" icon={BarChart3} tone="violet" value={`IDR ${fmtAmount(m.equity[L])}`} delta={<Delta pct={pctChange(m.equity[L], m.equity[B])} suffix={sfx} />} />
-        <KpiCard label={`Change ${sfx}`} icon={Percent} tone="sky" value={`${dA >= 0 ? '+' : '-'}IDR ${fmtAmount(Math.abs(dA))}`}
+        <KpiCard label="Total Assets" icon={Database} tone="brand" value={`${fmtRp(m.assets[L])}`} delta={<Delta pct={pctChange(m.assets[L], m.assets[B])} suffix={sfx} />} />
+        <KpiCard label="Total Liabilities" icon={FileText} tone="rose" value={`${fmtRp(m.liabilities[L])}`} delta={<Delta pct={pctChange(m.liabilities[L], m.liabilities[B])} upIsGood={false} suffix={sfx} />} />
+        <KpiCard label="Total Equity" icon={BarChart3} tone="violet" value={`${fmtRp(m.equity[L])}`} delta={<Delta pct={pctChange(m.equity[L], m.equity[B])} suffix={sfx} />} />
+        <KpiCard label={`Change ${sfx}`} icon={Percent} tone="sky" value={`${dA >= 0 ? '+' : '-'}${fmtRp(Math.abs(dA))}`}
           delta={<Delta pct={pctChange(m.assets[L], m.assets[B])} suffix="Total Assets" />} />
       </KpiRow>
 
@@ -188,7 +188,7 @@ function ComparisonTable({ m, qn, labels, basisLabel }: { m: Merged; qn: number;
               {labels.map(l => (
                 <th key={l} className={`${thCls} px-4 py-3 text-right`}>
                   <span className="block">{l}</span>
-                  <span className="block text-[10px] font-medium text-neutral-700">(IDR)</span>
+                  <span className="block text-[10px] font-medium text-neutral-700">(Rp)</span>
                 </th>
               ))}
               <th className={`${thCls} px-4 py-3 text-right`}>

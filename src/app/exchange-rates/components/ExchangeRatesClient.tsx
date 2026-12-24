@@ -8,7 +8,7 @@
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowDownRight, ArrowUpRight, CloudDownload, ClipboardPaste, Info, Loader2, Pencil, Plus, RefreshCcw, Trash2, TriangleAlert } from 'lucide-react';
+import { CloudDownload, ClipboardPaste, Info, Loader2, Pencil, Plus, RefreshCcw, Trash2,Coins } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import {
   deleteRate, fetchLatestRates, fetchRateMeta, fetchRates, fetchRatesAuto, fmtRate, parsePasteRates, saveRate, saveRatesBulk, useExchangeRateData,
@@ -18,6 +18,7 @@ import { btnOutline, btnPrimary, btnSmall, EmptyRow, FormField, inputCls } from 
 import { Modal } from '@/components/shared/moduleUi';
 import PageHeading from '@/components/shared/PageHeading';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
+import SimpleKpiCard, { KpiDelta } from '@/components/shared/SimpleKpiCard';
 
 const PER_HALAMAN = 25;
 const hariIni = () => new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -170,26 +171,12 @@ export default function ExchangeRatesClient() {
 }
 
 function LatestCard({ r }: { r: LatestRate }) {
-  const naik = (r.change ?? 0) > 0, turun = (r.change ?? 0) < 0;
-  const basi = r.days_old > 4;
   return (
-    <div className="relative rounded-xl border border-neutral-300 bg-white p-4 shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800">
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold text-neutral-900">{r.currency} / IDR</span>
-        {basi
-          ? <span className="inline-flex items-center gap-1 rounded-md bg-neutral-800 px-2 py-0.5 text-[11px] font-semibold text-white"><TriangleAlert size={11} /> {r.days_old}d old</span>
-          : <span className="text-[11px] text-neutral-500">{tgl(r.rate_date)}</span>}
-      </div>
-      <p className="mt-2 text-2xl font-semibold tabular-nums text-neutral-900">{fmtRate(r.rate)}</p>
-      <div className="mt-1 flex items-center justify-between text-xs">
-        {r.change_pct == null ? <span className="text-neutral-500">No earlier rate</span> : (
-          <span className={`inline-flex items-center gap-0.5 font-medium ${naik ? 'text-neutral-900' : turun ? 'text-red-700' : 'text-neutral-500'}`}>
-            {naik ? <ArrowUpRight size={13} /> : turun ? <ArrowDownRight size={13} /> : null}{r.change_pct > 0 ? '+' : ''}{r.change_pct.toFixed(2)}%
-          </span>
-        )}
-        <span className="text-neutral-500">{r.source === 'auto' ? 'Automatic' : 'Manual'}</span>
-      </div>
-    </div>
+    <SimpleKpiCard label={`${r.currency} / IDR`} value={`Rp ${fmtRate(r.rate)}`} icon={Coins}
+      note={<>
+        {r.change_pct == null ? 'No earlier rate' : <KpiDelta value={r.change_pct} text={`${Math.abs(r.change_pct).toFixed(2)}%`} good={r.change_pct > 0} suffix={r.source === 'auto' ? 'Automatic' : 'Manual'} />}
+        {' · '}{r.days_old > 4 ? <b className="font-semibold text-rose-600">{r.days_old} days old</b> : tgl(r.rate_date)}
+      </>} />
   );
 }
 

@@ -2,12 +2,13 @@
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import {useState,useEffect} from 'react';
 import Link from 'next/link';
-import {ArrowLeftRight,RefreshCw,FileCheck,Scale,History} from 'lucide-react';
+import {ArrowLeftRight,RefreshCw,FileCheck,Scale,History,FileText,Undo2,XCircle} from 'lucide-react';
 import {toast} from 'sonner';
 import {useActiveClient} from '@/lib/activeClient';
 import {useAuth} from '@/lib/auth';
 import {jeRoleLevel} from '@/lib/journalEntryStore';
 import {advanced,companyQuery} from '@/lib/advancedTransactions';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 type Module='sales'|'purchase';
 type Doc={id:string;no:string;journal_voucher_no?:string|null;party:string;total:number;original_total:number;adjustment:number;paid:number;available:number;in_process:number;account_code:string};
 type Fund={id:string;number:string;party:string;date:string;remaining:number;account:string;invoice_id:string};
@@ -47,7 +48,7 @@ export default function SettlementPage(){
  if(!cid)return <main className="p-5 text-sm">Select a company to manage settlements.</main>;
  return <main className="p-4 space-y-4 max-w-7xl mx-auto">
  <header data-zafeb-header="true" className="flex flex-wrap items-center justify-between gap-3"><div><h1 data-zafeb-type="page-title" className="text-xl font-semibold flex gap-2 items-center"><ArrowLeftRight size={22}/> Advanced settlements</h1><p data-zafeb-type="page-description" className="text-sm text-neutral-500">Financial corrections, advances and open-item control</p></div><button className={btn} onClick={()=>void reload()}><RefreshCw size={14} className="inline mr-1"/>Refresh</button></header>
- <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{['draft','posted','reversed','rejected'].map(s=><button key={s} onClick={()=>{setTab('events');setStatus(s)}} className="border rounded-xl p-4 bg-white text-left hover:bg-neutral-50"><p className="text-xs text-neutral-500 capitalize">{s} (loaded)</p><strong className="text-xl">{events.filter(e=>e.status===s).length}</strong></button>)}</div>
+ <div className={kpiGridClass(4)}>{([['draft',FileText],['posted',FileCheck],['reversed',Undo2],['rejected',XCircle]] as const).map(([s,icon])=><SimpleKpiCard key={s} label={s} value={events.filter(e=>e.status===s).length} icon={icon} note="Loaded settlements" active={tab==='events'&&status===s} onClick={()=>{setTab('events');setStatus(s)}}/>)}</div>
  <div className="flex flex-wrap gap-2">{[['events','Settlement register'],['funding','Advance / payment balances'],['history','Document history'],['reconcile','AR/AP reconciliation']].map(([k,l])=><button key={k} className={tab===k?primary:btn} onClick={()=>{setTab(k);if(k==='funding'&&!needsFund){setKind('advance_apply');reset()}}}>{l}</button>)}</div>
  {error&&<div role="alert" className="rounded-lg bg-red-50 text-red-800 p-3 text-sm">{error}<button className="float-right" onClick={()=>setError('')}>Dismiss</button></div>}
  {tab==='events'&&<>{level>=3&&<section className={panel}><h2 data-zafeb-type="section-heading" className="font-semibold flex gap-2 items-center"><FileCheck size={18}/> Create settlement draft</h2>

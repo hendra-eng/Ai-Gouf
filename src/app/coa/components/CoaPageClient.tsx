@@ -33,6 +33,7 @@ import { labelClassification, themeOf } from './coaTheme';
 import PageHeading from '@/components/shared/PageHeading';
 import { btnOutline, btnPrimary, tabBadgeCls, tabBarCls, tabCls, tabListCls } from '@/components/arap/arapSalesUi';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 
 type View = 'client' | 'unassigned';
 type StatusFilter = 'all' | 'active' | 'inactive';
@@ -45,20 +46,7 @@ function csvCell(v: unknown): string {
 function StatCard({ icon: Icon, label, value, note }: {
   icon: React.ElementType; label: string; value: number | string; note?: string;
 }) {
-  // Desain sama dengan kartu KPI Accounts Receivable/Payable (ArApWorkspace.KartuGrid).
-  return (
-    <div className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
-      <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
-      <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200">
-          <Icon size={16} />
-        </span>
-      </div>
-      <p className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{value}</p>
-      <div className="mt-1 min-h-4 text-[11px] text-neutral-500">{note}</div>
-    </div>
-  );
+  return <SimpleKpiCard label={label} value={value} icon={Icon} note={note} />;
 }
 
 export default function CoaPageClient() {

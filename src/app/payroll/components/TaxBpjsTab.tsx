@@ -1,12 +1,13 @@
 'use client';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useState } from 'react';
-import { FileSpreadsheet } from 'lucide-react';
+import { FileSpreadsheet,PiggyBank,Umbrella,ShieldCheck,HeartPulse } from 'lucide-react';
 import EmptyState from '@/components/ui/EmptyState';
 import { SectionCard, TD, TH } from './payrollUi';
 import { periodLabel, type PayrollStore } from '../lib/payrollStore';
 import { runTotals } from '../lib/payrollCalc';
 import { rupiah } from '../lib/payrollExport';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 type View = 'pph21' | 'bpjs' | 'ytd';
 
@@ -94,15 +95,10 @@ export default function TaxBpjsTab({ store }: { store: PayrollStore }) {
 
       {view === 'bpjs' && (
         <>
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-5">
-            {[
-              ['JHT', t.erJht + t.eeJht], ['JP', t.erJp + t.eeJp], ['JKK + JKM', t.erJkk + t.erJkm], ['BPJS Kesehatan', t.erKes + t.eeKes],
-            ].map(([k, v]) => (
-              <div key={k as string} className="rounded-xl border border-border bg-card p-3">
-                <div className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{k}</div>
-                <div className="number-display font-bold text-[15px] text-foreground mt-1">{rupiah(v as number)}</div>
-              </div>
-            ))}
+          <div className={`${kpiGridClass(4)} mb-5`}>
+            {([
+              ['JHT', t.erJht + t.eeJht, PiggyBank], ['JP', t.erJp + t.eeJp, Umbrella], ['JKK + JKM', t.erJkk + t.erJkm, ShieldCheck], ['BPJS Kesehatan', t.erKes + t.eeKes, HeartPulse],
+            ] as const).map(([k, v, icon]) => <SimpleKpiCard key={k} label={k} value={rupiah(v)} icon={icon} />)}
           </div>
           <SectionCard title={`Iuran BPJS — ${periodLabel(run.period)}`} subtitle={`Total ${rupiah(t.bpjsPayable)} (perusahaan ${rupiah(t.erTotal)} + karyawan ${rupiah(t.eeTotal)}) • bayar paling lambat tanggal 15`}>
             <div className="overflow-x-auto">

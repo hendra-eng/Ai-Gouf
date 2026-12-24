@@ -3,7 +3,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AlertTriangle, Loader2, Pencil, RotateCcw, Search, Wand2, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Landmark, ListTree, Loader2, Pencil, RotateCcw, Search, Wand2, Waves, X } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import {
   applyFsMappingDefaults, fetchFsMapping, fetchMappingHistory, resetFsMapping, saveFsMapping, type FsMapping, type MappedAccount, type MappingFields,
@@ -13,6 +13,7 @@ import { Field, Select } from './PeriodPicker';
 import { Segmented, inputCls, thCls, thRowCls, trCls } from './bs/BsMono';
 import { Card, FsActions, StatementSummary } from './ui/kit';
 import { FS, btnGhost, btnPrimary, cardCls, focusCls } from './ui/tokens';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 // Font gaya Sales: input teks text-xs neutral-900, label kecil neutral-500, tabel text-xs (header bold hitam).
 const fieldCls = inputCls;
@@ -336,12 +337,12 @@ function Overview({ d, issue, onIssue, section, onSection }: { d: FsMapping; iss
   const total = d.accounts.length;
   const attention = d.accounts.filter(MATCH.warnings).length;
   const ready = total - attention;
-  const tiles: { id: Issue; label: string; n: number; bad?: boolean; help: string }[] = [
-    { id: 'all', label: 'All accounts', n: d.summary.accounts, help: 'In this company’s chart of accounts' },
-    { id: 'saved', label: 'Saved for this client', n: d.summary.saved, help: 'Reviewed, no longer only a default' },
-    { id: 'warnings', label: 'With warnings', n: d.summary.with_warnings, bad: true, help: 'May sit on the wrong line' },
-    { id: 'no_cf', label: 'No cash flow mapping', n: d.summary.no_cash_flow_mapping, bad: true, help: 'Shown under Operating for now' },
-    { id: 'no_equity', label: 'No equity component', n: d.summary.no_equity_component, bad: true, help: 'Missing from a column in Changes in Equity' },
+  const tiles: { id: Issue; label: string; n: number; icon: React.ElementType; bad?: boolean; help: string }[] = [
+    { id: 'all', label: 'All accounts', n: d.summary.accounts, icon: ListTree, help: 'In this company’s chart of accounts' },
+    { id: 'saved', label: 'Saved for this client', n: d.summary.saved, icon: CheckCircle2, help: 'Reviewed, no longer only a default' },
+    { id: 'warnings', label: 'With warnings', n: d.summary.with_warnings, icon: AlertTriangle, bad: true, help: 'May sit on the wrong line' },
+    { id: 'no_cf', label: 'No cash flow mapping', n: d.summary.no_cash_flow_mapping, icon: Waves, bad: true, help: 'Shown under Operating for now' },
+    { id: 'no_equity', label: 'No equity component', n: d.summary.no_equity_component, icon: Landmark, bad: true, help: 'Missing from a column in Changes in Equity' },
   ];
   const groups = [
     { jenis: 'BS' as const, title: 'Balance Sheet', list: d.options.balance_sheet_sections },
@@ -359,18 +360,11 @@ function Overview({ d, issue, onIssue, section, onSection }: { d: FsMapping; iss
         {total === 0 ? 'This company has no accounts to map yet.' : <>{ready} of {total} accounts are ready to use in the statements.</>}
       </StatementSummary>
 
-      <div className={`${cardCls} grid grid-cols-2 gap-px overflow-hidden !bg-neutral-200 md:grid-cols-3 xl:grid-cols-5`} role="group" aria-label="Filter accounts by status">
-        {tiles.map(t => {
-          const on = issue === t.id && !section, color = t.bad ? (t.n ? FS.owe : FS.rest) : FS.own;
-          return (
-            <button key={t.id} type="button" aria-pressed={on} onClick={() => onIssue(t.id)} className={`relative flex min-w-0 flex-col items-start px-4 py-4 last:col-span-2 sm:px-5 xl:last:col-span-1 text-left transition-colors ${on ? 'bg-white' : 'bg-neutral-50 hover:bg-white'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50`}>
-              <span className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: color, opacity: on ? 1 : 0 }} />
-              <span className="flex max-w-full items-center gap-2 text-xs font-medium text-neutral-600"><span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: color }} /><span className="truncate">{t.label}</span></span>
-              <span data-zafeb-type="kpi-hero" className={`mt-1.5 block ${t.bad && t.n ? 'text-amber-700' : 'text-neutral-900'}`}>{t.n}</span>
-              <span className="mt-0.5 block text-[11px] leading-snug text-neutral-500">{t.help}</span>
-            </button>
-          );
-        })}
+      <div className={kpiGridClass(tiles.length)} role="group" aria-label="Filter accounts by status">
+        {tiles.map(t => (
+          <SimpleKpiCard key={t.id} label={t.label} value={t.n} icon={t.icon} note={t.help} danger={!!t.bad && t.n > 0}
+            active={issue === t.id && !section} onClick={() => onIssue(t.id)} />
+        ))}
       </div>
 
       <Card title="Where the accounts go" hint="Number of accounts in each section. Click a section to list only those accounts.">

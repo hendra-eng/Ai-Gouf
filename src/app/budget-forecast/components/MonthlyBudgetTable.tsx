@@ -98,18 +98,18 @@ export default function MonthlyBudgetTable() {
                 <td className="px-3 py-2.5 sticky left-0 bg-card z-10">
                   <span className="text-sm font-semibold text-foreground">{row.month}</span>
                 </td>
-                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-muted-foreground">{row.revBudget}M</td>
-                <td className="px-3 py-2.5 text-right text-sm tabular-nums font-medium text-foreground">{row.revActual}M</td>
+                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-muted-foreground">{row.revBudget}Jt</td>
+                <td className="px-3 py-2.5 text-right text-sm tabular-nums font-medium text-foreground">{row.revActual}Jt</td>
                 <VCell budget={row.revBudget} actual={row.revActual} />
-                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-muted-foreground">{row.cogsBudget}M</td>
-                <td className="px-3 py-2.5 text-right text-sm tabular-nums font-medium text-foreground">{row.cogsActual}M</td>
+                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-muted-foreground">{row.cogsBudget}Jt</td>
+                <td className="px-3 py-2.5 text-right text-sm tabular-nums font-medium text-foreground">{row.cogsActual}Jt</td>
                 <VCell budget={row.cogsBudget} actual={row.cogsActual} invert />
-                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-muted-foreground">{row.opexBudget}M</td>
-                <td className="px-3 py-2.5 text-right text-sm tabular-nums font-medium text-foreground">{row.opexActual}M</td>
-                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-muted-foreground">{row.ebitdaBudget}M</td>
-                <td className="px-3 py-2.5 text-right text-sm tabular-nums font-medium text-foreground">{row.ebitdaActual}M</td>
-                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-muted-foreground">{row.netProfitBudget}M</td>
-                <td className="px-3 py-2.5 text-right text-sm tabular-nums font-medium text-foreground">{row.netProfitActual}M</td>
+                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-muted-foreground">{row.opexBudget}Jt</td>
+                <td className="px-3 py-2.5 text-right text-sm tabular-nums font-medium text-foreground">{row.opexActual}Jt</td>
+                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-muted-foreground">{row.ebitdaBudget}Jt</td>
+                <td className="px-3 py-2.5 text-right text-sm tabular-nums font-medium text-foreground">{row.ebitdaActual}Jt</td>
+                <td className="px-3 py-2.5 text-right text-sm tabular-nums text-muted-foreground">{row.netProfitBudget}Jt</td>
+                <td className="px-3 py-2.5 text-right text-sm tabular-nums font-medium text-foreground">{row.netProfitActual}Jt</td>
               </tr>
             ))}
           </tbody>
@@ -117,22 +117,22 @@ export default function MonthlyBudgetTable() {
             <tfoot>
               <tr className="border-t-2 border-border bg-muted/30">
                 <td className="px-3 py-3 text-sm font-bold text-foreground sticky left-0 bg-muted/30 z-10">YTD Total</td>
-                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-muted-foreground">{fyRevBudget}M</td>
-                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-foreground">{fyRevActual}M</td>
+                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-muted-foreground">{fyRevBudget}Jt</td>
+                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-foreground">{fyRevActual}Jt</td>
                 <td className={`px-3 py-3 text-right text-sm font-bold tabular-nums ${revDiff >= 0 ? 'text-positive' : 'text-negative'}`}>
                   {revDiff >= 0 ? '+' : ''}{revDiff.toFixed(0)}M ({revDiff >= 0 ? '+' : ''}{revPct.toFixed(1)}%)
                 </td>
-                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-muted-foreground">{fyCogsBudget}M</td>
-                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-foreground">{fyCogsActual}M</td>
+                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-muted-foreground">{fyCogsBudget}Jt</td>
+                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-foreground">{fyCogsActual}Jt</td>
                 <td className={`px-3 py-3 text-right text-sm font-bold tabular-nums ${cogsDiff <= 0 ? 'text-positive' : 'text-negative'}`}>
                   {cogsDiff >= 0 ? '+' : ''}{cogsDiff.toFixed(0)}M ({cogsDiff >= 0 ? '+' : ''}{cogsPct.toFixed(1)}%)
                 </td>
-                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-muted-foreground">{fyOpexBudget}M</td>
-                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-foreground">{fyOpexActual}M</td>
-                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-muted-foreground">{fyEbitdaBudget}M</td>
-                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-foreground">{fyEbitdaActual}M</td>
-                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-muted-foreground">{fyNpBudget}M</td>
-                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-foreground">{fyNpActual}M</td>
+                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-muted-foreground">{fyOpexBudget}Jt</td>
+                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-foreground">{fyOpexActual}Jt</td>
+                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-muted-foreground">{fyEbitdaBudget}Jt</td>
+                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-foreground">{fyEbitdaActual}Jt</td>
+                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-muted-foreground">{fyNpBudget}Jt</td>
+                <td className="px-3 py-3 text-right text-sm font-bold tabular-nums text-foreground">{fyNpActual}Jt</td>
               </tr>
             </tfoot>
           )}

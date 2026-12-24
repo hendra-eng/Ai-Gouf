@@ -210,52 +210,75 @@ def susun_laporan_bulanan(buku: mapped.Buku, tahun: int, hari_ini: Optional[date
     }
 
 
-def _kartu(label: str, seri: List[float], basis: Optional[List[float]] = None) -> Dict[str, Any]:
-    kini = seri[-1] if seri else 0.0
-    lalu = seri[-2] if len(seri) > 1 else 0.0
+def _kartu(label: str, kini: float, lalu: Optional[float], pembanding: str, basis: Optional[float] = None, seri: Optional[List[float]] = None) -> Dict[str, Any]:
+    """perubahan_persen None = tidak ada angka pembanding (frontend menulis "No comparison")."""
     return {
-        "label": label, "nilai": _r(kini), "satuan": "rupiah",
-        "perubahan_persen": round((kini - lalu) / abs(lalu) * 100, 1) if abs(lalu) >= 0.005 else 0.0,
-        "margin_persen": round(kini / basis[-1] * 100, 1) if basis and abs(basis[-1]) >= 0.005 else None,
-        "sparkline": [_r(v) for v in seri[-8:]] or [0.0],
+        "label": label, "nilai": _r(kini), "satuan": "rupiah", "pembanding": pembanding,
+        "perubahan_persen": round((kini - lalu) / abs(lalu) * 100, 1) if lalu is not None and abs(lalu) >= 0.005 else None,
+        "margin_persen": round(kini / basis * 100, 1) if basis is not None and abs(basis) >= 0.005 else None,
+        "sparkline": [_r(v) for v in (seri or [])[-8:]] or [0.0],
     }
 
 
+def _tahun_lalu(t: date) -> date:
+    """Tanggal yang sama setahun sebelumnya; akhir bulan tetap akhir bulan."""
+    akhir = calendar.monthrange(t.year, t.month)[1]
+    akhir_lalu = calendar.monthrange(t.year - 1, t.month)[1]
+    return date(t.year - 1, t.month, akhir_lalu if t.day == akhir else min(t.day, akhir_lalu))
+
+
 def susun_kpi(buku: mapped.Buku, tahun: Optional[int] = None, cabang: Optional[str] = None, hari_ini: Optional[date] = None) -> Dict[str, Any]:
-    """8 kartu KPI Overview: nilai bulan terakhir yang ada datanya, dibanding bulan sebelumnya. `cabang` hanya
-    menyaring kartu laba rugi -- saldo neraca tidak dicatat per cabang."""
+    """8 kartu KPI Overview.
+        Laba rugi  : 1 Januari s.d. `sampai` (YTD), sama dengan Profit & Loss "Year to Date", dibanding tanggal yang sama tahun lalu.
+        Neraca     : saldo per `sampai`, sama dengan Balance Sheet, dibanding akhir bulan sebelumnya.
+    `sampai` = akhir bulan terakhir yang ada datanya, tidak melewati hari ini. `cabang` hanya menyaring kartu laba rugi --
+    saldo neraca tidak dicatat per cabang."""
     hari_ini = hari_ini or date.today()
     tahun = tahun or hari_ini.year
     n = bulan_terakhir(buku, tahun, hari_ini)
     segmen = ("branch", cabang) if cabang else None
     akun = buku.akun()
+    sampai = min(_akhir(tahun, n), hari_ini) if n else None
+    ujung = [_akhir(tahun, b) for b in range(1, n)] + [sampai] if n else []
 
-    def bulanan(pilih) -> List[float]:
-        return [sum(-buku.mutasi(k, date(tahun, b, 1), _akhir(tahun, b), segmen) for k, i in akun if i["jenis"] == "PL" and pilih(i))
-                for b in range(1, n + 1)]
+    def laba_rugi(pilih) -> Tuple[float, Optional[float], List[float]]:
+        """(YTD, YTD tahun lalu, per bulan)."""
+        if not n:
+            return 0.0, None, []
+        kode = [k for k, i in akun if i["jenis"] == "PL" and pilih(i)]
+        jumlah = lambda a, z: sum(-buku.mutasi(k, a, z, segmen) for k in kode)  # noqa: E731
+        return jumlah(date(tahun, 1, 1), sampai), jumlah(date(tahun - 1, 1, 1), _tahun_lalu(sampai)), [jumlah(z.replace(day=1), z) for z in ujung]
 
-    def saldo(section: str, peran: str) -> List[float]:
-        kode = [(k, i) for k, i in akun if i["section"] == section and mapped.peran_akun(i) == peran]
-        return [sum(mapped.tampil(i, buku.saldo(k, _akhir(tahun, b))) for k, i in kode) for b in range(1, n + 1)]
+    def saldo(kode, tampil) -> Tuple[float, Optional[float], List[float]]:
+        if not n:
+            return 0.0, None, []
+        per = lambda t: sum(tampil(i, buku.saldo(k, t)) for k, i in kode)  # noqa: E731
+        seri = [per(z) for z in ujung]
+        return seri[-1], per(sampai.replace(day=1) - timedelta(days=1)), seri
 
-    revenue = bulanan(lambda i: i["section"] == "revenue")
-    gross = bulanan(lambda i: i["section"] in ("revenue", "cost_of_sales"))
-    ebitda = bulanan(lambda i: i["section"] == "revenue" or ember_beban(i) in ("cogs", "opex"))
-    laba = bulanan(lambda i: True)
-    kas = [sum(buku.saldo(k, _akhir(tahun, b)) for k, i in akun if i["cash_flow_category"] == "CASH") for b in range(1, n + 1)]
+    def peran(section: str, nama: str):
+        return saldo([(k, i) for k, i in akun if i["section"] == section and mapped.peran_akun(i) == nama], mapped.tampil)
+
+    revenue = laba_rugi(lambda i: i["section"] == "revenue")
+    gross = laba_rugi(lambda i: i["section"] in ("revenue", "cost_of_sales"))
+    ebitda = laba_rugi(lambda i: i["section"] == "revenue" or ember_beban(i) in ("cogs", "opex"))
+    laba = laba_rugi(lambda i: True)
+    kas = saldo([(k, i) for k, i in akun if i["cash_flow_category"] == "CASH"], lambda _i, v: v)
+    pl = lambda label, x, basis=None: _kartu(label, x[0], x[1], "last_year", basis, x[2])  # noqa: E731
+    bs = lambda label, x: _kartu(label, x[0], x[1], "last_month_end", None, x[2])  # noqa: E731
 
     peringatan = []
     if segmen and n:
-        cakupan = mapped.cakupan_segmen(buku, date(tahun, 1, 1), _akhir(tahun, n), "branch")
+        cakupan = mapped.cakupan_segmen(buku, date(tahun, 1, 1), sampai, "branch")
         if not cakupan["complete"]:
             peringatan.append("Some transactions have no branch, so the profit cards for this branch are incomplete.")
     return {
-        "tahun": tahun, "bulan_sampai": n,
+        "tahun": tahun, "bulan_sampai": n, "sampai": sampai.isoformat() if sampai else None,
         "kartu": [
-            _kartu("Total Revenue", revenue), _kartu("Net Profit", laba, revenue), _kartu("Gross Profit", gross, revenue),
-            _kartu("Cash & Bank", kas), _kartu("Accounts Receivable", saldo("current_assets", "receivable")),
-            _kartu("Accounts Payable", saldo("current_liabilities", "payable")), _kartu("EBITDA", ebitda, revenue),
-            _kartu("Tax Payable", saldo("current_liabilities", "tax_payable")),
+            pl("Total Revenue", revenue), pl("Net Profit", laba, revenue[0]), pl("Gross Profit", gross, revenue[0]),
+            bs("Cash & Bank", kas), bs("Accounts Receivable", peran("current_assets", "receivable")),
+            bs("Accounts Payable", peran("current_liabilities", "payable")), pl("EBITDA", ebitda, revenue[0]),
+            bs("Tax Payable", peran("current_liabilities", "tax_payable")),
         ],
         "meta": {"mesin": "mapped", "peringatan": peringatan},
     }

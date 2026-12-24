@@ -24,6 +24,7 @@ import SalesLoading from '@/app/transactions/sales/components/SalesLoading';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { JeErrorBanner } from '@/app/transactions/journal-entry/components/JeNotice';
 import JeAdjBadge, { JeAdjToggle } from '@/app/transactions/journal-entry/components/JeAdjBadge';
+import SimpleKpiCard, { kpiNote } from '@/components/shared/SimpleKpiCard';
 
 type JEStatus = JeUiStatus;
 
@@ -102,23 +103,7 @@ function JPanel({ title, subtitle, leading, action, children, className = '', fl
 function KpiTile({ label, value, pct, pctLabel, icon: Icon }: {
   label: string; value: string; pct: number; pctLabel: string; icon: React.ElementType;
 }) {
-  const p = Math.min(100, Math.max(0, Math.round(Number.isFinite(pct) ? pct : 0)));
-  return (
-    <div className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
-      <span className="absolute inset-x-0 top-0 h-0.5 bg-[#0F7D4E]" />
-      <div className="relative flex items-start justify-between gap-2">
-        <p data-zafeb-type="kpi-label" className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-700" title={label}>{label}</p>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-neutral-50">
-          <Icon size={16} className="text-neutral-600" />
-        </span>
-      </div>
-      <p data-zafeb-type="kpi-compact" className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{value}</p>
-      <div className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
-        <div className="h-full rounded-full bg-[#0F7D4E]" style={{ width: `${p > 0 ? Math.max(p, 3) : 0}%` }} />
-      </div>
-      <p className="relative mt-1 truncate text-[11px] font-semibold text-neutral-700">{p}% {pctLabel}</p>
-    </div>
-  );
+  return <SimpleKpiCard label={label} value={value} icon={Icon} note={kpiNote(undefined, pct, pctLabel)} />;
 }
 
 // Kartu langkah (1-4) -- gaya StepCard di Sales Preview.
@@ -334,7 +319,7 @@ export default function JournalPreviewPage() {
       {error && <JeErrorBanner message={error} onRetry={refresh} />}
 
       {/* KPI -- desain sama dengan Sales Preview */}
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiTile label={t('Review Queue')} value={String(stats.total)} pct={100} pctLabel={t('dari seluruh jurnal')} icon={FileText} />
         <KpiTile label={t('Menunggu Review')} value={String(stats.draft + stats.pending)} pct={persen(stats.draft + stats.pending, stats.total)} pctLabel={t('dari seluruh jurnal')} icon={Clock} />
         <KpiTile label={t('Siap Posting')} value={String(stats.approved)} pct={persen(stats.approved, stats.total)} pctLabel={t('dari seluruh jurnal')} icon={ShieldCheck} />

@@ -25,7 +25,7 @@ const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?:
       {payload.map((p, i) => (
         <div key={`liab-tt-${i}`} className="flex justify-between gap-4">
           <span className="text-muted-foreground">{p.name}</span>
-          <span className="font-semibold" style={{ color: p.color }}>Rp {p.value.toLocaleString('id-ID')}M</span>
+          <span className="font-semibold" style={{ color: p.color }}>Rp {p.value.toLocaleString('id-ID')}Jt</span>
         </div>
       ))}
     </div>
@@ -284,7 +284,7 @@ export default function LiabilitiesChartsSection({ trendData, compositionData, c
                 tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                 axisLine={false}
                 tickLine={false}
-                tickFormatter={v => `${v}M`}
+                tickFormatter={v => `${v}Jt`}
                 width={52}
                 ticks={trendYTicks}
                 domain={trendYDomain}

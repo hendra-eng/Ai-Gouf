@@ -1,11 +1,24 @@
 'use client';
 import React from 'react';
+import { CalendarClock, Clock, FileText, Hourglass, Landmark, ReceiptText, Scale, Wallet } from 'lucide-react';
+import { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 import FinancialKPICard from '@/components/ui/FinancialKPICard';
 import { useCurrency } from '@/lib/currency';
 import type { LiabKpiCard } from '../lib/useLiabilitiesData';
 
 // [UBAH] Data contoh di bawah cuma FALLBACK -- lihat LiabilitiesContent.tsx
 // (useLiabilitiesData()) untuk sumber data ASLI client aktif.
+const KPI_ICON: Record<string, React.ElementType> = {
+  'TOTAL LIABILITIES': FileText,
+  'CURRENT LIABILITIES': Clock,
+  'NON-CURRENT LIABILITIES': CalendarClock,
+  'ACCOUNTS PAYABLE': Wallet,
+  'TAX PAYABLE': ReceiptText,
+  'SHORT-TERM DEBT': Hourglass,
+  'LONG-TERM DEBT': Landmark,
+  'TOTAL DEBT': Scale,
+};
+
 const ZERO_SPARK: { v: number }[] = Array(8).fill({ v: 0 });
 
 const mockKpiCards: LiabKpiCard[] = [
@@ -23,9 +36,9 @@ export default function LiabilitiesKPIGrid({ cards }: { cards?: LiabKpiCard[] })
   const { fx } = useCurrency();
   const kpiCards = cards && cards.length > 0 ? cards : mockKpiCards;
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-4 gap-3 mb-6">
+    <div className={`${kpiGridClass(kpiCards.length)} mb-6`}>
       {kpiCards.map((kpi, i) => (
-        <FinancialKPICard key={`liab-kpi-${i}`} {...kpi} value={fx(kpi.value)} subValue={fx(kpi.subValue)} />
+        <FinancialKPICard key={`liab-kpi-${i}`} label={kpi.label} icon={KPI_ICON[kpi.label]} change={kpi.change} changeLabel={kpi.changeLabel} status={kpi.status} value={fx(kpi.value)} subValue={fx(kpi.subValue)} />
       ))}
     </div>
   );

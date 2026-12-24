@@ -8,8 +8,9 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import CashBankTabs from '../components/CashBankTabs';
 import { useActiveClient } from '@/lib/activeClient';
 import { useBcOverview, CASH_TYPE_LABEL } from '@/lib/bankCashStore';
-import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, Landmark, Scale } from 'lucide-react';
+import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, Landmark, Scale,CheckCircle2,Clock,FileText,Link2 } from 'lucide-react';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import SimpleKpiCard, { kpiGridClass, kpiNote } from '@/components/shared/SimpleKpiCard';
 
 // Overview Cash & Bank (GET /api/v1/transactions/bank-cash/overview):
 //   - Cash In / Out / Net = transaksi Cash & Bank POSTED di tahun terpilih
@@ -29,31 +30,8 @@ function OverviewKpiTile({ label, value, sub, pct, pctLabel, icon: Icon }: {
   pctLabel: string;
   icon: React.ElementType;
 }) {
-  const p = Math.min(100, Math.max(0, Math.round(Number.isFinite(pct) ? pct : 0)));
-  return (
-    <div className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
-      <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
-      <div className="relative flex items-start justify-between gap-2">
-        <p data-zafeb-type="kpi-label" className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 ring-1 ring-blue-100">
-          <Icon size={16} className="text-blue-600" />
-        </span>
-      </div>
-      <p data-zafeb-type="kpi-compact" className="relative mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900" title={value}>{value}</p>
-      <p className="relative h-4 truncate text-[11px] font-medium text-neutral-500">{sub ?? '\u00A0'}</p>
-      <div className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200">
-        <div className="h-full rounded-full bg-blue-600" style={{ width: `${p > 0 ? Math.max(p, 3) : 0}%` }} />
-      </div>
-      <p className="relative mt-1 truncate text-[11px] font-medium text-neutral-600">{p}% {pctLabel}</p>
-    </div>
-  );
+  return <SimpleKpiCard label={label} value={value} icon={Icon} note={kpiNote(sub, pct, pctLabel)} />;
 }
-
-// Kotak status di kartu Pipeline -- border abu, hover hitam, sama dengan kartu Sales.
-const pipeTileCls = 'relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white px-4 py-3 pt-4 transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700';
-const pipeLabelCls = 'text-xs font-semibold uppercase tracking-wide text-neutral-600';
-const pipeNumCls = 'mt-1 text-lg font-semibold tabular-nums tracking-tight text-neutral-900';
-const pipeSubCls = 'text-[11px] font-medium text-neutral-500 tabular-nums';
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -103,35 +81,15 @@ export default function CashBankOverviewPage() {
       <div className="rounded-[10px] border border-neutral-300 bg-white p-5 shadow-sm">
         <h2 data-zafeb-type="card-title" className="mb-1 text-sm font-semibold tracking-tight text-neutral-900">Pipeline</h2>
         <p className="mb-3 text-xs font-medium text-neutral-500">Transactions hit the ledger (and settle invoices) only once posted.</p>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <Link href="/transactions/bank-cash/reconciliation" className={pipeTileCls}>
-            <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
-            <p className={pipeLabelCls}>Unmatched</p>
-            <p className={pipeNumCls}>{unmatched}</p>
-            <p className={pipeSubCls}>Source Data lines</p>
-          </Link>
-          <Link href="/transactions/bank-cash/journal-preview" className={pipeTileCls}>
-            <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
-            <p className={pipeLabelCls}>Draft (awaiting Approve)</p>
-            <p className={pipeNumCls}>{pipeline?.draft.count ?? 0}</p>
-            <p className={pipeSubCls}>{formatIDR(pipeline?.draft.amount ?? 0, true)}</p>
-          </Link>
-          <Link href="/transactions/bank-cash/journal-preview" className={pipeTileCls}>
-            <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
-            <p className={pipeLabelCls}>Approved (awaiting Post)</p>
-            <p className={pipeNumCls}>{pipeline?.approved.count ?? 0}</p>
-            <p className={pipeSubCls}>{formatIDR(pipeline?.approved.amount ?? 0, true)}</p>
-          </Link>
-          <Link href="/transactions/bank-cash/posted" className={pipeTileCls}>
-            <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
-            <p className={pipeLabelCls}>Posted</p>
-            <p className={pipeNumCls}>{pipeline?.posted.count ?? 0}</p>
-            <p className={pipeSubCls}>{formatIDR(pipeline?.posted.amount ?? 0, true)}</p>
-          </Link>
+        <div className={kpiGridClass(4)}>
+          <SimpleKpiCard href="/transactions/bank-cash/reconciliation" label="Unmatched" value={unmatched} icon={Link2} note="Source Data lines" />
+          <SimpleKpiCard href="/transactions/bank-cash/journal-preview" label="Draft (awaiting Approve)" value={pipeline?.draft.count ?? 0} icon={FileText} note={formatIDR(pipeline?.draft.amount ?? 0)} />
+          <SimpleKpiCard href="/transactions/bank-cash/journal-preview" label="Approved (awaiting Post)" value={pipeline?.approved.count ?? 0} icon={Clock} note={formatIDR(pipeline?.approved.amount ?? 0)} />
+          <SimpleKpiCard href="/transactions/bank-cash/posted" label="Posted" value={pipeline?.posted.count ?? 0} icon={CheckCircle2} note={formatIDR(pipeline?.posted.amount ?? 0)} />
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <OverviewKpiTile
           label={`Total Cash In ${tahun}`} value={formatIDR(totalIn)} icon={ArrowDownCircle}
           pct={pctOf(totalIn, totalIn + totalOut)} pctLabel="of total cash flow"

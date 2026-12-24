@@ -46,7 +46,7 @@ export default function PurchaseExceptionSummary({ exceptions }: { exceptions: P
         }
       />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <PurchaseKpiTile label="Total Exceptions" value={total.toLocaleString('id-ID')} sub={sub(total)} pct={total > 0 ? 100 : 0} pctLabel="of all exceptions" icon={AlertTriangle} />
         <PurchaseKpiTile label="Open" value={open.toLocaleString('id-ID')} sub={sub(open)} pct={pctOf(open)} pctLabel="of all exceptions" icon={AlertCircle} />
         <PurchaseKpiTile label="Under Review" value={review.toLocaleString('id-ID')} sub={sub(review)} pct={pctOf(review)} pctLabel="of all exceptions" icon={Clock} />

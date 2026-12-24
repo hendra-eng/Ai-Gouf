@@ -11,10 +11,11 @@ export function Skeleton({ className = '', style }: SkeletonProps) {
 
 export function KPICardSkeleton() {
   return (
-    <div className="card-elevated p-4 rounded-xl">
-      <Skeleton className="h-3 w-24 mb-3" />
-      <Skeleton className="h-7 w-32 mb-2" />
-      <Skeleton className="h-3 w-20" />
+    <div className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm">
+      <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
+      <div className="flex h-8 items-start"><Skeleton className="h-3 w-24" /></div>
+      <Skeleton className="mt-2 h-6 w-28" />
+      <Skeleton className="mb-0.5 mt-1.5 h-4 w-20" />
     </div>
   );
 }

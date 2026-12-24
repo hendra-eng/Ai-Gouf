@@ -1,20 +1,19 @@
 'use client';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { BarChart3, Database, FileText, Landmark, PieChart, ReceiptText, TrendingUp, Wallet } from 'lucide-react';
 import MetricCard from '@/components/ui/MetricCard';
 import { KPICardSkeleton } from '@/components/ui/LoadingSkeleton';
-import { formatMoney, formatMoneyFull, useCurrency } from '@/lib/currency';
+import { formatMoneyKpi, useCurrency } from '@/lib/currency';
 import { useLanguage } from '@/lib/language';
 import { useActiveClient } from '@/lib/activeClient';
 import { ambilKpiBento, ambilFinancialBudget } from '@/app/zafeb-ai/lib/api';
 import { useProfitLossData, fetchMonthlyPLForYear } from '@/app/financial-statements/lib/useProfitLossData';
+import { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 import { useLedgerVersion } from '@/lib/ledgerSync';
 import type { OverviewViewMode } from './OverviewCharts';
 
-// Bento grid plan: 8 cards → grid-cols-4
-// Row 1: Revenue (hero, spans 2 cols) + Net Profit + Gross Profit
-// Row 2: Cash & Bank + AR + AP + EBITDA + Tax Payable
-// Adjusted: Row 1: 2+1+1 = 4 cols, Row 2: 1+1+1+1 = 4 cols → ✓ no orphans
+// 8 kartu KPI standar (sama dengan AR/AP), 4 kolom x 2 baris.
 
 // [BARU] Data KPI sekarang REAL: diambil dari backend
 // GET /api/client/{id}/kpi-bento (lihat backend/modules/laporan_keuangan.py
@@ -28,7 +27,10 @@ interface KartuKpiBackend {
   label: string;
   nilai: number;
   satuan: string;
-  perubahan_persen: number;
+  /** null = tidak ada angka pembanding. */
+  perubahan_persen: number | null;
+  /** Kartu laba rugi: tanggal yang sama tahun lalu. Kartu neraca: akhir bulan lalu. */
+  pembanding?: 'last_year' | 'last_month_end';
   margin_persen: number | null;
   sparkline: number[];
 }
@@ -86,25 +88,24 @@ function buatKartuKosong(): KartuKpiBackend[] {
   }));
 }
 
-// Konfigurasi tampilan per kartu (id, tujuan klik, arah status, hero).
+// Konfigurasi tampilan per kartu (id, tujuan klik, arah status).
 // "arahBaik": 'naik' -> makin tinggi makin bagus (positif = hijau).
 //             'turun' -> makin rendah makin bagus (positif = merah/warning).
 const KONFIGURASI_KARTU: Record<
   string,
-  { id: string; route: string; hero?: boolean; arahBaik: 'naik' | 'turun'; warningJikaAda?: boolean }
+  { id: string; icon: React.ElementType; route: string; arahBaik: 'naik' | 'turun'; warningJikaAda?: boolean }
 > = {
-  'Total Revenue': { id: 'kpi-revenue', route: '/financial-statements/profit-loss', hero: true, arahBaik: 'naik' },
-  'Net Profit': { id: 'kpi-netprofit', route: '/financial-statements/profit-loss', arahBaik: 'naik' },
-  'Gross Profit': { id: 'kpi-grossprofit', route: '/financial-statements/profit-loss', arahBaik: 'naik' },
-  'Cash & Bank': { id: 'kpi-cash', route: '/financial-statements/balance-sheet', arahBaik: 'naik' },
-  'Accounts Receivable': { id: 'kpi-ar', route: '/accounts-receivable', arahBaik: 'turun' },
-  'Accounts Payable': { id: 'kpi-ap', route: '/accounts-payable', arahBaik: 'turun' },
-  'EBITDA': { id: 'kpi-ebitda', route: '/financial-statements/profit-loss', arahBaik: 'naik' },
-  'Tax Payable': { id: 'kpi-tax', route: '/tax-compliance', arahBaik: 'turun', warningJikaAda: true },
+  'Total Revenue': { id: 'kpi-revenue', icon: Database, route: '/financial-statements/profit-loss', arahBaik: 'naik' },
+  'Net Profit': { id: 'kpi-netprofit', icon: PieChart, route: '/financial-statements/profit-loss', arahBaik: 'naik' },
+  'Gross Profit': { id: 'kpi-grossprofit', icon: BarChart3, route: '/financial-statements/profit-loss', arahBaik: 'naik' },
+  'Cash & Bank': { id: 'kpi-cash', icon: Landmark, route: '/financial-statements/balance-sheet', arahBaik: 'naik' },
+  'Accounts Receivable': { id: 'kpi-ar', icon: Wallet, route: '/accounts-receivable', arahBaik: 'turun' },
+  'Accounts Payable': { id: 'kpi-ap', icon: FileText, route: '/accounts-payable', arahBaik: 'turun' },
+  'EBITDA': { id: 'kpi-ebitda', icon: TrendingUp, route: '/financial-statements/profit-loss', arahBaik: 'naik' },
+  'Tax Payable': { id: 'kpi-tax', icon: ReceiptText, route: '/tax-compliance', arahBaik: 'turun', warningJikaAda: true },
 };
 
-// Urutan render tetap mengikuti layout bento asli (row 1: revenue hero +
-// net + gross, row 2: cash + ar + ap + ebitda + tax).
+// Urutan kartu.
 const URUTAN_LABEL = [
   'Total Revenue', 'Net Profit', 'Gross Profit', 'Cash & Bank',
   'Accounts Receivable', 'Accounts Payable', 'EBITDA', 'Tax Payable',
@@ -121,10 +122,10 @@ const PL_FIELD_UNTUK_LABEL: Record<string, 'revenue' | 'netProfit' | 'grossProfi
   'EBITDA': 'ebitda',
 };
 
-function hitungStatus(perubahan: number, arahBaik: 'naik' | 'turun', warningJikaAda?: boolean, nilai?: number) {
+function hitungStatus(perubahan: number | null, arahBaik: 'naik' | 'turun', warningJikaAda?: boolean, nilai?: number) {
   if (warningJikaAda && (nilai || 0) > 0) return 'warning' as const;
+  if (!perubahan) return 'neutral' as const;
   const bagus = arahBaik === 'naik' ? perubahan >= 0 : perubahan <= 0;
-  if (perubahan === 0) return 'neutral' as const;
   return bagus ? ('positive' as const) : ('negative' as const);
 }
 
@@ -259,11 +260,9 @@ export default function KPIBentoGrid({
 
   if (loading && !kartu) {
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className={kpiGridClass(8)}>
         {Array.from({ length: 8 }, (_, i) => (
-          <div key={`kpi-skel-${i}`} className={i === 0 ? 'col-span-2' : ''}>
-            <KPICardSkeleton />
-          </div>
+          <KPICardSkeleton key={`kpi-skel-${i}`} />
         ))}
       </div>
     );
@@ -287,7 +286,7 @@ export default function KPIBentoGrid({
             : t('Menampilkan nilai Tahun Lalu (periode sama) vs Aktual pada 4 kartu P&L — kartu lain tetap Aktual')}
         </p>
       )}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className={kpiGridClass(8)}>
         {URUTAN_LABEL.map((label) => {
         const data = perLabel[label];
         const cfg = KONFIGURASI_KARTU[label];
@@ -297,9 +296,6 @@ export default function KPIBentoGrid({
         const isOverridden = override !== undefined;
         const isPendingOverride = viewMode !== 'Actual' && label in PL_FIELD_UNTUK_LABEL && override === null;
 
-        const sparklinePoints = (data.sparkline.length > 1 ? data.sparkline : [data.sparkline[0] || 0, data.sparkline[0] || 0])
-          .map((v) => ({ v }));
-
         const displayNilai = override ? override.nilai : data.nilai;
         const displayPerubahan = override ? override.perubahan_persen : data.perubahan_persen;
         const status = isPendingOverride
@@ -307,33 +303,26 @@ export default function KPIBentoGrid({
           : hitungStatus(displayPerubahan, cfg.arahBaik, cfg.warningJikaAda, displayNilai);
         const subtitle = isPendingOverride
           ? (viewMode === 'Budget' ? t('Memuat data anggaran...') : t('Memuat data tahun lalu...'))
-          : data.margin_persen !== null && data.margin_persen !== undefined
+          : !isOverridden && data.margin_persen !== null && data.margin_persen !== undefined
           ? `${t('Margin')} ${data.margin_persen}%`
           : undefined;
         const changePeriod = isOverridden
           ? (viewMode === 'Budget' ? t('vs anggaran') : t('vs tahun lalu'))
-          : t('vs prev period');
+          : data.pembanding === 'last_year' ? t('vs tahun lalu') : t('vs last month-end');
 
-        const card = (
+        return (
           <MetricCard
-            id={cfg.id}
+            key={cfg.id}
             label={t(label)}
-            value={isPendingOverride ? '—' : label === 'Cash & Bank' ? formatMoneyFull(displayNilai, currency) : formatMoney(displayNilai, currency)}
+            value={isPendingOverride ? '—' : formatMoneyKpi(displayNilai, currency)}
             change={isPendingOverride ? 0 : displayPerubahan}
             changePeriod={changePeriod}
-            sparkline={sparklinePoints}
+            icon={cfg.icon}
             status={status}
             subtitle={subtitle}
             onClick={() => router?.push(cfg.route)}
-            hero={cfg.hero}
           />
         );
-
-          return cfg.hero ? (
-            <div key={label} className="col-span-2">{card}</div>
-          ) : (
-            <React.Fragment key={label}>{card}</React.Fragment>
-          );
         })}
       </div>
     </div>

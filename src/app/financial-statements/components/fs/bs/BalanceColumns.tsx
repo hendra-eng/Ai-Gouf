@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { fmtAmount } from '../fsFormat';
+import { fmtRp } from '../fsFormat';
 import { fmtCompact, type Merged } from './bsData';
 import { FS, focusCls } from '../ui/tokens';
 
@@ -45,7 +45,7 @@ export default function BalanceColumns({ m, i, scale, selected, onSelect }: { m:
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2">
           <span className="text-xs font-medium text-neutral-600">{title}</span>
-          <span className="text-sm font-semibold tabular-nums text-neutral-900" title={`IDR ${fmtAmount(total)}`}>{fmtCompact(total)}</span>
+          <span className="text-sm font-semibold tabular-nums text-neutral-900" title={`${fmtRp(total)}`}>{fmtCompact(total)}</span>
         </div>
         <div className="flex flex-col justify-end" style={{ height: H }}>
           {blocks.length === 0 && <p className="flex h-full items-center justify-center rounded-lg border border-dashed border-neutral-300 text-xs text-neutral-500">No balances</p>}
@@ -55,7 +55,7 @@ export default function BalanceColumns({ m, i, scale, selected, onSelect }: { m:
                 const b = BLOCKS[k], px = (v / all) * h, on = selected === k;
                 const label = minus ? `Negative ${b.label.toLowerCase()}` : b.label;
                 return (
-                  <button key={k} type="button" aria-pressed={on} onClick={() => onSelect(k)} title={`${label}: IDR ${fmtAmount(minus ? -v : v)}. ${b.help}.`}
+                  <button key={k} type="button" aria-pressed={on} onClick={() => onSelect(k)} title={`${label}: ${fmtRp(minus ? -v : v)}. ${b.help}.`}
                     className={`relative min-h-[6px] overflow-hidden px-3 text-left motion-safe:transition-[flex-grow,filter] motion-safe:duration-500 hover:brightness-110 ${focusCls}`}
                     style={{ flex: `${Math.max(px, 6)} 1 0`, background: minus ? 'repeating-linear-gradient(45deg,#FEE2E2 0 6px,#FECACA 6px 12px)' : b.color, color: minus ? '#991B1B' : b.ink, boxShadow: on ? 'inset 0 0 0 3px rgba(23,23,23,0.85)' : undefined }}>
                     {px >= 24 && (

@@ -2,10 +2,11 @@
 
 import React, { useMemo, useState } from 'react';
 import { BarChart, Bar, Cell, LabelList, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { Layers, Wallet } from 'lucide-react';
+import { Layers, Wallet,CalendarClock } from 'lucide-react';
 import { useLanguage } from '@/lib/language';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { PurchaseCardHeader, MINI_ROW_CLS } from '@/app/transactions/purchase/components/PurchaseKpiTile';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 
 // Kartu "Purchase by Category" & "Payment Status Overview" di tab Overview Purchase.
 // Data & angkanya sama seperti sebelumnya (dikirim dari page.tsx); tampilannya memakai tema elegant
@@ -116,14 +117,8 @@ export function PurchaseCategoryCard({ data }: { data: { name: string; value: nu
 }
 
 // Kotak AP -- sama dengan kartu KPI (garis aksen hitam tipis, label kapital kecil, angka tabular).
-function ApTile({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm">
-      <span className="absolute inset-x-0 top-0 h-0.5 bg-blue-600" />
-      <p className="text-xs font-semibold uppercase tracking-wide text-neutral-600">{label}</p>
-      <p className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900" title={value}>{value}</p>
-    </div>
-  );
+function ApTile({ label, value, icon }: { label: string; value: string; icon: React.ElementType }) {
+  return <SimpleKpiCard label={label} value={value} icon={icon} />;
 }
 
 export function PurchasePaymentStatusCard({ data, overdueAmount, outstandingAP }: {
@@ -159,8 +154,8 @@ export function PurchasePaymentStatusCard({ data, overdueAmount, outstandingAP }
         })}
       </ul>
       <div className="mt-4 grid grid-cols-2 gap-3 border-t border-neutral-300 pt-4">
-        <ApTile label="Overdue AP" value={fmt(overdueAmount)} />
-        <ApTile label="Outstanding AP" value={fmt(outstandingAP)} />
+        <ApTile label="Overdue AP" icon={CalendarClock} value={fmt(overdueAmount)} />
+        <ApTile label="Outstanding AP" icon={Wallet} value={fmt(outstandingAP)} />
       </div>
     </div>
   );

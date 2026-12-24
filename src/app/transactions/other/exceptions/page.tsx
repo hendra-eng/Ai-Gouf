@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Plus, Download } from 'lucide-react';
+import { CheckCircle2, Plus, Download,AlertTriangle } from 'lucide-react';
 import TransactionDrawer from '../../components/TransactionDrawer';
 import type { Transaction } from '../../components/transactionData';
 import { formatIDR, formatDate } from '../../lib/groupAnalytics';
@@ -11,6 +11,7 @@ import {
   buildOtherExceptions, allowedActions, EXCEPTION_TYPES, REMEDIATION,
   type OtherException, type ExceptionSeverity, type ExceptionType,
 } from '../lib/otherJournals';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 
 // EXCEPTIONS = papan triase. Temuan dikelompokkan per prioritas (kolom), tiap
 // kartu menyertakan saran cara memperbaikinya. Chip jenis temuan di atas
@@ -80,7 +81,6 @@ export default function OtherExceptionsPage() {
   }, [exceptions]);
 
   const filtered = typeFilter ? exceptions.filter((e) => e.type === typeFilter) : exceptions;
-  const maxCount = Math.max(1, ...Array.from(typeCounts.values()));
 
   const toggle = (k: ExceptionSeverity) =>
     setExpanded((prev) => {
@@ -117,23 +117,13 @@ export default function OtherExceptionsPage() {
               <h2 data-zafeb-type="card-title" className="text-sm font-bold text-foreground">Sebaran Jenis Temuan</h2>
               <p className="text-xs text-muted-foreground">{exceptions.length} temuan{typeFilter ? ` · filter: ${typeFilter}` : ''}</p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
               {EXCEPTION_TYPES.map((t) => {
                 const n = typeCounts.get(t) ?? 0;
                 const active = typeFilter === t;
                 return (
-                  <button
-                    key={t}
-                    disabled={n === 0}
-                    onClick={() => setTypeFilter(active ? null : t)}
-                    className={`text-left rounded-lg border px-3 py-2.5 transition-colors disabled:opacity-40 ${active ? 'border-blue-500 bg-blue-50' : 'border-border hover:bg-muted'}`}
-                  >
-                    <p className="text-xs text-foreground leading-tight">{t}</p>
-                    <p className="text-xl font-bold font-mono text-foreground mt-1">{n}</p>
-                    <div className="w-full h-1 bg-slate-100 rounded-full mt-1.5">
-                      <div className="h-full rounded-full bg-blue-500" style={{ width: `${(n / maxCount) * 100}%` }} />
-                    </div>
-                  </button>
+                  <SimpleKpiCard key={t} label={t} value={n} icon={AlertTriangle} danger={n > 0} active={active} title={t}
+                    onClick={n > 0 || active ? () => setTypeFilter(active ? null : t) : undefined} />
                 );
               })}
             </div>
@@ -147,13 +137,7 @@ export default function OtherExceptionsPage() {
               const shown = open ? items : items.slice(0, COL_LIMIT);
               return (
                 <div key={col.key} className="rounded-xl bg-muted/40 p-3 space-y-3">
-                  <div className={`border-t-4 ${col.head} bg-card rounded-lg px-4 py-3 flex items-center justify-between`}>
-                    <div>
-                      <p className="text-sm font-bold text-foreground flex items-center gap-2"><span className={`w-2 h-2 rounded-full ${col.dot}`} />{col.label}</p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">{col.hint}</p>
-                    </div>
-                    <span className="text-2xl font-bold font-mono text-foreground">{items.length}</span>
-                  </div>
+                  <SimpleKpiCard label={col.label} value={items.length} icon={AlertTriangle} note={col.hint} danger={col.key === 'High' && items.length > 0} />
                   {items.length === 0 && <p className="text-xs text-muted-foreground text-center py-6">Tidak ada temuan.</p>}
                   {shown.map((e) => <ExceptionCard key={e.id} e={e} ws={ws} onOpen={() => setSelected(e.journal.lines[0])} />)}
                   {items.length > COL_LIMIT && (

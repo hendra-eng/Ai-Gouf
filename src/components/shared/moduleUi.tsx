@@ -6,75 +6,43 @@
 
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { pctChange, todayIso } from '@/lib/receivablesPayablesStore';
 import type { CoaAccount } from '@/lib/fixedAssetsStore';  // bentuk sama dengan akun COA Inventory
 import { btnOutline, inputCls } from '@/components/arap/arapUi';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import SimpleKpiCard, { KpiDelta, kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 export function Delta({ now, prev, goodWhenDown = false, suffix, unit = 'pct' }: {
   now: number | null | undefined; prev: number | null | undefined; goodWhenDown?: boolean; suffix: string; unit?: 'pct' | 'abs';
 }) {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
-  if (now === null || now === undefined || prev === null || prev === undefined) return <span className="text-[11px] text-muted-foreground">{suffix}</span>;
+  if (now === null || now === undefined || prev === null || prev === undefined) return <span className="text-[11px] text-neutral-500">{suffix}</span>;
   const selisih = unit === 'pct' ? pctChange(now, prev) : now - prev;
   if (selisih === null) {
-    return <span className="text-[11px] text-muted-foreground">{now ? `New ${suffix}` : `No change ${suffix}`}</span>;
+    return <span className="text-[11px] text-neutral-500">{now ? `New ${suffix}` : `No change ${suffix}`}</span>;
   }
-  if (Math.abs(selisih) < 0.05) return <span className="text-[11px] text-muted-foreground">No change {suffix}</span>;
-  const naik = selisih > 0;
-  const baik = goodWhenDown ? !naik : naik;
-  const Ikon = naik ? ArrowUp : ArrowDown;
-  return (
-    <span className="inline-flex items-center gap-2 text-[11px]">
-      <span className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-semibold ${baik ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}`}>
-        <Ikon size={11} /> {unit === 'pct' ? `${Math.abs(selisih).toFixed(1)}%` : Math.abs(selisih).toLocaleString('en-US')}
-      </span>
-      <span className="text-muted-foreground">{suffix}</span>
-    </span>
-  );
+  return <KpiDelta value={selisih} text={unit === 'pct' ? undefined : Math.abs(selisih).toLocaleString('en-US')} good={(selisih > 0) !== goodWhenDown} suffix={suffix} />;
 }
 
 export interface KpiCardSpec {
   label: string;
   value: string;
   icon: React.ElementType;
-  /** green / red / blue / amber -- warna latar kartu & ikon seperti template. */
+  /** 'red' = angka merah bila tidak nol; nada lain tampil hitam. */
   tone: 'green' | 'red' | 'blue' | 'amber';
   delta: React.ReactNode;
 }
 
-const TONE: Record<KpiCardSpec['tone'], { card: string; icon: string }> = {
-  green: { card: 'border-border bg-card', icon: 'bg-emerald-50 text-emerald-600' },
-  red: { card: 'border-rose-100 bg-rose-50/40', icon: 'bg-rose-100 text-rose-600' },
-  blue: { card: 'border-sky-100 bg-sky-50/40', icon: 'bg-sky-100 text-sky-600' },
-  amber: { card: 'border-amber-100 bg-amber-50/40', icon: 'bg-amber-100 text-amber-600' },
-};
-
-const KOLOM_KPI: Record<4 | 5 | 6, string> = { 4: 'xl:grid-cols-4', 5: 'lg:grid-cols-3 xl:grid-cols-5', 6: 'lg:grid-cols-3 xl:grid-cols-6' };
-
-export function KpiGrid({ cards, loading, cols = 4 }: { cards: KpiCardSpec[]; loading?: boolean; cols?: 4 | 5 | 6 }) {
+/** Kartu KPI modul; tampilannya kartu standar aplikasi (sama dengan AR/AP). */
+export function KpiGrid({ cards, loading }: { cards: KpiCardSpec[]; loading?: boolean; cols?: 4 | 5 | 6 }) {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   return (
-    <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${KOLOM_KPI[cols]}`}>
-      {cards.map(c => {
-        const Ikon = c.icon;
-        const t = TONE[c.tone];
-        return (
-          <div key={c.label} className={`rounded-2xl border p-4 shadow-sm ${t.card}`}>
-            <div className="flex items-start gap-3">
-              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${t.icon}`}><Ikon size={20} /></span>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-medium text-muted-foreground">{c.label}</p>
-                {loading ? <div className="mt-1 h-6 w-28 animate-pulse rounded bg-slate-100" /> : (
-                  <p className="mt-0.5 truncate text-xl font-bold text-foreground">{c.value}</p>
-                )}
-                <div className="mt-1">{c.delta}</div>
-              </div>
-            </div>
-          </div>
-        );
-      })}
+    <div className={kpiGridClass(cards.length)}>
+      {cards.map(c => (
+        <SimpleKpiCard key={c.label} label={c.label} value={c.value} icon={c.icon} note={c.delta} loading={loading}
+          danger={c.tone === 'red' ? /[1-9]/.test(c.value) : undefined} />
+      ))}
     </div>
   );
 }
