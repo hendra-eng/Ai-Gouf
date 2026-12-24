@@ -5,13 +5,14 @@ import { fetchCashFlowSeries, type CashFlowSeries, type CfDirectLine, type CfLin
 import type { PrintColumn, PrintReport, PrintRow, PrintRowStyle } from '@/lib/printExport';
 import { iso, monthEnd, parts, shiftYear } from '../bs/bsData';
 import { kodeAkun } from '@/lib/accountCode';
+import { FS } from '../ui/tokens';
 
 // Data bersama tampilan Cash Flow (direct / indirect). Satu panggilan
 // /cash-flow/series berisi kolom periode (bulan / kuartal / tahun di dalam
 // rentang) + 3 periode ringkasan: TOTAL rentang, periode sebelumnya
 // (panjang sama, tepat sebelum rentang) dan rentang yang sama tahun lalu.
 
-export const CF_COLORS = { operating: '#22C55E', investing: '#0EA5E9', financing: '#F59E0B', net: '#0B5E5C', brand: '#0F7D4E' };
+export const CF_COLORS = { operating: FS.own, investing: FS.alt, financing: FS.owe, net: FS.keep, brand: FS.own };
 
 export type Method = 'direct' | 'indirect';
 export type Granularity = 'monthly' | 'quarterly' | 'annual';

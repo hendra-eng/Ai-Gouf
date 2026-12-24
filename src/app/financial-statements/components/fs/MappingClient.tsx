@@ -3,14 +3,16 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Activity, AlertTriangle, BookmarkCheck, Layers, ListChecks, Loader2, Pencil, RotateCcw, Search, Wand2 } from 'lucide-react';
+import { AlertTriangle, Loader2, Pencil, RotateCcw, Search, Wand2, X } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import {
   applyFsMappingDefaults, fetchFsMapping, resetFsMapping, saveFsMapping, type FsMapping, type MappedAccount, type MappingFields,
 } from '@/lib/fsStore';
 import FsShell, { ErrorBlock, LoadingBlock, NoClient } from './FsShell';
 import { Field, Select } from './PeriodPicker';
-import { KpiCard, inputCls, thCls, thRowCls, trCls } from './bs/BsMono';
+import { Segmented, inputCls, thCls, thRowCls, trCls } from './bs/BsMono';
+import { Card, FsActions, StatementSummary } from './ui/kit';
+import { FS, btnGhost, btnPrimary, cardCls, focusCls } from './ui/tokens';
 
 // Font gaya Sales: input teks text-xs neutral-900, label kecil neutral-500, tabel text-xs (header bold hitam).
 const fieldCls = inputCls;
@@ -22,9 +24,9 @@ import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 // override disimpan di management_client_fs_mappings.
 
 const SOURCE: Record<MappedAccount['mapping_source'], { label: string; cls: string }> = {
-  client: { label: 'Client', cls: 'bg-blue-600 text-white' },
-  default: { label: 'Default', cls: 'bg-neutral-200 text-neutral-700' },
-  none: { label: 'Unmapped', cls: 'bg-amber-50 text-amber-700' },
+  client: { label: 'Client', cls: 'bg-emerald-50 text-emerald-700' },
+  default: { label: 'Default', cls: 'bg-neutral-100 text-neutral-700' },
+  none: { label: 'Unmapped', cls: 'bg-amber-50 text-amber-800' },
 };
 
 function Editor({ a, m, clientId, onDone }: { a: MappedAccount; m: FsMapping; clientId: string; onDone: (changed: boolean) => void }) {
@@ -55,7 +57,7 @@ function Editor({ a, m, clientId, onDone }: { a: MappedAccount; m: FsMapping; cl
   };
 
   return (
-    <div className="border-t border-neutral-300 bg-neutral-100 px-5 py-4 space-y-3">
+    <div className="border-t border-neutral-300 bg-neutral-50 px-5 py-4 space-y-3">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Field salesFont label="Report section">
           <Select salesFont value={f.fs_section ?? ''} onChange={v => set('fs_section', v)}>
@@ -95,11 +97,11 @@ function Editor({ a, m, clientId, onDone }: { a: MappedAccount; m: FsMapping; cl
         )}
       </div>
       <div className="flex items-center gap-2">
-        <button type="button" disabled={busy} onClick={save} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-blue-600 bg-blue-600 text-white shadow-sm transition-colors hover:bg-blue-700 text-xs font-semibold disabled:opacity-50">
+        <button type="button" disabled={busy} onClick={save} className={btnPrimary}>
           {busy ? <Loader2 size={14} className="animate-spin" /> : 'Save mapping'}
         </button>
         {a.saved && (
-          <button type="button" disabled={busy} onClick={reset} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 text-xs font-medium">
+          <button type="button" disabled={busy} onClick={reset} className={btnGhost}>
             <RotateCcw size={14} /> Reset to default
           </button>
         )}
@@ -110,13 +112,29 @@ function Editor({ a, m, clientId, onDone }: { a: MappedAccount; m: FsMapping; cl
   );
 }
 
+type Issue = 'all' | 'saved' | 'warnings' | 'no_cf' | 'no_equity';
+/** Sama dengan cara backend menghitung ringkasan (fs_mapping_v1.py), jadi angka kartu = isi tabel. */
+const MATCH: Record<Issue, (a: MappedAccount) => boolean> = {
+  all: () => true,
+  saved: a => !!a.saved,
+  warnings: a => a.warnings.length > 0,
+  no_cf: a => a.warnings.includes('no_cash_flow_mapping'),
+  no_equity: a => a.warnings.includes('no_equity_component'),
+};
+const SECTION_COLOR: Record<string, string> = {
+  current_assets: FS.own, non_current_assets: FS.own, revenue: FS.own, other_income: FS.own,
+  current_liabilities: FS.owe, non_current_liabilities: FS.owe, cost_of_sales: FS.owe, operating_expenses: FS.owe, other_expense: FS.owe, income_tax: FS.owe,
+  equity: FS.keep,
+};
+
 export default function MappingClient() {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   const { activeClientId, hydrated } = useActiveClient();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [statement, setStatement] = useState<'all' | 'BS' | 'PL'>('all');
-  const [onlyIssues, setOnlyIssues] = useState(false);
+  const [issue, setIssue] = useState<Issue>('all');
+  const [section, setSection] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
 
@@ -139,9 +157,10 @@ export default function MappingClient() {
     const q = search.trim().toLowerCase();
     return data.accounts.filter(a =>
       (statement === 'all' || a.jenis === statement)
-      && (!onlyIssues || a.warnings.length > 0)
+      && MATCH[issue](a)
+      && (!section || a.section === section)
       && (!q || a.code.toLowerCase().includes(q) || kodeAkun(a.code).toLowerCase().includes(q) || a.name.toLowerCase().includes(q) || a.line.toLowerCase().includes(q)));
-  }, [data, search, statement, onlyIssues]);
+  }, [data, search, statement, issue, section]);
 
   const applyDefaults = async (overwrite: boolean) => {
     if (!activeClientId) return;
@@ -158,50 +177,37 @@ export default function MappingClient() {
 
   return (
     <FsShell
-      title="Financial Statement Mapping"
-      subtitle="Master mapping per client: how each COA account flows into the Balance Sheet, Profit & Loss, Changes in Equity, Cash Flow and CALK"
+      title="Statement Mapping"
+      subtitle="Decides which line of each statement an account belongs to."
     >
       {!hydrated ? <LoadingBlock /> : !activeClientId ? <NoClient /> : (
         <>
           {error && <ErrorBlock message={error} />}
           {loading && !data && <LoadingBlock />}
           {data && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-                <KpiCard label="Accounts" icon={ListChecks} value={data.summary.accounts} />
-                <KpiCard label="Saved for client" icon={BookmarkCheck} value={data.summary.saved} />
-                <KpiCard label="With warnings" icon={AlertTriangle} value={<span className={data.summary.with_warnings ? 'text-amber-700' : ''}>{data.summary.with_warnings}</span>} />
-                <KpiCard label="No cash flow mapping" icon={Activity} value={<span className={data.summary.no_cash_flow_mapping ? 'text-red-700' : ''}>{data.summary.no_cash_flow_mapping}</span>} />
-                <KpiCard label="No equity component" icon={Layers} value={<span className={data.summary.no_equity_component ? 'text-red-700' : ''}>{data.summary.no_equity_component}</span>} />
-              </div>
+            <div className="space-y-4">
+              <FsActions>
+                <button type="button" disabled={applying} onClick={() => applyDefaults(true)} className={btnGhost} title="Re-apply default rules to every account, replacing saved cash flow, equity and note values">Re-apply &amp; overwrite</button>
+                <button type="button" disabled={applying} onClick={() => applyDefaults(false)} className={btnPrimary} title="Copy the default rules into this client’s mapping. Values you have already saved are kept.">
+                  {applying ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />} Apply defaults
+                </button>
+              </FsActions>
 
-              <div className="card-elevated-md flex flex-wrap items-center gap-3 rounded-xl px-4 py-3">
-                <div className="relative">
+              <Overview d={data} issue={issue} onIssue={k => { setIssue(k); setSection(null); }} section={section} onSection={(k, jenis) => { setSection(p => (p === k ? null : k)); setIssue('all'); if (statement !== 'all' && statement !== jenis) setStatement('all'); }} />
+
+              <div className={`${cardCls} flex flex-wrap items-center gap-3 px-4 py-3 print:hidden`}>
+                <div className="relative w-full sm:w-64">
                   <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
-                  <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search code, name or line" className={`${fieldCls} pl-8 w-64`} />
+                  <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search code, name or line" aria-label="Search accounts" className={`${fieldCls} !pl-9`} />
                 </div>
-                <div className="w-52">
-                  <Select value={statement} onChange={v => setStatement(v as 'all' | 'BS' | 'PL')}>
-                    <option value="all">All accounts</option>
-                    <option value="BS">Balance sheet accounts</option>
-                    <option value="PL">Profit &amp; loss accounts</option>
-                  </Select>
-                </div>
-                <label className="flex items-center gap-2 text-xs font-medium text-neutral-700">
-                  <input type="checkbox" checked={onlyIssues} onChange={e => setOnlyIssues(e.target.checked)} className="rounded border-neutral-400 accent-neutral-800" /> Only accounts with warnings
-                </label>
-                <span className="text-xs font-medium text-neutral-500">{rows.length} shown</span>
-                <div className="ml-auto flex items-center gap-2">
-                  <button type="button" disabled={!data || applying} onClick={() => applyDefaults(true)} className="px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 text-xs font-medium disabled:opacity-50" title="Re-apply default rules to every account, replacing saved cash flow / equity / note values">
-                    Re-apply &amp; overwrite
-                  </button>
-                  <button type="button" disabled={!data || applying} onClick={() => applyDefaults(false)} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-blue-600 bg-blue-600 text-white shadow-sm transition-colors hover:bg-blue-700 text-xs font-semibold disabled:opacity-50">
-                    {applying ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />} Apply defaults
-                  </button>
-                </div>
+                <Segmented value={statement} onChange={v => { setStatement(v); setSection(null); }} options={[['all', 'All accounts'], ['BS', 'Balance sheet'], ['PL', 'Profit & loss']] as const} />
+                <span className="text-xs text-neutral-500">{rows.length} of {data.accounts.length} shown</span>
+                {(search || statement !== 'all' || issue !== 'all' || section) && (
+                  <button type="button" onClick={() => { setSearch(''); setStatement('all'); setIssue('all'); setSection(null); }} className={`${btnGhost} ml-auto`}><X size={13} /> Clear filters</button>
+                )}
               </div>
 
-              <section className="card-elevated-md rounded-xl">
+              <section className={cardCls}>
                 <div className="overflow-x-auto scrollbar-thin p-3">
                 <table className="w-full min-w-[1100px] border-separate border-spacing-0 text-xs">
                   <thead>
@@ -216,6 +222,7 @@ export default function MappingClient() {
                     </tr>
                   </thead>
                   <tbody>
+                    {rows.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-xs text-neutral-500">No accounts match these filters.</td></tr>}
                     {rows.map(a => {
                       const k = a.coa_id ?? a.code;
                       return (
@@ -233,8 +240,8 @@ export default function MappingClient() {
                               <div className="text-[11px] font-medium text-neutral-500">{a.classification ?? 'not in COA'}{a.account_head ? ` · ${a.account_head}` : ''}</div>
                             </td>
                             <td className="px-3 py-2">
-                              <div className="text-neutral-900">{sectionLabel(a)}</div>
-                              <div className="text-[11px] font-medium text-neutral-500">{a.line}</div>
+                              <div className="flex items-center gap-1.5 text-neutral-900"><span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: SECTION_COLOR[a.section] ?? FS.rest }} />{sectionLabel(a)}</div>
+                              <div className="pl-3.5 text-[11px] font-medium text-neutral-500">{a.line}</div>
                             </td>
                             <td className="px-3 py-2 text-neutral-700">{a.section === 'equity' ? label(o?.equity_components, a.equity_component) : <span className="text-neutral-500">—</span>}</td>
                             <td className="px-3 py-2 text-neutral-700">
@@ -245,10 +252,10 @@ export default function MappingClient() {
                               ) : <span className="text-neutral-500">Via net profit</span>}
                             </td>
                             <td className="px-3 py-2 text-neutral-700">{label(o?.notes, a.note_key)}</td>
-                            <td className="px-3 py-2"><span className={`text-[10px] font-semibold uppercase rounded px-1.5 py-0.5 ${SOURCE[a.mapping_source].cls}`}>{SOURCE[a.mapping_source].label}</span></td>
+                            <td className="px-3 py-2"><span className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${SOURCE[a.mapping_source].cls}`}>{SOURCE[a.mapping_source].label}</span></td>
                             <td className="px-3 py-2 text-right">
                               {a.coa_id && (
-                                <button type="button" onClick={() => setEditing(editing === k ? null : k)} className="inline-flex items-center gap-1 rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">
+                                <button type="button" onClick={() => setEditing(editing === k ? null : k)} className={`${btnGhost} !h-7 !px-2.5`}>
                                   <Pencil size={12} /> Edit
                                 </button>
                               )}
@@ -276,5 +283,72 @@ export default function MappingClient() {
         </>
       )}
     </FsShell>
+  );
+}
+
+// ── Ringkasan & penyaring cepat ──────────────────────────────────────
+
+function Overview({ d, issue, onIssue, section, onSection }: { d: FsMapping; issue: Issue; onIssue: (k: Issue) => void; section: string | null; onSection: (k: string, jenis: 'BS' | 'PL') => void }) {
+  const total = d.accounts.length;
+  const attention = d.accounts.filter(MATCH.warnings).length;
+  const ready = total - attention;
+  const tiles: { id: Issue; label: string; n: number; bad?: boolean; help: string }[] = [
+    { id: 'all', label: 'All accounts', n: d.summary.accounts, help: 'In this company’s chart of accounts' },
+    { id: 'saved', label: 'Saved for this client', n: d.summary.saved, help: 'Reviewed, no longer only a default' },
+    { id: 'warnings', label: 'With warnings', n: d.summary.with_warnings, bad: true, help: 'May sit on the wrong line' },
+    { id: 'no_cf', label: 'No cash flow mapping', n: d.summary.no_cash_flow_mapping, bad: true, help: 'Shown under Operating for now' },
+    { id: 'no_equity', label: 'No equity component', n: d.summary.no_equity_component, bad: true, help: 'Missing from a column in Changes in Equity' },
+  ];
+  const groups = [
+    { jenis: 'BS' as const, title: 'Balance Sheet', list: d.options.balance_sheet_sections },
+    { jenis: 'PL' as const, title: 'Profit & Loss', list: d.options.profit_loss_sections },
+  ].map(g => ({ ...g, list: g.list.map(x => ({ ...x, n: d.accounts.filter(a => a.section === x.key && a.jenis === g.jenis).length })).filter(x => x.n > 0) }));
+  const max = Math.max(1, ...groups.flatMap(g => g.list.map(x => x.n)));
+  return (
+    <>
+      <StatementSummary
+        status={{ todo: true, ok: attention === 0, label: attention === 0 ? 'Mapping complete' : `${attention} need${attention === 1 ? 's' : ''} attention` }}
+        note="Every figure in the statements depends on this mapping. New accounts are picked up automatically with the default rules."
+        meterTitle="Accounts"
+        segments={[{ label: 'Ready', value: ready, color: FS.own, text: String(ready) }, { label: 'Needs attention', value: attention, color: FS.owe, text: String(attention) }]}
+      >
+        {total === 0 ? 'This company has no accounts to map yet.' : <>{ready} of {total} accounts are ready to use in the statements.</>}
+      </StatementSummary>
+
+      <div className={`${cardCls} grid grid-cols-2 gap-px overflow-hidden !bg-neutral-200 md:grid-cols-3 xl:grid-cols-5`} role="group" aria-label="Filter accounts by status">
+        {tiles.map(t => {
+          const on = issue === t.id && !section, color = t.bad ? (t.n ? FS.owe : FS.rest) : FS.own;
+          return (
+            <button key={t.id} type="button" aria-pressed={on} onClick={() => onIssue(t.id)} className={`relative flex min-w-0 flex-col items-start px-4 py-4 last:col-span-2 sm:px-5 xl:last:col-span-1 text-left transition-colors ${on ? 'bg-white' : 'bg-neutral-50 hover:bg-white'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50`}>
+              <span className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: color, opacity: on ? 1 : 0 }} />
+              <span className="flex max-w-full items-center gap-2 text-xs font-medium text-neutral-600"><span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: color }} /><span className="truncate">{t.label}</span></span>
+              <span data-zafeb-type="kpi-hero" className={`mt-1.5 block ${t.bad && t.n ? 'text-amber-700' : 'text-neutral-900'}`}>{t.n}</span>
+              <span className="mt-0.5 block text-[11px] leading-snug text-neutral-500">{t.help}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <Card title="Where the accounts go" hint="Number of accounts in each section. Click a section to list only those accounts.">
+        <div className="grid gap-x-10 gap-y-5 md:grid-cols-2">
+          {groups.map(g => (
+            <div key={g.jenis}>
+              <p className="mb-1.5 text-xs font-semibold text-neutral-900">{g.title}</p>
+              <ul className="-mx-2">
+                {g.list.map(x => (
+                  <li key={x.key}>
+                    <button type="button" aria-pressed={section === x.key} onClick={() => onSection(x.key, g.jenis)} className={`grid w-full grid-cols-[9.5rem_minmax(0,1fr)_1.75rem] items-center gap-3 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${section === x.key ? 'bg-neutral-200/70 font-semibold' : 'hover:bg-neutral-100'} ${focusCls}`}>
+                      <span className="truncate text-neutral-800" title={x.label}>{x.label}</span>
+                      <span className="h-2 rounded-sm bg-neutral-100"><span className="block h-full rounded-sm" style={{ width: `${(x.n / max) * 100}%`, background: SECTION_COLOR[x.key] ?? FS.rest }} /></span>
+                      <span className="text-right font-semibold tabular-nums text-neutral-900">{x.n}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </>
   );
 }

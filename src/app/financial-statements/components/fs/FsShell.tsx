@@ -1,18 +1,19 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Scale, TrendingUp, RefreshCcw, Activity, NotebookText, SlidersHorizontal, BookOpen, Lock } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import { formatDate, useLockStatus } from '@/lib/yearEndClosingStore';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
+import { FsActionSlot } from './ui/kit';
 
 // Gaya tab disamakan dengan halaman Sales (garis bawah hitam, ikon tipis, Inter).
 const tabBarCls = 'flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between';
-const tabListCls = '-mb-px flex gap-1 overflow-x-auto';
+const tabListCls = '-mb-px flex gap-1 overflow-x-auto scrollbar-thin';
 const tabCls = (active: boolean) =>
-  `group flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm tracking-tight transition-colors ${active ? 'border-neutral-900 font-semibold text-neutral-900' : 'border-transparent font-medium text-neutral-500 hover:border-neutral-300 hover:text-neutral-900'}`;
+  `group flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm tracking-tight transition-colors ${active ? 'border-neutral-900 font-semibold text-neutral-900' : 'border-transparent font-medium text-neutral-500 hover:border-neutral-300 hover:text-neutral-900'}`;
 
 // Kerangka halaman Financial Statements berbasis mapping: judul + navigasi
 // antar laporan + slot aksi (download, dsb).
@@ -33,6 +34,8 @@ export default function FsShell({ title, subtitle, actions, children }: {
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  // Print / Download dari halaman dirender ke sini lewat <FsActions>.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const tabs = [
     ...FS_TABS,
     { href: '/reports/general-ledger', label: 'General Ledger', icon: BookOpen },
@@ -40,19 +43,21 @@ export default function FsShell({ title, subtitle, actions, children }: {
   return (
     // Spasi disamakan dengan halaman Sales: padding luar px-6 py-5 (lg:px-8 xl:px-10),
     // header mb-4, bar tab (py-3), lalu isi dimulai pt-5.
-    <div className="px-6 py-5 lg:px-8 xl:px-10 max-w-screen-2xl mx-auto">
-      <div data-zafeb-header="true" className={`${salesFont.className} mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between`}>
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <ClosedBadge />
-          </div>
-          <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">{title}</h1>
-          {subtitle && <div className="mt-1 text-sm font-medium text-neutral-500">{subtitle}</div>}
+    <FsActionSlot.Provider value={slot}>
+    <div className="fs-scope px-6 py-5 lg:px-8 xl:px-10 max-w-screen-2xl mx-auto">
+      <div data-zafeb-header="true" className={`${salesFont.className} mb-3 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between`}>
+        <div className="lg:flex-1 lg:basis-0">
+          <ClosedBadge />
+          <h1 data-zafeb-type="page-title" className="text-neutral-900">{title}</h1>
+          {subtitle && <p data-zafeb-type="page-description" className="text-neutral-500">{subtitle}</p>}
         </div>
-        {actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-center print:hidden">
+          {actions}
+          <div ref={setSlot} className="flex items-center gap-2 empty:hidden" />
+        </div>
       </div>
 
-      <div className={tabBarCls}>
+      <div className={`${tabBarCls} border-b border-neutral-200 print:hidden`}>
         <nav className={`${salesFont.className} ${tabListCls}`}>
           {tabs.map(t => {
             const active = t.href === pathname;
@@ -65,8 +70,9 @@ export default function FsShell({ title, subtitle, actions, children }: {
         </nav>
       </div>
 
-      <div className={`${salesFont.className} pt-5 space-y-5`}>{children}</div>
+      <div className={`${salesFont.className} pt-5 space-y-4`}>{children}</div>
     </div>
+    </FsActionSlot.Provider>
   );
 }
 
@@ -89,21 +95,25 @@ function ClosedBadge() {
 
 export function NoClient() {
   return (
-    <div className="rounded-[10px] border border-dashed border-neutral-300 bg-white p-12 text-center">
+    <div className="rounded-xl border border-dashed border-neutral-300 bg-white p-12 text-center">
       <p className="text-sm font-semibold text-neutral-900">Select a company first</p>
       <p className="mt-1 text-xs font-medium text-neutral-500">Use the company switcher in the top bar.</p>
     </div>
   );
 }
 
+/** Kerangka halaman saat memuat: ringkasan, KPI, grafik. */
 export function LoadingBlock() {
+  const b = 'rounded-xl bg-neutral-200/70 motion-safe:animate-pulse';
   return (
-    <div className="space-y-2">
-      {[0, 1, 2, 3, 4].map(i => <div key={i} className="h-12 rounded-[10px] bg-neutral-200 animate-pulse" />)}
+    <div className="space-y-4" role="status" aria-label="Loading">
+      <div className={`${b} h-32`} />
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">{[0, 1, 2, 3].map(i => <div key={i} className={`${b} h-24`} />)}</div>
+      <div className={`${b} h-64`} />
     </div>
   );
 }
 
 export function ErrorBlock({ message }: { message: string }) {
-  return <div className="rounded-lg border border-red-200 border-l-[3px] border-l-red-700 bg-red-50 px-4 py-3 text-xs font-medium text-red-800">{message}</div>;
+  return <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800">{message}</div>;
 }

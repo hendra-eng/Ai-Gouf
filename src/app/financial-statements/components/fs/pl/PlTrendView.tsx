@@ -6,7 +6,7 @@ import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Database, FileTe
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { fmtAmount, todayIso } from '../fsFormat';
 import { fmtCompact, fmtMillions, pctChange } from '../bs/bsData';
-import { BsToolbar, ChartTooltip, EmptyData, InsightCard, Legend, Panel, Select, thCls, thRowCls, trCls, yearAsOf } from '../bs/BsMono';
+import { BsToolbar, ChartTooltip, EmptyData, InsightCard, Legend, filterLabelCls, Panel, Select, thCls, thRowCls, trCls, yearAsOf } from '../bs/BsMono';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { PL_COLORS, margin, monthName, monthPeriod, usePlSeries, type Period, type PlMerged, type ViewProps } from './plData';
 import { KpiDelta, PlKpiRow, PlKpiTile, ratioPct } from './PlUi';
@@ -43,16 +43,16 @@ export default function PlTrendView({ clientId, segment, printedBy, filters }: V
   const label = (p: Period) => monthName(Number(p.start.slice(0, 4)), Number(p.start.slice(5, 7)));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <BsToolbar
         filters={
           <>
-            <label className="flex items-center gap-2 text-xs font-medium text-neutral-600">
+            <label className={filterLabelCls}>
               Year
               <div className="w-28"><Select value={year} onChange={v => { setYear(Number(v)); setPicked(null); }}>{years.map(y => <option key={y} value={y}>{y}</option>)}</Select></div>
             </label>
             {filters}
-            <span className="text-xs font-medium text-neutral-600">Monthly performance across {n || 12} months · IDR</span>
+            <span className="pb-2.5 text-xs text-neutral-500">Monthly performance across {n || 12} months · IDR</span>
           </>
         }
         loading={loading}
@@ -103,7 +103,7 @@ function TrendBody({ m, n, sel, onPick, year, millions, setMillions, label }: {
   const chart = curIdx.map(i => ({ name: label(i), Revenue: R[i], 'Operating Expense': EX[i], 'Net Profit': NP[i] }));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PlKpiRow>
         <PlKpiTile label="Average Monthly Revenue" icon={Database} value={`IDR ${fmtAmount(avg(R))}`}
           sub={<KpiDelta pct={pctChange(avg(R), avg(pick(m.revenue, prevIdx)))} suffix={sfx} />}
@@ -114,12 +114,12 @@ function TrendBody({ m, n, sel, onPick, year, millions, setMillions, label }: {
         <PlKpiTile label="Average Operating Profit" icon={BarChart3} value={`IDR ${fmtAmount(avg(OP))}`}
           sub={<KpiDelta pct={pctChange(avg(OP), avg(pick(m.operatingProfit, prevIdx)))} suffix={sfx} />}
           pct={margin(avg(OP), avg(R))} pctLabel="of avg revenue" />
-        <PlKpiTile label="Best Month (Net Profit)" icon={Trophy} value={label(bestI)}
-          sub={<span className="inline-flex items-center gap-2"><span className="text-[11px] font-medium tabular-nums text-neutral-900">IDR {fmtAmount(NP[bestI])}</span><KpiDelta pct={pctChange(NP[bestI], NP[0])} suffix={`vs ${label(0)}`} /></span>}
+        <PlKpiTile color={PL_COLORS.profit} label="Best Month (Net Profit)" icon={Trophy} value={label(bestI)}
+          sub={<span className="text-[11px] tabular-nums text-neutral-600">Net profit IDR {fmtAmount(NP[bestI])}</span>}
           pct={margin(NP[bestI], R[bestI])} pctLabel="of revenue that month" />
       </PlKpiRow>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
         <div className="space-y-5 min-w-0">
           <Panel title="Profit & Loss Trend (IDR)" icon={LineChart}
             right={<Legend items={[{ label: 'Revenue', color: PL_COLORS.revenue }, { label: 'Operating Expense', color: PL_COLORS.expense }, { label: 'Net Profit', color: PL_COLORS.profit }]} />}>
@@ -135,7 +135,7 @@ function TrendBody({ m, n, sel, onPick, year, millions, setMillions, label }: {
                     ))}
                   </defs>
                   <CartesianGrid stroke="#E5E5E5" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#737373' }} tickLine={false} axisLine={false} />
+                  <XAxis dataKey="name" tickFormatter={(t: string) => t.split(' ')[0]} tick={{ fontSize: 11, fill: '#737373' }} tickLine={false} axisLine={false} />
                   <YAxis tick={{ fontSize: 11, fill: '#737373' }} tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => fmtCompact(v, 1)} />
                   <Tooltip content={<ChartTooltip fmt={v => fmtAmount(v)} />} />
                   <ReferenceLine x={chart[sel]?.name} stroke={PL_COLORS.brand} strokeDasharray="4 4" />
@@ -150,8 +150,6 @@ function TrendBody({ m, n, sel, onPick, year, millions, setMillions, label }: {
             </div>
             <p className="text-[11px] text-neutral-500 mt-1">Operating Expense = Cost of Sales + Operating Expenses. Click a month on the chart to highlight it in the table.</p>
           </Panel>
-
-          <MonthlyTable m={m} n={n} sel={sel} onPick={onPick} millions={millions} setMillions={setMillions} label={label} />
         </div>
 
         <Panel title="Insights" icon={Lightbulb} tone="sky" bodyClass="p-4 space-y-3">
@@ -168,6 +166,8 @@ function TrendBody({ m, n, sel, onPick, year, millions, setMillions, label }: {
           <InsightCard icon={CalendarDays} tone="rose" title="Highest Net Profit" value={`IDR ${fmtAmount(NP[bestI])}`} sub={`in ${label(bestI)}`} />
         </Panel>
       </div>
+
+      <MonthlyTable m={m} n={n} sel={sel} onPick={onPick} millions={millions} setMillions={setMillions} label={label} />
     </div>
   );
 }

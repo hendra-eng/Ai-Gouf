@@ -5,9 +5,10 @@ import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis
 import { BarChart3, Database, PieChart as PieIcon, TrendingUp } from 'lucide-react';
 import { WarningsPanel } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
+import { FS_SERIES } from '../ui/tokens';
 import { fmtAmount, fmtDate, todayIso } from '../fsFormat';
 import { fmtCompact, pctChange } from '../bs/bsData';
-import { BsToolbar, ChartTooltip, Delta, Panel, Select, yearAsOf } from '../bs/BsMono';
+import { BsToolbar, ChartTooltip, Delta, Panel, Select, filterLabelCls, yearAsOf } from '../bs/BsMono';
 import { PL_COLORS, margin, usePlSeries, yearPeriod, type Period, type PlMerged, type ViewProps } from './plData';
 import { KpiDelta, PlKpiRow, PlKpiTile, ratioPct } from './PlUi';
 import { fmtLongDate, plTemplateReport, todayLong } from '../statementTemplate';
@@ -17,7 +18,7 @@ import { fmtLongDate, plTemplateReport, todayLong } from '../statementTemplate';
 // pendapatan (donut) & trend laba bersih 5 tahun.
 
 type Span = 'year' | 'ytd';
-const DONUT = ['#2563EB', '#0D9488', '#F59E0B', '#7C3AED', '#0EA5E9', '#CBD5E1'];
+const DONUT = FS_SERIES;
 const CUR = 0, LY = 1, YEARS = 2; // index 2..5 = 4 tahun penuh sebelumnya (y-4..y-1)
 
 export default function PlGrossNetView({ clientId, segment, printedBy, filters }: ViewProps) {
@@ -45,20 +46,20 @@ export default function PlGrossNetView({ clientId, segment, printedBy, filters }
   const caption = span === 'ytd' ? `Year to date, ended ${endLbl}` : `For the year ended ${endLbl}`;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <BsToolbar
         filters={
           <>
-            <label className="flex items-center gap-2 text-xs font-medium text-neutral-600">
+            <label className={filterLabelCls}>
               Year
               <div className="w-28"><Select value={year} onChange={v => setYear(Number(v))}>{years.map(y => <option key={y} value={y}>{y}</option>)}</Select></div>
             </label>
-            <label className="flex items-center gap-2 text-xs font-medium text-neutral-600">
+            <label className={filterLabelCls}>
               Period
               <div className="w-40"><Select value={span} onChange={v => setSpan(v as Span)}><option value="year">Full year</option><option value="ytd">Year to date</option></Select></div>
             </label>
             {filters}
-            <span className="text-xs font-medium text-neutral-600">{caption}</span>
+            <span className="pb-2.5 text-xs text-neutral-500">{caption}</span>
           </>
         }
         loading={loading}
@@ -74,8 +75,8 @@ export default function PlGrossNetView({ clientId, segment, printedBy, filters }
       {error && <ErrorBlock message={error} />}
       {loading && !m && <LoadingBlock />}
       {m && (
-        <div className={`space-y-5 ${loading ? 'opacity-60' : ''}`}>
-          {data && <WarningsPanel mono warnings={data.warnings} />}
+        <div className={`space-y-4 ${loading ? 'opacity-60' : ''}`}>
+          {data && <WarningsPanel warnings={data.warnings} />}
           <Body m={m} lyLbl={lyLbl} year={year} />
         </div>
       )}
@@ -101,7 +102,7 @@ function Body({ m, lyLbl, year }: { m: PlMerged; lyLbl: string; year: number }) 
   const trend = [YEARS, YEARS + 1, YEARS + 2, YEARS + 3, CUR].map((i, k) => ({ name: String(year - 4 + k), value: m.netProfit[i], last: k === 4 }));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PlKpiRow>
         <PlKpiTile label="Total Revenue" icon={Database} value={`IDR ${fmtAmount(m.revenue[CUR])}`}
           sub={<KpiDelta pct={pctChange(m.revenue[CUR], m.revenue[LY])} suffix={sfx} />}
@@ -112,12 +113,12 @@ function Body({ m, lyLbl, year }: { m: PlMerged; lyLbl: string; year: number }) 
         <PlKpiTile label="Operating Profit" icon={TrendingUp} value={`IDR ${fmtAmount(m.operatingProfit[CUR])}`}
           sub={<KpiDelta pct={pctChange(m.operatingProfit[CUR], m.operatingProfit[LY])} suffix={sfx} />}
           pct={margin(m.operatingProfit[CUR], m.revenue[CUR])} pctLabel="of revenue" />
-        <PlKpiTile label="Net Profit" icon={PieIcon} value={`IDR ${fmtAmount(m.netProfit[CUR])}`}
+        <PlKpiTile color={PL_COLORS.profit} label="Net Profit" icon={PieIcon} value={`IDR ${fmtAmount(m.netProfit[CUR])}`}
           sub={<KpiDelta pct={pctChange(m.netProfit[CUR], m.netProfit[LY])} suffix={sfx} />}
           pct={nm} pctLabel="of revenue" />
       </PlKpiRow>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_320px] gap-5 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_320px] gap-4 items-stretch">
         <Panel title="Income" icon={TrendingUp} tone="brand" right={<span className="text-xs font-medium text-neutral-500">Amount (IDR)</span>} className="flex flex-col" bodyClass="p-4 pt-3 flex-1 flex flex-col">
           <div className="space-y-4 flex-1">
             <Block m={m} sec="revenue" total="Total Revenue" />
@@ -139,7 +140,7 @@ function Body({ m, lyLbl, year }: { m: PlMerged; lyLbl: string; year: number }) 
           <BigTotal label="Net Profit" v={m.netProfit[CUR]} note={nm === null ? undefined : `Net margin ${nm.toFixed(1)}%`} />
         </Panel>
 
-        <div className="lg:col-span-2 2xl:col-span-1 grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-1 gap-5 content-start">
+        <div className="lg:col-span-2 2xl:col-span-1 grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-1 gap-4 content-start">
           <Panel title="Revenue Composition">
             {comp.length === 0 ? <p className="text-xs font-medium text-neutral-600 py-8 text-center">No revenue in this period.</p> : (
               <>
@@ -160,7 +161,7 @@ function Body({ m, lyLbl, year }: { m: PlMerged; lyLbl: string; year: number }) 
                 <ul className="mt-3 space-y-1.5">
                   {comp.map((c, i) => (
                     <li key={c.name} className="flex items-center gap-2 text-sm">
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: c.name === 'Other' ? DONUT[5] : DONUT[i] }} />
+                      <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: c.name === 'Other' ? DONUT[5] : DONUT[i] }} />
                       <span className="text-neutral-800 truncate">{c.name}</span>
                       <span className="ml-auto tabular-nums text-neutral-500">{((c.value / compTotal) * 100).toFixed(1)}%</span>
                     </li>
@@ -181,7 +182,7 @@ function Body({ m, lyLbl, year }: { m: PlMerged; lyLbl: string; year: number }) 
                   <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#737373' }} tickLine={false} axisLine={false} />
                   <Tooltip cursor={{ fill: '#F5F5F5' }} content={<ChartTooltip fmt={v => `IDR ${fmtAmount(v)}`} />} />
                   <Bar dataKey="value" name="Net Profit" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false}>
-                    {trend.map((d, i) => <Cell key={i} fill={d.value < 0 ? '#F87171' : d.last ? PL_COLORS.brand : PL_COLORS.muted} />)}
+                    {trend.map((d, i) => <Cell key={i} fill={d.value < 0 ? '#DC2626' : d.last ? PL_COLORS.profit : '#A9D5EC'} />)}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -206,7 +207,7 @@ function Block({ m, sec, total }: { m: PlMerged; sec: string; total: string }) {
   const s = m.sec(sec);
   return (
     <div>
-      <div className="rounded-md bg-neutral-300 px-3 py-2 text-xs font-bold text-black">{s.label}</div>
+      <div className="rounded-lg bg-neutral-200 px-3 py-2 text-sm font-semibold text-neutral-900">{s.label}</div>
       {s.lines.length === 0 ? <p className="px-3 py-2 text-xs italic text-neutral-500">No transactions</p> : (
         <ul className="divide-y divide-neutral-200">
           {s.lines.map(l => (
@@ -217,7 +218,7 @@ function Block({ m, sec, total }: { m: PlMerged; sec: string; total: string }) {
           ))}
         </ul>
       )}
-      <div className="mt-1 flex items-center justify-between rounded-md border border-neutral-300 bg-neutral-100 px-3 py-2">
+      <div className="mt-1 flex items-center justify-between rounded-lg bg-neutral-100 px-3 py-2">
         <span className="font-semibold text-neutral-900 text-sm">{total}</span>
         <span className={`font-bold tabular-nums text-sm ${s.v[CUR] < -0.004 ? 'text-red-700' : 'text-neutral-900'}`}>{fmtAmount(s.v[CUR])}</span>
       </div>
@@ -227,7 +228,7 @@ function Block({ m, sec, total }: { m: PlMerged; sec: string; total: string }) {
 
 function BigTotal({ label, v, note, small }: { label: string; v: number; note?: string; small?: boolean }) {
   return (
-    <div className={`${small ? '' : 'mt-4'} flex items-center justify-between rounded-[10px] border border-neutral-800 bg-neutral-200 px-4 ${small ? 'py-2.5' : 'py-3.5'}`}>
+    <div className={`${small ? '' : 'mt-4'} flex items-center justify-between rounded-lg bg-primary/10 px-4 ${small ? 'py-2.5' : 'py-3.5'}`}>
       <div>
         <span className={`font-bold text-neutral-900 ${small ? 'text-sm' : 'text-base'}`}>{label}</span>
         {note && <span className="block text-xs font-medium text-neutral-500">{note}</span>}

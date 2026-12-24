@@ -4,13 +4,14 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { fetchProfitLossSeries, type PlReport, type ProfitLossSeries } from '@/lib/fsStore';
 import { iso, monthEnd, parts, shiftYear, type MAccount, type MLine, type MSection } from '../bs/bsData';
 import { fmtDate } from '../fsFormat';
+import { FS } from '../ui/tokens';
 
 // Data bersama 4 tampilan Profit & Loss (default / trend / comparison /
 // gross vs net profit). Semua tampilan memakai 1 panggilan
 // /profit-loss/series (banyak periode), lalu laporannya digabung jadi
 // struktur seksi -> baris -> akun dengan nilai per kolom (index = urutan periode).
 
-export const PL_COLORS = { revenue: '#2563EB', brand: '#2563EB', expense: '#F59E0B', profit: '#0D9488', amber: '#EA580C', sky: '#0EA5E9', muted: '#BFDBFE' };
+export const PL_COLORS = { revenue: FS.own, brand: FS.own, expense: FS.owe, profit: FS.keep, amber: '#B45309', sky: '#0E7490', muted: '#B7DCC8' };
 
 export interface Period { start: string; end: string }
 export interface Segment { type: string; value: string }

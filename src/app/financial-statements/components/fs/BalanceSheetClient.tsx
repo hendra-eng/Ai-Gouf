@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { LayoutGrid } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import { useAuth } from '@/lib/auth';
 import FsShell, { LoadingBlock, NoClient } from './FsShell';
@@ -10,20 +9,20 @@ import BsTrendView from './bs/BsTrendView';
 import BsComparisonView from './bs/BsComparisonView';
 import BsAssetsLiabView from './bs/BsAssetsLiabView';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
-import { BsDropdown } from './bs/BsMono';
+import { Segmented } from './bs/BsMono';
 
 // Statement of Financial Position dari GL + mapping COA, dengan 4 tampilan
-// (dropdown "View"): default, trend bulanan, comparison kuartalan, dan
+// (pilihan di kanan judul): default, trend bulanan, comparison kuartalan, dan
 // assets vs liabilities. Semua angka dari /balance-sheet/series.
 
 type View = 'default' | 'trend' | 'comparison' | 'assets_liabilities';
 
-const VIEWS: { id: View; label: string; title: string; subtitle: string }[] = [
-  { id: 'default', label: 'Balance Sheet (Default)', title: 'Balance Sheet', subtitle: 'Position vs last month & last year' },
-  { id: 'trend', label: 'Balance Sheet Trend', title: 'Balance Sheet Trend', subtitle: 'Monthly position across the year' },
-  { id: 'comparison', label: 'Balance Sheet Comparison', title: 'Balance Sheet Comparison', subtitle: 'Quarterly view per fiscal year' },
-  { id: 'assets_liabilities', label: 'Assets vs Liabilities', title: 'Balance Sheet', subtitle: 'Statement of financial position — assets vs liabilities & equity' },
-];
+const VIEWS = [
+  ['default', 'Overview'],
+  ['trend', 'Monthly'],
+  ['comparison', 'Quarterly'],
+  ['assets_liabilities', 'Assets vs liabilities'],
+] as const;
 
 const STORAGE_KEY = 'fs.balanceSheet.view';
 
@@ -36,7 +35,7 @@ export default function BalanceSheetClient() {
   useEffect(() => {
     try {
       const v = localStorage.getItem(STORAGE_KEY) as View | null;
-      if (v && VIEWS.some(x => x.id === v)) setView(v);
+      if (v && VIEWS.some(x => x[0] === v)) setView(v);
     } catch { /* storage diblokir */ }
   }, []);
   const choose = (v: View) => {
@@ -44,16 +43,13 @@ export default function BalanceSheetClient() {
     try { localStorage.setItem(STORAGE_KEY, v); } catch { /* storage diblokir */ }
   };
 
-  const cur = VIEWS.find(v => v.id === view)!;
   const props = { clientId: activeClientId ?? '', printedBy: user?.nama || user?.username };
 
   return (
     <FsShell
-      title={cur.title}
-      subtitle={<>{cur.subtitle} · built from the General Ledger (Actual · posted only) and the client COA mapping</>}
-      actions={
-        <BsDropdown icon={LayoutGrid} align="right" value={view} onChange={v => choose(v as View)} options={VIEWS.map(v => ({ value: v.id, label: v.label }))} />
-      }
+      title="Balance Sheet"
+      subtitle="What the company owns, what it owes, and what belongs to the owners."
+      actions={<Segmented value={view} onChange={choose} options={VIEWS} />}
     >
       {!hydrated ? <LoadingBlock /> : !activeClientId ? <NoClient /> : (
         <div className={salesFont.className}>

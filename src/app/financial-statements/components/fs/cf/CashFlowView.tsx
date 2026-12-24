@@ -3,17 +3,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from 'recharts';
-import { AlertTriangle, ArrowLeftRight, BarChart3, CalendarDays, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ExternalLink, FileText, Wallet } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ExternalLink } from 'lucide-react';
 import { CheckBanner } from '../CheckBanner';
+import { useBsPeriod } from '../bs/BsPeriodFilter';
+import { PeriodFilter } from '../ui/PeriodFilter';
+import { Card, DrillPanel, Findings, KpiStrip, StatementSummary, idr, type Kpi } from '../ui/kit';
+import { Waterfall } from '../ui/charts';
+import { FS, btnGhost } from '../ui/tokens';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
-import { fmtAmount, glHref } from '../fsFormat';
+import { fmtAmount, fmtDate, glHref, todayIso } from '../fsFormat';
 import { fmtCompact, iso, monthEnd, pctChange } from '../bs/bsData';
-import { BsDropdown, BsToolbar, Delta, KpiCard, KpiRow, Panel, Segmented, inputCls, thCls, thRowCls, trCls } from '../bs/BsMono';
-import { MAX_COLUMNS, cfReport, fmtRange, mergeSeries, splitRange, useCfSeries, type CfMerged, type CfRow, type Granularity, type Method, type Tone } from './cfData';
+import { BsToolbar, Panel, Segmented, filterLabelCls, thCls, thRowCls, trCls } from '../bs/BsMono';
+import { CF_COLORS, MAX_COLUMNS, cfReport, fmtRange, mergeSeries, splitRange, useCfSeries, type CfMerged, type CfRow, type Granularity, type Method, type Tone } from './cfData';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import InteractiveDonutChart, { type DonutLivePreview } from '@/components/shared/InteractiveDonutChart';
 import { fetchCashFlowSeries } from '@/lib/fsStore';
-import { useActivePeriod } from '@/lib/activePeriod';
 
 // Cash Flow Statement -- satu layout untuk metode langsung & tidak langsung:
 // filter periode (bulanan / kuartalan / tahunan + rentang), 4 KPI vs periode
@@ -23,7 +27,6 @@ import { useActivePeriod } from '@/lib/activePeriod';
 export interface CfViewProps {
   clientId: string;
   method: Method;
-  onMethod: (m: Method) => void;
   printedBy?: string;
 }
 
@@ -36,23 +39,17 @@ const GRANS: { id: Granularity; label: string }[] = [
 type ChartType = 'column_line' | 'line';
 type CmpBasis = 'previous_period' | 'last_year';
 
-// Tema "elegant hitam putih" disamakan dengan Balance Sheet (BsMono): kartu & tabel
-// netral, tanpa warna per-aktivitas -- seri grafik dibedakan lewat tingkat abu-abu.
-const CF_MONO = { operating: '#2563EB', investing: '#F59E0B', financing: '#DC2626', net: '#16A34A' };
-const dateCls = inputCls;
+// Warna aktivitas sama dengan makna warna di halaman lain (lihat ui/tokens).
+const CF_MONO = CF_COLORS;
 const NEG = 'text-red-700';
-const LABEL = 'mb-1 text-[11px] font-medium text-neutral-500';
-const NOTICE = 'flex items-start gap-2 rounded-[10px] border border-neutral-300 bg-neutral-50 px-4 py-3 text-xs font-medium text-neutral-800';
+const NOTICE = 'flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900';
 const GRAN_OPTS = GRANS.map(g => [g.id, g.label] as const);
-const METHOD_OPTS = [['direct', 'Direct Method'], ['indirect', 'Indirect Method']] as const;
 
-export default function CashFlowView({ clientId, method, onMethod, printedBy }: CfViewProps) {
+export default function CashFlowView({ clientId, method, printedBy }: CfViewProps) {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
-  const { period, setCustom } = useActivePeriod();
+  const period = useBsPeriod(todayIso());
   const [gran, setGran] = useState<Granularity>('monthly');
-  const { start: from, end: to } = period;
-  const setFrom = (value: string) => setCustom(value, value > to ? value : to);
-  const setTo = (value: string) => setCustom(value < from ? value : from, value);
+  const { from, to } = period;
   const columns = useMemo(() => (from && to && from <= to ? splitRange(from, to, gran) : []), [from, to, gran]);
   const tooMany = columns.length > MAX_COLUMNS;
   const valid = columns.length > 0 && !tooMany;
@@ -64,38 +61,19 @@ export default function CashFlowView({ clientId, method, onMethod, printedBy }: 
   const [cmpBasis, setCmpBasis] = useState<CmpBasis>('previous_period');
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
+      <PeriodFilter p={period} loading={loading}>
+        <div className={filterLabelCls}>
+          Columns
+          <Segmented value={gran} options={GRAN_OPTS} onChange={setGran} />
+        </div>
+        <div className={filterLabelCls}>
+          Compare with
+          <Segmented value={cmpBasis} onChange={setCmpBasis} options={[['previous_period', 'Previous period'], ['last_year', 'Last year']] as const} />
+        </div>
+      </PeriodFilter>
       <BsToolbar
-        filters={
-          <>
-            <div>
-              <p className={LABEL}>Period View</p>
-              <Segmented value={gran} options={GRAN_OPTS} onChange={setGran} />
-            </div>
-            <div>
-              <p className={LABEL}>Period Range</p>
-              <div className="flex items-center gap-2">
-                <input type="date" value={from} max="9999-12-31" onChange={e => e.target.value && setFrom(e.target.value)} className={`${dateCls} w-40`} aria-label="From" />
-                <span className="text-xs font-medium text-neutral-500">to</span>
-                <input type="date" value={to} max="9999-12-31" onChange={e => e.target.value && setTo(e.target.value)} className={`${dateCls} w-40`} aria-label="To" />
-              </div>
-            </div>
-            <div>
-              <p className={LABEL}>Method</p>
-              <Segmented value={method} options={METHOD_OPTS} onChange={onMethod} />
-            </div>
-            {valid && (
-              <div className="flex items-center gap-3 rounded-[10px] border border-neutral-300 bg-neutral-50 px-3.5 py-2">
-                <CalendarDays size={22} className="text-neutral-700 shrink-0" />
-                <div>
-                  <p className="text-[11px] font-medium text-neutral-500">Selected Period</p>
-                  <p className="text-sm font-semibold text-neutral-900 whitespace-nowrap">{fmtRange(from, to)}</p>
-                  <p className="text-[11px] font-medium text-neutral-500">{GRANS.find(g => g.id === gran)!.label} view ({columns.length} {gran === 'monthly' ? 'months' : gran === 'quarterly' ? 'quarters' : 'years'}) · {method === 'direct' ? 'Direct' : 'Indirect'} method</p>
-                </div>
-              </div>
-            )}
-          </>
-        }
+        filters={null}
         loading={loading}
         exportReady={!!m && valid}
         templateSheet={{ sheet: 'PNL CF', asOf: to }}
@@ -112,9 +90,9 @@ export default function CashFlowView({ clientId, method, onMethod, printedBy }: 
       {error && <ErrorBlock message={error} />}
       {loading && !m && valid && <LoadingBlock />}
       {m && valid && (
-        <div className={`space-y-5 ${loading ? 'opacity-60' : ''}`}>
-          <Body clientId={clientId} m={m} method={method} labels={columns.map(c => c.label)} totalLabel={totalLabel} range={{ start: from, end: to }}
-            showCmp={showCmp} setShowCmp={setShowCmp} cmpBasis={cmpBasis} setCmpBasis={setCmpBasis} />
+        <div className="space-y-4">
+          <Body key={`${from}:${to}:${method}`} clientId={clientId} m={m} method={method} labels={columns.map(c => c.label)} totalLabel={totalLabel} range={{ start: from, end: to }}
+            showCmp={showCmp} setShowCmp={setShowCmp} cmpBasis={cmpBasis} />
         </div>
       )}
     </div>
@@ -123,35 +101,63 @@ export default function CashFlowView({ clientId, method, onMethod, printedBy }: 
 
 // ── Isi ──────────────────────────────────────────────────────────────
 
-function Body({ clientId, m, method, labels, totalLabel, range, showCmp, setShowCmp, cmpBasis, setCmpBasis }: {
+type Activity = 'operating' | 'investing' | 'financing';
+type Focus = Activity | 'net';
+const ACT: { id: Focus; label: string; short: string; color: string }[] = [
+  { id: 'operating', label: 'Operating activities', short: 'Operating', color: CF_MONO.operating },
+  { id: 'investing', label: 'Investing activities', short: 'Investing', color: CF_MONO.investing },
+  { id: 'financing', label: 'Financing activities', short: 'Financing', color: CF_MONO.financing },
+  { id: 'net', label: 'Net change in cash', short: 'Net', color: CF_MONO.net },
+];
+
+function Body({ clientId, m, method, labels, totalLabel, range, showCmp, setShowCmp, cmpBasis }: {
   clientId: string; m: CfMerged; method: Method; labels: string[]; totalLabel: string; range: { start: string; end: string };
-  showCmp: boolean; setShowCmp: (v: boolean) => void; cmpBasis: CmpBasis; setCmpBasis: (v: CmpBasis) => void;
+  showCmp: boolean; setShowCmp: (v: boolean) => void; cmpBasis: CmpBasis;
 }) {
-  const T = m.TOTAL, P = m.PREV;
-  const op = m.operating[method];
-  const investing = m.rows[method].find(r => r.key === "t-inv")!.v;
-  const financing = m.rows[method].find(r => r.key === "t-fin")!.v;
-  const net = m.rows[method].find(r => r.key === "net")!.v;
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const [step, setStep] = useState<Activity>('operating');
+  const [jump, setJump] = useState<{ key: Activity; n: number } | null>(null);
+  const T = m.TOTAL, C = cmpBasis === 'previous_period' ? m.PREV : m.LY;
+  const cmpShort = cmpBasis === 'previous_period' ? 'vs previous period' : 'vs last year';
+  const cmpName = cmpBasis === 'previous_period' ? 'the previous period' : 'the same dates last year';
+  const row = (k: string) => m.rows[method].find(r => r.key === k)!.v;
+  const V: Record<Focus, number[]> = { operating: m.operating[method], investing: row('t-inv'), financing: row('t-fin'), net: row('net') };
+  const ending = row('end');
   const ind = m.data.periods.find(p => p.period.start === range.start && p.period.end === range.end)?.indirect;
   const unmappedMoving = m.data.unmapped_accounts.filter(a => a.has_movement);
   const trendYear = Number(range.start.slice(0, 4));
   const trendLast = Number(range.end.slice(0, 4));
+  const net = V.net[T];
+  const kpis: Kpi[] = ACT.map(a => ({ key: a.id, label: a.label, value: V[a.id][T], prev: V[a.id][C], suffix: cmpShort, color: a.color, spark: V[a.id].slice(0, m.cols) }));
+  const act = ACT.find(a => a.id === step)!;
+  const lines = m.rows[method].filter(r => r.kind === 'line' && r.tone === step);
+
+  const findings: { tone: 'good' | 'bad' | 'flat'; text: string }[] = [];
+  const op = V.operating[T];
+  if (Math.abs(op) >= 0.5) findings.push(op > 0
+    ? { tone: 'good', text: `Daily operations generated ${idr(op)} of cash${V.operating[C] ? `, against ${idr(V.operating[C])} in ${cmpName}` : ''}.` }
+    : { tone: 'bad', text: `Daily operations used ${idr(-op)} more cash than they brought in.` });
+  if (ind && ind.operating.net_profit > 0.5 && op > 0) {
+    const r = op / ind.operating.net_profit;
+    findings.push({ tone: r >= 1 ? 'good' : 'flat', text: `Every 100 rupiah of net profit came with ${(r * 100).toFixed(0)} rupiah of operating cash${r < 1 ? '; the rest is still tied up in items such as receivables or inventory' : ''}.` });
+  }
+  if (Math.abs(V.investing[T]) >= 0.5) { const fcf = op + V.investing[T]; findings.push({ tone: fcf >= 0 ? 'good' : 'bad', text: `After investing, ${idr(Math.abs(fcf))} was ${fcf >= 0 ? 'left over' : 'still needed'} before any loans, repayments or dividends.` }); }
 
   return (
     <>
-      <KpiRow>
-        <CfKpi label="Operating Cash Flow" icon={FileText} v={op[T]} prev={op[P]} />
-        <CfKpi label="Investing Cash Flow" icon={BarChart3} v={investing[T]} prev={investing[P]} />
-        <CfKpi label="Financing Cash Flow" icon={ArrowLeftRight} v={financing[T]} prev={financing[P]} />
-        <CfKpi label="Net Cash Change" icon={Wallet} v={net[T]} prev={net[P]} />
-      </KpiRow>
+      <StatementSummary
+        status={ind ? { ok: ind.check.reconciled, label: ind.check.reconciled ? 'Matches the Balance Sheet' : 'Does not match the Balance Sheet', title: `Closing cash on the Balance Sheet: ${fmtAmount(ind.balance_sheet_ending_cash)}` } : undefined}
+        note={<>{fmtRange(range.start, range.end)}, {method} method. Click an activity below to follow it through the page.</>}
+        meterTitle="Cash on hand"
+        bars={[{ label: 'At the start', value: m.opening[T], color: FS.rest }, { label: 'At the end', value: ending[T], color: net >= 0 ? FS.own : FS.owe }]}
+      >
+        {Math.abs(net) < 0.5 ? <>Cash is unchanged at {idr(ending[T])}.</> : <>Cash {net > 0 ? 'grew' : 'fell'} by {idr(Math.abs(net))} and now stands at {idr(ending[T])}.</>}
+      </StatementSummary>
 
       {ind && (
         <CheckBanner
-          mono
           ok={ind.check.reconciled}
-          okText={`Reconciled — net change ${fmtAmount(ind.net_change)} agrees with the movement of cash accounts in the Balance Sheet (closing cash ${fmtAmount(ind.balance_sheet_ending_cash)}).`}
-          failText={`Not reconciled — difference ${fmtAmount(ind.check.difference)}. Caused by journals whose debit ≠ credit.`}
+          failText={`Not reconciled: a difference of ${fmtAmount(ind.check.difference)}, caused by journals whose debit and credit do not match.`}
           journals={ind.check.unbalanced_journals}
         />
       )}
@@ -172,30 +178,33 @@ function Body({ clientId, m, method, labels, totalLabel, range, showCmp, setShow
         </div>
       )}
 
-      {method === 'indirect' ? (
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-5 items-stretch">
-          <TrendChart clientId={clientId} method={method} key={range.start + range.end} defaultYear={trendYear} lastYear={trendLast} range={range} />
-          <Composition m={m} method={method} />
-        </div>
-      ) : (
-        <TrendChart clientId={clientId} method={method} key={range.start + range.end} defaultYear={trendYear} lastYear={trendLast} range={range} withType />
-      )}
+      <section className="card-elevated-md relative rounded-xl">
+        <KpiStrip embedded items={kpis} active={focus} onSelect={k => {
+          setFocus(p => (p === k ? null : k as Focus));
+          if (k !== 'net') setStep(k as Activity);
+        }} />
+        <TrendChart clientId={clientId} method={method} key={range.start + range.end} defaultYear={trendYear} lastYear={trendLast} range={range} focus={focus} />
+      </section>
 
-      <CfTable m={m} method={method} labels={labels} totalLabel={totalLabel} range={range}
-        showCmp={showCmp} setShowCmp={setShowCmp} cmpBasis={cmpBasis} setCmpBasis={setCmpBasis} />
+      <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <Card title="How the cash balance moved" hint="Follow the cash from the first day to the last. Click a step to see what is inside it.">
+          <Waterfall height={290} selected={step} onSelect={k => setStep(k as Activity)}
+            start={{ label: `Cash at ${fmtDate(range.start)}`, value: m.opening[T], color: '#94A3B8' }} end={{ label: `Cash at ${fmtDate(range.end)}`, value: ending[T], color: FS.ink }}
+            steps={ACT.filter(a => a.id !== 'net').map(a => ({ key: a.id, label: a.short, delta: V[a.id][T], color: a.color }))} />
+        </Card>
+        <DrillPanel title={act.label} color={act.color} total={V[step][T]} prev={V[step][C]} compareLabel={cmpShort} emptyText="No cash movements in this period."
+          lines={lines.map(l => ({ key: l.key, label: l.label, value: l.v[T], prev: l.v[C], accounts: l.accounts?.map(a => ({ code: a.code, name: a.name, value: a.v[T] })) }))}
+          range={range} onShow={() => setJump({ key: step, n: Date.now() })} />
+      </div>
+
+      <div className="grid items-stretch gap-4 xl:grid-cols-2">
+        <Card title="Worth knowing">{findings.length ? <Findings items={findings} /> : <p className="py-4 text-xs text-neutral-500">No cash movements in this period.</p>}</Card>
+        <Composition m={m} method={method} />
+      </div>
+
+      <CfTable m={m} method={method} labels={labels} totalLabel={totalLabel} range={range} jump={jump}
+        showCmp={showCmp} setShowCmp={setShowCmp} cmpBasis={cmpBasis} />
     </>
-  );
-}
-
-function CfKpi({ label, icon, v, prev }: { label: string; icon: React.ElementType; v: number; prev: number }) {
-  const pos = v >= 0;
-  return (
-    <KpiCard
-      label={label}
-      icon={icon}
-      value={<span className={pos ? '' : NEG}>{pos ? '' : '('}Rp {fmtAmount(Math.abs(v))}{pos ? '' : ')'}</span>}
-      delta={<Delta pct={pctChange(v, prev)} suffix="vs. previous period" />}
-    />
   );
 }
 
@@ -215,7 +224,7 @@ function cfNiceStep(span: number, target = 5): number {
   const raw = span / target;
   const pow = Math.pow(10, Math.floor(Math.log10(raw)));
   const f = raw / pow;
-  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * pow;
 }
 function cfNiceTicks(lo: number, hi: number, target = 5): number[] {
   const span = hi - lo;
@@ -266,17 +275,16 @@ function useCfYearCache(clientId: string, range: { start: string; end: string })
   return { cache, load, loading: pending > 0, error };
 }
 
-// Rupiah nominal penuh; negatif ditulis dengan tanda minus (-Rp100.000.000).
+// Rupiah nominal penuh; negatif ditulis dengan tanda minus (-IDR 100.000.000).
 const cfRp = (v: number) => {
   const full = Math.round(v);
-  const t = `Rp${Math.abs(full).toLocaleString('id-ID')}`;
+  const t = `IDR ${Math.abs(full).toLocaleString('id-ID')}`;
   return full < 0 ? `-${t}` : t;
 };
 
-// Ringkasan ramping di header chart (sebelah kiri pilihan Chart Type): bulan terdekat dari kursor +
-// tiga arus kas + Net. Posisinya absolut di header, jadi tidak menutupi chart dan tidak menggeser layout.
+// Ringkasan bulan terdekat dari kursor; menggantikan legenda selama kursor ada di grafik.
 type CfPoint = { x: number; Operating: number; Investing: number; Financing: number; Net: number };
-function CfHoverStrip({ row, top, right }: { row: CfPoint | null; top: number; right: number }) {
+function CfHoverStrip({ row }: { row: CfPoint | null }) {
   if (!row) return null;
   const items = [
     { name: 'Operating', v: row.Operating, color: CF_MONO.operating },
@@ -284,9 +292,8 @@ function CfHoverStrip({ row, top, right }: { row: CfPoint | null; top: number; r
     { name: 'Financing', v: row.Financing, color: CF_MONO.financing },
   ];
   return (
-    <div className="pointer-events-none absolute z-10 flex h-5 items-center justify-end gap-x-4 overflow-hidden whitespace-nowrap text-[11px]"
-      style={{ top, right, left: 150, transform: 'translateY(-50%)' }}>
-      <span className="font-semibold uppercase tracking-[0.08em] text-neutral-500">{cfMonthLabel(row.x)}</span>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 whitespace-nowrap text-xs">
+      <span className="font-semibold text-neutral-900">{cfMonthLabel(row.x)}</span>
       {items.map(i => (
         <span key={i.name} className="inline-flex items-center gap-1.5">
           <span className="h-3 w-[3px] rounded-full" style={{ background: i.color }} />
@@ -352,11 +359,11 @@ function CfCrosshair({ wrapRef, plotLeft, plotTop, winFrom, yMin, yMax, maxIdx, 
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden="true">
       <svg width="100%" height="100%" style={{ position: 'absolute', inset: 0 }}>
-        <line x1={xPx} y1={plotTop} x2={xPx} y2={plotBottom} stroke="#60A5FA" strokeWidth={1} strokeDasharray="4 3" />
+        <line x1={xPx} y1={plotTop} x2={xPx} y2={plotBottom} stroke="#0F7D4E" strokeWidth={1} strokeDasharray="4 3" />
         <line x1={plotLeft} y1={pos.y} x2={plotRight} y2={pos.y} stroke="#A3A3A3" strokeWidth={1} strokeDasharray="4 3" />
       </svg>
-      <div className={CF_CHIP} style={{ background: '#1D4ED8', right: pos.w - plotLeft + 4, top: pos.y - 10 }}>{cfRp(price)}</div>
-      <div className={CF_CHIP} style={{ background: '#1D4ED8', left: dateCenter, top: plotBottom + 4, transform: 'translateX(-50%)' }}>{dateText}</div>
+      <div className={CF_CHIP} style={{ background: '#0E2F26', right: pos.w - plotLeft + 4, top: pos.y - 10 }}>{cfRp(price)}</div>
+      <div className={CF_CHIP} style={{ background: '#0E2F26', left: dateCenter, top: plotBottom + 4, transform: 'translateX(-50%)' }}>{dateText}</div>
     </div>
   );
 }
@@ -373,7 +380,7 @@ function CfXTick({ x, y, payload, info }: { x?: number; y?: number; payload?: { 
   );
 }
 
-function TrendChart({ clientId, method, defaultYear, lastYear, withType, range }: { clientId: string; method: Method; defaultYear: number; lastYear: number; withType?: boolean; range: { start: string; end: string } }) {
+function TrendChart({ clientId, method, defaultYear, lastYear, range, focus }: { clientId: string; method: Method; defaultYear: number; lastYear: number; range: { start: string; end: string }; /** Aktivitas yang disorot dari baris KPI; seri lain diredupkan. */ focus: Focus | null }) {
   const [type, setType] = useState<ChartType>('column_line');
   const [hover, setHover] = useState<CfPoint | null>(null);
   const div = 1; // grafik memakai nominal Rupiah penuh
@@ -443,8 +450,8 @@ function TrendChart({ clientId, method, defaultYear, lastYear, withType, range }
     const half = (yBase.hi - yBase.lo) / 2 / yZoom;
     return [mid - half, mid + half];
   }, [yBase, yZoom, yShift]);
-  const yTicks = useMemo(() => cfNiceTicks(yDomain[0], yDomain[1], 5), [yDomain]);
-  // Label sumbu harga selalu nominal penuh (mis. Rp10.000.000.000), negatif dalam kurung.
+  const yTicks = useMemo(() => cfNiceTicks(yDomain[0], yDomain[1], 6), [yDomain]);
+  // Label sumbu harga selalu nominal penuh (mis. IDR 10.000.000.000), negatif dalam kurung.
   const fmtAxisFull = (v: number) => cfRp(v * div);
   const yAxisW = Math.max(48, Math.ceil(Math.max(...yTicks.map(t => fmtAxisFull(t).length)) * 6.6) + 12);
   const plotLeft = yAxisW + CF_MARGIN_LEFT;
@@ -498,28 +505,31 @@ function TrendChart({ clientId, method, defaultYear, lastYear, withType, range }
   };
 
   const series = [
-    { key: 'Operating', name: 'Operating Cash Flow', color: CF_MONO.operating },
-    { key: 'Investing', name: 'Investing Cash Flow', color: CF_MONO.investing },
-    { key: 'Financing', name: 'Financing Cash Flow', color: CF_MONO.financing },
-  ];
+    { key: 'Operating', id: 'operating', name: 'Operating', color: CF_MONO.operating },
+    { key: 'Investing', id: 'investing', name: 'Investing', color: CF_MONO.investing },
+    { key: 'Financing', id: 'financing', name: 'Financing', color: CF_MONO.financing },
+  ] as const;
+  const op = (id: Focus) => (focus === null || focus === id ? 1 : 0.15);
   return (
-    <Panel title="Cash Flow Trend · selected period" className="relative min-w-0"
-      right={
-        <>
-          {withType && (
-            <label className="flex items-center gap-2 text-xs font-medium text-neutral-600">Chart Type
-              <BsDropdown value={type} onChange={v => setType(v as ChartType)} align="right"
-                options={[{ value: 'column_line', label: 'Column & Line' }, { value: 'line', label: 'Line' }]} />
-            </label>
+    <div className="min-w-0 p-5">
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex min-h-5 min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-600">
+          {hover ? <CfHoverStrip row={hover} /> : (
+            <>
+              {series.map(s => <span key={s.key} className="inline-flex items-center gap-1.5" style={{ opacity: op(s.id) === 1 ? 1 : 0.45 }}><span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />{s.name}</span>)}
+              <span className="inline-flex items-center gap-1.5" style={{ opacity: op('net') === 1 ? 1 : 0.45 }}><span className="h-0.5 w-5 rounded" style={{ background: CF_MONO.net }} />Net change</span>
+              {loading && <span className="text-neutral-400">Loading…</span>}
+              {error && <span className={NEG}>{error}</span>}
+            </>
           )}
-        </>
-      }>
-      <CfHoverStrip row={hover} top={withType ? 32 : 26} right={withType ? 232 : 20} />
+        </div>
+        <Segmented value={type} onChange={setType} options={[['column_line', 'Columns'], ['line', 'Lines']] as const} />
+      </div>
       <div
         ref={wrapRef}
         onPointerDown={e => startPan(e, true)}
         onDoubleClick={() => { setWinFrom(defFrom); resetY(); }}
-        title="Tarik kanan/kiri untuk geser bulan · klik dua kali untuk reset"
+        title="Drag left or right to change months, double-click to reset"
         className={`relative h-72 select-none ${panning ? 'cursor-grabbing' : 'cursor-grab'}`}
         style={{ touchAction: 'pan-y' }}
       >
@@ -532,43 +542,38 @@ function TrendChart({ clientId, method, defaultYear, lastYear, withType, range }
               domain={yDomain} ticks={yTicks} allowDataOverflow />
             <ReferenceLine y={0} stroke="#A3A3A3" />
             {series.map(s => type === 'column_line'
-              ? <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} barSize={10} radius={[2, 2, 0, 0]} isAnimationActive={false} />
-              : <Line key={s.key} type="linear" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" dot={false} activeDot={false} isAnimationActive={false} />)}
-            <Line type="linear" dataKey="Net" name="Net Cash Change" stroke={CF_MONO.net} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" dot={false} activeDot={false} isAnimationActive={false} />
+              ? <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} fillOpacity={op(s.id)} barSize={11} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+              : <Line key={s.key} type="linear" dataKey={s.key} name={s.name} stroke={s.color} strokeOpacity={op(s.id)} strokeWidth={focus === s.id ? 2.5 : 1.75} strokeLinecap="round" strokeLinejoin="round" dot={false} activeDot={false} isAnimationActive={false} />)}
+            <Line type="linear" dataKey="Net" name="Net Cash Change" stroke={CF_MONO.net} strokeOpacity={op('net')} strokeWidth={focus === 'net' ? 3 : 2} strokeLinecap="round" strokeLinejoin="round" dot={false} activeDot={false} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
         <div
           onPointerDown={e => { e.stopPropagation(); startPan(e, false); }}
           onDoubleClick={e => { e.stopPropagation(); setWinFrom(defFrom); }}
-          title="Tarik kanan/kiri untuk geser bulan · klik dua kali untuk reset"
+          title="Drag left or right to change months, double-click to reset"
           className="absolute bottom-0 cursor-ew-resize"
           style={{ left: plotLeft, right: CF_PLOT_RIGHT, height: CF_XAXIS_H, touchAction: 'none' }}
         />
         <div
           onPointerDown={onAxisPointerDown}
           onDoubleClick={e => { e.stopPropagation(); resetY(); }}
-          title="Tarik naik/turun untuk zoom skala harga · klik dua kali untuk reset"
+          title="Drag up or down to zoom, double-click to reset"
           className="absolute top-0 left-0 h-full cursor-ns-resize"
           style={{ width: plotLeft, touchAction: 'none' }}
         />
         <CfCrosshair wrapRef={wrapRef} plotLeft={plotLeft} plotTop={8} winFrom={winFrom} yMin={yDomain[0]} yMax={yDomain[1]} maxIdx={maxIdx} data={data} onHover={setHover} />
       </div>
-      <div className="flex items-center justify-center gap-5 flex-wrap text-xs font-medium text-neutral-600 mt-2">
-        {series.map(s => <span key={s.key} className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: s.color }} />{s.name}</span>)}
-        <span className="inline-flex items-center gap-1.5"><span className="w-5 h-0.5 rounded" style={{ background: CF_MONO.net }} />Net Cash Change</span>
-        {loading && <span className="text-neutral-400">Loading…</span>}
-        {error && <span className={NEG}>{error}</span>}
-      </div>
-    </Panel>
+      <p className="mt-1 text-[11px] text-neutral-500 print:hidden">Drag the chart to move through time, drag the amounts on the left to zoom, double-click to reset.</p>
+    </div>
   );
 }
 
 function Composition({ m, method }: { m: CfMerged; method: Method }) {
   const T = m.TOTAL;
   const items = [
-    { name: 'Operating Cash Flow', v: m.operating[method][T], color: CF_MONO.operating },
-    { name: 'Investing Cash Flow', v: m.investing[T], color: CF_MONO.investing },
-    { name: 'Financing Cash Flow', v: m.financing[T], color: CF_MONO.financing },
+    { name: 'Operating', v: m.operating[method][T], color: CF_MONO.operating },
+    { name: 'Investing', v: m.rows[method].find(r => r.key === 't-inv')!.v[T], color: CF_MONO.investing },
+    { name: 'Financing', v: m.rows[method].find(r => r.key === 't-fin')!.v[T], color: CF_MONO.financing },
   ];
   const base = items.reduce((t, i) => t + Math.abs(i.v), 0);
   // Donut memakai nilai absolut; tanda asli (mis. Investing negatif) dibawa lewat `idx` -> items.
@@ -592,30 +597,32 @@ function Composition({ m, method }: { m: CfMerged; method: Method }) {
   const sgn = (pi: number) => (items[pie[pi]?.idx ?? 0]?.v < 0 ? -1 : 1);
 
   return (
-    <Panel title="Cash Flow Composition">
-      <div className="relative h-56">
+    <Panel title="Size of each activity">
+      <div className="grid items-center gap-4 sm:grid-cols-[13rem_minmax(0,1fr)]">
+      <div className="relative h-52">
         {pie.length > 0 ? (
           <InteractiveDonutChart
             data={pie}
-            height={224}
+            height={208}
             activeIndex={active}
             onActiveChange={setActive}
             onLiveChange={setLive}
             rawValue
             minVisibleDeg={5}
-            formatValue={(v, i) => `Rp ${fmtCompact(sgn(i) * v, 1)}`}
+            formatValue={(v, i) => `IDR ${fmtCompact(sgn(i) * v, 1)}`}
             formatPct={(pc, i) => fmtShare(sgn(i) * pc)}
           />
         ) : <div className="absolute inset-[12%] rounded-full border-[14px] border-neutral-200" />}
         {active === null && live === null && (
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className="text-[11px] font-medium text-neutral-500">Net Cash Change</span>
-            <span className={`text-lg font-semibold tracking-tight ${m.net[T] < 0 ? NEG : 'text-neutral-900'}`}>Rp {fmtCompact(m.net[T], 1)}</span>
-            {p !== null && <span className={`text-[11px] font-semibold ${m.net[T] >= m.net[m.PREV] ? 'text-neutral-900' : NEG}`}>{m.net[T] >= m.net[m.PREV] ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span>}
+            <span className="text-[11px] font-medium text-neutral-500">Net change</span>
+            <span className={`text-lg font-semibold tracking-tight ${m.net[T] < 0 ? NEG : 'text-neutral-900'}`}>IDR {fmtCompact(m.net[T], 1)}</span>
+            {p !== null && <span className={`text-[11px] font-semibold ${m.net[T] >= m.net[m.PREV] ? 'text-emerald-700' : NEG}`}>{m.net[T] >= m.net[m.PREV] ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%</span>}
           </div>
         )}
       </div>
-      <ul className="mt-4 space-y-1">
+      <div>
+      <ul className="space-y-1">
         {items.map((i, idx) => {
           const share = base < 0.5 ? null : (i.v / base) * 100;
           const isActive = activeItemIdx === idx;
@@ -625,7 +632,7 @@ function Composition({ m, method }: { m: CfMerged; method: Method }) {
               onClick={() => toggle(idx)}
               className={`flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors ${isActive ? 'bg-neutral-100' : 'hover:bg-neutral-50'}`}
             >
-              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: i.color }} />
+              <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: i.color }} />
               <span className={`text-neutral-700 ${isActive ? 'font-bold' : 'font-medium'}`}>{i.name}</span>
               <span className={`ml-auto tabular-nums font-semibold ${share !== null && share < 0 ? NEG : 'text-neutral-900'}`}>
                 {share === null ? '–' : fmtShare(share)}
@@ -634,7 +641,9 @@ function Composition({ m, method }: { m: CfMerged; method: Method }) {
           );
         })}
       </ul>
-      <p className="text-[11px] font-medium text-neutral-500 mt-3">Share of total absolute cash movement in the selected period. Click a slice to highlight it.</p>
+      <p className="text-[11px] font-medium text-neutral-500 mt-3">Share of all cash moved, in and out. Click a slice to highlight it.</p>
+      </div>
+      </div>
     </Panel>
   );
 }
@@ -645,16 +654,22 @@ function Composition({ m, method }: { m: CfMerged; method: Method }) {
 // abu muda, garis pemisah tipis, hover abu, tanpa warna per-aktivitas.
 const GROUP_ROW = 'text-xs text-neutral-900 [&>td]:bg-neutral-200 [&>td]:shadow-[inset_0_-1px_0_#b4b4b4]';
 const TOTAL_ROW = `${trCls} text-neutral-900 [&>td]:bg-neutral-100`;
-const ghostBtn = 'inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50';
 
-function CfTable({ m, method, labels, totalLabel, range, showCmp, setShowCmp, cmpBasis, setCmpBasis }: {
+function CfTable({ m, method, labels, totalLabel, range, jump, showCmp, setShowCmp, cmpBasis }: {
   m: CfMerged; method: Method; labels: string[]; totalLabel: string; range: { start: string; end: string };
-  showCmp: boolean; setShowCmp: (v: boolean) => void; cmpBasis: CmpBasis; setCmpBasis: (v: CmpBasis) => void;
+  showCmp: boolean; setShowCmp: (v: boolean) => void; cmpBasis: CmpBasis; jump: { key: Activity; n: number } | null;
 }) {
+  const boxRef = useRef<HTMLDivElement>(null);
   // Default: ketiga seksi (Operating / Investing / Financing) tertutup saat halaman pertama dibuka.
   const [closed, setClosed] = useState<Set<string>>(() => new Set<string>(['operating', 'investing', 'financing']));
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [pctRev, setPctRev] = useState(false);
+  // Tombol "Show in the statement": buka seksinya lalu gulir ke tabel.
+  useEffect(() => {
+    if (!jump) return;
+    setClosed(prev => { const n = new Set(prev); n.delete(jump.key); return n; });
+    boxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [jump]);
   const toggle = (set: React.Dispatch<React.SetStateAction<Set<string>>>, k: string) => set(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const rows = m.rows[method];
   const lineKeys = rows.filter(r => r.kind === 'line' && r.accounts?.length).map(r => r.key);
@@ -687,7 +702,7 @@ function CfTable({ m, method, labels, totalLabel, range, showCmp, setShowCmp, cm
     const good = Math.abs(d) < 0.5 ? null : (d > 0) === upIsGood;
     return (
       <>
-        <td className={`px-3 text-right tabular-nums whitespace-nowrap border-l border-neutral-300 ${tone(cls, v[cmpIdx] < -0.004)}`}>{fmtAmount(v[cmpIdx])}</td>
+        <td className={`px-3 text-right tabular-nums whitespace-nowrap border-l border-neutral-300 ${tone(cls, v[cmpIdx] < -0.004)}`}>{fmtV(v[cmpIdx], cmpIdx)}</td>
         <td className={`px-3 text-right tabular-nums whitespace-nowrap ${cls.replace(/text-neutral-\d+/g, '')} ${good === null ? 'text-neutral-500' : good ? 'text-neutral-900' : NEG}`}>{fmtAmount(d)}</td>
       </>
     );
@@ -780,46 +795,24 @@ function CfTable({ m, method, labels, totalLabel, range, showCmp, setShowCmp, cm
   };
 
   return (
+    <div ref={boxRef} className="scroll-mt-4">
     <Panel
       title={
         <>
-          <span className="block">Cash Flow Statement ({method === 'direct' ? 'Direct' : 'Indirect'} Method)</span>
-          <span className="mt-0.5 block text-[11px] font-medium text-neutral-500">
-            For the period {fmtRange(range.start, range.end)} · {pctRev ? 'Percent of revenue' : 'Amounts in IDR'}
+          <span className="block">Full statement</span>
+          <span className="mt-0.5 block text-xs !font-normal text-neutral-500">
+            {fmtRange(range.start, range.end)}, {pctRev ? 'as a percentage of revenue' : 'in IDR'}
           </span>
         </>
       }
       bodyClass="p-3 pt-2"
       right={
         <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
-          <button type="button" onClick={() => setOpen(allOpen ? new Set() : new Set(lineKeys))} className={ghostBtn}>
+          <button type="button" onClick={() => setOpen(allOpen ? new Set() : new Set(lineKeys))} className={btnGhost}>
             {allOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />} {allOpen ? 'Collapse accounts' : 'Expand accounts'}
           </button>
-          {method === 'direct' ? (
-            <Segmented
-              value={pctRev ? 'pct' : 'nominal'}
-              onChange={v => setPctRev(v === 'pct')}
-              options={[['nominal', 'Amount: Nominal'], ['pct', '% of Revenue']] as const}
-            />
-          ) : (
-            <>
-              <label className="flex cursor-pointer select-none items-center gap-2 text-xs font-medium text-neutral-600">
-                <button type="button" role="switch" aria-checked={showCmp} onClick={() => setShowCmp(!showCmp)}
-                  className={`relative h-5 w-9 rounded-full transition-colors ${showCmp ? 'bg-blue-600' : 'bg-neutral-300'}`}>
-                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${showCmp ? 'left-[18px]' : 'left-0.5'}`} />
-                </button>
-                Show Comparison
-              </label>
-              <div className={showCmp ? '' : 'pointer-events-none opacity-50'}>
-                <BsDropdown
-                  value={cmpBasis}
-                  onChange={v => setCmpBasis(v as CmpBasis)}
-                  align="right"
-                  options={[{ value: 'previous_period', label: 'Previous Period' }, { value: 'last_year', label: 'Same Period Last Year' }]}
-                />
-              </div>
-            </>
-          )}
+          <label className="flex cursor-pointer items-center gap-2 !text-xs text-neutral-600"><input type="checkbox" checked={showCmp} onChange={e => setShowCmp(e.target.checked)} className="accent-[#0F7D4E]" /> Show comparison</label>
+          <Segmented value={pctRev ? 'pct' : 'nominal'} onChange={v => setPctRev(v === 'pct')} options={[['nominal', 'Amount'], ['pct', '% of revenue']] as const} />
         </div>
       }
     >
@@ -848,5 +841,6 @@ function CfTable({ m, method, labels, totalLabel, range, showCmp, setShowCmp, cm
         </p>
       )}
     </Panel>
+    </div>
   );
 }

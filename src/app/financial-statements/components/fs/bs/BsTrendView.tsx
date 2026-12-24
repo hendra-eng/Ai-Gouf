@@ -43,7 +43,7 @@ export default function BsTrendView({ clientId, companyName, printedBy }: ViewPr
   const years = Array.from({ length: 6 }, (_, i) => thisYear - i);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <BsToolbar
         filters={
           <>
@@ -51,7 +51,7 @@ export default function BsTrendView({ clientId, companyName, printedBy }: ViewPr
               Year
               <div className="w-28"><Select value={year} onChange={v => { setYear(Number(v)); setPicked(null); }}>{years.map(y => <option key={y} value={y}>{y}</option>)}</Select></div>
             </label>
-            <span className="text-sm text-neutral-500">Monthly position across {n || 12} months · IDR</span>
+            <span className="pb-2.5 text-xs text-neutral-500">Monthly position across {n || 12} months · IDR</span>
           </>
         }
         loading={loading}
@@ -97,16 +97,16 @@ function TrendBody({ m, n, sel, onPick, year, millions, setMillions }: {
   const sfx = `vs ${year - 1}`;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <KpiRow>
         <KpiCard label="Average Total Assets" icon={Database} tone="brand" value={`IDR ${fmtAmount(avgA)}`} delta={<Delta pct={pctChange(avgA, pavgA)} suffix={sfx} />} />
         <KpiCard label="Average Total Liabilities" icon={FileText} tone="rose" value={`IDR ${fmtAmount(avgL)}`} delta={<Delta pct={pctChange(avgL, pavgL)} upIsGood={false} suffix={sfx} />} />
         <KpiCard label="Average Equity" icon={BarChart3} tone="violet" value={`IDR ${fmtAmount(avgE)}`} delta={<Delta pct={pctChange(avgE, pavgE)} suffix={sfx} />} />
         <KpiCard label="Highest Month (Total Assets)" icon={Trophy} tone="amber" value={lbl(hiI)}
-          delta={<div className="flex items-center gap-3 flex-wrap"><span className="text-xs text-neutral-900 tabular-nums">IDR {fmtAmount(A[hiI])}</span><Delta pct={pctChange(A[hiI], A[0])} suffix={`vs ${lbl(0)}`} /></div>} />
+          delta={<span className="text-[11px] tabular-nums text-neutral-600">Total assets IDR {fmtAmount(A[hiI])}</span>} />
       </KpiRow>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
         <div className="space-y-5 min-w-0">
           <Panel title="Balance Sheet Trend (IDR)" icon={LineChart}
             right={<Legend items={[{ label: 'Total Assets', color: BS_COLORS.assets }, { label: 'Total Liabilities', color: BS_COLORS.liabilities }, { label: 'Total Equity', color: BS_COLORS.equity }]} />}>
@@ -122,7 +122,7 @@ function TrendBody({ m, n, sel, onPick, year, millions, setMillions }: {
                     ))}
                   </defs>
                   <CartesianGrid stroke="#E5E5E5" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#737373' }} tickLine={false} axisLine={false} />
+                  <XAxis dataKey="name" tickFormatter={(t: string) => t.split(' ')[0]} tick={{ fontSize: 11, fill: '#737373' }} tickLine={false} axisLine={false} />
                   <YAxis tick={{ fontSize: 11, fill: '#737373' }} tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => fmtCompact(v, 1)} />
                   <Tooltip content={<ChartTooltip fmt={v => fmtAmount(v)} />} />
                   <ReferenceLine x={chart[sel]?.name} stroke={BS_COLORS.assets} strokeDasharray="4 4" />
@@ -137,8 +137,6 @@ function TrendBody({ m, n, sel, onPick, year, millions, setMillions }: {
             </div>
             <p className="text-[11px] text-neutral-500 mt-1">Click a month on the chart to highlight it in the table.</p>
           </Panel>
-
-          <MonthlyTable m={m} n={n} sel={sel} onPick={onPick} millions={millions} setMillions={setMillions} />
         </div>
 
         <Panel title="Insights" icon={Lightbulb} bodyClass="p-4 space-y-3">
@@ -155,6 +153,8 @@ function TrendBody({ m, n, sel, onPick, year, millions, setMillions }: {
           <InsightCard icon={CalendarDays} tone="rose" title="Lowest Total Assets" value={`IDR ${fmtAmount(A[loI])}`} sub={`in ${lbl(loI)}`} />
         </Panel>
       </div>
+
+      <MonthlyTable m={m} n={n} sel={sel} onPick={onPick} millions={millions} setMillions={setMillions} />
     </div>
   );
 }

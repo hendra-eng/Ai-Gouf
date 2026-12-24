@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
 import { BarChart3, Database, FileText, PieChart as PieIcon, Scale, Wallet } from 'lucide-react';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
+import { FS_SERIES } from '../ui/tokens';
 import { Select, inputCls } from './BsMono';
 import { fmtAmount, fmtDate, todayIso } from '../fsFormat';
 import { ASSET_SECTIONS, BS_COLORS, LIAB_SECTIONS, fmtCompact, parts, pctChange, prevMonthEnd, shiftYear, useBsSeries, yearEnd, type Merged } from './bsData';
@@ -20,7 +21,7 @@ const BASES: { id: Basis; label: string }[] = [
   { id: 'previous_month', label: 'Previous month end' },
 ];
 
-const DONUT = ['#2563EB', '#0D9488', '#F59E0B', '#7C3AED', '#0EA5E9', '#CBD5E1'];
+const DONUT = FS_SERIES;
 const CUR = 0, CMP = 1, YEARS = 2; // index 2..5 = 4 akhir tahun sebelumnya
 
 export default function BsAssetsLiabView({ clientId, companyName, printedBy }: ViewProps) {
@@ -36,7 +37,7 @@ export default function BsAssetsLiabView({ clientId, companyName, printedBy }: V
   const cmpLbl = fmtDate(dates[CMP]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <BsToolbar
         filters={
           <>
@@ -83,7 +84,7 @@ function Body({ m, cmpLbl, asOf }: { m: Merged; cmpLbl: string; asOf: string }) 
   const trend = [YEARS, YEARS + 1, YEARS + 2, YEARS + 3, CUR].map((i, k) => ({ name: k === 4 ? String(y) : String(y - 4 + k), value: m.assets[i], last: k === 4 }));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <KpiRow>
         <KpiCard label="Total Assets" icon={Database} tone="brand" value={`IDR ${fmtAmount(m.assets[CUR])}`} delta={<Delta pct={pctChange(m.assets[CUR], m.assets[CMP])} suffix={sfx} />} />
         <KpiCard label="Total Liabilities" icon={FileText} tone="rose" value={`IDR ${fmtAmount(m.liabilities[CUR])}`} delta={<Delta pct={pctChange(m.liabilities[CUR], m.liabilities[CMP])} upIsGood={false} suffix={sfx} />} />
@@ -94,11 +95,11 @@ function Body({ m, cmpLbl, asOf }: { m: Merged; cmpLbl: string; asOf: string }) 
             : <span className="text-xs text-neutral-500">Current assets ÷ current liabilities</span>} />
       </KpiRow>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_320px] gap-5 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_320px] gap-4 items-stretch">
         <SideCard title="Assets" icon={Wallet} tone="brand" m={m} sections={ASSET_SECTIONS} total={{ label: 'Total Assets', v: m.assets[CUR] }} />
         <SideCard title="Liabilities & Equity" icon={Scale} tone="rose" m={m} sections={[...LIAB_SECTIONS, 'equity']} total={{ label: 'Total Liabilities & Equity', v: m.le[CUR] }} />
 
-        <div className="lg:col-span-2 2xl:col-span-1 grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-1 gap-5 content-start">
+        <div className="lg:col-span-2 2xl:col-span-1 grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-1 gap-4 content-start">
           <Panel title="Assets Composition">
             {comp.length === 0 ? <p className="text-sm text-neutral-500 py-8 text-center">No asset balances.</p> : (
               <>
@@ -119,7 +120,7 @@ function Body({ m, cmpLbl, asOf }: { m: Merged; cmpLbl: string; asOf: string }) 
                 <ul className="mt-3 space-y-1.5">
                   {comp.map((c, i) => (
                     <li key={c.name} className="flex items-center gap-2 text-sm">
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: c.name === 'Other Assets' ? DONUT[5] : DONUT[i] }} />
+                      <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: c.name === 'Other Assets' ? DONUT[5] : DONUT[i] }} />
                       <span className="text-neutral-800 truncate">{c.name}</span>
                       <span className="ml-auto tabular-nums text-neutral-500">{((c.value / compTotal) * 100).toFixed(1)}%</span>
                     </li>
@@ -183,9 +184,9 @@ function SideCard({ title, icon, tone, m, sections, total }: {
           );
         })}
       </div>
-      <div className="mt-4 flex items-center justify-between rounded-lg bg-blue-700 px-4 py-3">
-        <span className="text-xs font-bold text-white">{total.label}</span>
-        <span className="text-xs font-bold tabular-nums text-white">{fmtAmount(total.v)}</span>
+      <div className="mt-4 flex items-center justify-between rounded-lg bg-primary/10 px-4 py-3">
+        <span className="text-sm font-bold text-neutral-900">{total.label}</span>
+        <span className="text-sm font-bold tabular-nums text-neutral-900">{fmtAmount(total.v)}</span>
       </div>
     </Panel>
   );

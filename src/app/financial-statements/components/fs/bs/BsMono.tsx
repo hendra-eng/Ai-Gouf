@@ -7,17 +7,19 @@ import type { PrintReport } from '@/lib/printExport';
 import { useActiveClient } from '@/lib/activeClient';
 import { clientLetterhead } from '../statementTemplate';
 import { fmtCompact } from './bsData';
+import { FS, btnIcon, cardCls, controlCls } from '../ui/tokens';
+import { FsActions } from '../ui/kit';
 
-// Komponen UI halaman Balance Sheet bertema "elegant hitam putih" -- disamakan
-// dengan halaman Sales (Inter, neutral-*, kartu bergaris atas hitam, tabel
-// header abu tua). Khusus Balance Sheet: P&L / Cash Flow tetap memakai BsUi.tsx.
+// Komponen UI dasar halaman Financial Statements (toolbar, dropdown, panel, KPI,
+// tabel). Warna & ukuran kontrol diambil dari ../ui/tokens supaya keenam halaman
+// selaras. Panel & BsDropdown juga dipakai halaman Assets (FaTrendChart).
 
 export type { ViewProps } from './BsToolbar';
 export type Tone = 'brand' | 'rose' | 'violet' | 'amber' | 'sky'; // dipertahankan agar API sama; semua nada tampil monokrom
 
 // ── Kontrol form ─────────────────────────────────────────────────────
 
-export const inputCls = 'w-full rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs text-neutral-900 focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300';
+export const inputCls = controlCls;
 
 /** Dropdown kustom (bukan <select> bawaan browser) -- gaya sama dengan dropdown di halaman Sales. */
 export function BsDropdown({ value, onChange, options, icon: Icon, align = 'left', fullWidth = false, className = '' }: {
@@ -49,7 +51,7 @@ export function BsDropdown({ value, onChange, options, icon: Icon, align = 'left
         onClick={() => setOpen(v => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`flex items-center gap-2 rounded-lg border bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 shadow-sm transition-colors ${fullWidth ? 'w-full justify-between' : ''} ${open ? 'border-neutral-700 ring-2 ring-neutral-300' : 'border-neutral-300 hover:border-neutral-500 hover:bg-neutral-50'}`}
+        className={`flex items-center gap-2 rounded-lg border bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 shadow-sm transition-colors [.fs-scope_&]:h-9 [.fs-scope_&]:shadow-none ${fullWidth ? 'w-full justify-between' : ''} ${open ? 'border-neutral-700 ring-2 ring-neutral-300' : 'border-neutral-300 hover:border-neutral-500 hover:bg-neutral-50'}`}
       >
         {Icon && <Icon size={15} className="shrink-0 text-neutral-700" />}
         <span className="truncate">{current?.label}</span>
@@ -91,10 +93,10 @@ export function Select({ value, onChange, children }: { value: string | number; 
 /** Toggle segmen (mis. "As of" / "Date range"). */
 export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: readonly (readonly [T, string])[] }) {
   return (
-    <div className="inline-flex rounded-lg border border-neutral-300 bg-white p-0.5 text-xs font-semibold">
+    <div role="group" className="inline-flex h-9 max-w-full overflow-x-auto rounded-lg border border-neutral-300 bg-neutral-100 p-[3px] text-xs font-medium scrollbar-thin">
       {options.map(([k, label]) => (
-        <button key={k} type="button" onClick={() => onChange(k)}
-          className={`rounded-md px-3 py-1.5 transition-colors ${value === k ? 'bg-blue-600 text-white' : 'text-neutral-500 hover:text-neutral-900'}`}>
+        <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)}
+          className={`whitespace-nowrap rounded-md px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${value === k ? 'bg-white font-semibold text-neutral-900 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}>
           {label}
         </button>
       ))}
@@ -111,7 +113,7 @@ export function yearAsOf(year: number): string {
 
 
 /** Label kecil di toolbar. */
-export const filterLabelCls = 'flex items-center gap-2 text-xs font-medium text-neutral-600';
+export const filterLabelCls = 'flex flex-col gap-1 text-[11px] font-medium text-neutral-500';
 
 // ── Toolbar (Print + Download) ───────────────────────────────────────
 
@@ -130,32 +132,29 @@ export function BsToolbar({ filters, loading, exportReady, buildExport }: {
     return { ...r, letterhead: clientLetterhead(clients.find(c => c.id === activeClientId), r.companyName ?? '') };
   };
   return (
-    <div className="card-elevated-md flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 print:hidden">
-      <div className="flex flex-wrap items-center gap-3">{filters}</div>
-      {loading && <Loader2 size={16} className="animate-spin text-neutral-700" />}
-      <div className="ml-auto flex items-center gap-2">
-        <button type="button" onClick={() => window.print()}
-          className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">
-          <Printer size={14} className="text-neutral-500" /> Print
-        </button>
+    <>
+      {filters && (
+        <div className={`${cardCls} flex flex-wrap items-end gap-3 px-4 py-3 print:hidden`}>
+          {filters}
+          {loading && <Loader2 size={16} className="mb-2.5 animate-spin text-primary" aria-label="Loading" />}
+        </div>
+      )}
+      {/* Print & Download selalu di kanan judul halaman, tempat yang sama di semua laporan. */}
+      <FsActions>
+        <button type="button" onClick={() => window.print()} className={btnIcon} title="Print" aria-label="Print"><Printer size={15} /></button>
         <DownloadMenu disabled={!exportReady || loading} build={build} variant="mono" />
-      </div>
-    </div>
+      </FsActions>
+    </>
   );
 }
 
-const TONE_STYLE: Record<Tone, { bar: string; chip: string; icon: string }> = {
-  brand:  { bar: 'bg-blue-600',    chip: 'bg-blue-50 ring-blue-100',       icon: 'text-blue-600' },
-  rose:   { bar: 'bg-amber-500',   chip: 'bg-amber-50 ring-amber-100',     icon: 'text-amber-600' },
-  violet: { bar: 'bg-teal-600',    chip: 'bg-teal-50 ring-teal-100',       icon: 'text-teal-600' },
-  amber:  { bar: 'bg-amber-500',   chip: 'bg-amber-50 ring-amber-100',     icon: 'text-amber-600' },
-  sky:    { bar: 'bg-sky-500',     chip: 'bg-sky-50 ring-sky-100',         icon: 'text-sky-600' },
-};
+const TONE_COLOR: Record<Tone, string> = { brand: FS.own, rose: FS.owe, violet: FS.keep, amber: FS.owe, sky: FS.alt };
 
 // ── Panel, KPI, badge ────────────────────────────────────────────────
 
-export function Panel({ title, icon: Icon, right, children, className = '', bodyClass = 'p-5' }: {
+export function Panel({ title, right, children, className = '', bodyClass = 'p-5' }: {
   title?: React.ReactNode;
+  /** Dipertahankan agar API sama; judul panel tidak lagi memakai ikon. */
   icon?: React.ElementType;
   tone?: Tone;
   right?: React.ReactNode;
@@ -164,10 +163,9 @@ export function Panel({ title, icon: Icon, right, children, className = '', body
   bodyClass?: string;
 }) {
   return (
-    <section className={`card-elevated-md rounded-xl ${className}`}>
+    <section className={`${cardCls} ${className}`}>
       {title && (
-        <header className="flex items-center gap-3 px-5 pt-4 pb-1">
-          {Icon && <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-100"><Icon size={18} /></span>}
+        <header className="flex flex-wrap items-center gap-3 px-5 pt-4 pb-1">
           <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">{title}</h2>
           {right && <div className="ml-auto flex items-center gap-2">{right}</div>}
         </header>
@@ -203,37 +201,36 @@ export function Delta({ pct, abs, upIsGood = true, suffix, className = '' }: {
   );
 }
 
-export function KpiCard({ label, value, icon: Icon, delta, tone = 'brand' }: {
+/** Satu angka di dalam KpiRow. */
+export function KpiCard({ label, value, delta, tone = 'brand', color, children }: {
   label: string;
   value: React.ReactNode;
-  icon: React.ElementType;
+  icon?: React.ElementType;
   tone?: Tone;
+  color?: string;
   delta?: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   return (
-    <div className="relative min-w-0 overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-4 pt-5 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700">
-      <span className={`absolute inset-x-0 top-0 h-0.5 ${TONE_STYLE[tone].bar}`} />
-      <div className="flex items-start justify-between gap-2">
-        <p data-zafeb-type="kpi-label" className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</p>
-        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ${TONE_STYLE[tone].chip}`}>
-          <Icon size={16} className={TONE_STYLE[tone].icon} />
-        </span>
-      </div>
-      <p data-zafeb-type="kpi-compact" className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight text-neutral-900">{value}</p>
+    <div className="min-w-0 bg-white px-5 py-4">
+      <p className="flex items-center gap-2 text-xs font-medium text-neutral-600" title={label}><span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: color ?? TONE_COLOR[tone] }} /><span className="truncate">{label}</span></p>
+      <p data-zafeb-type="kpi-value" className="mt-1.5 text-neutral-900">{value}</p>
       {delta && <div className="mt-1 min-h-4">{delta}</div>}
+      {children}
     </div>
   );
 }
 
+/** Empat angka utama dalam satu kartu, dipisah garis tipis. */
 export function KpiRow({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
+  return <div className={`${cardCls} grid grid-cols-1 gap-px overflow-hidden !bg-neutral-200 sm:grid-cols-2 xl:grid-cols-4`}>{children}</div>;
 }
 
 export function Legend({ items }: { items: { label: string; color: string }[] }) {
   return (
     <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-neutral-600">
       {items.map(i => (
-        <span key={i.label} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: i.color }} />{i.label}</span>
+        <span key={i.label} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: i.color }} />{i.label}</span>
       ))}
     </div>
   );
@@ -270,10 +267,10 @@ export function InsightCard({ icon: Icon, title, value, sub, badge, tone = 'bran
   badge?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-3 rounded-[10px] border border-neutral-300 bg-white p-3.5 transition-colors duration-200 hover:border-neutral-500 hover:bg-neutral-50">
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ${TONE_STYLE[tone].chip} ${TONE_STYLE[tone].icon}`}><Icon size={18} /></span>
+    <div className="flex items-start gap-3 border-b border-neutral-200 pb-3 last:border-0 last:pb-0">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ color: TONE_COLOR[tone], background: `${TONE_COLOR[tone]}14` }}><Icon size={16} /></span>
       <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">{title}</p>
+        <p className="text-[11px] font-medium text-neutral-500">{title}</p>
         <p className="text-sm font-semibold tabular-nums text-neutral-900">{value}</p>
         {sub && <p className="mt-0.5 text-[11px] font-medium text-neutral-500">{sub}</p>}
       </div>

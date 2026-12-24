@@ -1,25 +1,35 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { BarChart3, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Database, ExternalLink, FileText, Lightbulb, PieChart } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ExternalLink, Pause, Play } from 'lucide-react';
 import { CheckBanner, WarningsPanel } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
-import { BsFilterCard, useBsPeriod } from './BsPeriodFilter';
+import { useBsPeriod } from './BsPeriodFilter';
 import { fmtAmount, fmtDate, glHref, todayIso } from '../fsFormat';
 import {
-  ASSET_SECTIONS, BS_COLORS, LIAB_SECTIONS, fmtCompact, monthEnd, monthLabel, parts, pctChange, shiftYear,
+  ASSET_SECTIONS, LIAB_SECTIONS, monthEnd, monthLabel, parts, pctChange, shiftYear,
   topMovers, useBsSeries, type MAccount, type MLine, type MSection, type Merged,
 } from './bsData';
-import { BsDropdown, BsToolbar, ChartTooltip, Delta, KpiCard, KpiRow, Panel, thCls, thRowCls, trCls, type ViewProps } from './BsMono';
+import { BsToolbar, Panel, Segmented, filterLabelCls, thCls, thRowCls, trCls, type ViewProps } from './BsMono';
+import BalanceColumns, { BLOCKS, sideTotal, type BlockKey } from './BalanceColumns';
+import { PeriodFilter } from '../ui/PeriodFilter';
+import { Card, DrillPanel, Findings, KpiStrip, RatioScale, StatementSummary, idr, type Kpi } from '../ui/kit';
+import { Timeline, Waterfall } from '../ui/charts';
+import { FS, btnGhost } from '../ui/tokens';
 import { bsTemplateReport, fmtLongDate } from '../statementTemplate';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 
-// (a) Balance Sheet default -- posisi per tanggal vs akhir bulan lalu & tanggal
-// yang sama tahun lalu, ringkasan varians (waterfall), trend 12 bulan & insight.
+// (a) Balance Sheet default -- dashboard posisi keuangan: ringkasan, 4 angka utama yang
+// mengatur grafik 12 bulan, neraca visual yang mengikuti bulan terpilih, penyebab
+// perubahan, rasio kesehatan, lalu laporan lengkap.
 
 const CUR = 0, PREV = 1, LY = 2;
+const TREND_START = 3;   // index 3..13 = 11 akhir bulan sebelum End Date; bulan terakhir = CUR
+const TREND_LY = 14;     // index 14..24 = tanggal yang sama setahun sebelumnya; terakhir = LY
+const MONTH_IDX = [...Array.from({ length: 11 }, (_, i) => TREND_START + i), CUR];
+const MONTH_LY_IDX = [...Array.from({ length: 11 }, (_, i) => TREND_LY + i), LY];
+const LAST = 11;
 
 /** "2026-01-01" -> "2025-12-31" (tanggal lokal, tanpa geser zona waktu). */
 function dayBefore(d: string): string {
@@ -27,88 +37,147 @@ function dayBefore(d: string): string {
   const t = new Date(y, m - 1, dd - 1);
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
 }
-const TREND_START = 3; // index 3..13 = 11 akhir bulan sebelumnya, lalu CUR
 
-type Metric = 'assets' | 'liabilities' | 'equity';
-const METRICS: { id: Metric; label: string; sections: string[] }[] = [
-  { id: 'assets', label: 'Total Assets', sections: ASSET_SECTIONS },
-  { id: 'liabilities', label: 'Total Liabilities', sections: LIAB_SECTIONS },
-  { id: 'equity', label: 'Total Equity', sections: ['equity'] },
+type Basis = 'open' | 'ly';
+type Metric = 'assets' | 'liabilities' | 'equity' | 'workingCapital';
+const METRICS: { id: Metric; label: string; color: string; upIsGood: boolean }[] = [
+  { id: 'assets', label: 'Total assets', color: FS.own, upIsGood: true },
+  { id: 'liabilities', label: 'Total liabilities', color: FS.owe, upIsGood: false },
+  { id: 'equity', label: 'Total equity', color: FS.keep, upIsGood: true },
+  { id: 'workingCapital', label: 'Working capital', color: FS.alt, upIsGood: true },
 ];
 
 export default function BsDefaultView({ clientId, companyName, printedBy }: ViewProps) {
-  useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
-  // Filter periode sama seperti General Ledger (Period / Start Date / End Date + Apply Filter).
   // Start Date = saldo awal (sehari sebelumnya), End Date = posisi akhir.
   const period = useBsPeriod(todayIso());
   const { from, to } = period;
-  const rangeValid = period.valid;
-  const asOf = to;
+  const [basis, setBasis] = useState<Basis>('open');
   const opening = useMemo(() => dayBefore(from), [from]);
   const dates = useMemo(() => {
-    const [y, m] = parts(asOf);
+    const [y, m] = parts(to);
     const trend = Array.from({ length: 11 }, (_, i) => monthEnd(y, m - 11 + i));
-    return [asOf, opening, shiftYear(asOf), ...trend];
-  }, [asOf, opening]);
-  const { data, merged: m, loading, error } = useBsSeries(clientId, dates, rangeValid);
-  const snap = data?.snapshots.find(s => s.as_of === asOf);
+    const trendLy = Array.from({ length: 11 }, (_, i) => monthEnd(y - 1, m - 11 + i));
+    return [to, opening, shiftYear(to), ...trend, ...trendLy];
+  }, [to, opening]);
+  const { data, merged: m, loading, error } = useBsSeries(clientId, dates, period.valid);
+  const snap = data?.snapshots.find(s => s.as_of === to);
   const company = data?.client.company_name ?? companyName;
 
-  const prevLbl = `Opening ${fmtDate(opening)}`;
-  const lyLbl = monthLabel(dates[LY]);
-
   return (
-    <div className="space-y-5">
-      <BsFilterCard p={period} loading={loading} />
+    <div className="space-y-4">
+      <PeriodFilter p={period} loading={loading}>
+        <div className={filterLabelCls}>
+          Compare with
+          <Segmented value={basis} onChange={setBasis} options={[['open', 'Opening balance'], ['ly', 'Last year']] as const} />
+        </div>
+      </PeriodFilter>
       <BsToolbar
-        filters={<></>}
+        filters={null}
         loading={loading}
-        exportReady={!!m && rangeValid}
-        templateSheet={{ sheet: 'BS', asOf, from }}
+        exportReady={!!m && period.valid}
+        templateSheet={{ sheet: 'BS', asOf: to, from }}
         buildExport={() => bsTemplateReport(m!, [CUR, PREV], [fmtDate(to), `Opening ${fmtDate(opening)}`], {
           title: 'Statement of Financial Position (Balance Sheet)', fileBase: `Balance-Sheet-${from}_to_${to}`, companyName: company ?? '',
           subtitle: `For the period ${fmtLongDate(from)} – ${fmtLongDate(to)}`, printedBy,
         })}
       />
 
-      {!rangeValid && <ErrorBlock message="The start date must be on or before the end date." />}
+      {!period.valid && <ErrorBlock message="The start date must be on or before the end date." />}
       {error && <ErrorBlock message={error} />}
       {loading && !m && <LoadingBlock />}
-      {m && (
-        <div className={`space-y-5 ${loading ? 'opacity-60' : ''}`}>
-          <KpiRow>
-            <KpiCard label="Total Assets" icon={Database} tone="brand" value={`IDR ${fmtAmount(m.assets[CUR])}`}
-              delta={<Delta pct={pctChange(m.assets[CUR], m.assets[PREV])} suffix={`vs ${prevLbl}`} />} />
-            <KpiCard label="Total Liabilities" icon={FileText} tone="rose" value={`IDR ${fmtAmount(m.liabilities[CUR])}`}
-              delta={<Delta pct={pctChange(m.liabilities[CUR], m.liabilities[PREV])} upIsGood={false} suffix={`vs ${prevLbl}`} />} />
-            <KpiCard label="Total Equity" icon={BarChart3} tone="violet" value={`IDR ${fmtAmount(m.equity[CUR])}`}
-              delta={<Delta pct={pctChange(m.equity[CUR], m.equity[PREV])} suffix={`vs ${prevLbl}`} />} />
-            <KpiCard label="Working Capital" icon={PieChart} tone="sky" value={`IDR ${fmtAmount(m.workingCapital[CUR])}`}
-              delta={<Delta pct={pctChange(m.workingCapital[CUR], m.workingCapital[PREV])} suffix={`vs ${prevLbl}`} />} />
-          </KpiRow>
-
-          {snap && (
-            <CheckBanner
-              mono
-              ok={snap.check.balanced}
-              okText={`Balanced — Total Assets ${fmtAmount(snap.totals.assets)} = Total Liabilities + Equity ${fmtAmount(snap.totals.liabilities_and_equity)}`}
-              failText={`Not balanced — difference ${fmtAmount(snap.check.difference)}. Caused by journals whose debit ≠ credit.`}
-              journals={snap.check.unbalanced_journals}
-            />
-          )}
-          {data && <WarningsPanel mono warnings={data.warnings} />}
-
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
-            <DefaultTable m={m} labels={[fmtDate(asOf), prevLbl, lyLbl]} glRange={{ start: from, end: asOf }} />
-            <div className="space-y-5">
-              <VarianceSummary m={m} prevLbl={prevLbl} lyLbl={lyLbl} curLbl={monthLabel(asOf)} />
-              <AssetsTrend m={m} dates={dates} lyLbl={lyLbl} />
-              <KeyInsights m={m} since="the opening balance" />
-            </div>
-          </div>
-        </div>
+      {m && snap && (
+        <>
+          <CheckBanner ok={snap.check.balanced} failText={`Not balanced: a difference of ${fmtAmount(snap.check.difference)}, caused by journals whose debit and credit do not match.`} journals={snap.check.unbalanced_journals} />
+          <Dashboard key={`${from}:${to}`} m={m} basis={basis} balanced={snap.check.balanced} from={from} warnings={data?.warnings ?? []} />
+        </>
       )}
     </div>
+  );
+}
+
+function Dashboard({ m, basis, balanced, from, warnings }: { m: Merged; basis: Basis; balanced: boolean; from: string; warnings: React.ComponentProps<typeof WarningsPanel>['warnings'] }) {
+  const [metric, setMetric] = useState<Metric>('assets');
+  const [month, setMonth] = useState(LAST);
+  const [block, setBlock] = useState<BlockKey>('current_assets');
+  const [focus, setFocus] = useState<{ key: string; n: number } | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [both, setBoth] = useState(false);
+
+  // Putar 12 bulan dari awal; berhenti sendiri di bulan terakhir.
+  useEffect(() => {
+    if (!playing) return;
+    if (month >= LAST) { setPlaying(false); return; }
+    const t = setTimeout(() => setMonth(x => x + 1), 750);
+    return () => clearTimeout(t);
+  }, [playing, month]);
+  const play = () => { if (playing) { setPlaying(false); return; } if (month >= LAST) setMonth(0); setPlaying(true); };
+  const pickMonth = (i: number) => { setPlaying(false); setMonth(i); };
+
+  const C = basis === 'open' ? PREV : LY;
+  const cmpName = basis === 'open' ? `the opening balance (${fmtDate(m.dates[PREV])})` : `the same date last year`;
+  const cmpShort = basis === 'open' ? 'vs opening' : 'vs last year';
+  const def = METRICS.find(x => x.id === metric)!;
+  const A = m.assets[CUR], L = m.liabilities[CUR], E = m.equity[CUR];
+  const pA = pctChange(A, m.assets[C]);
+
+  const kpis: Kpi[] = METRICS.map(x => ({ key: x.id, label: x.label, value: m[x.id][CUR], prev: m[x.id][C], suffix: cmpShort, upIsGood: x.upIsGood, color: x.color, spark: MONTH_IDX.map(i => m[x.id][i]) }));
+
+  // Neraca visual mengikuti bulan yang dipilih di grafik / slider.
+  const at = MONTH_IDX[month];
+  const atPrev = month === LAST ? C : MONTH_LY_IDX[month];
+  const atCmp = month === LAST ? cmpShort : 'vs same month last year';
+  const scale = Math.max(1, ...MONTH_IDX.map(i => sideTotal(m, i)));
+  const sec = m.sec(block), b = BLOCKS[block];
+  const base = ASSET_SECTIONS.includes(block) ? m.assets[at] : m.le[at];
+
+  return (
+    <>
+      <StatementSummary
+        status={{ ok: balanced, label: balanced ? 'Balanced' : 'Not balanced', title: `Assets ${fmtAmount(A)}; liabilities plus equity ${fmtAmount(m.le[CUR])}` }}
+        note={<>Position at {fmtDate(m.dates[CUR])}{pA !== null ? <>. Total assets {pA >= 0 ? 'grew' : 'shrank'} {Math.abs(pA).toFixed(1)}% from {cmpName}</> : null}.</>}
+        meterTitle={E >= 0 ? 'Who funded the assets' : undefined}
+        segments={E >= 0 ? [{ label: 'Lenders and suppliers', value: L, color: FS.owe }, { label: 'Owners', value: E, color: FS.keep }] : undefined}
+        bars={E < 0 ? [{ label: 'Assets', value: A, color: FS.own }, { label: 'Liabilities', value: L, color: FS.owe }] : undefined}
+      >
+        {Math.abs(A) < 0.5 && Math.abs(L) < 0.5 ? 'There are no balances at this date yet.' : E >= 0
+          ? <>The company owns {idr(A)} and owes {idr(L)}, so {idr(E)} belongs to the owners.</>
+          : A >= 0 ? <>The company owes {idr(L)} but owns only {idr(A)}, a shortfall of {idr(-E)}.</> : <>Recorded assets are negative ({idr(A)}) while the company owes {idr(L)}. Check the cash and bank balances.</>}
+      </StatementSummary>
+
+      <WarningsPanel warnings={warnings} />
+
+      <section className="card-elevated-md rounded-xl">
+        <KpiStrip embedded items={kpis} active={metric} onSelect={k => setMetric(k as Metric)} />
+        <div className="p-5">
+          <Timeline name={def.label} color={def.color} kind="balance" upIsGood={def.upIsGood} selected={month} onSelect={pickMonth} height={220}
+            points={MONTH_IDX.map((i, k) => ({ label: monthLabel(m.dates[i]), value: m[metric][i], compare: m[metric][MONTH_LY_IDX[k]] }))} />
+          <div className="mt-3 flex items-center gap-3 border-t border-neutral-200 pt-3 print:hidden">
+            <button type="button" onClick={play} className={btnGhost} aria-label={playing ? 'Pause' : 'Play the last 12 months'}>{playing ? <Pause size={14} /> : <Play size={14} />} {playing ? 'Pause' : 'Play 12 months'}</button>
+            <input type="range" min={0} max={LAST} value={month} onChange={e => pickMonth(Number(e.target.value))} aria-label="Month shown in the balance below" aria-valuetext={monthLabel(m.dates[at])} className="h-2 min-w-0 flex-1 cursor-pointer accent-[#0F7D4E]" />
+            <span className="w-24 text-right text-sm font-semibold tabular-nums text-neutral-900">{monthLabel(m.dates[at])}</span>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <Card title={`The balance at ${fmtDate(m.dates[at])}`} hint="Both sides are always the same height. Click a block to see what is inside it.">
+          <BalanceColumns m={m} i={at} scale={scale} selected={block} onSelect={setBlock} />
+        </Card>
+        <DrillPanel title={b.label} color={b.color} total={sec.v[at]} prev={sec.v[atPrev]} compareLabel={atCmp} upIsGood={!LIAB_SECTIONS.includes(block)}
+          share={base > 0 ? `${((sec.v[at] / base) * 100).toFixed(1)}% of total` : undefined} emptyText="No balances at this date."
+          lines={sec.lines.map(l => ({ key: l.key, label: l.label, value: l.v[at], prev: l.v[atPrev], accounts: l.accounts.map(a => ({ code: a.code, name: a.name, value: a.v[at] })) }))}
+          range={{ start: `${m.dates[at].slice(0, 4)}-01-01`, end: m.dates[at] }} onShow={() => setFocus({ key: block, n: Date.now() })} />
+      </div>
+
+      <div className="grid items-stretch gap-4 xl:grid-cols-2">
+        <WhatChanged m={m} C={C} cmpName={cmpName} from={basis === 'open' ? 'Opening' : 'Last year'} />
+        <Health m={m} C={C} />
+      </div>
+
+      <Card title="Worth knowing"><Findings wide items={insights(m, C, cmpName)} /></Card>
+
+      <DefaultTable m={m} cols={both ? [PREV, LY] : [C]} both={both} setBoth={setBoth} focus={focus} glRange={{ start: from, end: m.dates[CUR] }} />
+    </>
   );
 }
 
@@ -127,27 +196,43 @@ function PctCell({ cur, prev, upIsGood = true }: { cur: number; prev: number; up
   if (p === null || Math.abs(p) < 0.05) return <td className="px-3 py-1.5 text-right text-xs tabular-nums text-neutral-500">{p === null ? '–' : '0.0%'}</td>;
   const good = (p > 0) === upIsGood;
   return (
-    <td className={`px-3 py-1.5 text-right text-xs tabular-nums whitespace-nowrap ${good ? 'text-neutral-900' : 'text-red-700'}`}>
+    <td className={`px-3 py-1.5 text-right text-xs tabular-nums whitespace-nowrap ${good ? 'text-emerald-700' : 'text-red-700'}`}>
       {p > 0 ? '▲' : '▼'} {Math.abs(p).toFixed(1)}%
     </td>
   );
 }
 
-function ValueCells({ v, bold, upIsGood }: { v: number[]; bold?: boolean; upIsGood?: boolean }) {
+function ValueCells({ v, bold, upIsGood, cols, total }: { v: number[]; bold?: boolean; upIsGood?: boolean; cols: number[]; total: number }) {
+  const share = total > 0 ? (v[CUR] / total) * 100 : null;
   return (
     <>
       <Num v={v[CUR]} bold={bold} className="font-semibold" />
-      <Num v={v[PREV]} bold={bold} />
-      <Num v={v[CUR] - v[PREV]} bold={bold} />
-      <PctCell cur={v[CUR]} prev={v[PREV]} upIsGood={upIsGood} />
-      <Num v={v[LY]} bold={bold} />
-      <Num v={v[CUR] - v[LY]} bold={bold} />
-      <PctCell cur={v[CUR]} prev={v[LY]} upIsGood={upIsGood} />
+      <td className="px-3 py-1.5 text-right tabular-nums text-neutral-600">
+        {share === null ? '–' : (
+          <span className="inline-flex items-center justify-end gap-2">
+            <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-neutral-300/60 md:inline-block"><span className="block h-full rounded-full" style={{ width: `${Math.min(100, Math.abs(share))}%`, background: share < 0 ? FS.neg : upIsGood === false ? FS.owe : FS.own }} /></span>
+            <span className="w-12">{share.toFixed(1)}%</span>
+          </span>
+        )}
+      </td>
+      {cols.map(i => (
+        <React.Fragment key={i}>
+          <Num v={v[i]} bold={bold} />
+          <Num v={v[CUR] - v[i]} bold={bold} />
+          <PctCell cur={v[CUR]} prev={v[i]} upIsGood={upIsGood} />
+        </React.Fragment>
+      ))}
     </>
   );
 }
 
-function DefaultTable({ m, labels, glRange }: { m: Merged; labels: [string, string, string]; glRange: { start: string; end: string } }) {
+function DefaultTable({ m, cols, both, setBoth, focus, glRange }: {
+  m: Merged; cols: number[]; both: boolean; setBoth: (v: boolean) => void; focus: { key: string; n: number } | null; glRange: { start: string; end: string };
+}) {
+  useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
+  const total = m.assets[CUR];
+  const span = 3 + cols.length * 3;
+  const boxRef = useRef<HTMLDivElement>(null);
   // Posisi awal: grup Assets & Liabilities & Equity terbuka, tapi semua section di dalamnya
   // (Current/Non-current Assets, Current/Non-current Liabilities, Equity) tertutup.
   const [closed, setClosed] = useState<Set<string>>(() => new Set([...ASSET_SECTIONS, ...LIAB_SECTIONS, 'equity']));
@@ -157,6 +242,12 @@ function DefaultTable({ m, labels, glRange }: { m: Merged; labels: [string, stri
     if (n.has(k)) n.delete(k); else n.add(k);
     return n;
   });
+  // Tombol "Show in the statement": buka seksinya lalu gulir ke tabel.
+  useEffect(() => {
+    if (!focus) return;
+    setClosed(prev => { const n = new Set(prev); [focus.key, 'g_assets', 'g_le'].forEach(k => n.delete(k)); return n; });
+    boxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [focus]);
   const allLineKeys = m.sections.flatMap(s => s.lines.map(l => `${s.key}:${l.key}`));
   const allOpen = openLines.size > 0 && openLines.size >= allLineKeys.length;
 
@@ -174,7 +265,7 @@ function DefaultTable({ m, labels, glRange }: { m: Merged; labels: [string, stri
           {a.code && <Link href={glHref(a.code, glRange.start, glRange.end)} target="_blank" title="Open in General Ledger" className="hover:text-neutral-900"><ExternalLink size={12} /></Link>}
         </span>
       </td>
-      <ValueCells v={a.v} upIsGood={upIsGood} />
+      <ValueCells cols={cols} total={total} v={a.v} upIsGood={upIsGood} />
     </tr>
   );
 
@@ -190,7 +281,7 @@ function DefaultTable({ m, labels, glRange }: { m: Merged; labels: [string, stri
               {l.label}
             </span>
           </td>
-          <ValueCells v={l.v} upIsGood={upIsGood} />
+          <ValueCells cols={cols} total={total} v={l.v} upIsGood={upIsGood} />
         </tr>
         {open && l.accounts.map((a, i) => accountRow(a, i, upIsGood))}
       </React.Fragment>
@@ -198,30 +289,28 @@ function DefaultTable({ m, labels, glRange }: { m: Merged; labels: [string, stri
   };
 
   return (
+    <div ref={boxRef} className="scroll-mt-4">
     <Panel
-      title="Balance Sheet"
+      title="Full statement"
       bodyClass="p-3 pt-2"
       right={
-        <button type="button" onClick={() => setOpenLines(allOpen ? new Set() : new Set(allLineKeys))} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">
-          {allOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />} {allOpen ? 'Collapse accounts' : 'Expand accounts'}
-        </button>
+        <div className="flex flex-wrap items-center gap-3 print:hidden">
+          <label className="flex cursor-pointer items-center gap-2 !text-xs text-neutral-600"><input type="checkbox" checked={both} onChange={e => setBoth(e.target.checked)} className="accent-[#0F7D4E]" /> Show both comparisons</label>
+          <button type="button" onClick={() => setOpenLines(allOpen ? new Set() : new Set(allLineKeys))} className={btnGhost}>
+            {allOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />} {allOpen ? 'Collapse accounts' : 'Expand accounts'}
+          </button>
+        </div>
       }
     >
       <div className="overflow-x-auto scrollbar-thin">
-        <table className="w-full min-w-[1180px] border-separate border-spacing-0 text-xs">
+        <table className="w-full border-separate border-spacing-0 text-xs" style={{ minWidth: both ? 1080 : 720 }}>
           <thead>
             <tr className={thRowCls}>
-              <th className={`${thCls} text-left`} />
-              {[
-                [labels[0], 'Amount (IDR)'], [labels[1], 'Amount (IDR)'], ['Change', '(IDR)'], ['Change %', ''],
-                [labels[2], 'Amount (IDR)'], ['YoY Change', '(IDR)'], ['YoY %', ''],
-              ].map(([a, b], i) => (
-                <th key={i} className={`${thCls} text-right align-middle`}>
-                  <span className="inline-flex items-baseline justify-end gap-1.5 whitespace-nowrap">
-                    <span>{a}</span>
-                    {b && <span className="text-[10px] font-medium text-neutral-700">{b}</span>}
-                  </span>
-                </th>
+              <th className={thCls}>Account</th>
+              <th className={thCls}>{fmtDate(m.dates[CUR])}</th>
+              <th className={thCls}>% of assets</th>
+              {cols.map(i => (
+                <React.Fragment key={i}><th className={thCls}>{i === PREV ? `Opening, ${fmtDate(m.dates[PREV])}` : fmtDate(m.dates[LY])}</th><th className={thCls}>Change</th><th className={thCls}>Change %</th></React.Fragment>
               ))}
             </tr>
           </thead>
@@ -234,7 +323,7 @@ function DefaultTable({ m, labels, glRange }: { m: Merged; labels: [string, stri
                     <td className="px-3 py-2 font-bold">
                       <span className="inline-flex items-center gap-1.5">{gOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}{g.label}</span>
                     </td>
-                    <ValueCells v={g.v} bold />
+                    <ValueCells cols={cols} total={total} v={g.v} bold />
                   </tr>
                   {gOpen && g.sections.map(sk => {
                     const s = m.sec(sk);
@@ -246,16 +335,16 @@ function DefaultTable({ m, labels, glRange }: { m: Merged; labels: [string, stri
                           <td className="pl-6 pr-3 py-2 font-semibold text-neutral-900">
                             <span className="inline-flex items-center gap-1.5">{sOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}{s.label || sk}</span>
                           </td>
-                          <ValueCells v={s.v} bold upIsGood={upIsGood} />
+                          <ValueCells cols={cols} total={total} v={s.v} bold upIsGood={upIsGood} />
                         </tr>
                         {sOpen && s.lines.length === 0 && (
-                          <tr><td colSpan={8} className="pl-12 py-1.5 text-xs italic text-neutral-500">No balances</td></tr>
+                          <tr><td colSpan={span} className="pl-12 py-1.5 text-xs italic text-neutral-500">No balances</td></tr>
                         )}
                         {sOpen && s.lines.map(l => lineRow(s, l, upIsGood))}
                       </React.Fragment>
                     );
                   })}
-                  <tr><td colSpan={8} className="h-3" /></tr>
+                  <tr><td colSpan={span} className="h-3" /></tr>
                 </React.Fragment>
               );
             })}
@@ -263,198 +352,68 @@ function DefaultTable({ m, labels, glRange }: { m: Merged; labels: [string, stri
         </table>
       </div>
     </Panel>
+    </div>
   );
 }
 
-// ── Sidebar ──────────────────────────────────────────────────────────
+// ── Penyebab perubahan ───────────────────────────────────────────────
 
-// Label sumbu-X Variance Summary: nama akun diringkas dulu (kamus + singkatan umum), lalu dipecah
-// maks 2 baris @ 9 karakter supaya antar-label tidak bertabrakan. Nama lengkap tetap muncul saat hover.
-const WF_MAX_CHARS = 9;
-const WF_SHORT: Record<string, string> = {
-  'cash & cash equivalents': 'Cash', 'cash and cash equivalents': 'Cash', 'cash and bank': 'Cash', 'cash & bank': 'Cash',
-  'accumulated depreciation': 'Accum. Depr.', 'accumulated amortization': 'Accum. Amort.',
-  'inventories': 'Inventory', 'inventory': 'Inventory',
-  'trade & other receivables': 'A/R', 'trade and other receivables': 'A/R', 'trade receivables': 'A/R', 'accounts receivable': 'A/R',
-  'trade payables': 'A/P', 'trade & other payables': 'A/P', 'accounts payable': 'A/P',
-  'prepaid taxes & expenses': 'Prepaid', 'prepaid expenses': 'Prepaid', 'prepaid taxes': 'Prepaid Tax',
-  'property & equipment': 'Fixed Assets', 'property, plant & equipment': 'Fixed Assets', 'fixed assets': 'Fixed Assets',
-  'taxes payable': 'Tax Payable', 'accrued expenses & other liabilities': 'Accruals', 'accrued expenses': 'Accruals',
-  'retained earnings': 'Retained Earnings', 'share capital': 'Share Capital', 'current year earnings': 'Curr. Year',
-  'other comprehensive income': 'OCI', 'other': 'Other',
-};
-const WF_ABBR: [RegExp, string][] = [
-  [/\bAccumulated\b/gi, 'Accum.'], [/\bDepreciation\b/gi, 'Depr.'], [/\bAmortization\b/gi, 'Amort.'],
-  [/\bEquivalents?\b/gi, 'Equiv.'], [/\bReceivables?\b/gi, 'A/R'], [/\bPayables?\b/gi, 'A/P'],
-  [/\bLiabilities\b/gi, 'Liab.'], [/\bExpenses\b/gi, 'Exp.'], [/\bInvestments?\b/gi, 'Invest.'],
-  [/\bProperty\b/gi, 'Prop.'], [/\bEquipment\b/gi, 'Equip.'], [/\bAllowance\b/gi, 'Allow.'],
-  [/\bNon-current\b/gi, 'NC'], [/\bShort-term\b/gi, 'ST'], [/\bLong-term\b/gi, 'LT'],
-  [/\s*&\s*/g, ' '], [/\band\b/gi, ' '],
+const CHANGE: { id: 'assets' | 'liabilities' | 'equity'; label: string; sections: string[]; color: string }[] = [
+  { id: 'assets', label: 'Assets', sections: ASSET_SECTIONS, color: FS.own },
+  { id: 'liabilities', label: 'Liabilities', sections: LIAB_SECTIONS, color: FS.owe },
+  { id: 'equity', label: 'Equity', sections: ['equity'], color: FS.keep },
 ];
-function shortLabel(text: string): string {
-  const t = text.trim();
-  const hit = WF_SHORT[t.toLowerCase()];
-  if (hit) return hit;
-  return WF_ABBR.reduce((acc, [re, to]) => acc.replace(re, to), t).replace(/\s+/g, ' ').trim();
-}
-function wrapLabel(text: string): string[] {
-  const clip = (t: string) => (t.length > WF_MAX_CHARS ? `${t.slice(0, WF_MAX_CHARS - 1)}…` : t);
-  const lines: string[] = [];
-  let cur = '';
-  for (const w of shortLabel(text).split(/\s+/).filter(Boolean)) {
-    const next = cur ? `${cur} ${w}` : w;
-    if (next.length <= WF_MAX_CHARS) { cur = next; continue; }
-    if (cur) lines.push(cur);
-    cur = w;
-  }
-  if (cur) lines.push(cur);
-  if (lines.length > 2) return [clip(lines[0]), clip(lines.slice(1).join(' '))];
-  return lines.map(clip);
-}
-function WaterfallTick({ x, y, payload }: { x?: number; y?: number; payload?: { value: string } }) {
-  const full = String(payload?.value ?? '');
-  const lines = wrapLabel(full);
+
+function WhatChanged({ m, C, cmpName, from }: { m: Merged; C: number; cmpName: string; from: string }) {
+  const [id, setId] = useState<'assets' | 'liabilities' | 'equity'>('assets');
+  const def = CHANGE.find(x => x.id === id)!;
+  const v = m[id];
+  const movers = topMovers(m, def.sections, C, CUR, 4);
+  const other = v[CUR] - v[C] - movers.reduce((t, x) => t + x.delta, 0);
+  // Untuk liabilitas, naik = kurang baik, jadi warnanya dibalik.
+  const color = (d: number) => ((d >= 0) === (id !== 'liabilities') ? FS.own : FS.neg);
   return (
-    <text x={x} y={(y ?? 0) + 10} textAnchor="middle" fontSize={10} fill="#737373">
-      <title>{full}</title>
-      {lines.map((ln, i) => <tspan key={i} x={x} dy={i === 0 ? 0 : 11}>{ln}</tspan>)}
-    </text>
+    <Card title="What changed?" hint={`The largest movements since ${cmpName}. Green helped, red did not.`}
+      right={<Segmented value={id} onChange={setId} options={CHANGE.map(x => [x.id, x.label] as const)} />}>
+      <Waterfall height={262} start={{ label: from, value: v[C], color: '#94A3B8' }} end={{ label: monthLabel(m.dates[CUR]), value: v[CUR], color: def.color }}
+        steps={[...movers.map(x => ({ key: x.label, label: x.label, delta: x.delta, color: color(x.delta) })), ...(Math.abs(other) >= 0.5 ? [{ key: '~other', label: 'Other', delta: other, color: color(other) }] : [])]} />
+    </Card>
   );
 }
 
-// Warna batang Variance Summary (biru): awal = biru muda, naik = biru, turun = merah lembut, akhir = biru tua.
-const WF_COLORS = { start: '#BFDBFE', up: '#3B82F6', down: '#F87171', end: '#1D4ED8' };
+// ── Rasio kesehatan ──────────────────────────────────────────────────
 
-function VarianceSummary({ m, prevLbl, lyLbl, curLbl }: { m: Merged; prevLbl: string; lyLbl: string; curLbl: string }) {
-  const [metric, setMetric] = useState<Metric>('assets');
-  const def = METRICS.find(x => x.id === metric)!;
-  const v = m[metric];
-  const upIsGood = metric !== 'liabilities';
-
-  const bars = useMemo(() => {
-    const movers = topMovers(m, def.sections, PREV, CUR, 3);
-    const total = v[CUR] - v[PREV];
-    const other = total - movers.reduce((t, x) => t + x.delta, 0);
-    const steps = [...movers.map(x => ({ name: x.label, delta: x.delta })), ...(Math.abs(other) >= 0.5 ? [{ name: 'Other', delta: other }] : [])];
-    let run = v[PREV];
-    const out: { name: string; range: [number, number]; fill: string; label: string; up?: boolean }[] = [{ name: prevLbl, range: [0, v[PREV]], fill: WF_COLORS.start, label: fmtCompact(v[PREV], 1) }];
-    steps.forEach(s => {
-      const base = s.delta >= 0 ? run : run + s.delta;
-      out.push({ name: s.name, range: [base, base + Math.abs(s.delta)], up: s.delta >= 0, fill: s.delta >= 0 ? WF_COLORS.up : WF_COLORS.down, label: `${s.delta >= 0 ? '+' : '-'}${fmtCompact(Math.abs(s.delta), 1)}` });
-      run += s.delta;
-    });
-    out.push({ name: curLbl, range: [0, v[CUR]], fill: WF_COLORS.end, label: fmtCompact(v[CUR], 1) });
-    return out;
-  }, [m, def, v, prevLbl, curLbl]);
-
-  const levels = bars.flatMap(b => [b.range[0] || b.range[1], b.range[1]]);
-  const lo = Math.min(...levels), hi = Math.max(...levels);
-  const pad = (hi - lo) * 0.25 || Math.abs(hi) * 0.05 || 1;
-  const domain: [number, number] = [Math.max(0, lo - pad * 0.6), hi + pad * 0.5];
-  // Selisih kecil (mis. -10M di antara +198M) hampir tak terlihat; beri tinggi minimum ~5% sumbu
-  // HANYA untuk gambar. Angka di label tetap nilai sebenarnya.
-  const minH = (domain[1] - domain[0]) * 0.05;
-  const shown = bars.map(b => {
-    if (b.up === undefined || b.range[1] - b.range[0] >= minH) return b;
-    const range: [number, number] = b.up ? [b.range[0], b.range[0] + minH] : [b.range[1] - minH, b.range[1]];
-    return { ...b, range };
-  });
-
+function Health({ m, C }: { m: Merged; C: number }) {
+  const ratio = (a: number[], b: number[], i: number) => (Math.abs(b[i]) < 0.005 ? null : a[i] / b[i]);
+  const cr = m.currentRatio[CUR], crp = m.currentRatio[C];
+  const de = m.equity[CUR] > 0 ? ratio(m.liabilities, m.equity, CUR) : null, dep = m.equity[C] > 0 ? ratio(m.liabilities, m.equity, C) : null;
+  const er = ratio(m.equity, m.assets, CUR), erp = ratio(m.equity, m.assets, C);
+  const x = (v: number | null) => (v === null ? '–' : `${v.toFixed(2)}×`), pc = (v: number | null) => (v === null ? '–' : `${(v * 100).toFixed(0)}%`);
+  const top = (a: number | null, b: number | null, min: number) => Math.max(min, Math.ceil(Math.max(a ?? 0, b ?? 0) * 1.15));
   return (
-    <Panel
-      title="Variance Summary"
-      right={
-        <BsDropdown value={metric} onChange={v => setMetric(v as Metric)} options={METRICS.map(x => ({ value: x.id, label: x.label }))} align="right" />
-      }
-    >
-      <div className="grid grid-cols-2 gap-3">
-        {[{ lbl: prevLbl, i: PREV }, { lbl: lyLbl, i: LY }].map(c => {
-          const d = v[CUR] - v[c.i];
-          return (
-            <div key={c.i} className="rounded-[10px] border border-neutral-300 bg-neutral-50 p-3 text-center">
-              <p className="text-xs text-neutral-500">vs {c.lbl}</p>
-              <p className="text-lg font-bold text-neutral-900 tabular-nums">{d >= 0 ? '+' : '-'}{fmtCompact(Math.abs(d))}</p>
-              <Delta pct={pctChange(v[CUR], v[c.i])} upIsGood={upIsGood} />
-            </div>
-          );
-        })}
+    <Card title="Can the company meet its obligations?" hint="The dark mark shows the comparison date.">
+      <div className="space-y-5 pt-1">
+        <RatioScale label="Current ratio" color={FS.own} value={cr} prev={crp} text={x(cr)} prevText={x(crp)} max={top(cr, crp, 3)}
+          help={cr === null ? 'There are no short-term liabilities to cover.' : `For every 1 rupiah due within a year there is ${cr.toFixed(2)} in short-term assets.${cr < 1 ? ' Below 1 means they do not cover each other.' : ''}`} />
+        <RatioScale label="Debt to equity" color={FS.owe} value={de} prev={dep} text={x(de)} prevText={x(dep)} max={top(de, dep, 2)}
+          help={de === null ? 'Not meaningful while equity is zero or negative.' : `The company uses ${de.toFixed(2)} of other people’s money for every 1 rupiah from the owners.`} />
+        <RatioScale label="Equity share of assets" color={FS.keep} value={er} prev={erp} text={pc(er)} prevText={pc(erp)} max={1}
+          help="The part of all assets the owners hold free of debt." />
       </div>
-      <div className="h-52 mt-3">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={shown} margin={{ top: 18, right: 4, left: 4, bottom: 0 }}>
-            <XAxis dataKey="name" tick={<WaterfallTick />} interval={0} tickLine={false} axisLine={false} height={34} />
-            <YAxis hide domain={domain} allowDataOverflow />
-            {/* Batang melayang [bawah, atas] -- tanpa batang transparan bertumpuk, jadi tidak ada garis putih di tengah kotak */}
-            <Bar dataKey="range" radius={[3, 3, 0, 0]} isAnimationActive={false}>
-              {shown.map((b, i) => <Cell key={i} fill={b.fill} />)}
-              <LabelList dataKey="label" position="top" style={{ fontSize: 10, fontWeight: 600, fill: '#171717' }} />
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    </Panel>
+    </Card>
   );
 }
 
-function AssetsTrend({ m, dates, lyLbl }: { m: Merged; dates: string[]; lyLbl: string }) {
-  const idx = [...Array.from({ length: 11 }, (_, i) => TREND_START + i), CUR];
-  const data = idx.map(i => ({ name: monthLabel(dates[i]), value: m.assets[i], last: i === CUR }));
-  return (
-    <Panel title="Total Assets Trend" icon={BarChart3}>
-      <div className="flex items-baseline gap-2 flex-wrap">
-        <span className="text-xl font-bold text-neutral-900">IDR {fmtCompact(m.assets[CUR])}</span>
-        <Delta pct={pctChange(m.assets[CUR], m.assets[LY])} suffix={`vs ${lyLbl}`} />
-      </div>
-      <div className="h-32 mt-2">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-            <XAxis dataKey="name" tick={{ fontSize: 9, fill: '#737373' }} interval={0} tickLine={false} axisLine={false}
-              tickFormatter={(s: string) => s.split(' ')[0]} />
-            <Tooltip cursor={{ fill: '#F5F5F5' }} content={<ChartTooltip fmt={v => `IDR ${fmtAmount(v)}`} />} />
-            <Bar dataKey="value" name="Total Assets" radius={[3, 3, 0, 0]} isAnimationActive={false}>
-              {data.map((d, i) => <Cell key={i} fill={d.last ? WF_COLORS.end : WF_COLORS.start} />)}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    </Panel>
-  );
-}
-
-function KeyInsights({ m, since }: { m: Merged; since: string }) {
-  const items: { color: string; text: string }[] = [];
-  const dA = m.assets[CUR] - m.assets[PREV];
-  const pA = pctChange(m.assets[CUR], m.assets[PREV]);
-  const movers = topMovers(m, ASSET_SECTIONS, PREV, CUR, 2).filter(x => Math.sign(x.delta) === Math.sign(dA));
-  if (Math.abs(dA) >= 0.5) {
-    items.push({
-      color: dA >= 0 ? 'bg-blue-600' : 'bg-red-600',
-      text: `Total assets ${dA >= 0 ? 'increased' : 'decreased'} by ${pA === null ? '' : `${Math.abs(pA).toFixed(1)}% `}(IDR ${fmtCompact(Math.abs(dA), 1)}) from ${since}${movers.length ? `, mainly due to ${movers.map(x => x.label.toLowerCase()).join(' and ')}` : ''}.`,
-    });
-  } else {
-    items.push({ color: 'bg-neutral-400', text: `Total assets are unchanged from ${since}.` });
-  }
-  const wc = m.workingCapital;
-  const pW = pctChange(wc[CUR], wc[PREV]);
-  items.push({
-    color: wc[CUR] >= wc[PREV] ? 'bg-teal-600' : 'bg-amber-500',
-    text: `Working capital ${wc[CUR] >= wc[PREV] ? 'improved' : 'declined'}${pW === null ? '' : ` by ${Math.abs(pW).toFixed(1)}%`} to IDR ${fmtCompact(wc[CUR])}${m.currentRatio[CUR] !== null ? ` (current ratio ${m.currentRatio[CUR]!.toFixed(2)})` : ''}.`,
-  });
-  const dY = m.assets[CUR] - m.assets[LY];
-  const pY = pctChange(m.assets[CUR], m.assets[LY]);
-  items.push({
-    color: 'bg-neutral-700',
-    text: `Year-over-year, total assets ${dY >= 0 ? 'grew' : 'fell'}${pY === null ? '' : ` ${Math.abs(pY).toFixed(1)}%`} (IDR ${fmtCompact(Math.abs(dY), 1)}); equity ${m.equity[CUR] >= m.equity[LY] ? 'rose' : 'fell'} to IDR ${fmtCompact(m.equity[CUR])}.`,
-  });
-  return (
-    <Panel title="Key Insights" icon={Lightbulb}>
-      <ul className="space-y-2.5">
-        {items.map((it, i) => (
-          <li key={i} className="flex gap-2.5 text-sm text-neutral-800 leading-snug">
-            <span className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${it.color}`} />{it.text}
-          </li>
-        ))}
-      </ul>
-    </Panel>
-  );
+function insights(m: Merged, C: number, cmpName: string): { tone: 'good' | 'bad' | 'flat'; text: string }[] {
+  const out: { tone: 'good' | 'bad' | 'flat'; text: string }[] = [];
+  const dA = m.assets[CUR] - m.assets[C];
+  const top = topMovers(m, ASSET_SECTIONS, C, CUR, 3).filter(x => Math.sign(x.delta) === Math.sign(dA)).slice(0, 2);
+  out.push(Math.abs(dA) < 0.5 ? { tone: 'flat', text: `Total assets are unchanged from ${cmpName}.` }
+    : { tone: dA > 0 ? 'good' : 'bad', text: `Total assets ${dA > 0 ? 'rose' : 'fell'} by ${idr(Math.abs(dA))}${top.length ? `, mainly in ${top.map(x => x.label).join(' and ')}` : ''}.` });
+  const wc = m.workingCapital, dW = wc[CUR] - wc[C];
+  if (Math.abs(dW) >= 0.5) out.push({ tone: dW > 0 ? 'good' : 'bad', text: `Working capital ${dW > 0 ? 'improved' : 'declined'} by ${idr(Math.abs(dW))} to ${idr(wc[CUR])}.` });
+  const dL = m.liabilities[CUR] - m.liabilities[C];
+  const lt = topMovers(m, LIAB_SECTIONS, C, CUR, 3).find(x => Math.sign(x.delta) === Math.sign(dL));
+  if (Math.abs(dL) >= 0.5) out.push({ tone: dL > 0 ? 'bad' : 'good', text: `Liabilities ${dL > 0 ? 'rose' : 'fell'} by ${idr(Math.abs(dL))}${lt ? `, led by ${lt.label}` : ''}.` });
+  return out;
 }

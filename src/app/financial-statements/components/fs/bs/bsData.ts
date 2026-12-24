@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { FS } from '../ui/tokens';
 import { fetchBalanceSheetSeries, type BalanceSheetSeries, type BsSnapshot } from '@/lib/fsStore';
 
 // Data bersama 4 tampilan Balance Sheet (default / trend / comparison /
@@ -8,7 +9,7 @@ import { fetchBalanceSheetSeries, type BalanceSheetSeries, type BsSnapshot } fro
 // /balance-sheet/series (banyak tanggal), lalu snapshot-nya digabung jadi
 // struktur seksi -> baris -> akun dengan nilai per kolom (index = urutan tanggal).
 
-export const BS_COLORS = { assets: '#2563EB', assetsSoft: '#60A5FA', liabilities: '#F59E0B', equity: '#0D9488', muted: '#BFDBFE' };
+export const BS_COLORS = { assets: FS.own, assetsSoft: '#86C5A5', liabilities: FS.owe, equity: FS.keep, muted: '#B7DCC8' };
 
 export const ASSET_SECTIONS = ['current_assets', 'non_current_assets'];
 export const LIAB_SECTIONS = ['current_liabilities', 'non_current_liabilities'];

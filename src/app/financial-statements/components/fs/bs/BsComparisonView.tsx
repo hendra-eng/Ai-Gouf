@@ -56,7 +56,7 @@ export default function BsComparisonView({ clientId, companyName, printedBy }: V
   const years = Array.from({ length: 6 }, (_, i) => thisYear - i);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <BsToolbar
         filters={
           <>
@@ -96,7 +96,7 @@ function ComparisonBody({ m, qn, labels, basisLabel }: { m: Merged; qn: number; 
   const dA = m.assets[L] - m.assets[B];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <KpiRow>
         <KpiCard label="Total Assets" icon={Database} tone="brand" value={`IDR ${fmtAmount(m.assets[L])}`} delta={<Delta pct={pctChange(m.assets[L], m.assets[B])} suffix={sfx} />} />
         <KpiCard label="Total Liabilities" icon={FileText} tone="rose" value={`IDR ${fmtAmount(m.liabilities[L])}`} delta={<Delta pct={pctChange(m.liabilities[L], m.liabilities[B])} upIsGood={false} suffix={sfx} />} />

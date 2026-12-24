@@ -6,7 +6,7 @@ import { BarChart3, Database, FileText, Percent } from 'lucide-react';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { fmtAmount, todayIso } from '../fsFormat';
 import { fmtCompact, pctChange } from '../bs/bsData';
-import { BsToolbar, ChartTooltip, EmptyData, Legend, Panel, Select, thCls, thRowCls, yearAsOf } from '../bs/BsMono';
+import { BsToolbar, ChartTooltip, EmptyData, Legend, Panel, filterLabelCls, Select, thCls, thRowCls, yearAsOf } from '../bs/BsMono';
 import { PL_COLORS, margin, quarterPeriod, usePlSeries, type Period, type PlMerged, type ViewProps } from './plData';
 import { KpiDelta, Num, PlKpiRow, PlKpiTile, PlTable, ratioPct, type CellCtx } from './PlUi';
 import { plTemplateReport, todayLong } from '../statementTemplate';
@@ -49,15 +49,15 @@ export default function PlComparisonView({ clientId, segment, printedBy, filters
   const years = Array.from({ length: 6 }, (_, i) => thisYear - i);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <BsToolbar
         filters={
           <>
-            <label className="flex items-center gap-2 text-xs font-medium text-neutral-600">
+            <label className={filterLabelCls}>
               Fiscal Year
               <div className="w-28"><Select value={year} onChange={v => setYear(Number(v))}>{years.map(y => <option key={y} value={y}>{y}</option>)}</Select></div>
             </label>
-            <label className="flex items-center gap-2 text-xs font-medium text-neutral-600">
+            <label className={filterLabelCls}>
               Comparison Basis
               <div className="w-56"><Select value={basis} onChange={v => setBasis(v as Basis)}>{BASES.map(b => <option key={b.id} value={b.id}>{b.label}</option>)}</Select></div>
             </label>
@@ -111,7 +111,7 @@ function ComparisonBody({ m, qn, B, labels, basisLabel, year, glRange }: {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PlKpiRow>
         <PlKpiTile label={`Total Revenue${qn < 4 ? ' (YTD)' : ''}`} icon={Database} value={`IDR ${fmtAmount(ytd(m.revenue))}`}
           sub={<KpiDelta pct={pctChange(ytd(m.revenue), lyYtd(m.revenue))} suffix={sfx} />}
@@ -122,7 +122,7 @@ function ComparisonBody({ m, qn, B, labels, basisLabel, year, glRange }: {
         <PlKpiTile label={`Operating Profit${qn < 4 ? ' (YTD)' : ''}`} icon={BarChart3} value={`IDR ${fmtAmount(ytd(m.operatingProfit))}`}
           sub={<KpiDelta pct={pctChange(ytd(m.operatingProfit), lyYtd(m.operatingProfit))} suffix={sfx} />}
           pct={margin(ytd(m.operatingProfit), ytd(m.revenue))} pctLabel="of revenue" />
-        <PlKpiTile label={`Net Profit Change Q${qn} vs ${basisLabel}`} icon={Percent} value={`${dNp >= 0 ? '+' : '-'}IDR ${fmtAmount(Math.abs(dNp))}`}
+        <PlKpiTile color={PL_COLORS.profit} label={`Net Profit Change Q${qn} vs ${basisLabel}`} icon={Percent} value={`${dNp >= 0 ? '+' : '-'}IDR ${fmtAmount(Math.abs(dNp))}`}
           sub={<KpiDelta pct={pctChange(m.netProfit[L], m.netProfit[B])} suffix={`vs ${basisLabel}`} />}
           pct={margin(m.netProfit[L], m.revenue[L])} pctLabel={`of Q${qn} revenue`} />
       </PlKpiRow>
