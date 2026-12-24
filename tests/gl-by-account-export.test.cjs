@@ -52,6 +52,9 @@ function checkSheet(ws, headerRow, expectedHeaderColor) {
   for(let c=1;c<=8;c++) {
     assert.equal(ws.getCell(headerRow,c).alignment.horizontal,'center');
     assert.equal(ws.getCell(headerRow,c).alignment.vertical,'middle');
+    assert.ok(!ws.getCell(headerRow,c).alignment.wrapText);
+    assert.ok(!ws.getCell(headerRow,c).alignment.shrinkToFit);
+    assert.ok(ws.getColumn(c).width>=Math.ceil(headers[c-1].length*1.05)+5);
     assert.equal(ws.getCell(headerRow,c).font.name,'Calibri');
     assert.equal(ws.getCell(headerRow,c).font.size,11);
     assert.equal(ws.getCell(headerRow,c).font.bold,true);

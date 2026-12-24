@@ -7,6 +7,8 @@ const FONT = 'Calibri';
 const COLORS = { header: 'FF203648', white: 'FFFFFFFF', stripe: 'FFF3F6F8',
   total: 'FFE2EBF2', section: 'FFD9E4EC', border: 'FFA6B8C8', text: 'FF172B3A', muted: 'FF64748B' };
 const MONEY_FORMAT = '#,##0.00;-#,##0.00;"-"';
+// A calculated grand-total zero is a real value, distinct from an unused cell.
+const GRAND_TOTAL_MONEY_FORMAT = '#,##0.00;-#,##0.00;0.00';
 const amountDisplay = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const RIGHT = new Set(['debit','credit','balance','debit_idr','credit_idr','net_movement_idr','opening_balance_idr','running_balance_idr','journal_difference_idr']);
 const CENTER = new Set(['date','transaction_date','journal_line_no','account_code','journal_validation','journal_status','posted_at']);
@@ -37,7 +39,8 @@ export async function buildGlDetailExcel(report: PrintReport, printedAt: string)
       key: c.key,
       // Fit identifiers within a controlled bound and ensure amounts fit without
       // ####. Free-form references/descriptions never determine column width.
-      width: c.type === 'money'
+      // Single-line bold header + room for Excel's AutoFilter arrow.
+      width: Math.max(Math.ceil(c.header.length * 1.05) + 5, c.type === 'money'
         ? Math.min(30, [...report.table.rows, ...(report.table.totals ? [report.table.totals] : [])]
           .reduce((w, row) => {
             const value = row[c.key];
@@ -46,7 +49,7 @@ export async function buildGlDetailExcel(report: PrintReport, printedAt: string)
         : ['journal_no','voucher','transaction_no','number','account_code'].includes(c.key)
           ? Math.min(['journal_no','voucher'].includes(c.key) ? 40 : ['transaction_no','number'].includes(c.key) ? 30 : 18,
             report.table.rows.reduce((w, row) => Math.max(w, String(row[c.key] ?? '').length + 3), c.width ?? 16))
-          : c.width ?? 16,
+          : c.width ?? 16),
     })),
   ];
   const textRow = (value: string, size: number, height: number, bold = false, italic = false, muted = false) => {
@@ -69,8 +72,8 @@ export async function buildGlDetailExcel(report: PrintReport, printedAt: string)
     const cell = header.getCell(c);
     cell.font = { name: FONT, size: 11, bold: true, color: { argb: COLORS.white } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.header } };
-    // Wrap only headings, not transactions. Keep filter buttons and header names readable.
-    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true, shrinkToFit: false };
+    // Headers stay centered on ONE line; width includes AutoFilter space.
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: false, shrinkToFit: false };
   }
 
   let stripeIndex = 0;
@@ -98,7 +101,7 @@ export async function buildGlDetailExcel(report: PrintReport, printedAt: string)
     const movement = byAccount && style === 'total' && data.description === 'Total Movement';
     const closing = byAccount && style === 'total' && data.description === 'Closing Balance';
     const isTotal = total || movement || closing;
-    const structural = opening || movement || closing;
+    const structural = total || opening || movement || closing;
     const row = ws.addRow(spaced(columns.map(c => cellValue(c, data, structural))));
     row.height = isTotal ? 18 : 15;
     const fill = closing || total ? COLORS.total : opening || movement ? COLORS.white
@@ -108,7 +111,7 @@ export async function buildGlDetailExcel(report: PrintReport, printedAt: string)
       cell.font = { name: FONT, size: 11, bold: isTotal, italic: opening, color: { argb: COLORS.text } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fill } };
       cell.alignment = { horizontal: alignment(col.key), vertical: 'middle', wrapText: false, shrinkToFit: false };
-      if (col.type === 'money') cell.numFmt = MONEY_FORMAT;
+      if (col.type === 'money') cell.numFmt = total ? GRAND_TOTAL_MONEY_FORMAT : MONEY_FORMAT;
       else if (col.type === 'date') cell.numFmt = 'dd/mm/yyyy';
       else if (col.type === 'number') cell.numFmt = col.numberFormat || '0';
       if (isTotal && !closing) cell.border = { top: { style: 'thin', color: { argb: COLORS.border } } };

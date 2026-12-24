@@ -79,7 +79,8 @@ async function main() {
   assert.equal(ws.getCell('I12').value,35);
   assert.equal(ws.getCell('J12').value,25);
   assert.equal(ws.getCell('K12').value,10);
-  assert.equal(ws.getCell('N12').value,'-');
+  assert.equal(ws.getCell('N12').value,null);
+  for(const c of [2,3,4,5,6,7,12,13,14,15,16,17,18,19]) assert.equal(ws.getCell(12,c).value,null);
   assert.equal(ws.getCell('B1').font.name,'Calibri');
   assert.equal(ws.getCell('B1').font.size,14);
   assert.equal(ws.getCell('B2').font.size,12);
@@ -97,7 +98,9 @@ async function main() {
     assert.equal(h.font.size,11);
     assert.equal(h.alignment.horizontal,'center');
     assert.equal(h.alignment.vertical,'middle');
-    assert.equal(h.alignment.wrapText,true);
+    assert.ok(!h.alignment.wrapText);
+    assert.ok(!h.alignment.shrinkToFit);
+    assert.ok(ws.getColumn(c).width>=Math.ceil(expectedHeaders[c-2].length*1.05)+5);
     for(let row=7;row<=11;row++){
       const cell=ws.getCell(row,c);
       assert.notEqual(cell.value,null);
@@ -126,6 +129,8 @@ async function main() {
   assert.equal(we.getWorksheet(1).autoFilter,'B6:S6');
   assert.equal(we.getWorksheet(1).getCell('H7').value,'TOTAL');
   assert.equal(we.getWorksheet(1).getCell('I7').value,0);
+  assert.equal(we.getWorksheet(1).getCell('I7').numFmt,'#,##0.00;-#,##0.00;0.00');
+  assert.equal(we.getWorksheet(1).getCell('L7').value,null);
   // GL by Account generic Excel branch (actual). Section rows remain left-aligned.
   const accountReport = { ...r, excelGlDetail:false, excelGutter:false, excelGlLayout:true, table: {
     columns: [{key:'date',header:'Date',width:14},{key:'description',header:'Description',width:48},{key:'debit',header:'Debit',type:'money',width:18}],
@@ -193,7 +198,7 @@ async function main() {
     assert.equal(result.getColumn(17).width,22);
     for(let row=7;row<=result.rowCount;row++) for(let c=0;c<18;c++){
       let expected=sheet.getCell(row,colOf(expectedHeaders[c])).value;
-      if(expected==null || typeof expected==='string'&&!expected.trim()) expected='-';
+      if(expected==null || typeof expected==='string'&&!expected.trim()) expected=row===result.rowCount?null:'-';
       assert.deepEqual(result.getCell(row,c+2).value,expected);
     }
     if(process.env.GL_DETAIL_REAL_TEST_XLSX) fs.writeFileSync(process.env.GL_DETAIL_REAL_TEST_XLSX,Buffer.from(await actualBlob.arrayBuffer()));
