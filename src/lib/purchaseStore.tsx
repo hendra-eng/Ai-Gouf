@@ -891,10 +891,12 @@ export interface BillInput {
   payment_terms: string; currency: string; exchange_rate?: number | null; source_doc_type: string; source_ref: string | null; category: string;
   description: string | null; tax_type: BillTaxType; tax_inclusive: boolean; ap_account_code: string;
   tax_account_code: string | null; notes: string | null; submit: boolean; lines: BillLineInput[];
+  branch?: string | null; department?: string | null; project?: string | null; cost_center?: string | null;
 }
 export interface BillEntry extends BackendPurchaseTransaction {
   tax_type: BillTaxType | null;
   tax_inclusive: boolean;
+  branch?: string | null; department?: string | null; project?: string | null; cost_center?: string | null;
   editable: boolean;
   lines: (BackendPurchaseTransactionLine & { discount_type: BillDiscountType | null; discount_value: number | null; foreign_unit_price?: number | null; foreign_discount?: number | null; input_unit_price?: number | null })[];
 }

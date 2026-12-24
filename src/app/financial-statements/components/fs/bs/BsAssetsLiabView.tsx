@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
 import { BarChart3, Database, FileText, PieChart as PieIcon, Scale, Wallet } from 'lucide-react';
+import { MappingNotice } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { FS_SERIES } from '../ui/tokens';
 import { Select, inputCls } from './BsMono';
@@ -61,6 +62,7 @@ export default function BsAssetsLiabView({ clientId, companyName, printedBy }: V
         })}
       />
       {error && <ErrorBlock message={error} />}
+      <MappingNotice meta={data?.client} />
       {loading && !m && <LoadingBlock />}
       {m && <Body m={m} cmpLbl={cmpLbl} asOf={asOf} />}
     </div>

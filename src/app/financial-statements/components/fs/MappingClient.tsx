@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { AlertTriangle, Loader2, Pencil, RotateCcw, Search, Wand2, X } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import {
-  applyFsMappingDefaults, fetchFsMapping, resetFsMapping, saveFsMapping, type FsMapping, type MappedAccount, type MappingFields,
+  applyFsMappingDefaults, fetchFsMapping, fetchMappingHistory, resetFsMapping, saveFsMapping, type FsMapping, type MappedAccount, type MappingFields,
 } from '@/lib/fsStore';
 import FsShell, { ErrorBlock, LoadingBlock, NoClient } from './FsShell';
 import { Field, Select } from './PeriodPicker';
@@ -33,18 +33,22 @@ function Editor({ a, m, clientId, onDone }: { a: MappedAccount; m: FsMapping; cl
   const s = a.saved;
   const [f, setF] = useState<MappingFields>({
     fs_section: s?.fs_section ?? null, fs_line: s?.fs_line ?? null, equity_component: s?.equity_component ?? null,
-    cash_flow_category: s?.cash_flow_category ?? null, cash_flow_line: s?.cash_flow_line ?? null, note_key: s?.note_key ?? null,
+    cash_flow_category: s?.cash_flow_category ?? null, cash_flow_line: s?.cash_flow_line ?? null, cash_flow_direct: s?.cash_flow_direct ?? null, note_key: s?.note_key ?? null,
   });
   const [busy, setBusy] = useState(false);
   const bs = a.jenis === 'BS';
   const sections = bs ? m.options.balance_sheet_sections : m.options.profit_loss_sections;
   const effectiveSection = f.fs_section ?? a.section;
+  // Baris metode langsung hanya untuk akun operasi; investasi, pendanaan, dan kas mengikuti kategorinya.
+  const cat = f.cash_flow_category ?? a.cash_flow_category;
+  const direct = a.cash_flow_direct_effective;
+  const canDirect = (bs ? !!cat && !['CASH', 'INVESTING', 'FINANCING'].includes(cat) : true) || (bs && !cat && direct?.activity === 'operating');
   const set = (k: keyof MappingFields, v: string) => setF(p => ({ ...p, [k]: v || null }));
 
   const save = async () => {
     if (!a.coa_id) return;
     setBusy(true);
-    try { await saveFsMapping(clientId, a.coa_id, f); toast.success(`Mapping saved for ${kodeAkun(a.code)}`); onDone(true); }
+    try { await saveFsMapping(clientId, a.coa_id, canDirect ? f : { ...f, cash_flow_direct: null }); toast.success(`Mapping saved for ${kodeAkun(a.code)}`); onDone(true); }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Save failed'); }
     finally { setBusy(false); }
   };
@@ -94,6 +98,14 @@ function Editor({ a, m, clientId, onDone }: { a: MappedAccount; m: FsMapping; cl
               <input value={f.cash_flow_line ?? ''} onChange={e => set('cash_flow_line', e.target.value)} placeholder={a.cash_flow_line ? `Default: ${a.cash_flow_line}` : 'e.g. (Increase)/decrease in trade receivables'} className={fieldCls} />
             </Field>
           </>
+        )}
+        {canDirect && (
+          <Field salesFont label="Cash flow line, direct method">
+            <Select salesFont value={f.cash_flow_direct ?? ''} onChange={v => set('cash_flow_direct', v)}>
+              <option value="">Automatic{!a.cash_flow_direct && direct?.activity === 'operating' ? ` (${direct.label})` : ''}</option>
+              {m.options.cash_flow_direct_lines.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}
+            </Select>
+          </Field>
         )}
       </div>
       <div className="flex items-center gap-2">
@@ -250,6 +262,7 @@ export default function MappingClient() {
                                   ? <><div>{label(o?.cash_flow_categories, a.cash_flow_category)}</div><div className="text-[11px] font-medium text-neutral-500">{a.cash_flow_line}</div></>
                                   : <span className="text-red-700 font-medium">Not mapped</span>
                               ) : <span className="text-neutral-500">Via net profit</span>}
+                              {a.cash_flow_direct && <div className="text-[11px] font-medium text-neutral-500">Direct method: {a.cash_flow_direct_effective?.label}</div>}
                             </td>
                             <td className="px-3 py-2 text-neutral-700">{label(o?.notes, a.note_key)}</td>
                             <td className="px-3 py-2"><span className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${SOURCE[a.mapping_source].cls}`}>{SOURCE[a.mapping_source].label}</span></td>
@@ -278,11 +291,42 @@ export default function MappingClient() {
                 automatically. “Apply defaults” copies those rules into this client&apos;s own mapping so they can be reviewed and edited.
                 Editing requires Supervisor (Tahap 3) or above.
               </p>
+              <Changes clientId={activeClientId} options={data.options} />
             </div>
           )}
         </>
       )}
     </FsShell>
+  );
+}
+
+// ── Riwayat perubahan ────────────────────────────────────────────────
+
+const FIELD: Record<keyof MappingFields, string> = {
+  fs_section: 'Report section', fs_line: 'Report line', equity_component: 'Equity component', cash_flow_category: 'Cash flow category',
+  cash_flow_line: 'Cash flow line', cash_flow_direct: 'Direct method line', note_key: 'CALK note',
+};
+
+function Changes({ clientId, options: o }: { clientId: string; options: FsMapping['options'] }) {
+  const q = useQuery({ queryKey: ['fs', 'mapping-history', clientId], queryFn: () => fetchMappingHistory(clientId) });
+  if (!q.data) return null;
+  const { items, frozen_years: frozen } = q.data;
+  const all = [...o.balance_sheet_sections, ...o.profit_loss_sections, ...o.equity_components, ...o.cash_flow_categories, ...o.cash_flow_direct_lines, ...o.notes];
+  const text = (v: string | null) => (v ? all.find(x => x.key === v)?.label ?? v : 'Default');
+  return (
+    <Card title="Mapping changes" hint={frozen.length ? `Reports for FY ${frozen.map(v => v.fiscal_year).join(', ')} keep the mapping from when ${frozen.length === 1 ? 'that year was' : 'those years were'} closed. Changes here apply to open periods only.` : 'When a year is closed, its mapping is kept with it. Until then, changes here apply to every period.'}>
+      {items.length === 0 ? <p className="text-xs text-neutral-500">No changes recorded yet.</p> : (
+        <ul className="max-h-80 divide-y divide-neutral-200 overflow-y-auto text-xs">
+          {items.map(x => (
+            <li key={x.id} className="grid gap-x-6 gap-y-1 py-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="min-w-0"><span className="font-mono text-[11px] text-neutral-500">{kodeAkun(x.account_code ?? '')}</span> <span className="font-medium text-neutral-900">{x.account_name}</span>
+                <span className="block text-neutral-600">{Object.entries(x.changes).map(([k, [a, b]]) => `${FIELD[k as keyof MappingFields] ?? k}: ${text(a)} to ${text(b)}`).join('; ')}</span></div>
+              <span className="text-[11px] text-neutral-500 sm:text-right">{x.created_by_name || 'Unknown user'}<br />{new Date(x.created_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

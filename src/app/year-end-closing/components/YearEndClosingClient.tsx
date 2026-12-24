@@ -462,7 +462,7 @@ function ClosedDetail({ options, selectedKey, onSelect, tick, onGl }: {
 
             {d.in_sync === false && (
               <p className="mt-4 flex items-center gap-1.5 text-[11px] text-amber-700">
-                <AlertTriangle size={12} /> Angka laba sekarang berbeda dari snapshot (mapping COA berubah setelah closing). Re-open lalu close ulang untuk memperbarui jurnal penutup.
+                <AlertTriangle size={12} /> Angka laba sekarang berbeda dari saat ditutup karena jurnal di tahun itu berubah. Lihat akunnya di Financial Statements &gt; Closed Years; Re-open lalu close ulang untuk memperbarui jurnal penutup.
               </p>
             )}
           </div>

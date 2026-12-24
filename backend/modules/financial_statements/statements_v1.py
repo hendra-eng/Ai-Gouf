@@ -52,7 +52,7 @@ from ..api_response import gagal, sukses
 from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
 from ..management.clients_v1 import _require_level_v1
-from . import fs_store, mapped
+from . import fs_snapshot, fs_store, mapped
 
 logger = get_module_logger("fs_statements_v1")
 
@@ -204,13 +204,16 @@ def _buku(kid: str) -> mapped.Buku:
     return fs_store.buat_buku(kid, pakai_cache=True)
 
 
-def _meta_klien(kid: str, buku: mapped.Buku) -> Dict[str, Any]:
+def _meta_klien(kid: str, buku: mapped.Buku, awal_tampil: Optional[date] = None, laporan: str = "balance_sheet") -> Dict[str, Any]:
+    """`mapping.version` terisi = laporan memakai mapping beku tahun tertutup; `regrouped_years` = tahun tertutup yang ikut
+    tampil sejak `awal_tampil` tetapi dikelompokkan ulang dengan mapping sekarang."""
     klien = dbc.get_management_client_by_id(kid) or {}
     return {
         "management_client_id": kid,
         "company_name": klien.get("nama_client"),
         "books_start": buku.awal_pembukuan.isoformat() if buku.awal_pembukuan else None,
         "has_data": buku.ada_data,
+        "mapping": fs_snapshot.info_versi(buku, awal_tampil, laporan),
     }
 
 
@@ -261,9 +264,9 @@ def balance_sheet(
             pemb = compare_as_of
         else:
             raise GagalValidasi("compare tidak valid.", "INVALID_COMPARE")
-        buku = _buku(kid)
+        buku = _buku(kid).untuk(per)
         data = mapped.susun_neraca(buku, per, pemb, show_zero)
-        data["client"] = _meta_klien(kid, buku)
+        data["client"] = _meta_klien(kid, buku, pemb)
     except GagalValidasi as e:
         return _respon_gagal(e)
     except Exception as e:  # noqa: BLE001
@@ -301,14 +304,14 @@ def balance_sheet_series(
             raise GagalValidasi("dates wajib diisi.", "INVALID_DATE")
         if len(tanggal) > MAKS_TANGGAL_SERI:
             raise GagalValidasi(f"Maksimal {MAKS_TANGGAL_SERI} tanggal per permintaan.", "TOO_MANY_DATES")
-        buku = _buku(kid)
+        buku = _buku(kid).untuk(tanggal[-1])  # satu mapping untuk semua kolom: yang berlaku di tanggal terakhir
         snapshots = []
         warnings = []
         for t in tanggal:
             snap = mapped.susun_neraca(buku, t, None, show_zero)
             warnings = snap.pop("warnings")
             snapshots.append(snap)
-        meta = _meta_klien(kid, buku)
+        meta = _meta_klien(kid, buku, tanggal[0])
     except GagalValidasi as e:
         return _respon_gagal(e)
     except Exception as e:  # noqa: BLE001
@@ -340,9 +343,11 @@ def profit_loss(
     except Exception as e:  # noqa: BLE001
         logger.exception("Gagal menyusun profit & loss: %s", e)
         return gagal(message="Gagal membaca data transaksi.", errors={"code": "DB_ERROR"}, status_code=500)
+    buku = buku.untuk(sampai)
     data = mapped.susun_laba_rugi(buku, dari, sampai, pemb, segmen, breakdown == "monthly")
+    data["segment_coverage"] = mapped.cakupan_segmen(buku, dari, sampai, segmen[0]) if segmen else None
     data["period_info"] = _info_periode(jenis, dari, sampai, pemb)
-    data["client"] = _meta_klien(kid, buku)
+    data["client"] = _meta_klien(kid, buku, min(dari, pemb[1]) if pemb else dari, "profit_loss")
     return sukses(data=data)
 
 
@@ -381,7 +386,7 @@ def profit_loss_series(
             raise GagalValidasi("periods wajib diisi.", "INVALID_PERIOD")
         if len(rentang) > MAKS_TANGGAL_SERI:
             raise GagalValidasi(f"Maksimal {MAKS_TANGGAL_SERI} periode per permintaan.", "TOO_MANY_PERIODS")
-        buku = _buku(kid)
+        buku = _buku(kid).untuk(max(r[1] for r in rentang))
     except GagalValidasi as e:
         return _respon_gagal(e)
     except Exception as e:  # noqa: BLE001
@@ -396,8 +401,10 @@ def profit_loss_series(
         r.pop("months", None)
         reports.append(r)
     return sukses(data={
-        "reports": reports, "warnings": warnings, "client": _meta_klien(kid, buku),
+        "reports": reports, "warnings": warnings, "client": _meta_klien(kid, buku, min(r[1] for r in rentang), "profit_loss"),
         "segment": {"type": segmen[0], "value": segmen[1]} if segmen else None,
+        # Untuk rentang seluruh periode yang diminta.
+        "segment_coverage": mapped.cakupan_segmen(buku, min(r[0] for r in rentang), max(r[1] for r in rentang), segmen[0]) if segmen else None,
     })
 
 
@@ -416,9 +423,10 @@ def changes_in_equity(
     except Exception as e:  # noqa: BLE001
         logger.exception("Gagal menyusun perubahan ekuitas: %s", e)
         return gagal(message="Gagal membaca data transaksi.", errors={"code": "DB_ERROR"}, status_code=500)
+    buku = buku.untuk(sampai)
     data = mapped.susun_perubahan_ekuitas(buku, dari, sampai)
     data["period_info"] = _info_periode(jenis, dari, sampai, None)
-    data["client"] = _meta_klien(kid, buku)
+    data["client"] = _meta_klien(kid, buku, dari, "equity")
     return sukses(data=data)
 
 
@@ -437,11 +445,12 @@ def cash_flow(
     except Exception as e:  # noqa: BLE001
         logger.exception("Gagal menyusun arus kas: %s", e)
         return gagal(message="Gagal membaca data transaksi.", errors={"code": "DB_ERROR"}, status_code=500)
+    buku = buku.untuk(sampai)
     data = mapped.susun_arus_kas(buku, dari, sampai)
     if pemb:
         data["compare"] = mapped.susun_arus_kas(buku, *pemb)
     data["period_info"] = _info_periode(jenis, dari, sampai, pemb)
-    data["client"] = _meta_klien(kid, buku)
+    data["client"] = _meta_klien(kid, buku, min(dari, pemb[1]) if pemb else dari, "cash_flow")
     return sukses(data=data)
 
 
@@ -480,7 +489,7 @@ def cash_flow_series(
     try:
         kid = _klien(management_client_id, _u)
         rentang = _rentang_dari_query(periods)
-        buku = _buku(kid)
+        buku = _buku(kid).untuk(max(r[1] for r in rentang))
     except GagalValidasi as e:
         return _respon_gagal(e)
     except Exception as e:  # noqa: BLE001
@@ -503,7 +512,7 @@ def cash_flow_series(
         "periods": hasil,
         "cash_accounts": semua["cash_accounts"],
         "unmapped_accounts": semua["unmapped_accounts"],
-        "client": _meta_klien(kid, buku),
+        "client": _meta_klien(kid, buku, min(r[1] for r in rentang), "cash_flow"),
     })
 
 
@@ -518,6 +527,33 @@ def segments(management_client_id: str = Query(...), _u: Dict[str, Any] = Depend
     return sukses(data={"types": [{"key": k, "label": label, "values": ada.get(k, [])} for k, label in SEGMEN]})
 
 
+@router.get("/closed-years", summary="Laporan yang dibekukan saat tutup buku, dicocokkan dengan buku besar sekarang")
+def closed_years(management_client_id: str = Query(...), _u: Dict[str, Any] = Depends(get_current_user_v1)):
+    try:
+        kid = _klien(management_client_id, _u)
+        return sukses(data={"items": fs_snapshot.daftar_tahun(kid, _buku(kid))})
+    except GagalValidasi as e:
+        return _respon_gagal(e)
+    except Exception as e:  # noqa: BLE001
+        logger.exception("Gagal membaca tahun tertutup: %s", e)
+        return gagal(message="Gagal membaca laporan tahun tertutup.", errors={"code": "DB_ERROR"}, status_code=500)
+
+
+@router.get("/closed-years/{snapshot_id}", summary="1 laporan beku: laporan terbit + rincian per akun")
+def closed_year_detail(snapshot_id: int, management_client_id: str = Query(...), _u: Dict[str, Any] = Depends(get_current_user_v1)):
+    try:
+        kid = _klien(management_client_id, _u)
+        data = fs_snapshot.detail_tahun(kid, snapshot_id, _buku(kid))
+        if data is None:
+            raise GagalValidasi("This closing snapshot does not exist.", "NOT_FOUND", 404)
+        return sukses(data=data)
+    except GagalValidasi as e:
+        return _respon_gagal(e)
+    except Exception as e:  # noqa: BLE001
+        logger.exception("Gagal membaca laporan beku: %s", e)
+        return gagal(message="Gagal membaca laporan tahun tertutup.", errors={"code": "DB_ERROR"}, status_code=500)
+
+
 # ============================================================
 # CALK
 # ============================================================
@@ -526,17 +562,10 @@ def _susun_calk(kid: str, current_user: Dict[str, Any], p: ParamPeriode):
     fs_store.pastikan_note_klien(kid, current_user.get("id"))
     buku = _buku(kid)
     dari, sampai, jenis, pemb = _periode_dari_query(buku, *p.args)
-    notes = fs_store.daftar_note_klien(kid)
-    ids = [n["id"] for n in notes]
-    klien = dbc.get_management_client_by_id(kid) or {}
-    konteks = {
-        "company": klien.get("nama_client") or "The Company",
-        "period_start": dari.strftime("%d %B %Y"), "period_end": sampai.strftime("%d %B %Y"), "year": str(sampai.year),
-    }
-    data = mapped.susun_calk(buku, notes, fs_store.override_periode(ids, sampai), fs_store.konten_periode(ids, sampai),
-                             sampai, dari, pemb, konteks)
+    buku = buku.untuk(sampai)
+    data = fs_store.susun_notes(kid, buku, dari, sampai, pemb)
     data["period_info"] = _info_periode(jenis, dari, sampai, pemb)
-    data["client"] = _meta_klien(kid, buku)
+    data["client"] = _meta_klien(kid, buku, min(dari, pemb[1]) if pemb else dari, "notes")
     data["disabled_notes"] = [
         {"id": n["id"], "note_key": n["note_key"], "title": n["title"], "note_type": n["note_type"], "is_custom": not n.get("template_id")}
         for n in fs_store.daftar_note_klien(kid, termasuk_nonaktif=True) if not n["is_enabled"]

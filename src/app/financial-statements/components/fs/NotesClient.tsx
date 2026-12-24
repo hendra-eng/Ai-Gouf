@@ -13,6 +13,7 @@ import {
   createNote, deleteNote, fetchNoteAudit, fetchNotes, notesDocxUrl, removeNoteOverride, saveNoteContent, setNoteOverride, updateNote,
   type FsNote, type FsNotes, type NoteAudit, type NoteRow, type PeriodQuery,
 } from '@/lib/fsStore';
+import { MappingNotice } from './CheckBanner';
 import FsShell, { ErrorBlock, LoadingBlock, NoClient } from './FsShell';
 import { Field, Select } from './PeriodPicker';
 import { BsDropdown, Segmented, filterLabelCls, inputCls as monoInputCls, thCls, thRowCls, trCls } from './bs/BsMono';
@@ -407,6 +408,7 @@ export default function NotesClient() {
             </FsActions>
           )}
           {error && <ErrorBlock message={error} />}
+          <MappingNotice meta={data?.client} />
           {compare === 'custom' && !customOk && <p className="rounded-xl border border-dashed border-neutral-300 px-4 py-6 text-center text-xs text-neutral-500">Choose the start and end date to compare with.</p>}
           {loading && <LoadingBlock />}
           {data && <NotesBody d={data} clientId={activeClientId} onChanged={refresh} />}

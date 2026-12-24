@@ -2,6 +2,8 @@
 
 import JournalVoucherField from '@/components/arap/JournalVoucherField';
 import ZafebSelect from '@/components/shared/ZafebSelect';
+import DimensionFields from '@/components/shared/DimensionFields';
+import { dimensionsFrom, dimensionsPayload, emptyDimensions } from '@/lib/dimensionsStore';
 import { FormDocumentsHint, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows, TransactionEditor, FORM_BUTTON, FORM_PRIMARY } from '@/app/transactions/components/TransactionFormLayout';
 
 // Form transaksi Cash & Bank: input manual (kas tunai / kas kecil / bank tanpa
@@ -93,6 +95,7 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
   const [pihak, setPihak] = useState('');
   const [referensi, setReferensi] = useState('');
   const [keterangan, setKeterangan] = useState('');
+  const [segmen, setSegmen] = useState(emptyDimensions);
   const [baris, setBaris] = useState<Baris[]>([barisKosong('receipt')]);
   const [menyimpan, setMenyimpan] = useState(false);
   const [review, setReview] = useState<{amount:number; journal:BcJournalLine[]} | null>(null);
@@ -108,6 +111,7 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
     if (!open) return;
     setPesan(null);
     setReview(null);
+    setSegmen(dimensionsFrom(initial));
     if (initial) {
       setDirection(initial.direction);
       setTanggal(initial.tx_date);
@@ -199,6 +203,7 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
       counterparty: pihak || null,
       reference: referensi || null,
       description: keterangan || null,
+      ...dimensionsPayload(segmen),
       lines: baris.map((b) => b.type === 'invoice'
         ? { type: direction === 'receipt' ? 'sales_invoice' as const : 'purchase' as const, invoice_id: b.invoiceId, amount: parseCashAmount(b.amount), description: b.description || null }
         : { type: 'account' as const, coa_id: b.coaId, side: b.side, amount: parseCashAmount(b.amount), description: b.description || null }),
@@ -287,6 +292,8 @@ export default function CashBankTransactionModal({ open, onClose, initial, prese
             <span className="text-[11px] text-neutral-500">Description</span>
             <input value={keterangan} onChange={(e) => setKeterangan(e.target.value)} className={`mt-1 ${input}`} />
           </label>
+          <DimensionFields clientId={clientId} value={segmen} onChange={setSegmen} inputClassName={`mt-1 ${input}`}
+            placeholder={baris.some((b) => b.type === 'invoice') ? 'Taken from the invoice if left empty' : 'Optional'} />
         </div></FormPanel>
 
         <FormPanel title="Transaction Details" subtitle="Allocate to invoices or other accounts."><div className="space-y-2">

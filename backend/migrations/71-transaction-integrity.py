@@ -10,9 +10,9 @@ from modules.transactions.integrity_models import CorrectionRequest
 # Exact fields used by booked GL and source identity. Settlement cache fields and notes remain editable.
 HEADERS=[
  ("financial_transaction_sales_invoices","posting_status","posted,partial,paid","posted,partial,paid","opening","management_client_id,client_id,invoice_no,invoice_date,customer_name,dpp,ppn,pph,gross_amount,currency,exchange_rate,foreign_amount,cabang,project_name,deleted_at,is_opening_balance"),
- ("financial_transaction_purchase_transactions","status","posted","posted","opening","management_client_id,client_id,purchase_no,purchase_date,invoice_date,invoice_number,vendor_name,subtotal,discount,tax_amount,total,accounts_payable,currency,exchange_rate,foreign_amount,ap_account_code,ap_account_name,tax_account_code,tax_account_name,deleted_at,is_opening_balance"),
+ ("financial_transaction_purchase_transactions","status","posted","posted","opening","management_client_id,client_id,purchase_no,purchase_date,invoice_date,invoice_number,vendor_name,subtotal,discount,tax_amount,total,accounts_payable,currency,exchange_rate,foreign_amount,ap_account_code,ap_account_name,tax_account_code,tax_account_name,branch,department,project,cost_center,deleted_at,is_opening_balance"),
  ("financial_transaction_journal_entry_drafts","status","posted","posted","none","management_client_id,client_id,je_number,entry_date,posting_date,source_type,source_reference,total_debit,total_credit,currency,is_adjustment,adjustment_category,reversal_of,auto_reverse,deleted_at"),
- ("financial_transaction_bank_cash_transactions","status","posted,reversed","posted,reversed","none","client_id,tx_number,tx_date,bank_coa_id,bank_account_code,bank_account_name,amount,direction,currency,fx_amount,fx_rate,deleted_at"),
+ ("financial_transaction_bank_cash_transactions","status","posted,reversed","posted,reversed","none","client_id,tx_number,tx_date,bank_coa_id,bank_account_code,bank_account_name,amount,direction,currency,fx_amount,fx_rate,branch,department,project,cost_center,deleted_at"),
  ("asset_other_transactions","status","posted,reversed","posted,reversed","none","client_id,journal_no,journal_date,currency,exchange_rate,total_debit,total_credit,cost_center,branch,project,department,deleted_at"),
 ]
 CHILDREN=[

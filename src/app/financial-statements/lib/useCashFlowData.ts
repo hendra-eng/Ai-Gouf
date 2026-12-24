@@ -49,7 +49,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useActiveClient } from '@/lib/activeClient';
-import { ambilLaporanBulanan, generateLaporanBulanan, ambilCoaClient } from '@/app/zafeb-ai/lib/api';
+import { ambilLaporanBulanan, generateLaporanBulanan } from '@/app/zafeb-ai/lib/api';
 import {
   CF_CORE as MOCK_CF_CORE,
   COMPANY,
@@ -148,13 +148,14 @@ function namaAkunDari(noAkun: string, petaCoa: Record<string, any>): string {
   return petaCoa[noAkun]?.nama_akun || noAkun || 'Lainnya';
 }
 
-function hitungDataArusKas(hasil: any, coa: any[], tahun: number) {
+function hitungDataArusKas(hasil: any, tahun: number) {
   const arusKasBulanan = hasil?.arus_kas_bulanan;
   if (!arusKasBulanan?.per_bulan) return null;
 
   const petaCoa: Record<string, any> = {};
-  for (const akun of coa || []) {
-    if (akun?.no_akun) petaCoa[String(akun.no_akun)] = akun;
+  // Nama akun juga dikirim backend bersama laporan, jadi tidak bergantung pada daftar COA terpisah.
+  for (const [no, info] of Object.entries<any>(hasil?.trial_balance_bulanan || {})) {
+    if (!petaCoa[no]) petaCoa[no] = { no_akun: no, nama_akun: info.nama_akun, sub_kategori: info.sub_kategori };
   }
 
   const perBulan: PerBulanArusKas[] = arusKasBulanan.per_bulan;
@@ -306,13 +307,11 @@ function hitungDataArusKas(hasil: any, coa: any[], tahun: number) {
 }
 
 async function fetchCashFlowData(clientId: string, tahun: number) {
-  const [coaRes, laporanRes] = await Promise.all([
-    ambilCoaClient(clientId).catch(() => ({ coa: [] })),
+  const [laporanRes] = await Promise.all([
     ambilLaporanBulanan(clientId, tahun).catch(() => generateLaporanBulanan(clientId, tahun)),
   ]);
   const hasil = (laporanRes as any)?.hasil;
-  const coa = (coaRes as any)?.coa || [];
-  return hitungDataArusKas(hasil, coa, tahun);
+  return hitungDataArusKas(hasil, tahun);
 }
 
 // [DIUBAH -- cache lewat TanStack Query] Sama seperti useProfitLossData.ts &

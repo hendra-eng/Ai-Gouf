@@ -1158,6 +1158,7 @@ def _siapkan_data_transaksi(
         "ap_account_name": akun_ap.get("account_name") or None,
         "tax_account_code": akun_pajak.get("account_code") or None,
         "tax_account_name": akun_pajak.get("account_name") or None,
+        "branch": (t["dept"] or None) and t["dept"].strip()[:150],
     }
 
 

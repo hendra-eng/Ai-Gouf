@@ -606,10 +606,10 @@ export default function ReconciliationPage() {
     }
   };
 
-  const handleNonInvoice = async (mutationId: string, kategori: string, baris: BarisLawanInput[]) => {
+  const handleNonInvoice = async (mutationId: string, kategori: string, baris: BarisLawanInput[], branch: string | null) => {
     const m = mutations.find((x) => x.id === mutationId);
     if (!m) return;
-    await catatNonInvoice(m, kategori, baris); // error dilempar ke form supaya tampil di sana
+    await catatNonInvoice(m, kategori, baris, branch); // error dilempar ke form supaya tampil di sana
     setSelectedMutation(null);
     toast.success(`${kategori} recorded as a DRAFT journal — continue with Approve in Journal Preview.`);
   };
@@ -1181,7 +1181,8 @@ export default function ReconciliationPage() {
                   masuk={!!mutasiTerpilih.credit}
                   akun={akunLawan}
                   busy={busy.has(mutasiTerpilih.id)}
-                  onSubmit={(kategori, baris) => handleNonInvoice(mutasiTerpilih.id, kategori, baris)}
+                  clientId={activeClientId ? String(activeClientId) : null}
+                  onSubmit={(kategori, baris, branch) => handleNonInvoice(mutasiTerpilih.id, kategori, baris, branch)}
                 />
               </div>
             )}

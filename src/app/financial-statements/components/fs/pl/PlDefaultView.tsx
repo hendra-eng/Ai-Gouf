@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { WarningsPanel } from '../CheckBanner';
+import { MappingNotice, SegmentCoverageNotice, WarningsPanel } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { fmtAmount, fmtDate, todayIso } from '../fsFormat';
 import { useBsPeriod } from '../bs/BsPeriodFilter';
@@ -74,6 +74,8 @@ export default function PlDefaultView({ clientId, segment, printedBy, onSegmentC
       {!period.valid && <ErrorBlock message="The start date must be on or before the end date." />}
       {error && <ErrorBlock message={error} />}
       {loading && !m && <LoadingBlock />}
+      <SegmentCoverageNotice coverage={data?.segment_coverage} />
+      <MappingNotice meta={data?.client} />
       {m && <Dashboard key={`${from}:${to}`} m={m} periods={periods} basis={basis} warnings={data?.warnings ?? []} />}
     </div>
   );

@@ -162,7 +162,7 @@ export interface BcJournalLine {
   credit: number;
 }
 
-export interface BcTransaction {
+export interface BcTransaction extends BcDimensions {
   journal_voucher_no?: string | null;
   reversal_voucher_no?: string | null;
   id: string;
@@ -395,7 +395,9 @@ export interface BcLineInput {
   description?: string | null;
 }
 
-export interface BcTxInput {
+/** Cabang, departemen, proyek, cost center: kosong = diwarisi dari invoice yang dilunasi (kalau semuanya sama). */
+export interface BcDimensions { branch?: string | null; department?: string | null; project?: string | null; cost_center?: string | null }
+export interface BcTxInput extends BcDimensions {
   client_id: string;
   direction: Direction;
   tx_date: string;
@@ -821,7 +823,7 @@ export const matchMutationToInvoices = (
   });
 export const matchMutationToAccounts = (
   clientId: string, mutationId: string,
-  input: { category: string; counterparty?: string | null; description?: string | null; lines: BcLineInput[] },
+  input: { category: string; counterparty?: string | null; description?: string | null; lines: BcLineInput[] } & BcDimensions,
 ) => kirim<BcTransaction>('POST', `/mutations/${mutationId}/match-account`, { client_id: clientId, ...input });
 export const autoMatchMutations = (clientId: string, bankCoaId?: string | null) =>
   kirim<BcAutoMatchResult>('POST', '/mutations/auto-match', bankCoaId ? { client_id: clientId, bank_coa_id: bankCoaId } : { client_id: clientId });

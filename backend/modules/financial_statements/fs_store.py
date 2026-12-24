@@ -15,10 +15,10 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import func
 
 import db_client as dbc
-from . import fs_cache, mapped
+from . import fs_cache, fs_snapshot, mapped, saldo_bulanan
 from .sumber_jurnal import termasuk_belum_posted
 
-KOLOM_MAPPING = ("fs_section", "fs_line", "equity_component", "cash_flow_category", "cash_flow_line", "note_key")
+KOLOM_MAPPING = ("fs_section", "fs_line", "equity_component", "cash_flow_category", "cash_flow_line", "cash_flow_direct", "note_key")
 
 
 def _dict(obj, kolom) -> Dict[str, Any]:
@@ -64,10 +64,19 @@ def peta_akun_klien(client_id: str) -> Dict[str, Dict[str, Any]]:
 
 
 def _bangun_buku(client_id: str, sampai: Optional[date], belum_posted: bool) -> mapped.Buku:
-    baris = dbc.ambil_baris_jurnal_posted_transaksi(
-        management_client_id=client_id, sampai_tanggal=sampai, termasuk_belum_posted=belum_posted,
+    # Klien yang buku besarnya aktif: saldo bulanan (migration 85). Selain itu semua jurnal dimuat ke memori.
+    peta = peta_akun_klien(client_id)
+    buku = saldo_bulanan.buat(client_id, peta) if sampai is None and not belum_posted else None
+    if buku is None:
+        buku = mapped.Buku(_baris_buku(client_id, sampai, belum_posted), peta)
+    buku.peta_beku = fs_snapshot.peta_beku(client_id)
+    return buku
+
+
+def _baris_buku(client_id: str, sampai: Optional[date], belum_posted: bool) -> List[Dict[str, Any]]:
+    return dbc.ambil_baris_jurnal_posted_transaksi(
+        management_client_id=client_id, sampai_tanggal=sampai, termasuk_belum_posted=belum_posted, ringkas=True,
     )
-    return mapped.Buku(baris, peta_akun_klien(client_id))
 
 
 def buat_buku(client_id: str, sampai: Optional[date] = None, pakai_cache: bool = False) -> mapped.Buku:
@@ -99,12 +108,14 @@ def coa_milik_klien(client_id: str, coa_id: str) -> Optional[Dict[str, Any]]:
         session.close()
 
 
-def simpan_mapping(client_id: str, coa_id: str, nilai: Dict[str, Optional[str]], user_id: Optional[str]) -> Dict[str, Any]:
-    """Upsert mapping 1 akun. Semua kolom NULL -> baris dihapus (kembali ke default)."""
+def simpan_mapping(client_id: str, coa_id: str, nilai: Dict[str, Optional[str]], user: Dict[str, Any]) -> Dict[str, Any]:
+    """Upsert mapping 1 akun. Semua kolom NULL -> baris dihapus (kembali ke default). Perubahannya dicatat."""
+    user_id = user.get("id")
     session = dbc.SessionLocal()
     try:
         M = dbc.ManagementClientFsMapping
         row = session.query(M).filter(M.client_id == client_id, M.coa_id == coa_id).first()
+        fs_snapshot.catat_mapping(session, client_id, coa_id, "save", _dict(row, KOLOM_MAPPING) if row else {}, {k: nilai.get(k) for k in KOLOM_MAPPING}, user)
         if all(nilai.get(k) in (None, "") for k in KOLOM_MAPPING):
             if row:
                 session.delete(row)
@@ -126,10 +137,13 @@ def simpan_mapping(client_id: str, coa_id: str, nilai: Dict[str, Optional[str]],
         session.close()
 
 
-def hapus_mapping(client_id: str, coa_id: str) -> bool:
+def hapus_mapping(client_id: str, coa_id: str, user: Dict[str, Any]) -> bool:
     session = dbc.SessionLocal()
     try:
         M = dbc.ManagementClientFsMapping
+        row = session.query(M).filter(M.client_id == client_id, M.coa_id == coa_id).first()
+        if row is not None:
+            fs_snapshot.catat_mapping(session, client_id, coa_id, "reset", _dict(row, KOLOM_MAPPING), {}, user)
         n = session.query(M).filter(M.client_id == client_id, M.coa_id == coa_id).delete()
         session.commit()
         return n > 0
@@ -140,11 +154,12 @@ def hapus_mapping(client_id: str, coa_id: str) -> bool:
         session.close()
 
 
-def terapkan_default(client_id: str, timpa: bool, user_id: Optional[str]) -> Dict[str, int]:
+def terapkan_default(client_id: str, timpa: bool, user: Dict[str, Any]) -> Dict[str, int]:
     """Salin aturan default (cash flow, komponen ekuitas, note) ke mapping
     klien untuk SEMUA akun COA-nya -- jadi master per klien yang bisa diedit.
     fs_section/fs_line dibiarkan NULL (ikut head/sub COA). timpa=False:
     akun yang sudah punya mapping dilewati."""
+    user_id = user.get("id")
     coa = dbc.list_management_client_coa(client_id)
     aturan = daftar_aturan()
     session = dbc.SessionLocal()
@@ -168,6 +183,8 @@ def terapkan_default(client_id: str, timpa: bool, user_id: Optional[str]) -> Dic
             if row is not None and not timpa:
                 dilewati += 1
                 continue
+            lama = _dict(row, KOLOM_MAPPING) if row is not None else {}
+            fs_snapshot.catat_mapping(session, client_id, c["id"], "apply_defaults", lama, {**lama, **nilai}, user)
             if row is None:
                 row = M(client_id=client_id, coa_id=c["id"], created_by=user_id)
                 session.add(row)
@@ -245,6 +262,18 @@ def daftar_note_klien(client_id: str, termasuk_nonaktif: bool = False) -> List[D
         return hasil
     finally:
         session.close()
+
+
+def susun_notes(client_id: str, buku: mapped.Buku, dari: date, sampai: date, pembanding=None) -> Dict[str, Any]:
+    """CALK 1 periode: note klien + narasi & override periode itu + angka dari `buku`."""
+    notes = daftar_note_klien(client_id)
+    ids = [n["id"] for n in notes]
+    klien = dbc.get_management_client_by_id(client_id) or {}
+    konteks = {
+        "company": klien.get("nama_client") or "The Company",
+        "period_start": dari.strftime("%d %B %Y"), "period_end": sampai.strftime("%d %B %Y"), "year": str(sampai.year),
+    }
+    return mapped.susun_calk(buku, notes, override_periode(ids, sampai), konten_periode(ids, sampai), sampai, dari, pembanding, konteks)
 
 
 def ambil_note(client_note_id: str) -> Optional[Dict[str, Any]]:

@@ -231,7 +231,7 @@ def _rata_per(mvs: List[Mv], item: str, per: date) -> Decimal:
 # ============================================================
 
 def _wh_dict(w: Any) -> Dict[str, Any]:
-    return {"id": w.id, "code": w.code, "name": w.name, "address": w.address, "is_active": bool(w.is_active)}
+    return {"id": w.id, "code": w.code, "name": w.name, "address": w.address, "branch": w.branch, "is_active": bool(w.is_active)}
 
 
 @router.get("/accounts", summary="Akun COA klien (pilihan akun persediaan / HPP / selisih / lawan)")
@@ -254,6 +254,7 @@ class GudangRequest(BaseModel):
     code: Optional[str] = Field(None, max_length=30)
     name: str = Field(..., min_length=1, max_length=150)
     address: Optional[str] = Field(None, max_length=1000)
+    branch: Optional[str] = Field(None, max_length=150)
     is_active: bool = True
 
 
@@ -277,7 +278,8 @@ def _simpan_gudang(session, kid: str, p: GudangRequest, user: Dict[str, Any], w:
         lain = lain.filter(WH.id != w.id)
     if lain.first() is not None:
         raise _Gagal(f"Warehouse code {kode} is already used.", kode="CONFLICT", status_code=409)
-    nilai = dict(code=kode, name=p.name.strip(), address=_teks(p.address), is_active=p.is_active)
+    nilai = dict(code=kode, name=p.name.strip(), address=_teks(p.address), is_active=p.is_active,
+                 **({"branch": _teks(p.branch)} if "branch" in p.model_fields_set else {}))
     if w is None:
         w = WH(client_id=kid, created_by=user.get("id"), **nilai)
         session.add(w)
@@ -1103,7 +1105,8 @@ def _posting_dok(session, kid: str, d: Any, user: Dict[str, Any]) -> None:
             baris_j += [(akun[dr], n, NOL), (akun[cr], NOL, n)]
         j = _tulis_jurnal(session, kid, user, jenis={"receipt": "receipt", "issue": "issue"}.get(d.doc_type, "adjustment"),
                           tanggal=d.doc_date, document_id=d.id, baris=baris_j, reference=d.source_ref or d.doc_no,
-                          description=f"{d.doc_type.title()} {d.doc_no}" + (f" ({d.source_ref})" if d.source_ref else ""))
+                          description=f"{d.doc_type.title()} {d.doc_no}" + (f" ({d.source_ref})" if d.source_ref else ""),
+                          branch=session.query(WH.branch).filter(WH.id == d.warehouse_id).scalar() if d.warehouse_id else None)
         d.journal_id = j.id
     d.total_value = tv
     d.total_qty = sum((abs(_q(l.quantity)) for l in baris), NOL)
@@ -1229,7 +1232,8 @@ def _nomor_jurnal(session, kid: str, tanggal: date) -> str:
 
 
 def _tulis_jurnal(session, kid: str, user: Dict[str, Any], *, jenis: str, tanggal: date, document_id: str,
-                  baris: List[Tuple[Any, Decimal, Decimal]], reference: Optional[str], description: str) -> Any:
+                  baris: List[Tuple[Any, Decimal, Decimal]], reference: Optional[str], description: str,
+                  branch: Optional[str] = None) -> Any:
     # Gabungkan baris akun yang sama di sisi yang sama.
     gabung: Dict[Tuple[str, str], List[Any]] = {}
     for a, dr, cr in baris:
@@ -1241,7 +1245,7 @@ def _tulis_jurnal(session, kid: str, user: Dict[str, Any], *, jenis: str, tangga
     if total_d != total_k or total_d <= 0:
         raise _Gagal("The inventory journal is not balanced.")
     j = JR(client_id=kid, journal_no=_nomor_jurnal(session, kid, tanggal), journal_type=jenis, journal_date=tanggal,
-           document_id=document_id, reference=reference, description=description, amount=total_d, status="posted",
+           document_id=document_id, branch=branch, reference=reference, description=description, amount=total_d, status="posted",
            posted_at=_sekarang(), posted_by=user.get("id"), posted_by_name=_nama(user))
     session.add(j)
     session.flush()

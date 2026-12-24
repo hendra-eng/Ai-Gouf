@@ -1675,18 +1675,20 @@ export async function ambilLaporanKeuangan(clientId, periode /* optional */) {
 // "All Branches" sengaja TIDAK dikirim (backend anggap sama dgn tidak
 // difilter), lihat KPIBentoGrid.tsx utk pemanggilnya.
 export async function ambilKpiBento(clientId, tahun /* optional */, cabang /* optional */) {
-  const params = new URLSearchParams();
-  if (tahun) params.set('tahun', tahun);
-  if (cabang && cabang !== 'All Branches') params.set('cabang', cabang);
-  const query = params.toString() ? `?${params.toString()}` : "";
-  return request(`/api/client/${clientId}/kpi-bento${query}`);
+  const params = new URLSearchParams({ management_client_id: String(clientId) });
+  if (tahun) params.set('year', tahun);
+  if (cabang && cabang !== 'All Branches') params.set('branch', cabang);
+  return requestEnvelope(`/api/v1/reports/financial-statements/overview-kpi?${params}`);
 }
 
 // [BARU] Daftar cabang milik client -- sumber dropdown "Branch" di
 // OverviewContent.tsx (Financial Overview), menggantikan opsi hardcoded
 // "Jakarta"/"Surabaya". Lihat main.py: GET /api/client/{client_id}/branches.
 export async function daftarBranches(clientId) {
-  return request(`/api/v1/overview/getBranches?client_id=${clientId}`);
+  // Endpoint lama (/api/v1/overview/getBranches) tidak pernah ada; daftar cabang = dimensi "branch" klien (dimensi_v1.py).
+  const data = await requestEnvelope(`/api/v1/management/dimensions?management_client_id=${encodeURIComponent(clientId)}`);
+  const cabang = data?.dimensions?.find((d) => d.key === "branch")?.values ?? [];
+  return { branches: cabang.map((c) => ({ id: c.name, nama_cabang: c.name })) };
 }
 
 // [BARU] Anggaran P&L (YTD s.d. bulan_sampai, opsional per cabang) untuk
@@ -1797,7 +1799,9 @@ export async function disposisiFixedAsset(clientId, assetId, disposalDate, dispo
 // utk client ini -- pemanggil (lihat useLaporanBulananTahun.ts) sebaiknya
 // fallback ke generateLaporanBulanan() saat ambilLaporanBulanan() gagal.
 export async function ambilLaporanBulanan(clientId, tahun) {
-  return request(`/api/client/${clientId}/laporan-bulanan/${encodeURIComponent(tahun)}`);
+  // Mesin yang sama dengan halaman Financial Statements: backend/modules/financial_statements/ringkasan_v1.py
+  const params = new URLSearchParams({ management_client_id: String(clientId), year: String(tahun) });
+  return { hasil: await requestEnvelope(`/api/v1/reports/financial-statements/monthly-summary?${params}`) };
 }
 
 /**
@@ -1808,11 +1812,8 @@ export async function ambilLaporanBulanan(clientId, tahun) {
  * @param {number} tahun
  */
 export async function generateLaporanBulanan(clientId, tahun) {
-  return request(`/api/client/${clientId}/laporan-bulanan/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ tahun }),
-  });
+  // Backend selalu menghitung dari jurnal posted terbaru, jadi "generate" = ambil lagi.
+  return ambilLaporanBulanan(clientId, tahun);
 }
 
 /** URL unduh template Excel kosong 31 sheet -- dipakai lewat <a href>, bukan fetch. */

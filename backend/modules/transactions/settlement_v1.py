@@ -16,6 +16,7 @@ from ..auth.v1 import get_current_user_v1
 from ..management.clients_v1 import _require_level_v1
 from ..api_response import sukses
 from ..finance import receivables_payables_v1 as rp
+from ..financial_statements import dimensi
 from . import bank_cash_helpers as bc
 from .je_controls import company_access, lock_reason
 from .advanced_v1 import get_resource, utcnow
@@ -146,9 +147,10 @@ def journal(s,cid,e,user,day,lines,reverse=False):
     if total!=sum((x[2] for x in lines),ZERO):fail("Unbalanced settlement journal.")
     j=db.JournalEntryDraft(client_id=cid,management_client_id=cid,je_number="V6-"+uuid4().hex,entry_date=day,posting_date=day,period_label=day.strftime("%Y-%m"),description=desc,source_type="Settlement",source_reference=str(e.id),total_debit=total,total_credit=total,currency="IDR",status="posted",created_by=e.created_by,approved_by_id=user["id"],approved_by_name=bc._nama(user),posted_by=user["id"],posted_at=utcnow(),is_adjustment=True,adjustment_category="Other",auto_reverse=False,reversal_of=s.get(db.JournalEntryDraft,e.journal_id).je_number if reverse else None)
     s.add(j);s.flush()
+    segmen=dimensi.dari_dokumen(s,[e.invoice_id] if e.module=="sales" else [],[e.invoice_id] if e.module!="sales" else [])
     for i,(code,debit,credit) in enumerate(lines,1):
         a=s.query(C).filter_by(client_id=cid,acc_no=code).first()
-        s.add(db.JournalEntryDraftLine(client_id=cid,draft_id=j.id,line_no=i,account_code=code,account_name=a.account_name if a else code,description=desc,debit=debit,credit=credit,created_by=e.created_by))
+        s.add(db.JournalEntryDraftLine(client_id=cid,draft_id=j.id,line_no=i,account_code=code,account_name=a.account_name if a else code,description=desc,debit=debit,credit=credit,created_by=e.created_by,**segmen))
     s.add(db.JeAttachment(draft_id=j.id,filename=e.evidence_name,size=len(e.evidence),content=e.evidence,created_by=e.created_by))
     db._log_je(s,j,"Posted",desc,bc._nama(user),user["id"]);s.flush()
     return j.id

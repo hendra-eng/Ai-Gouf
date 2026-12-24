@@ -29,6 +29,8 @@ import { useReportHeader } from './StatementsTab';
 import { CurrencySelect, InfoKursTeks, RateInput, useMasterRate } from './CurrencyRateFields';
 import FilterSelect from '@/app/transactions/purchase/components/FilterSelect';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import DimensionFields from '@/components/shared/DimensionFields';
+import { dimensionsFrom, dimensionsPayload, emptyDimensions } from '@/lib/dimensionsStore';
 
 const angka = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 const parseUang = (s: string) => {
@@ -125,6 +127,7 @@ function SettlementFormInner({ side }: { side: ArApSide }) {
   const [referensi, setReferensi] = useState('');
   const [tglRef, setTglRef] = useState('');
   const [catatan, setCatatan] = useState('');
+  const [segmen, setSegmen] = useState(emptyDimensions);
   const [alokasi, setAlokasi] = useState<Record<string, number>>({});
   const [kurs, setKurs] = useState(0);
   const [pakaiSisa, setPakaiSisa] = useState(false);
@@ -164,6 +167,7 @@ function SettlementFormInner({ side }: { side: ArApSide }) {
         setReferensi(s.reference ?? '');
         setTglRef(s.reference_date ?? '');
         setCatatan(s.description ?? '');
+        setSegmen(dimensionsFrom(s));
         const a: Record<string, number> = {};
         let lain = 0;
         let akun = '';
@@ -298,7 +302,7 @@ function SettlementFormInner({ side }: { side: ArApSide }) {
       // Dokumen valas: kirim nominal valas (fx_amount) + kurs pelunasan; nilai IDR dihitung server. Dokumen IDR: amount.
       allocations: Object.entries(alokasi).filter(([, v]) => v > 0).map(([invoice_id, v]) => (valas ? { invoice_id, fx_amount: v } : { invoice_id, amount: v })),
       fx_rate: valas ? kurs : null,
-      unapplied_amount: nilaiSisa, unapplied_coa_id: nilaiSisa > 0 ? akunSisa : null, submit,
+      unapplied_amount: nilaiSisa, unapplied_coa_id: nilaiSisa > 0 ? akunSisa : null, ...dimensionsPayload(segmen), submit,
     };
     setBusy(submit ? 'submit' : 'draft');
     try {
@@ -450,6 +454,10 @@ function SettlementFormInner({ side }: { side: ArApSide }) {
                   placeholder={side === 'ar' ? 'e.g. Partial settlement of invoices' : 'e.g. Payment for June bills'} className={`${inputCls} resize-none pb-5`} />
                 <span className="absolute bottom-1.5 right-3 text-[10px] text-muted-foreground">{catatan.length}/500</span>
               </div>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-12 lg:grid-cols-4">
+              <DimensionFields clientId={kid} value={segmen} onChange={setSegmen} disabled={terkunci} inputClassName={inputCls} labelClassName="mb-1 block text-sm font-medium text-foreground"
+                placeholder={`From the ${cfg.docs.toLowerCase()} if empty`} />
             </div>
           </div>
         </section>

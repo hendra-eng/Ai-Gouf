@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, ChevronDown, ChevronRight, Database, FileText, Lightbulb, LineChart, Trophy } from 'lucide-react';
+import { MappingNotice } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { Select } from './BsMono';
 import { fmtAmount } from '../fsFormat';
@@ -65,6 +66,7 @@ export default function BsTrendView({ clientId, companyName, printedBy }: ViewPr
 
       {n === 0 && <EmptyData text={`${year} has not started yet.`} />}
       {error && <ErrorBlock message={error} />}
+      <MappingNotice meta={data?.client} />
       {loading && !m && n > 0 && <LoadingBlock />}
       {m && n > 0 && <TrendBody m={m} n={n} sel={sel} onPick={setPicked} year={year} millions={millions} setMillions={setMillions} />}
     </div>

@@ -43,8 +43,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useActiveClient } from '@/lib/activeClient';
-import { ambilLaporanBulanan, generateLaporanBulanan, ambilCoaClient } from '@/app/zafeb-ai/lib/api';
-import { listenClientDataChanged } from '@/lib/dataSync';
+import { ambilLaporanBulanan, generateLaporanBulanan } from '@/app/zafeb-ai/lib/api';
+import { useLedgerVersion } from '@/lib/ledgerSync';
 import { COMPANY } from '@/lib/financialData';
 
 const NAMA_BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -104,14 +104,18 @@ interface AnalyticsData {
   overallHealthScore: number;
 }
 
-type EmberBeban = 'cogs' | 'da' | 'interest' | 'tax' | 'opex';
+// 'lain' = beban lain-lain dikurangi pendapatan lain-lain (bisa negatif).
+type EmberBeban = 'cogs' | 'da' | 'interest' | 'tax' | 'opex' | 'lain';
 
+// `kata_kunci` = teks baku hasil mapping COA dari backend (ringkasan_core.py). Kalau ada, penggolongan akun
+// memakai teks itu saja, bukan nama akun klien, supaya sama dengan halaman Financial Statements.
 function klasifikasiBeban(subKategori: string | null | undefined, namaAkun: string | null | undefined): EmberBeban {
   const teks = `${subKategori || ''} ${namaAkun || ''}`.toLowerCase();
   if (/(harga pokok|hpp|cogs|produksi|bahan baku)/.test(teks)) return 'cogs';
   if (/(penyusutan|depresiasi|amortisasi|depreciation|amortization)/.test(teks)) return 'da';
   if (/(beban bunga|biaya bunga|interest expense|bunga pinjaman|bunga bank)/.test(teks)) return 'interest';
   if (/(pajak penghasilan|pph badan|income tax|pph *29|pph *25)/.test(teks)) return 'tax';
+  if (/other net/.test(teks)) return 'lain';
   return 'opex';
 }
 
@@ -162,15 +166,14 @@ function scoreLowerBetter(value: number, target: number): number {
   return Math.max(0, Math.min(100, Math.round(pct)));
 }
 
-interface AkunInfo { noAkun: string; namaAkun: string; subKategori: string | null; perBulan: number[]; }
+interface AkunInfo {
+  noAkun: string; namaAkun: string; subKategori: string | null; perBulan: number[];
+  /** [subKategori, namaAkun] untuk fungsi klasifikasi: teks baku backend kalau ada. */
+  kelas: [string | null, string | null];
+}
 
-function hitungAnalytics(hasil: any, coa: any[], tahun: number) {
+function hitungAnalytics(hasil: any, tahun: number) {
   if (!hasil?.trial_balance_bulanan || !hasil?.laba_rugi_bulanan) return null;
-
-  const petaCoa: Record<string, any> = {};
-  for (const akun of coa || []) {
-    if (akun?.no_akun) petaCoa[String(akun.no_akun)] = akun;
-  }
 
   const { trial_balance_bulanan, laba_rugi_bulanan } = hasil;
   const totalPendapatanYtd: number[] = laba_rugi_bulanan.total_pendapatan_ytd || [];
@@ -191,13 +194,13 @@ function hitungAnalytics(hasil: any, coa: any[], tahun: number) {
   const akunEkuitas: AkunInfo[] = [];
 
   for (const [noAkun, infoRaw] of Object.entries<any>(trial_balance_bulanan)) {
-    const coaInfo = petaCoa[noAkun] || {};
-    const subKategori: string | null = coaInfo.sub_kategori || null;
+    const subKategori: string | null = infoRaw.sub_kategori || null;
     const perBulan: number[] = infoRaw.per_bulan || [];
     const namaAkun: string = infoRaw.nama_akun || noAkun;
-    const entri: AkunInfo = { noAkun, namaAkun, subKategori, perBulan };
+    const kelas: [string | null, string | null] = infoRaw.kata_kunci ? [infoRaw.kata_kunci, null] : [subKategori, namaAkun];
+    const entri: AkunInfo = { noAkun, namaAkun, subKategori, perBulan, kelas };
     if (infoRaw.kategori === 'PENDAPATAN') akunPendapatan.push(entri);
-    else if (infoRaw.kategori === 'BEBAN') akunBeban.push({ ...entri, ember: klasifikasiBeban(subKategori, namaAkun) });
+    else if (infoRaw.kategori === 'BEBAN') akunBeban.push({ ...entri, ember: klasifikasiBeban(...kelas) });
     else if (infoRaw.kategori === 'ASET') akunAset.push(entri);
     else if (infoRaw.kategori === 'LIABILITAS') akunLiabilitas.push(entri);
     else if (infoRaw.kategori === 'EKUITAS') akunEkuitas.push(entri);
@@ -209,14 +212,14 @@ function hitungAnalytics(hasil: any, coa: any[], tahun: number) {
   // ── P&L (bulanan, dihitung utk tiap bulan 0..lastIdx) ──
   const monthlyPL: { revenue: number; cogs: number; grossProfit: number; opEx: number; ebitda: number; da: number; ebit: number; interest: number; tax: number; netProfit: number }[] = [];
   for (let i = 0; i <= lastIdx; i++) {
-    const ember = { cogs: 0, da: 0, interest: 0, tax: 0, opex: 0 };
+    const ember = { cogs: 0, da: 0, interest: 0, tax: 0, opex: 0, lain: 0 };
     for (const a of akunBeban) ember[a.ember] += deltaBulan(a.perBulan, i);
     const revenue = totalPendapatanBulanan[i] || 0;
-    const { cogs, da, interest, tax, opex: opEx } = ember;
+    const { cogs, da, interest, tax, opex: opEx, lain } = ember;
     const grossProfit = revenue - cogs;
     const ebitda = grossProfit - opEx;
     const ebit = ebitda - da;
-    const netProfit = revenue - (cogs + opEx + da + interest + tax);
+    const netProfit = revenue - (cogs + opEx + da + interest + tax + lain);
     monthlyPL.push({ revenue, cogs, grossProfit, opEx, ebitda, da, ebit, interest, tax, netProfit });
   }
 
@@ -226,11 +229,11 @@ function hitungAnalytics(hasil: any, coa: any[], tahun: number) {
     let cash = 0, ar = 0, inventory = 0, currentAssets = 0, nonCurrentAssets = 0;
     for (const a of akunAset) {
       const v = a.perBulan[i] || 0;
-      if (klasifikasiAset(a.subKategori, a.namaAkun) === 'current') {
+      if (klasifikasiAset(...a.kelas) === 'current') {
         currentAssets += v;
-        if (isKas(a.subKategori, a.namaAkun)) cash += v;
-        else if (isPiutang(a.subKategori, a.namaAkun)) ar += v;
-        else if (isPersediaan(a.subKategori, a.namaAkun)) inventory += v;
+        if (isKas(...a.kelas)) cash += v;
+        else if (isPiutang(...a.kelas)) ar += v;
+        else if (isPersediaan(...a.kelas)) inventory += v;
       } else {
         nonCurrentAssets += v;
       }
@@ -238,13 +241,13 @@ function hitungAnalytics(hasil: any, coa: any[], tahun: number) {
     let ap = 0, currentLiab = 0, nonCurrentLiab = 0;
     for (const l of akunLiabilitas) {
       const v = l.perBulan[i] || 0;
-      const teks = `${l.subKategori || ''} ${l.namaAkun || ''}`.toLowerCase();
+      const teks = l.kelas.map((x) => x || '').join(' ').toLowerCase();
       const isNonCurrent = /(jangka panjang|tidak lancar|non.?lancar)/.test(teks);
       if (isNonCurrent) {
         nonCurrentLiab += v;
       } else {
         currentLiab += v;
-        if (isHutangUsaha(l.subKategori, l.namaAkun)) ap += v;
+        if (isHutangUsaha(...l.kelas)) ap += v;
       }
     }
     const equityAccounts = akunEkuitas.reduce((s, a) => s + (a.perBulan[i] || 0), 0);
@@ -265,12 +268,12 @@ function hitungAnalytics(hasil: any, coa: any[], tahun: number) {
   // YTD revenue/cogs/opex dipakai utk anualisasi (DSO/DPO/Asset Turnover) --
   // lebih akurat drpd revenue satu bulan saja.
   const revenueYtd = totalPendapatanYtd[lastIdx] || 0;
-  const emberYtd = { cogs: 0, da: 0, interest: 0, tax: 0, opex: 0 };
+  const emberYtd = { cogs: 0, da: 0, interest: 0, tax: 0, opex: 0, lain: 0 };
   for (const a of akunBeban) emberYtd[a.ember] += a.perBulan[lastIdx] || 0;
   const bulanBerjalan = lastIdx + 1;
   const annualRevenue = (revenueYtd / bulanBerjalan) * 12;
   const annualCogs = (emberYtd.cogs / bulanBerjalan) * 12;
-  const netProfitYtd = revenueYtd - (emberYtd.cogs + emberYtd.opex + emberYtd.da + emberYtd.interest + emberYtd.tax);
+  const netProfitYtd = revenueYtd - (emberYtd.cogs + emberYtd.opex + emberYtd.da + emberYtd.interest + emberYtd.tax + emberYtd.lain);
 
   const netProfitYtdPrev = prevIdx >= 0 ? (labaBersihYtd[prevIdx] ?? null) : null;
 
@@ -462,6 +465,8 @@ export function useAnalyticsData(): AnalyticsData {
   const [loading, setLoading] = useState(true);
   const [computed, setComputed] = useState<ReturnType<typeof hitungAnalytics> | null>(null);
   const requestIdRef = useRef(0);
+  // Naik setiap transaksi apa pun disimpan / diposting (termasuk upload Zafeb AI) -> muat ulang.
+  const ledgerVersion = useLedgerVersion();
 
   const load = () => {
     if (!activeClientId) {
@@ -473,14 +478,12 @@ export function useAnalyticsData(): AnalyticsData {
     setLoading(true);
     const tahun = new Date().getFullYear();
     Promise.all([
-      ambilCoaClient(activeClientId).catch(() => ({ coa: [] })),
       ambilLaporanBulanan(activeClientId, tahun).catch(() => generateLaporanBulanan(activeClientId, tahun)),
     ])
-      .then(([coaRes, laporanRes]: any) => {
+      .then(([laporanRes]: any) => {
         if (requestIdRef.current !== requestId) return;
         const hasil = laporanRes?.hasil;
-        const coa = coaRes?.coa || [];
-        setComputed(hitungAnalytics(hasil, coa, tahun));
+        setComputed(hitungAnalytics(hasil, tahun));
       })
       .catch(() => {
         if (requestIdRef.current !== requestId) return;
@@ -497,17 +500,7 @@ export function useAnalyticsData(): AnalyticsData {
     if (!hydrated) return;
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, activeClientId]);
-
-  // [BARU] Auto-refresh begitu Zafeb AI selesai upload & auto-posting utk
-  // client yang sedang aktif -- supaya Financial Analytics ikut ter-update
-  // tanpa perlu ganti client / reload manual (sama seperti Transaksi).
-  useEffect(() => {
-    return listenClientDataChanged((changedClientId) => {
-      if (changedClientId === activeClientId) load();
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeClientId]);
+  }, [hydrated, activeClientId, ledgerVersion]);
 
   if (computed) {
     const { dims, overall } = buildHealthDimensions(computed);

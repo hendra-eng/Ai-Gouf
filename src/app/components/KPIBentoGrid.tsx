@@ -8,6 +8,7 @@ import { useLanguage } from '@/lib/language';
 import { useActiveClient } from '@/lib/activeClient';
 import { ambilKpiBento, ambilFinancialBudget } from '@/app/zafeb-ai/lib/api';
 import { useProfitLossData, fetchMonthlyPLForYear } from '@/app/financial-statements/lib/useProfitLossData';
+import { useLedgerVersion } from '@/lib/ledgerSync';
 import type { OverviewViewMode } from './OverviewCharts';
 
 // Bento grid plan: 8 cards → grid-cols-4
@@ -144,6 +145,7 @@ export default function KPIBentoGrid({
   const [loading, setLoading] = useState(true);
   const [isSampleData, setIsSampleData] = useState(DEMO_MODE);
   const requestIdRef = useRef(0);
+  const ledgerVersion = useLedgerVersion();
 
   // ── Data P&L (dipakai utk mode Anggaran & Tahun Sebelumnya pada 4 kartu
   // yg ada padanannya: Total Revenue, Net Profit, Gross Profit, EBITDA) ──
@@ -253,7 +255,7 @@ export default function KPIBentoGrid({
       .finally(() => {
         if (requestIdRef.current === requestId) setLoading(false);
       });
-  }, [hydrated, activeClientId, branch]);
+  }, [hydrated, activeClientId, branch, ledgerVersion]);
 
   if (loading && !kartu) {
     return (

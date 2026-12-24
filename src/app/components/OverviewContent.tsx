@@ -38,6 +38,7 @@ import { salesFont } from '@/app/transactions/sales/components/salesFont';
 // hanya "All Branches" kalau belum ada client aktif / client belum
 // punya data cabang, supaya dropdown tidak pernah kosong.
 import { daftarBranches } from '@/app/zafeb-ai/lib/api';
+import { useProfitLossData } from '@/app/financial-statements/lib/useProfitLossData';
 import { kodeAkun } from '@/lib/accountCode';
 
 const formatDateForFilename = () => new Date().toISOString().slice(0, 10);
@@ -152,6 +153,7 @@ export default function OverviewContent() {
   const invoices = useMemo(() => invoicesFromTransactions(transactions), [transactions]);
   const arKpis = useMemo(() => arKpisFromInvoices(invoices, customersFromInvoices(invoices)), [invoices]);
   const bills = useMemo(() => billsFromTransactions(transactions), [transactions]);
+  const { periodLabel } = useProfitLossData();
   const apKpis = useMemo(() => apKpisFromBills(bills, vendorsFromBills(bills)), [bills]);
   const punyaDataAR = !txIsSample && invoices.length > 0;
   const punyaDataAP = !txIsSample && bills.length > 0;
@@ -164,7 +166,7 @@ export default function OverviewContent() {
           <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">{t('Financial Overview')}</h1>
           <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">{t('Comprehensive financial performance and business health')} — {companyName}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-neutral-900">Jan 2026 – Aug 2026</span>
+            <span className="text-xs font-semibold text-neutral-900">{periodLabel}</span>
             <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-neutral-700 ring-1 ring-neutral-300">YTD</span>
             <span className="text-xs font-medium text-neutral-500">{t('Last updated')}: {lastUpdated ? formatLastUpdated(lastUpdated) : '—'}</span>
           </div>

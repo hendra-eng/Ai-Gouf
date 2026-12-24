@@ -4,6 +4,7 @@
 // persediaan, HPP, dan selisih penyesuaian.
 
 import React, { useState } from 'react';
+import { DimensionInput } from '@/components/shared/DimensionFields';
 import { toast } from 'sonner';
 import { Loader2, Pencil, Plus, Trash2, Wand2 } from 'lucide-react';
 import {
@@ -23,7 +24,7 @@ export default function SetupDrawer({ clientId, onClose }: { clientId: string; o
   const kat = useInvData<InvCategory[]>(`icat:${clientId}`, s => fetchInvCategories(clientId, s), []);
   const akun = useInvData<CoaAccount[]>(`iacc:${clientId}`, s => fetchInvAccounts(clientId, s), []);
   const [tab, setTab] = useState<'wh' | 'cat'>('wh');
-  const [wf, setWf] = useState<{ id?: string; code: string; name: string; address: string; is_active: boolean } | null>(null);
+  const [wf, setWf] = useState<{ id?: string; code: string; name: string; address: string; branch: string; is_active: boolean } | null>(null);
   const [cf, setCf] = useState<{ id?: string; name: string; description: string; inventory_coa_id: string | null; cogs_coa_id: string | null; adjustment_coa_id: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -36,9 +37,9 @@ export default function SetupDrawer({ clientId, onClose }: { clientId: string; o
     ? (wf ? <>
       <button type="button" onClick={() => setWf(null)} className={btnOutline}>Cancel</button>
       <button type="button" disabled={busy || !wf.name.trim()} className={btnPrimary}
-        onClick={async () => { if (await jalan(() => saveWarehouse(clientId, { code: wf.code || null, name: wf.name, address: wf.address || null, is_active: wf.is_active }, wf.id))) setWf(null); }}>
+        onClick={async () => { if (await jalan(() => saveWarehouse(clientId, { code: wf.code || null, name: wf.name, address: wf.address || null, branch: wf.branch.trim() || null, is_active: wf.is_active }, wf.id))) setWf(null); }}>
         {busy && <Loader2 size={14} className="animate-spin" />} Save Warehouse</button>
-    </> : <button type="button" onClick={() => setWf({ code: '', name: '', address: '', is_active: true })} className={btnPrimary}><Plus size={15} /> New Warehouse</button>)
+    </> : <button type="button" onClick={() => setWf({ code: '', name: '', address: '', branch: '', is_active: true })} className={btnPrimary}><Plus size={15} /> New Warehouse</button>)
     : (cf ? <>
       <button type="button" onClick={() => setCf(null)} className={btnOutline}>Cancel</button>
       <button type="button" disabled={busy || !cf.name.trim()} className={btnPrimary}
@@ -64,6 +65,7 @@ export default function SetupDrawer({ clientId, onClose }: { clientId: string; o
             <FormField label="Name" required className="col-span-2"><input value={wf.name} onChange={e => setWf({ ...wf, name: e.target.value })} className={inputCls} maxLength={150} placeholder="e.g. Main Warehouse" /></FormField>
           </div>
           <FormField label="Address"><textarea rows={2} value={wf.address} onChange={e => setWf({ ...wf, address: e.target.value })} className={inputCls} /></FormField>
+          <FormField label="Branch" hint="Used for journals posted from this warehouse from now on"><DimensionInput clientId={clientId} dimension="branch" value={wf.branch} onChange={v => setWf({ ...wf, branch: v })} className={inputCls} placeholder="Optional" /></FormField>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={wf.is_active} onChange={e => setWf({ ...wf, is_active: e.target.checked })} /> Active</label>
         </div>
       ) : (
@@ -72,9 +74,10 @@ export default function SetupDrawer({ clientId, onClose }: { clientId: string; o
           {gudang.data.map(w => (
             <div key={w.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
               <div><p className="font-semibold">{w.code} · {w.name} {!w.is_active && <span className="text-xs font-normal text-rose-600">(inactive)</span>}</p>
-                {w.address && <p className="text-xs text-muted-foreground">{w.address}</p>}</div>
+                {w.address && <p className="text-xs text-muted-foreground">{w.address}</p>}
+                {w.branch && <p className="text-xs text-muted-foreground">Branch: {w.branch}</p>}</div>
               <div className="flex gap-1">
-                <button type="button" className={btnSmall} onClick={() => setWf({ id: w.id, code: w.code, name: w.name, address: w.address ?? '', is_active: w.is_active })}><Pencil size={13} /></button>
+                <button type="button" className={btnSmall} onClick={() => setWf({ id: w.id, code: w.code, name: w.name, address: w.address ?? '', branch: w.branch ?? '', is_active: w.is_active })}><Pencil size={13} /></button>
                 <button type="button" className={`${btnSmall} text-rose-600`} disabled={busy} onClick={() => window.confirm(`Delete warehouse ${w.name}?`) && jalan(() => deleteWarehouse(clientId, w.id))}><Trash2 size={13} /></button>
               </div>
             </div>

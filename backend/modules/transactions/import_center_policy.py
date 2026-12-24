@@ -17,11 +17,13 @@ MAX_MONEY=Decimal("999999999999.99")
 ZERO=Decimal("0.00")
 TAX_CODES={"non_ppn","ppn_11","ppn_12"}
 # Required and optional field names; do not silently guess tax or accounts.
+# Optional segment fields; purchase and cash & bank carry them on the document, journal entry on each line.
+DIMENSIONS=("branch","department","project","cost_center")
 SCHEMAS={
  "sales":(("reference","date","customer_code","branch","payment_terms","product","amount","tax_code","tax_inclusive","ar_account","revenue_account"),("tax_account","due_date","description")),
- "purchase":(("reference","invoice_number","date","vendor","description","amount","tax_code","tax_inclusive","ap_account","expense_account"),("tax_account","due_date")),
- "bank-cash":(("reference","date","description","direction","bank_account","offset_account","amount"),("counterparty",)),
- "journal-entry":(("reference","date","description","account","debit","credit"),("cost_center",)),
+ "purchase":(("reference","invoice_number","date","vendor","description","amount","tax_code","tax_inclusive","ap_account","expense_account"),("tax_account","due_date")+DIMENSIONS),
+ "bank-cash":(("reference","date","description","direction","bank_account","offset_account","amount"),("counterparty",)+DIMENSIONS),
+ "journal-entry":(("reference","date","description","account","debit","credit"),DIMENSIONS),
  "other":(("reference","date","type_key","subtype","description","amount"),("counterparty","extra_amount","main_account","bank_account","offset_account","extra_account")),
 }
 ALIASES={
@@ -34,13 +36,13 @@ ALIASES={
  "due_date":("jatuh_tempo",),"description":("keterangan","uraian","memo"),"invoice_number":("vendor_invoice","vendor_invoice_no","nomor_invoice_vendor"),
  "vendor":("vendor_name","supplier","nama_vendor"),"ap_account":("akun_utang","payable_account"),"expense_account":("akun_beban","expense_code"),
  "direction":("arah","receipt_payment"),"bank_account":("akun_bank","bank_code"),"offset_account":("akun_lawan","offset_code"),"counterparty":("pihak","party"),
- "account":("account_code","coa","kode_akun"),"debit":("debet",),"credit":("kredit",),"cost_center":("pusat_biaya",),
+ "account":("account_code","coa","kode_akun"),"debit":("debet",),"credit":("kredit",),"cost_center":("pusat_biaya",),"department":("departemen","dept"),"project":("proyek","project_name"),
  "type_key":("type","jenis"),"subtype":("sub_type","subjenis"),"main_account":("akun_utama",),"extra_account":("akun_tambahan",),"extra_amount":("nominal_tambahan",)
 }
-LENGTHS={"reference":100,"date":10,"customer_code":30,"branch":100,"payment_terms":50,"product":255,"tax_code":20,"tax_inclusive":10,"ar_account":50,"revenue_account":50,"tax_account":50,"due_date":10,"description":1000,"invoice_number":100,"vendor":255,"ap_account":50,"expense_account":50,"direction":10,"bank_account":50,"offset_account":50,"counterparty":255,"account":50,"cost_center":100,"type_key":40,"subtype":40,"main_account":50,"extra_account":50}
+LENGTHS={"reference":100,"date":10,"customer_code":30,"branch":100,"payment_terms":50,"product":255,"tax_code":20,"tax_inclusive":10,"ar_account":50,"revenue_account":50,"tax_account":50,"due_date":10,"description":1000,"invoice_number":100,"vendor":255,"ap_account":50,"expense_account":50,"direction":10,"bank_account":50,"offset_account":50,"counterparty":255,"account":50,"cost_center":100,"department":150,"project":150,"type_key":40,"subtype":40,"main_account":50,"extra_account":50}
 GROUP_HEADER={
  "sales":("date","customer_code","branch","payment_terms","tax_inclusive","ar_account","revenue_account","tax_account","due_date"),
- "purchase":("date","invoice_number","vendor","tax_inclusive","ap_account","tax_account","due_date"),
+ "purchase":("date","invoice_number","vendor","tax_inclusive","ap_account","tax_account","due_date")+DIMENSIONS,
  "journal-entry":("date",),
 }
 def digest(value):

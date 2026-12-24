@@ -27,6 +27,9 @@ const PAGES: Row[] = [
   ['/financial-statements/changes-in-equity', 'Statement of Changes in Equity', 'Financial Statements'],
   ['/financial-statements/notes', 'Notes to Financial Statements', 'Financial Statements'],
   ['/financial-statements/mapping', 'Financial Statement Mapping', 'Financial Statements'],
+  ['/financial-statements/tagging', 'Branch Tagging', 'Financial Statements'],
+  ['/financial-statements/closed-years', 'Closed Years', 'Financial Statements'],
+  ['/financial-statements/ledger', 'Ledger Check', 'Financial Statements'],
 
   // Transactions
   ['/transactions/source-data', 'Transactions — Source Data', 'Transactions'],

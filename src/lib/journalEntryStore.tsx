@@ -237,6 +237,9 @@ export interface JeDraftLineInput {
   debit: number;
   credit: number;
   cost_center?: string;
+  branch?: string;
+  department?: string;
+  project?: string;
 }
 
 export interface JeDraftWithLinesInput {
@@ -746,6 +749,9 @@ export interface BackendJeDraftLine {
   debit: number;
   credit: number;
   cost_center: string | null;
+  branch?: string | null;
+  department?: string | null;
+  project?: string | null;
   aktif: boolean;
 }
 
@@ -949,7 +955,13 @@ export interface JeUiLine {
   debit: number;
   credit: number;
   costCenter?: string;
+  branch?: string;
+  department?: string;
+  project?: string;
 }
+
+/** Dimensi satu baris untuk ditampilkan: "Jakarta · Operations". */
+export const jeLineSegments = (l: JeUiLine) => [l.branch, l.department, l.project, l.costCenter].filter(Boolean).join(' · ');
 
 export interface JeUiEntry {
   journalVoucherNo?: string | null;
@@ -1042,6 +1054,9 @@ export function mapJeDraftLineToUi(l: BackendJeDraftLine): JeUiLine {
     debit: l.debit,
     credit: l.credit,
     costCenter: l.cost_center || undefined,
+    branch: l.branch || undefined,
+    department: l.department || undefined,
+    project: l.project || undefined,
   };
 }
 

@@ -119,6 +119,22 @@ def _lupakan_penulisan_batal(conn):
     conn.info.pop("fs_tulis_belum_commit", None)
 
 
+@_sa_event.listens_for(SessionLocal, "before_commit")
+def _catat_buku_besar(session):
+    # Dokumen posted yang berubah dicatat ke gl_entries dalam transaksi yang sama (migration 82).
+    if engine.dialect.name == "postgresql":
+        from modules.financial_statements import gl_ledger
+        gl_ledger.proses_sebelum_commit(session)
+
+
+@_sa_event.listens_for(SessionLocal, "before_flush")
+def _rapikan_dimensi(session, flush_context, instances):
+    # Ejaan cabang / departemen / proyek / cost center disamakan di semua jalur tulis (migration 83).
+    if engine.dialect.name == "postgresql":
+        from modules.financial_statements import dimensi
+        dimensi.rapikan_sebelum_flush(session)
+
+
 @_sa_event.listens_for(engine, "handle_error")
 def _catat_periode_terkunci(ctx):
     wadah = WADAH_KUNCI_PERIODE.get()
@@ -918,6 +934,9 @@ class JournalEntryDraftLine(Base):
     debit = Column(Numeric(24, 2), nullable=False, default=0)
     credit = Column(Numeric(24, 2), nullable=False, default=0)
     cost_center = Column(String(100), nullable=True)
+    branch = Column(String(150), nullable=True)
+    department = Column(String(150), nullable=True)
+    project = Column(String(150), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
     created_by = Column(PG_UUID(as_uuid=False), nullable=True)
     edited_at = Column(DateTime(timezone=True), nullable=True)
@@ -1295,6 +1314,11 @@ class PurchaseTransaction(Base):
     approved_at = Column(DateTime(timezone=True), nullable=True)
     tax_type = Column(String(20), nullable=True)  # [BARU] Create Bill: ppn_11/ppn_12/non_ppn (migration 44)
     tax_inclusive = Column(Boolean, nullable=False, default=False)
+    # [migration 83] Dimensi seluruh bill; dibaca laporan per segmen.
+    branch = Column(String(150), nullable=True)
+    department = Column(String(150), nullable=True)
+    project = Column(String(150), nullable=True)
+    cost_center = Column(String(150), nullable=True)
     # [BARU] Dokumen saldo awal dari import Opening AR/AP (migration 46): ikut di
     # AR/AP & pelunasan Cash & Bank, tapi TIDAK dibaca GL & tidak tampil di daftar modul.
     is_opening_balance = Column(Boolean, nullable=False, default=False, server_default=text("false"))
@@ -1902,6 +1926,11 @@ class BankCashTransaction(Base):
     # Kosong = diturunkan dari baris pelunasan invoice valas (fx_amount) atau belum dikonversi (lihat fx_bank_v1).
     fx_amount = Column(Numeric(24, 2), nullable=True)
     fx_rate = Column(Numeric(24, 6), nullable=True)
+    # [migration 83] Dimensi seluruh transaksi; dibaca laporan per segmen.
+    branch = Column(String(150), nullable=True)
+    department = Column(String(150), nullable=True)
+    project = Column(String(150), nullable=True)
+    cost_center = Column(String(150), nullable=True)
     source = Column(String(20), nullable=False, default="manual", server_default=text("'manual'"))  # bank_feed / manual / ar / ap
     mutation_id = Column(PG_UUID(as_uuid=False), ForeignKey("financial_transaction_bank_cash_mutations.id"), nullable=True)
     status = Column(String(20), nullable=False, default="draft", server_default=text("'draft'"))
@@ -2396,6 +2425,7 @@ class ManagementClientFsMapping(Base):
     equity_component = Column(String(40), nullable=True)
     cash_flow_category = Column(String(20), nullable=True)
     cash_flow_line = Column(String(150), nullable=True)
+    cash_flow_direct = Column(String(40), nullable=True)     # [migration 83] baris arus kas metode langsung
     note_key = Column(String(60), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
     created_by = Column(PG_UUID(as_uuid=False), nullable=True)
@@ -3336,6 +3366,9 @@ class FixedAssetJournal(Base):
     asset_id = Column(PG_UUID(as_uuid=False), ForeignKey("asset_fixed_assets.id"), nullable=True)
     depreciation_run_id = Column(PG_UUID(as_uuid=False), ForeignKey("asset_fixed_asset_depreciation_runs.id"), nullable=True)
     disposal_id = Column(PG_UUID(as_uuid=False), ForeignKey("asset_fixed_asset_disposals.id"), nullable=True)
+    # [migration 83] Cabang & departemen aset SAAT di-post; memindahkan aset tidak mengubah jurnal lama.
+    branch = Column(String(255), nullable=True)
+    department = Column(String(255), nullable=True)
     reference = Column(String(100), nullable=True)
     description = Column(Text, nullable=True)
     amount = Column(Numeric(24, 2), nullable=False)
@@ -3417,6 +3450,7 @@ class InventoryWarehouse(Base):
     code = Column(String(30), nullable=False)
     name = Column(String(150), nullable=False)
     address = Column(Text, nullable=True)
+    branch = Column(String(150), nullable=True)                  # [migration 83] cabang jurnal dari gudang ini
     is_active = Column(Boolean, nullable=False, default=True, server_default=text("true"))
     created_at = Column(DateTime(timezone=True), server_default=text("now()"), nullable=False)
     created_by = Column(PG_UUID(as_uuid=False), nullable=True)
@@ -3584,6 +3618,7 @@ class InventoryJournal(Base):
     journal_type = Column(String(20), nullable=False)            # receipt / issue / adjustment
     journal_date = Column(Date, nullable=False)
     document_id = Column(PG_UUID(as_uuid=False), ForeignKey("asset_inventory_documents.id"), nullable=True)
+    branch = Column(String(150), nullable=True)                  # [migration 83] cabang gudang SAAT di-post
     reference = Column(String(100), nullable=True)
     description = Column(Text, nullable=True)
     amount = Column(Numeric(24, 2), nullable=False)
@@ -6861,7 +6896,7 @@ def soft_delete_je_draft(draft_id: str, deleted_by: Optional[str] = None) -> boo
 
 CRUD_FIELDS_JE_DRAFT_LINE = [
     "draft_id", "client_id", "line_no", "account_code", "account_name",
-    "description", "debit", "credit", "cost_center",
+    "description", "debit", "credit", "cost_center", "branch", "department", "project",
 ]
 
 def create_je_draft_line(data: Dict[str, Any], created_by: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -8836,6 +8871,7 @@ CRUD_FIELDS_PURCHASE_TRANSACTION = [
     "posting_date", "posted_at",
     "ap_account_code", "ap_account_name", "tax_account_code", "tax_account_name", "approved_at",
     "tax_type", "tax_inclusive", "exchange_rate", "foreign_amount",
+    "branch", "department", "project", "cost_center",
 ]
 
 def create_purchase_transaction(data: Dict[str, Any], created_by: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -9720,13 +9756,18 @@ def _no_pelunasan(session, kolom_fk, ids) -> Dict[str, List[str]]:
     return peta
 
 
-def _baris_gl_kas_bank(session, management_client_id: str, sampai_tanggal: Optional[date], termasuk_belum_posted: bool = False) -> List[Dict[str, Any]]:
+def _segmen_header(j: Any) -> Dict[str, Any]:
+    return {"cost_center": j.cost_center, "branch": j.branch, "project": j.project, "department": j.department}
+
+
+def _baris_gl_kas_bank(session, management_client_id: str, sampai_tanggal: Optional[date], termasuk_belum_posted: bool = False, syarat_tambahan=()) -> List[Dict[str, Any]]:
     """Transaksi Cash & Bank posted/reversed -> baris GL. Reversed = jurnal
     asal (tx_date) + jurnal pembalik RV-<no> (reversal_date, sisi dibalik)."""
     q = session.query(BankCashTransaction).filter(
         BankCashTransaction.client_id == management_client_id,
         _syarat_status_gl(BankCashTransaction.status, ("posted", "reversed"), termasuk_belum_posted),
         BankCashTransaction.deleted_at.is_(None),
+        *syarat_tambahan,
     )
     if sampai_tanggal:
         q = q.filter(BankCashTransaction.tx_date <= sampai_tanggal)
@@ -9770,7 +9811,7 @@ def _baris_gl_kas_bank(session, management_client_id: str, sampai_tanggal: Optio
         dasar = {
             "sumber": "cash_bank", "jurnal_id": f"cash_bank:{tx.id}", "nomor": tx.tx_number,
             **journal_voucher_fields(tx),
-            "tanggal": tx.tx_date, "pihak": tx.counterparty, "segmen": {}, "status": tx.status, "tambahan": tambahan,
+            "tanggal": tx.tx_date, "pihak": tx.counterparty, "segmen": _segmen_header(tx), "status": tx.status, "tambahan": tambahan,
         }
         source_lines = sorted(baris_per_tx.get(tx.id, []), key=lambda x: x.line_no)
         for i, b in enumerate(jurnal, 1):
@@ -9791,10 +9832,10 @@ def _baris_gl_kas_bank(session, management_client_id: str, sampai_tanggal: Optio
 def _baris_gl_jurnal_modul(session, model, model_baris, sumber: str, management_client_id: str,
                            sampai_tanggal: Optional[date], kolom_pihak: str = "reference",
                            termasuk_belum_posted: bool = False,
-                           segmen_fn=None) -> List[Dict[str, Any]]:
+                           segmen_fn=None, syarat_tambahan=()) -> List[Dict[str, Any]]:
     """Jurnal modul (header journal_no/journal_date/status + baris) posted/reversed
     -> baris GL. Reversed = jurnal asal + pembalik RV-<no> di reversal_date."""
-    q = session.query(model).filter(model.client_id == management_client_id, _syarat_status_gl(model.status, ("posted", "reversed"), termasuk_belum_posted))
+    q = session.query(model).filter(model.client_id == management_client_id, _syarat_status_gl(model.status, ("posted", "reversed"), termasuk_belum_posted), *syarat_tambahan)
     if hasattr(model, "deleted_at"):
         q = q.filter(model.deleted_at.is_(None))
     if sampai_tanggal:
@@ -9825,28 +9866,18 @@ def _baris_gl_jurnal_modul(session, model, model_baris, sumber: str, management_
     return hasil
 
 
-def _baris_gl_persediaan(session, management_client_id: str, sampai_tanggal: Optional[date], termasuk_belum_posted: bool = False) -> List[Dict[str, Any]]:
+def _baris_gl_persediaan(session, management_client_id: str, sampai_tanggal: Optional[date], termasuk_belum_posted: bool = False, syarat_tambahan=()) -> List[Dict[str, Any]]:
     """Jurnal Inventory posted/reversed -> baris GL (sumber "inventory")."""
     return _baris_gl_jurnal_modul(session, InventoryJournal, InventoryJournalLine, "inventory", management_client_id, sampai_tanggal,
-                                  termasuk_belum_posted=termasuk_belum_posted)
+                                  termasuk_belum_posted=termasuk_belum_posted, syarat_tambahan=syarat_tambahan,
+                                  segmen_fn=lambda j: {"branch": j.branch})
 
 
-
-def _baris_gl_aset_tetap(session, management_client_id: str, sampai_tanggal: Optional[date], termasuk_belum_posted: bool = False) -> List[Dict[str, Any]]:
+def _baris_gl_aset_tetap(session, management_client_id: str, sampai_tanggal: Optional[date], termasuk_belum_posted: bool = False, syarat_tambahan=()) -> List[Dict[str, Any]]:
     """Jurnal Fixed Assets posted/reversed -> baris GL (sumber "fixed_asset")."""
-    cache_aset: Dict[str, Dict[str, Any]] = {}
-
-    def _segmen_aset(j) -> Dict[str, Any]:
-        # Jurnal FA tidak punya dimensi sendiri -> ikut branch & department aset terkait.
-        if not j.asset_id:
-            return {}
-        if j.asset_id not in cache_aset:
-            aset = session.query(FixedAsset.branch, FixedAsset.department).filter(FixedAsset.id == j.asset_id).first()
-            cache_aset[j.asset_id] = {"branch": aset[0], "department": aset[1]} if aset else {}
-        return cache_aset[j.asset_id]
-
     return _baris_gl_jurnal_modul(session, FixedAssetJournal, FixedAssetJournalLine, "fixed_asset", management_client_id, sampai_tanggal,
-                                  termasuk_belum_posted=termasuk_belum_posted, segmen_fn=_segmen_aset)
+                                  termasuk_belum_posted=termasuk_belum_posted, syarat_tambahan=syarat_tambahan,
+                                  segmen_fn=lambda j: {"branch": j.branch, "department": j.department})
 
 
 def ambil_baris_jurnal_posted_transaksi(
@@ -9856,6 +9887,34 @@ def ambil_baris_jurnal_posted_transaksi(
     termasuk_belum_posted: bool = False,
     termasuk_penutup: bool = False,
     session_override=None,
+    ringkas: bool = False,
+    dari_tanggal: Optional[date] = None,
+) -> List[Dict[str, Any]]:
+    """Baris jurnal untuk laporan. Klien yang buku besarnya sudah aktif (gl_ledger_state, migration 82) dibaca dari
+    `gl_entries`; selain itu, dan untuk mode Working / filter per user, disusun dari modul transaksi. Bentuk hasil &
+    arti parameter: lihat ambil_baris_jurnal_dari_sumber. `ringkas=True`: pemanggil tidak butuh data tampilan (status,
+    voucher, nomor pelunasan), jadi modul transaksi tidak perlu dibaca sama sekali. `dari_tanggal`: baris sebelum itu
+    tidak dikembalikan."""
+    if management_client_id and not client_id and not termasuk_belum_posted and engine.dialect.name == "postgresql":
+        from modules.financial_statements import gl_ledger
+        baris = gl_ledger.baca(management_client_id, sampai_tanggal, termasuk_penutup, session=session_override, ringkas=ringkas, dari=dari_tanggal)
+        if baris is not None:
+            return baris
+    baris = ambil_baris_jurnal_dari_sumber(
+        client_id=client_id, sampai_tanggal=sampai_tanggal, management_client_id=management_client_id,
+        termasuk_belum_posted=termasuk_belum_posted, termasuk_penutup=termasuk_penutup, session_override=session_override,
+    )
+    return baris if dari_tanggal is None else [b for b in baris if b["tanggal"] and b["tanggal"] >= dari_tanggal]
+
+
+def ambil_baris_jurnal_dari_sumber(
+    client_id: Optional[str] = None,
+    sampai_tanggal: Optional[date] = None,
+    management_client_id: Optional[str] = None,
+    termasuk_belum_posted: bool = False,
+    termasuk_penutup: bool = False,
+    session_override=None,
+    hanya: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     """Semua baris jurnal POSTED s.d. `sampai_tanggal` (inklusif, None =
     semua), difilter per `management_client_id` (klien/perusahaan -- filter
@@ -9863,9 +9922,10 @@ def ambil_baris_jurnal_posted_transaksi(
     management_users, akun yang login). Minimal salah satu WAJIB diisi.
     Tiap baris: sumber, jurnal_id, nomor, tanggal (date), keterangan, pihak, status (status transaksi sumber),
     account_code, account_name, debit, kredit, segmen (dimensi untuk filter
-    segment P&L: JE -> cost_center baris; Sales -> branch (cabang) & project;
-    Other -> cost_center/branch/project/department; Fixed Assets -> branch &
-    department aset; Purchase, Cash & Bank, Inventory belum punya dimensi).
+    segment P&L): JE -> per baris; Purchase, Cash & Bank, Other -> header;
+    Sales -> branch (cabang) & project; Fixed Assets -> branch & department
+    aset saat di-post; Inventory -> branch gudang saat di-post; ditimpa
+    gl_dimension_tags kalau ditandai setelah posting (dimensi.py).
 
     `termasuk_belum_posted=True` (HANYA dipakai halaman General Ledger): semua
     transaksi yang sudah masuk Journal Preview (draft/pending/approved) ikut
@@ -9876,7 +9936,9 @@ def ambil_baris_jurnal_posted_transaksi(
     kalau `termasuk_penutup=True` (General Ledger) -- Financial Statements
     menghitung laba ditahan dari akun P&L, jadi jurnal itu tidak dibaca agar
     laba tidak terhitung dua kali & P&L tahun yang ditutup tidak jadi nol.
-    (Dipulihkan 2026-11-18: sempat hilang di merge c0b5121.)"""
+    (Dipulihkan 2026-11-18: sempat hilang di merge c0b5121.)
+
+    `hanya` = {kind: {id dokumen}}: hanya dokumen itu yang disusun (dipakai gl_ledger saat posting)."""
     if not client_id and not management_client_id:
         raise ValueError("client_id atau management_client_id wajib diisi.")
 
@@ -9888,6 +9950,12 @@ def ambil_baris_jurnal_posted_transaksi(
             syarat.append(model.management_client_id == management_client_id)
         return syarat
 
+    def _dokumen(kind, model):
+        return [] if hanya is None else [model.id.in_(list(hanya.get(kind) or ()))]
+
+    def _perlu(kind):
+        return hanya is None or bool(hanya.get(kind))
+
     session = session_override if session_override is not None else SessionLocal()
     hasil: List[Dict[str, Any]] = []
     try:
@@ -9895,7 +9963,7 @@ def ambil_baris_jurnal_posted_transaksi(
         q = session.query(JournalEntryDraft, JournalEntryDraftLine).join(
             JournalEntryDraftLine, JournalEntryDraftLine.draft_id == JournalEntryDraft.id
         ).filter(
-            *_filter_pemilik(JournalEntryDraft),
+            *_filter_pemilik(JournalEntryDraft), *_dokumen("journal_entry", JournalEntryDraft),
             _syarat_status_gl(JournalEntryDraft.status, ("posted",), termasuk_belum_posted),
             JournalEntryDraft.deleted_at.is_(None),
             JournalEntryDraftLine.deleted_at.is_(None),
@@ -9904,7 +9972,7 @@ def ambil_baris_jurnal_posted_transaksi(
             q = q.filter(JournalEntryDraft.entry_date <= sampai_tanggal)
         if not termasuk_penutup:
             q = q.filter(JournalEntryDraft.source_type != SOURCE_TYPE_TUTUP_BUKU)
-        for draft, line in q.order_by(JournalEntryDraft.entry_date, JournalEntryDraftLine.line_no).all():
+        for draft, line in (q.order_by(JournalEntryDraft.entry_date, JournalEntryDraftLine.line_no).all() if _perlu("journal_entry") else []):
             hasil.append({
                 "sumber": "year_end_closing" if draft.source_type == SOURCE_TYPE_TUTUP_BUKU else "journal_entry",
                 "jurnal_id": f"je:{draft.id}",
@@ -9918,7 +9986,7 @@ def ambil_baris_jurnal_posted_transaksi(
                 "account_name": line.account_name,
                 "debit": _angka_gl(line.debit),
                 "kredit": _angka_gl(line.credit),
-                "segmen": {"cost_center": line.cost_center},
+                "segmen": {"cost_center": line.cost_center, "branch": line.branch, "project": line.project, "department": line.department},
                 "status": draft.status,
                 "is_adjustment": bool(draft.is_adjustment),  # [BARU] dibaca Reports > Adjustment
             })
@@ -9929,7 +9997,7 @@ def ambil_baris_jurnal_posted_transaksi(
             SalesAccountMapping,
             (SalesAccountMapping.invoice_id == SalesInvoice.id) & SalesAccountMapping.deleted_at.is_(None),
         ).filter(
-            *_filter_pemilik(SalesInvoice),
+            *_filter_pemilik(SalesInvoice), *_dokumen("sales", SalesInvoice),
             _syarat_status_gl(SalesInvoice.posting_status, ("posted", "partial", "paid"), termasuk_belum_posted),
             SalesInvoice.deleted_at.is_(None),
             # Invoice saldo awal (import Opening AR) sudah diwakili jurnal opening balance.
@@ -9937,7 +10005,7 @@ def ambil_baris_jurnal_posted_transaksi(
         )
         if sampai_tanggal:
             q = q.filter(SalesInvoice.invoice_date <= sampai_tanggal)
-        baris_sales = q.order_by(SalesInvoice.invoice_date).all()
+        baris_sales = q.order_by(SalesInvoice.invoice_date).all() if _perlu("sales") else []
         pelunasan_sales = _no_pelunasan(session, BankCashTransactionLine.sales_invoice_id, {inv.id for inv, _ in baris_sales})
         for inv, mapping in baris_sales:
             gross = _angka_gl(inv.gross_amount)
@@ -9972,7 +10040,7 @@ def ambil_baris_jurnal_posted_transaksi(
 
         # --- 3) Purchase ---
         q = session.query(PurchaseTransaction).filter(
-            *_filter_pemilik(PurchaseTransaction),
+            *_filter_pemilik(PurchaseTransaction), *_dokumen("purchase", PurchaseTransaction),
             _syarat_status_gl(PurchaseTransaction.status, ("posted",), termasuk_belum_posted),
             PurchaseTransaction.deleted_at.is_(None),
             # Bill saldo awal (import Opening AP) sudah diwakili jurnal opening balance.
@@ -9980,7 +10048,7 @@ def ambil_baris_jurnal_posted_transaksi(
         )
         if sampai_tanggal:
             q = q.filter(PurchaseTransaction.purchase_date <= sampai_tanggal)
-        transaksi = q.order_by(PurchaseTransaction.purchase_date).all()
+        transaksi = q.order_by(PurchaseTransaction.purchase_date).all() if _perlu("purchase") else []
         baris_per_tx: Dict[str, List[PurchaseTransactionLine]] = {}
         if transaksi:
             for line in session.query(PurchaseTransactionLine).filter(
@@ -9998,7 +10066,7 @@ def ambil_baris_jurnal_posted_transaksi(
                 "tanggal": tx.purchase_date,
                 "keterangan": tx.description or f"Pembelian {tx.purchase_no}",
                 "pihak": tx.vendor_name,
-                "segmen": {},
+                "segmen": _segmen_header(tx),
                 "status": tx.status,
                 "tambahan": {"order_id": (tx.po_number or "").strip(), "payment_id": ", ".join(pelunasan_beli.get(tx.id, []))},
             }
@@ -10023,18 +10091,24 @@ def ambil_baris_jurnal_posted_transaksi(
         # --- 4) Cash & Bank --- client_id tabel ini = management_clients,
         # jadi hanya ikut kalau difilter per klien (management_client_id).
         if management_client_id:
-            hasil.extend(_baris_gl_kas_bank(session, management_client_id, sampai_tanggal, termasuk_belum_posted))
+            if _perlu("cash_bank"):
+                hasil.extend(_baris_gl_kas_bank(session, management_client_id, sampai_tanggal, termasuk_belum_posted, _dokumen("cash_bank", BankCashTransaction)))
             # --- 5) Fixed Assets (jurnal FA-..., sama: client_id = management_clients) ---
-            hasil.extend(_baris_gl_aset_tetap(session, management_client_id, sampai_tanggal, termasuk_belum_posted))
+            if _perlu("fixed_asset"):
+                hasil.extend(_baris_gl_aset_tetap(session, management_client_id, sampai_tanggal, termasuk_belum_posted, _dokumen("fixed_asset", FixedAssetJournal)))
             # --- 6) Inventory (jurnal INV-... penyesuaian / HPP / penerimaan) ---
-            hasil.extend(_baris_gl_persediaan(session, management_client_id, sampai_tanggal, termasuk_belum_posted))
+            if _perlu("inventory"):
+                hasil.extend(_baris_gl_persediaan(session, management_client_id, sampai_tanggal, termasuk_belum_posted, _dokumen("inventory", InventoryJournal)))
             # --- 7) Other Transactions (OT-..., asset_other_transactions; jurnal OTH- lama
             #        sudah disalin ke tabel ini oleh migration 48) ---
-            hasil.extend(_baris_gl_jurnal_modul(session, OtherTransaction, OtherTransactionLine, "other", management_client_id,
+            if _perlu("other"):
+                hasil.extend(_baris_gl_jurnal_modul(session, OtherTransaction, OtherTransactionLine, "other", management_client_id,
                                                 sampai_tanggal, kolom_pihak="counterparty",
-                                                termasuk_belum_posted=termasuk_belum_posted,
-                                                segmen_fn=lambda j: {"cost_center": j.cost_center, "branch": j.branch,
-                                                                     "project": j.project, "department": j.department}))
+                                                termasuk_belum_posted=termasuk_belum_posted, syarat_tambahan=_dokumen("other", OtherTransaction),
+                                                segmen_fn=_segmen_header))
+            # Dimensi yang ditetapkan setelah dokumen di-post (halaman Branch Tagging).
+            from modules.financial_statements import dimensi
+            dimensi.pasang_tanda(session, management_client_id, hasil, hanya)
 
         return hasil
     except Exception as e:

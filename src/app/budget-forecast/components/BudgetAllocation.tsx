@@ -92,12 +92,12 @@ export default function BudgetAllocation() {
                   <div className="mt-3 grid grid-cols-3 gap-2 pt-3 border-t border-border">
                     <div>
                       <p className="text-2xs text-muted-foreground">Budget</p>
-                      <p className="text-sm font-semibold tabular-nums text-foreground">{fx(formatIDR(item.budget * 1_000_000, true))}</p>
+                      <p className="text-sm font-semibold tabular-nums text-foreground">{fx(formatIDR(item.budget, true))}</p>
                     </div>
                     <div>
                       <p className="text-2xs text-muted-foreground">Actual</p>
                       <p className={`text-sm font-semibold tabular-nums ${isOver ? 'text-negative' : 'text-positive'}`}>
-                        {fx(formatIDR(item.actual * 1_000_000, true))}
+                        {fx(formatIDR(item.actual, true))}
                       </p>
                     </div>
                     <div>

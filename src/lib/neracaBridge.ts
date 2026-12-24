@@ -21,13 +21,16 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useActiveClient } from '@/lib/activeClient';
-import { ambilLaporanBulanan, generateLaporanBulanan, ambilCoaClient } from '@/app/zafeb-ai/lib/api';
+import { useLedgerVersion } from '@/lib/ledgerSync';
+import { ambilLaporanBulanan, generateLaporanBulanan } from '@/app/zafeb-ai/lib/api';
 
 export interface AkunNeraca {
   noAkun: string;
   namaAkun: string;
   subKategori: string | null;
   perBulan: number[];
+  /** Teks baku hasil mapping COA dari backend (ringkasan_core.py). */
+  kataKunci?: string | null;
 }
 
 export interface NeracaAccounts {
@@ -37,25 +40,23 @@ export interface NeracaAccounts {
   liabilitas: AkunNeraca[];
   ekuitas: AkunNeraca[];
   labaBersihYtd: number[];
+  /** Aset vs liabilitas + ekuitas di bulan terakhir, dari buku besar. */
+  validasi: { aset: number; liabilitas: number; ekuitas: number; selisih: number; seimbang: boolean };
 }
 
 export const NAMA_BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function teksAkun(a: AkunNeraca): string {
-  return `${a.subKategori || ''} ${a.namaAkun || ''}`.toLowerCase();
+  // Kalau backend mengirim teks baku, pakai itu saja: penggolongan mengikuti mapping, bukan nama akun klien.
+  return (a.kataKunci || `${a.subKategori || ''} ${a.namaAkun || ''}`).toLowerCase();
 }
 
 export function bulatkanJuta(v: number | null | undefined): number {
   return Math.round(((v || 0) / 1_000_000) * 100) / 100;
 }
 
-function hitungAccounts(hasil: any, coa: any[], tahun: number): NeracaAccounts | null {
+function hitungAccounts(hasil: any, tahun: number): NeracaAccounts | null {
   if (!hasil?.trial_balance_bulanan) return null;
-
-  const petaCoa: Record<string, any> = {};
-  for (const akun of coa || []) {
-    if (akun?.no_akun) petaCoa[String(akun.no_akun)] = akun;
-  }
 
   const { trial_balance_bulanan, laba_rugi_bulanan } = hasil;
   const labaBersihYtd: number[] = laba_rugi_bulanan?.laba_bersih_ytd || [];
@@ -66,11 +67,10 @@ function hitungAccounts(hasil: any, coa: any[], tahun: number): NeracaAccounts |
   const ekuitas: AkunNeraca[] = [];
 
   for (const [noAkun, infoRaw] of Object.entries<any>(trial_balance_bulanan)) {
-    const coaInfo = petaCoa[noAkun] || {};
-    const subKategori: string | null = coaInfo.sub_kategori || null;
+    const subKategori: string | null = infoRaw.sub_kategori || null;
     const perBulan: number[] = infoRaw.per_bulan || [];
     const namaAkun: string = infoRaw.nama_akun || noAkun;
-    const entri: AkunNeraca = { noAkun, namaAkun, subKategori, perBulan };
+    const entri: AkunNeraca = { noAkun, namaAkun, subKategori, perBulan, kataKunci: infoRaw.kata_kunci || null };
     if (infoRaw.kategori === 'ASET') aset.push(entri);
     else if (infoRaw.kategori === 'LIABILITAS') liabilitas.push(entri);
     else if (infoRaw.kategori === 'EKUITAS') ekuitas.push(entri);
@@ -83,7 +83,15 @@ function hitungAccounts(hasil: any, coa: any[], tahun: number): NeracaAccounts |
   }
   if (lastIdx === -1) return null; // belum ada jurnal sama sekali tahun ini
 
-  return { tahun, lastIdx, aset, liabilitas, ekuitas, labaBersihYtd };
+  const bs = hasil.balance_sheet_bulanan || {};
+  const total = (k: string): number => bs[k]?.[lastIdx] || 0;
+  const selisih = total('total_aset') - total('total_liabilitas') - total('total_ekuitas');
+  const validasi = {
+    aset: total('total_aset'), liabilitas: total('total_liabilitas'), ekuitas: total('total_ekuitas'),
+    selisih, seimbang: Math.abs(selisih) < 1,
+  };
+
+  return { tahun, lastIdx, aset, liabilitas, ekuitas, labaBersihYtd, validasi };
 }
 
 export interface UseNeracaAccountsResult {
@@ -102,6 +110,7 @@ export function useNeracaAccounts(): UseNeracaAccountsResult {
   const [loading, setLoading] = useState(true);
   const [computed, setComputed] = useState<NeracaAccounts | null>(null);
   const requestIdRef = useRef(0);
+  const ledgerVersion = useLedgerVersion();
 
   useEffect(() => {
     if (!hydrated) return;
@@ -116,14 +125,12 @@ export function useNeracaAccounts(): UseNeracaAccountsResult {
 
     (async () => {
       try {
-        const [coaRes, laporanRes] = await Promise.all([
-          ambilCoaClient(activeClientId).catch(() => ({ coa: [] })),
+        const [laporanRes] = await Promise.all([
           ambilLaporanBulanan(activeClientId, tahun).catch(() => generateLaporanBulanan(activeClientId, tahun)),
         ]);
         if (requestIdRef.current !== requestId) return;
         const hasil = (laporanRes as any)?.hasil;
-        const coa = (coaRes as any)?.coa || [];
-        setComputed(hitungAccounts(hasil, coa, tahun));
+        setComputed(hitungAccounts(hasil, tahun));
       } catch {
         if (requestIdRef.current !== requestId) return;
         setComputed(null);
@@ -131,7 +138,7 @@ export function useNeracaAccounts(): UseNeracaAccountsResult {
         if (requestIdRef.current === requestId) setLoading(false);
       }
     })();
-  }, [hydrated, activeClientId]);
+  }, [hydrated, activeClientId, ledgerVersion]);
 
   return { loading, isSampleData: !computed, companyName: activeClientName, data: computed };
 }

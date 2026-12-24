@@ -289,7 +289,7 @@ def _tulis_jurnal(session, ob: Any, *, je_number: str, baris: List[Dict[str, Any
             draft_id=je.id, client_id=user.get("id"), line_no=no,
             account_code=b["account_code"], account_name=(b["account_name"] or "")[:200],
             description=(b.get("description") or "")[:2000], debit=b["debit"], credit=b["credit"],
-            cost_center=ob.branch, created_by=user.get("id"),
+            cost_center=ob.branch, branch=ob.branch, created_by=user.get("id"),
         ))
     session.flush()
     return je

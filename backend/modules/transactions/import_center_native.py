@@ -9,6 +9,7 @@ from . import purchase_bill_v1 as purchase
 from . import bank_cash_willi as bc
 from .je_controls import lock_reason
 from . import import_center_policy as p
+from .import_center_policy import DIMENSIONS
 ZERO=Decimal("0")
 EXPENSE={"EXPENSE","OTHER EXPENSE","COST OF SALES"}
 INCOME={"REVENUE","OTHER INCOME"}
@@ -179,19 +180,19 @@ class NativeContext:
                 fail("Purchase number already exists. Refresh validation and retry.")
             if purchase._duplikat_invoice(s,cid,v["vendor"],v["invoice_number"],None):
                 fail("Vendor invoice number already exists. Refresh validation and retry.")
-            obj=db.PurchaseTransaction(**plan["header"],status="draft",payment_status="unpaid",created_by_name=user_name(user),created_by=uid)
+            obj=db.PurchaseTransaction(**plan["header"],**{k:v.get(k) or None for k in DIMENSIONS},status="draft",payment_status="unpaid",created_by_name=user_name(user),created_by=uid)
             s.add(obj);s.flush()
             for i,b in enumerate(plan["lines"],1):s.add(db.PurchaseTransactionLine(**b,transaction_id=obj.id,client_id=obj.client_id,line_no=i,created_by=uid))
             number=obj.purchase_no
         elif module=="bank-cash":
             a=plan["bank"];direction=v["direction"]
-            obj=db.BankCashTransaction(client_id=cid,tx_number=bc._nomor_baru(s,cid,direction,day),direction=direction,tx_date=day,bank_coa_id=a.id,bank_account_code=a.acc_no,bank_account_name=a.account_name,amount=plan["amount"],kind=plan["kind"],category="Other",counterparty=v["counterparty"] or None,description=v["description"],reference=ref,source="manual",status="draft",currency="IDR",created_by=uid,created_by_name=user_name(user))
+            obj=db.BankCashTransaction(client_id=cid,tx_number=bc._nomor_baru(s,cid,direction,day),direction=direction,tx_date=day,bank_coa_id=a.id,bank_account_code=a.acc_no,bank_account_name=a.account_name,amount=plan["amount"],kind=plan["kind"],category="Other",counterparty=v["counterparty"] or None,description=v["description"],reference=ref,source="manual",status="draft",currency="IDR",**{k:v.get(k) or None for k in DIMENSIONS},created_by=uid,created_by_name=user_name(user))
             s.add(obj);s.flush();bc._tulis_baris(s,obj,plan["lines"]);number=obj.tx_number
         elif module=="journal-entry":
             obj=db.JournalEntryDraft(client_id=cid,management_client_id=cid,je_number=ref,entry_date=day,period_label=day.strftime("%Y-%m"),description=v["description"],source_type="Import",source_reference=str(batch_id),total_debit=plan["total"],total_credit=plan["total"],currency="IDR",status="draft",created_by=uid,created_by_name=user_name(user),notes="V8 import batch "+str(batch_id),is_adjustment=False,auto_reverse=False)
             s.add(obj);s.flush()
             for i,(a,r) in enumerate(zip(plan["accounts"],plan["rows"]),1):
-                s.add(db.JournalEntryDraftLine(draft_id=obj.id,client_id=cid,line_no=i,account_code=a.acc_no,account_name=a.account_name,description=r["description"],debit=Decimal(r["debit"]),credit=Decimal(r["credit"]),cost_center=r["cost_center"] or None,created_by=uid))
+                s.add(db.JournalEntryDraftLine(draft_id=obj.id,client_id=cid,line_no=i,account_code=a.acc_no,account_name=a.account_name,description=r["description"],debit=Decimal(r["debit"]),credit=Decimal(r["credit"]),**{k:r.get(k) or None for k in DIMENSIONS},created_by=uid))
             db._log_je(s,obj,"Created","Draft created by V8 import center",user_name(user),uid);number=obj.je_number
         else:
             obj=other._simpan(s,cid,plan["payload"],user);obj.source="import"

@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, ChevronDown, ChevronRight, Database, FileText, Percent } from 'lucide-react';
+import { MappingNotice } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { Select } from './BsMono';
 import { fmtAmount, todayIso } from '../fsFormat';
@@ -82,6 +83,7 @@ export default function BsComparisonView({ clientId, companyName, printedBy }: V
 
       {qn === 0 && <EmptyData text={`FY${year} has not started yet.`} />}
       {error && <ErrorBlock message={error} />}
+      <MappingNotice meta={data?.client} />
       {loading && !m && qn > 0 && <LoadingBlock />}
       {m && qn > 0 && <ComparisonBody m={m} qn={qn} labels={labels} basisLabel={basisLabel} />}
     </div>

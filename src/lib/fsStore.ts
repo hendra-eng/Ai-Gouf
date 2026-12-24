@@ -69,7 +69,11 @@ export interface ClientMeta {
   company_name: string | null;
   books_start: string | null;
   has_data: boolean;
+  mapping?: MappingInfo;
 }
+
+/** version terisi = laporan memakai mapping beku tahun tertutup; regrouped_years = tahun tertutup yang tampil dengan mapping sekarang. */
+export interface MappingInfo { version: { fiscal_year: number; period_end: string; frozen_at: string; source: 'closing' | 'backfill' } | null; regrouped_years: number[] }
 
 export interface FsWarning { code: string; account_code: string; account_name: string; message: string }
 
@@ -171,7 +175,7 @@ export interface CashFlowBody {
   opening_cash: number;
   ending_cash: number;
   balance_sheet_ending_cash: number;
-  check: { difference: number; reconciled: boolean; unbalanced_journals: UnbalancedJournal[] };
+  check: { difference: number; reconciled: boolean; cash_accounts_mapped?: boolean; unbalanced_journals: UnbalancedJournal[] };
   cash_accounts: { code: string; name: string; coa_id: string | null; opening: number; closing: number }[];
   unmapped_accounts: { code: string; name: string; coa_id: string | null; section: string; in_coa: boolean; has_movement: boolean }[];
 }
@@ -274,7 +278,18 @@ export const fetchBalanceSheetSeries = (clientId: string, dates: string[], signa
 
 export type PlReport = Omit<ProfitLoss, 'warnings' | 'client' | 'period_info' | 'compare_period' | 'months' | 'segment'>;
 
-export interface ProfitLossSeries { reports: PlReport[]; warnings: FsWarning[]; client: ClientMeta; segment: { type: string; value: string } | null }
+/** Laba rugi yang tidak punya dimensi segment terpilih, jadi tidak masuk segment mana pun. */
+export interface SegmentCoverage {
+  type: string;
+  start?: string;
+  end?: string;
+  complete: boolean;
+  untagged_income: number;
+  untagged_expense: number;
+  sources: { source: string; amount: number }[];
+}
+
+export interface ProfitLossSeries { reports: PlReport[]; warnings: FsWarning[]; client: ClientMeta; segment: { type: string; value: string } | null; segment_coverage?: SegmentCoverage | null }
 
 /** Laba rugi untuk banyak periode sekaligus (default / trend / comparison), maks 40 periode. */
 export const fetchProfitLossSeries = (clientId: string, periods: { start: string; end: string }[], seg?: { type: string; value: string } | null, signal?: AbortSignal) =>
@@ -302,7 +317,7 @@ export interface CashFlowDirect {
   opening_cash: number;
   ending_cash: number;
   balance_sheet_ending_cash: number;
-  check: { difference: number; reconciled: boolean };
+  check: { difference: number; reconciled: boolean; cash_accounts_mapped?: boolean };
 }
 
 export interface CashFlowSeries {
@@ -372,6 +387,7 @@ export interface MappingFields {
   equity_component: string | null;
   cash_flow_category: string | null;
   cash_flow_line: string | null;
+  cash_flow_direct: string | null;
   note_key: string | null;
 }
 
@@ -389,6 +405,9 @@ export interface MappedAccount {
   equity_component: string | null;
   cash_flow_category: string | null;
   cash_flow_line: string | null;
+  cash_flow_direct: string | null;
+  /** Baris metode langsung yang dipakai sekarang (pilihan klien atau otomatis); null = akun kas. */
+  cash_flow_direct_effective: { activity: 'operating' | 'investing' | 'financing'; key: string; label: string } | null;
   note_key: string | null;
   mapping_source: 'client' | 'default' | 'none';
   warnings: string[];
@@ -407,6 +426,7 @@ export interface FsMapping {
     profit_loss_sections: Option[];
     equity_components: Option[];
     cash_flow_categories: Option[];
+    cash_flow_direct_lines: Option[];
     notes: Option[];
     warnings: Record<string, string>;
   };
@@ -414,6 +434,29 @@ export interface FsMapping {
 
 export const fetchFsMapping = (clientId: string) =>
   fetch(`${MAP_URL}?${qs({ client_id: clientId })}`, { cache: 'no-store' }).then(r => baca<FsMapping>(r));
+
+export interface MappingChange {
+  id: number; account_code: string | null; account_name: string | null; action: 'save' | 'reset' | 'apply_defaults';
+  changes: Record<string, [string | null, string | null]>; created_at: string; created_by_name: string | null;
+}
+export const fetchMappingHistory = (clientId: string) =>
+  fetch(`${MAP_URL}/history?${qs({ client_id: clientId })}`, { cache: 'no-store' })
+    .then(r => baca<{ items: MappingChange[]; frozen_years: NonNullable<MappingInfo['version']>[] }>(r));
+
+// ── Laporan beku saat tutup buku ─────────────────────────────────────
+
+type ClosedTotals = Record<'assets' | 'liabilities' | 'equity' | 'revenue' | 'net_profit' | 'ending_cash', number>;
+export interface ClosedYear {
+  id: number; fiscal_year: number; period_start: string; period_end: string; closing_revision: number; status: 'active' | 'superseded'; source: 'closing' | 'backfill';
+  totals: ClosedTotals; created_at: string; created_by_name: string | null; superseded_at: string | null; superseded_by_name: string | null; superseded_reason: string | null;
+  current_totals?: ClosedTotals; matches?: boolean; remapped_accounts?: number;
+}
+interface ClosedMapping { section: string; line: string; cash_flow_category: string | null; cash_flow_line: string | null }
+export interface ClosedYearDetail extends ClosedYear {
+  accounts: { code: string; name: string; published: number; current: number | null; difference: number | null; mapping: ClosedMapping; current_mapping: ClosedMapping | null }[];
+}
+export const fetchClosedYears = (clientId: string) => get<{ items: ClosedYear[] }>('/closed-years', { management_client_id: clientId });
+export const fetchClosedYear = (clientId: string, id: number) => get<ClosedYearDetail>(`/closed-years/${id}`, { management_client_id: clientId });
 
 export const saveFsMapping = (clientId: string, coaId: string, fields: Partial<MappingFields>) =>
   kirim(`${MAP_URL}/${coaId}`, 'PUT', { client_id: clientId, ...fields });

@@ -102,11 +102,12 @@ export default function EquityContent() {
     <div className="min-h-screen bg-background pb-16">
       <div className="mx-auto max-w-screen-2xl px-6 py-5 lg:px-8 xl:px-10">
       <PageHeader
+        key={equityData.periodLabel}
         moduleHeading
         title="Equity"
         subtitle="Monitor shareholder equity, capital structure, and retained earnings movement"
-        period={equityData.periodLabel || 'Jan 2026 – Aug 2026'}
-        periodOptions={['Jan 2026 – Aug 2026','Jan 2025 – Dec 2025','Jan 2025 – Aug 2025','Q2 2026','Q1 2026']}
+        period={equityData.periodLabel || 'No posted data'}
+        periodOptions={[equityData.periodLabel || 'No posted data']}
         filters={[
           { key: 'branch', label: 'Branch', options: ['All Branches','Jakarta HQ','Surabaya','Bandung','Medan'] },
           { key: 'currency', label: 'Currency', options: ['IDR','USD','EUR'] },
@@ -121,13 +122,15 @@ export default function EquityContent() {
       )}
 
       <div className="mb-5">
-        <BalanceValidationCard
-          assets={fx('Rp 0')}
-          liabilities={fx('Rp 0')}
-          equity={fx(equityData.isSampleData ? 'Rp 0' : formatMoney(equityData.totalEquity, 'IDR'))}
-          difference={fx('Rp 0')}
-          balanced={true}
-        />
+        {equityData.accounts && (
+          <BalanceValidationCard
+            assets={fx(formatMoney(equityData.accounts.validasi.aset, 'IDR'))}
+            liabilities={fx(formatMoney(equityData.accounts.validasi.liabilitas, 'IDR'))}
+            equity={fx(formatMoney(equityData.accounts.validasi.ekuitas, 'IDR'))}
+            difference={fx(formatMoney(equityData.accounts.validasi.selisih, 'IDR'))}
+            balanced={equityData.accounts.validasi.seimbang}
+          />
+        )}
       </div>
 
       <EquityKPIGrid cards={equityData.kpiCards} />

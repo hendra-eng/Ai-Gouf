@@ -2,6 +2,8 @@
 
 import JournalVoucherField from '@/components/arap/JournalVoucherField';
 import ZafebSelect from '@/components/shared/ZafebSelect';
+import { DimensionInput } from '@/components/shared/DimensionFields';
+import { DIMENSION_LABEL, type DimensionKey } from '@/lib/dimensionsStore';
 import { FormDocumentsHint, FORM_LINE_EDITOR, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows, TransactionEditor, FORM_BUTTON, FORM_PRIMARY } from '@/app/transactions/components/TransactionFormLayout';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
@@ -32,10 +34,13 @@ interface LineDraft {
   debit: string;
   credit: string;
   cost_center: string;
+  branch: string;
+  department: string;
+  project: string;
 }
 
 function baris_kosong(key: number): LineDraft {
-  return { key, account_code: '', account_name: '', description: '', debit: '', credit: '', cost_center: '' };
+  return { key, account_code: '', account_name: '', description: '', debit: '', credit: '', cost_center: '', branch: '', department: '', project: '' };
 }
 
 function periodeDariTanggal(iso: string): string {
@@ -91,8 +96,15 @@ export default function NewJournalEntryModal({
         debit: l.debit ? String(l.debit) : '',
         credit: l.credit ? String(l.credit) : '',
         cost_center: l.costCenter ?? '',
+        branch: l.branch ?? '',
+        department: l.department ?? '',
+        project: l.project ?? '',
       }))
     : Array.from({ length: DEFAULT_LINE_COUNT }, (_, i) => baris_kosong(i + 1)));
+  // Kolom departemen & proyek hanya muncul kalau dipakai, supaya tabelnya tetap ringkas.
+  const [showDims, setShowDims] = useState(false);
+  const hasMoreDims = lines.some(l => l.department || l.project);
+  const moreDims = showDims || hasMoreDims;
   const [nextKey, setNextKey] = useState(((editing || duplicate)?.lines.length ?? DEFAULT_LINE_COUNT) + 1);
   const [submitting, setSubmitting] = useState(false);
   const [printing, setPrinting] = useState(false);
@@ -184,7 +196,7 @@ export default function NewJournalEntryModal({
     }
   };
 
-  const blank = (l: LineDraft) => ![l.account_code,l.account_name,l.description,l.cost_center,l.debit,l.credit].some(v => v.trim());
+  const blank = (l: LineDraft) => ![l.account_code,l.account_name,l.description,l.cost_center,l.branch,l.department,l.project,l.debit,l.credit].some(v => v.trim());
   const lineError = (l: LineDraft) => {
     if (blank(l)) return '';
     if (!l.account_code.trim()) return 'Select an account';
@@ -259,7 +271,7 @@ export default function NewJournalEntryModal({
       if(fromServer && typeof d.jeNumber==='string')setJeNumber(d.jeNumber);
       setEntryDate(d.entryDate); setPeriodLabel(periodeDariTanggal(d.entryDate)); setDescription(d.description);
       setSourceType(d.sourceType); setIsAdjustment(d.isAdjustment); setAdjCategory(d.adjCategory); setAutoReverse(d.autoReverse);
-      setSourceReference(d.sourceReference); setNotes(d.notes); setLines(d.lines); setNextKey(Math.max(0,...d.lines.map((l:LineDraft)=>l.key))+1);
+      setSourceReference(d.sourceReference); setNotes(d.notes); setLines(d.lines.map((l:LineDraft)=>({...baris_kosong(l.key),...l}))); setNextKey(Math.max(0,...d.lines.map((l:LineDraft)=>l.key))+1);
       if(fromServer){setServerAutosave(true);setServerRecovery(null);}else{setAllowAutosave(true); setRecovery(null);}
     } catch { toast.error('Saved draft could not be restored'); }
   };
@@ -267,9 +279,9 @@ export default function NewJournalEntryModal({
     const rows = paste.trim().split(/\r?\n/).filter(r=>r.trim());
     if (!rows.length || rows.length > 500) { toast.error('Paste 1–500 rows'); return; }
     const parsed = rows.map((row,i) => {
-      const [code, desc='', debit='', credit='', center=''] = row.split('\t');
+      const [code, desc='', debit='', credit='', center='', branch='', department='', project=''] = row.split('\t');
       const account = coaByAccNo.get(accNoDariKode(code.trim()));
-      return {...baris_kosong(nextKey+i), account_code:account?.acc_no || code.trim(), account_name:account?.account_name || '',description:desc,debit:debit.trim(),credit:credit.trim(),cost_center:center};
+      return {...baris_kosong(nextKey+i), account_code:account?.acc_no || code.trim(), account_name:account?.account_name || '',description:desc,debit:debit.trim(),credit:credit.trim(),cost_center:center.trim(),branch:branch.trim(),department:department.trim(),project:project.trim()};
     });
     if (parsed.some(l=>lineError(l))) { toast.error('Check account codes and amounts; use plain numbers with decimal point, no thousands separator.'); return; }
     setLines(prev => [...prev.filter(l=>!blank(l)),...parsed]); setNextKey(k=>k+parsed.length); setPaste('');
@@ -285,7 +297,7 @@ export default function NewJournalEntryModal({
     const name=templateName.trim(); const rows=lines.filter(l=>!blank(l));
     if (!name || rows.length<2 || rows.some(l=>!coaByAccNo.has(accNoDariKode(l.account_code)))) {toast.error('Enter a template name and at least two valid account rows'); return;}
     if (savedTemplates[name] && !window.confirm('Replace existing template?')) return;
-    const next={...savedTemplates,[name]:rows.map(l=>({...l,debit:'',credit:'',description:'',cost_center:''}))};
+    const next={...savedTemplates,[name]:rows.map(l=>({...l,debit:'',credit:'',description:'',cost_center:'',branch:'',department:'',project:''}))};
     try {localStorage.setItem(storageKey+':templates',JSON.stringify(next)); setSavedTemplates(next); setTemplateName(''); toast.success('Account layout saved on this browser');} catch {toast.error('Browser storage unavailable');}
   };
   const submit = async () => {
@@ -323,6 +335,9 @@ export default function NewJournalEntryModal({
         description: l.description.trim() || undefined,
         debit, credit,
         cost_center: l.cost_center.trim() || undefined,
+        branch: l.branch.trim() || undefined,
+        department: l.department.trim() || undefined,
+        project: l.project.trim() || undefined,
       });
     }
     if (cleanedLines.length < 2 || !totals.balanced) {
@@ -470,6 +485,7 @@ export default function NewJournalEntryModal({
             <button onClick={addLine} type="button" className="text-xs text-neutral-800 font-medium hover:underline flex items-center gap-1">
               <PlusIcon className="w-3.5 h-3.5" /> Add Line
             </button>
+            {!hasMoreDims && <button onClick={() => setShowDims(v => !v)} type="button" aria-pressed={moreDims} className="text-xs text-neutral-800 font-medium hover:underline">{moreDims ? 'Hide' : 'Show'} department &amp; project</button>}
           </div>
           <details className="rounded-lg border border-border p-3 mb-2 space-y-2 text-xs"><summary className="cursor-pointer font-medium">Journal tools · layouts, favorites, paste from Excel</summary>
             <div className="flex flex-wrap gap-2 items-center">
@@ -481,15 +497,18 @@ export default function NewJournalEntryModal({
               <span className="font-semibold">Difference: {fmt(Math.abs(totals.debit-totals.credit))}</span>
             </div>
             {serverReady&&<div className="flex flex-wrap gap-2 items-center"><ZafebSelect className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>useAccount(e.target.value)}><option value="">Add favorite / recent account</option><optgroup label="Favorites">{favorites.filter(c=>coaByAccNo.has(c)).map(c=><option key={c} value={c}>{c} · {coaByAccNo.get(c)?.account_name}</option>)}</optgroup><optgroup label="Recently posted">{recent.filter(r=>coaByAccNo.has(r.code)).map(r=><option key={r.code} value={r.code}>{r.code} · {coaByAccNo.get(r.code)?.account_name}</option>)}</optgroup></ZafebSelect><ZafebSelect className={`${inputCls} sm:w-auto max-w-56`} value={favoriteCode} onChange={e=>setFavoriteCode(e.target.value)}><option value="">Manage favorite account</option>{coaAccounts.map(a=><option key={a.acc_no} value={a.acc_no}>{favorites.includes(a.acc_no)?'★ ':''}{a.acc_no} {a.account_name}</option>)}</ZafebSelect><button className={FORM_BUTTON} disabled={!favoriteCode} onClick={()=>void toggleFavorite()}>{favorites.includes(favoriteCode)?'Remove favorite':'Add favorite'}</button><span className="text-muted-foreground">Alt + Enter: add line</span></div>}
-            <details><summary className="cursor-pointer font-medium">Paste rows from Excel</summary><p className="text-muted-foreground my-1">Tab-separated: Account code | Description | Debit | Credit | Cost center. No header; plain numbers.</p><textarea className={`${inputCls}`} rows={3} value={paste} onChange={e=>setPaste(e.target.value)} /><button onClick={importPaste} className={FORM_BUTTON}>Append rows</button></details>
+            <details><summary className="cursor-pointer font-medium">Paste rows from Excel</summary><p className="text-muted-foreground my-1">Tab-separated: Account code | Description | Debit | Credit | Cost center | Branch | Department | Project (the last four are optional). No header; plain numbers.</p><textarea className={`${inputCls}`} rows={3} value={paste} onChange={e=>setPaste(e.target.value)} /><button onClick={importPaste} className={FORM_BUTTON}>Append rows</button></details>
           </details>
           <div className={FORM_LINE_EDITOR} data-journal-lines="true">
-<table className="w-full min-w-[800px] text-xs">
+<table className={`w-full text-xs ${moreDims ? 'min-w-[1160px]' : 'min-w-[900px]'}`}>
               <thead>
                 <tr className="bg-muted/40 border-b border-border">
                   <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Account Code</th>
                   <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Account Name</th>
                   <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Description</th>
+                  <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Branch</th>
+                  {moreDims && <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Department</th>}
+                  {moreDims && <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Project</th>}
                   <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Cost Center</th>
                   <th className="px-2 py-2 text-right font-semibold text-muted-foreground w-28">Debit</th>
                   <th className="px-2 py-2 text-right font-semibold text-muted-foreground w-28">Credit</th>
@@ -513,7 +532,9 @@ export default function NewJournalEntryModal({
                       />
                     </td>
                     <td data-label="Description" data-wide="true" className="px-2 py-1.5"><input value={l.description} onChange={e => updateLine(l.key, 'description', e.target.value)} className={`${inputCls} text-xs`} /></td>
-                    <td data-label="Cost Center" className="px-2 py-1.5"><input value={l.cost_center} onChange={e => updateLine(l.key, 'cost_center', e.target.value)} className={`${inputCls} text-xs`} /></td>
+                    {(['branch', ...(moreDims ? ['department', 'project'] : []), 'cost_center'] as DimensionKey[]).map(k => (
+                      <td key={k} data-label={DIMENSION_LABEL[k]} className="px-2 py-1.5"><DimensionInput clientId={activeClientId} dimension={k} value={l[k]} onChange={v => updateLine(l.key, k, v)} ariaLabel={`${DIMENSION_LABEL[k]}, line ${idx + 1}`} className={`${inputCls} text-xs`} /></td>
+                    ))}
                     <td data-label="Debit" className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.debit} onChange={e => updateLine(l.key, 'debit', e.target.value)} placeholder="0.00" className={`${inputCls} text-xs text-right`} /></td>
                     <td data-label="Credit" className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.credit} onChange={e => updateLine(l.key, 'credit', e.target.value)} placeholder="0.00" className={`${inputCls} text-xs text-right`} /></td>
                     <td data-label="Remove" data-action="true" className="px-2 py-1.5 text-center">
@@ -526,7 +547,7 @@ export default function NewJournalEntryModal({
               </tbody>
               <tfoot>
                 <tr className={`border-t ${totals.balanced ? 'bg-neutral-100 border-neutral-300' : 'bg-red-50 border-red-200'}`}>
-                  <td colSpan={4} className={`px-2 py-2 text-right font-semibold ${totals.balanced ? 'text-neutral-900' : 'text-red-700'}`}>
+                  <td colSpan={moreDims ? 7 : 5} className={`px-2 py-2 text-right font-semibold ${totals.balanced ? 'text-neutral-900' : 'text-red-700'}`}>
                     {totals.balanced ? 'Balanced' : 'Not balanced'}
                   </td>
                   <td className={`px-2 py-2 text-right font-bold tabular-nums ${totals.balanced ? 'text-neutral-900' : 'text-red-700'}`}>{fmt(totals.debit)}</td>

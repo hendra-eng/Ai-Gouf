@@ -1,6 +1,7 @@
 'use client';
 import React, { useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { LedgerQuerySync } from '@/lib/ledgerSync';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
@@ -55,6 +56,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
+    <LedgerQuerySync />
     <LanguageProvider>
     <CurrencyProvider>
     <AuthProvider>

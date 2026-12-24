@@ -6,6 +6,7 @@ Master mapping laporan keuangan per klien (Task Plan 16-19):
     GET    /api/v1/management/fs-mapping?client_id=...           semua akun COA + mapping efektif + katalog pilihan
     PUT    /api/v1/management/fs-mapping/{coa_id}                 simpan override 1 akun (Tahap 3+)
     DELETE /api/v1/management/fs-mapping/{coa_id}?client_id=...   kembali ke default (Tahap 3+)
+    GET    /api/v1/management/fs-mapping/history?client_id=...    riwayat perubahan + tahun yang mapping-nya beku
     POST   /api/v1/management/fs-mapping/apply-defaults           salin aturan default ke semua akun (Tahap 3+)
 
 Mapping efektif tiap akun = override klien (management_client_fs_mappings)
@@ -25,7 +26,7 @@ from ..api_response import gagal, sukses
 from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
 from ..management.clients_v1 import _require_level_v1
-from . import fs_store, mapped
+from . import fs_snapshot, fs_store, mapped
 from .statements_v1 import GagalValidasi, _klien, _respon_gagal, _uuid_atau_gagal
 
 logger = get_module_logger("fs_mapping_v1")
@@ -46,6 +47,7 @@ def _katalog(client_id: str) -> Dict[str, Any]:
         "profit_loss_sections": [{"key": k, "label": v} for k, v in mapped.SEKSI_LABA_RUGI],
         "equity_components": [{"key": k, "label": v} for k, v in mapped.KOMPONEN_EKUITAS],
         "cash_flow_categories": [{"key": k, "label": v} for k, v in mapped.KATEGORI_ARUS_KAS],
+        "cash_flow_direct_lines": [{"key": k, "label": v} for k, v in mapped._BARIS_LANGSUNG_OPERASI],
         "notes": [{"key": k, "label": v} for k, v in kunci_note.items()],
         "warnings": mapped.PERINGATAN,
     }
@@ -65,6 +67,7 @@ def daftar_mapping(client_id: str = Query(...), _u: Dict[str, Any] = Depends(get
         c = coa.get(info["coa_id"], {})
         akun.append({
             **info,
+            "cash_flow_direct_effective": mapped.baris_langsung_efektif(info),
             "account_head": c.get("account_head"),
             "account_sub": c.get("account_sub"),
             "saved": tersimpan.get(info["coa_id"]),
@@ -79,6 +82,15 @@ def daftar_mapping(client_id: str = Query(...), _u: Dict[str, Any] = Depends(get
     return sukses(data={"accounts": akun, "summary": ringkas, "options": _katalog(kid)})
 
 
+@router.get("/history", summary="Riwayat perubahan mapping: siapa, kapan, dari apa menjadi apa")
+def riwayat(client_id: str = Query(...), _u: Dict[str, Any] = Depends(get_current_user_v1)):
+    try:
+        kid = _klien(client_id, _u)
+    except GagalValidasi as e:
+        return _respon_gagal(e)
+    return sukses(data={"items": fs_snapshot.riwayat_mapping(kid), "frozen_years": [v[1] for v in fs_snapshot.peta_beku(kid)]})
+
+
 class MappingRequest(BaseModel):
     client_id: str
     fs_section: Optional[str] = None
@@ -86,6 +98,7 @@ class MappingRequest(BaseModel):
     equity_component: Optional[str] = None
     cash_flow_category: Optional[str] = None
     cash_flow_line: Optional[str] = Field(None, max_length=150)
+    cash_flow_direct: Optional[str] = Field(None, max_length=40)
     note_key: Optional[str] = Field(None, max_length=60)
 
 
@@ -113,8 +126,15 @@ def simpan_mapping(coa_id: str, body: MappingRequest, current_user: Dict[str, An
         return gagal(message="cash_flow_category tidak valid.", errors={"code": "INVALID_CASH_FLOW_CATEGORY"})
     if not akun_neraca and (nilai["cash_flow_category"] or nilai["cash_flow_line"]):
         return gagal(message="Akun laba rugi tidak dipetakan ke cash flow (masuk lewat laba bersih).", errors={"code": "PL_NO_CASH_FLOW"})
+    if nilai["cash_flow_direct"] and nilai["cash_flow_direct"] not in mapped._KUNCI_LANGSUNG_OPERASI:
+        return gagal(message="cash_flow_direct tidak valid.", errors={"code": "INVALID_CASH_FLOW_DIRECT"})
+    if nilai["cash_flow_direct"] and nilai["cash_flow_category"] in ("CASH", "INVESTING", "FINANCING"):
+        return gagal(message="The direct method line only applies to operating accounts.", errors={"code": "DIRECT_LINE_NOT_OPERATING"})
+    # Klien lama yang belum mengirim field ini tidak menghapus pilihan yang tersimpan.
+    if "cash_flow_direct" not in body.model_fields_set:
+        nilai["cash_flow_direct"] = (fs_store.mapping_klien(kid).get(cid) or {}).get("cash_flow_direct")
     try:
-        hasil = fs_store.simpan_mapping(kid, cid, nilai, current_user.get("id"))
+        hasil = fs_store.simpan_mapping(kid, cid, nilai, current_user)
     except Exception as e:  # noqa: BLE001
         logger.exception("Gagal simpan mapping FS: %s", e)
         return gagal(message="Gagal menyimpan mapping.", errors={"code": "DB_ERROR"}, status_code=500)
@@ -128,7 +148,7 @@ def hapus_mapping(coa_id: str, client_id: str = Query(...), _c: Dict[str, Any] =
         cid = _uuid_atau_gagal(coa_id, "coa_id")
     except GagalValidasi as e:
         return _respon_gagal(e)
-    fs_store.hapus_mapping(kid, cid)
+    fs_store.hapus_mapping(kid, cid, _c)
     return sukses(data=None, message="Mapping dikembalikan ke default.")
 
 
@@ -144,7 +164,7 @@ def apply_defaults(body: ApplyDefaultsRequest, current_user: Dict[str, Any] = De
     except GagalValidasi as e:
         return _respon_gagal(e)
     try:
-        hasil = fs_store.terapkan_default(kid, body.overwrite, current_user.get("id"))
+        hasil = fs_store.terapkan_default(kid, body.overwrite, current_user)
     except Exception as e:  # noqa: BLE001
         logger.exception("Gagal apply default mapping FS: %s", e)
         return gagal(message="Gagal menerapkan mapping default.", errors={"code": "DB_ERROR"}, status_code=500)

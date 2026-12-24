@@ -180,6 +180,9 @@ class JeDraftLineInput(BaseModel):
     debit: float = 0
     credit: float = 0
     cost_center: Optional[str] = Field(None, max_length=100)
+    branch: Optional[str] = Field(None, max_length=150)
+    department: Optional[str] = Field(None, max_length=150)
+    project: Optional[str] = Field(None, max_length=150)
 
 
 class JeDraftWithLinesCreateRequest(BaseModel):
@@ -245,6 +248,9 @@ class JeDraftLineCreateRequest(BaseModel):
     debit: float = 0
     credit: float = 0
     cost_center: Optional[str] = Field(None, max_length=100)
+    branch: Optional[str] = Field(None, max_length=150)
+    department: Optional[str] = Field(None, max_length=150)
+    project: Optional[str] = Field(None, max_length=150)
 
 
 class JeDraftLineUpdateRequest(BaseModel):
@@ -256,6 +262,9 @@ class JeDraftLineUpdateRequest(BaseModel):
     debit: Optional[float] = None
     credit: Optional[float] = None
     cost_center: Optional[str] = Field(None, max_length=100)
+    branch: Optional[str] = Field(None, max_length=150)
+    department: Optional[str] = Field(None, max_length=150)
+    project: Optional[str] = Field(None, max_length=150)
 
 
 # ============================================================

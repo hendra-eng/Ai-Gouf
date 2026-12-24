@@ -55,6 +55,7 @@ import db_client as dbc
 from ..api_response import sukses
 from ..auth import core as auth
 from ..auth.v1 import get_current_user_v1
+from ..financial_statements import dimensi
 from ..logging_config import get_module_logger
 from ..management.clients_v1 import _require_level_v1
 from ..transactions import bank_cash_willi as bc  # [DIUBAH] bank_cash_v1 di merge = versi Hendra; helper Willi ada di bank_cash_willi
@@ -496,7 +497,7 @@ class AlokasiIn(BaseModel):
         return self
 
 
-class SettlementRequest(BaseModel):
+class SettlementRequest(dimensi.DimensiIn):
     client_id: UUID
     number: Optional[str] = Field(None, max_length=50)
     tx_date: date
@@ -851,6 +852,7 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
             description=catatan or f"{sisi.aksi} {('from' if sisi.kode == 'ar' else 'to')} {pihak}",
             reference=(payload.reference or "").strip() or None, reference_date=payload.reference_date,
             payment_method=metode, currency=bc.mata_uang_transaksi(session, baris),
+            **dimensi.dari_payload(payload),
         )
         if tx is None:
             tx = TX(client_id=kid, tx_number=nomor, direction=sisi.arah, source=sisi.kode, status="draft",

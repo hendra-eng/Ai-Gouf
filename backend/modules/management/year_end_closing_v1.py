@@ -54,7 +54,7 @@ from sqlalchemy import func, text
 import db_client as dbc
 from ..api_response import gagal, sukses
 from ..auth.v1 import get_current_user_v1
-from ..financial_statements import fs_store, mapped
+from ..financial_statements import fs_snapshot, fs_store, mapped
 from ..logging_config import get_module_logger
 from .clients_v1 import _require_level_v1
 
@@ -210,7 +210,8 @@ def _dokumen_belum_posted(session, client_id: str, dari: date, sampai: date) -> 
     sales = session.execute(text("""
         select count(*) from financial_transaction_sales_invoices
          where management_client_id = cast(:c as uuid) and deleted_at is null
-           and invoice_date between :a and :b and lower(posting_status) <> 'posted'
+           and not is_opening_balance
+           and invoice_date between :a and :b and lower(posting_status) not in ('posted', 'partial', 'paid', 'rejected', 'void', 'voided', 'cancelled', 'canceled')
     """), p).scalar() or 0
     purchase = session.execute(text("""
         select count(*) from financial_transaction_purchase_transactions
@@ -403,7 +404,7 @@ def _closing_dict(session, fc: Any, laba_kini: Optional[float] = None) -> Dict[s
         "reopened_at": fc.reopened_at, "reopened_by_name": fc.reopened_by_name, "reopen_reason": fc.reopen_reason,
     }
     if laba_kini is not None and fc.status == "closed":
-        # Angka sekarang vs snapshot: beda kalau mapping COA diubah setelah ditutup.
+        # Angka sekarang vs saat ditutup. Mapping tahun tertutup beku, jadi beda = jurnalnya yang berubah.
         data["current_net_profit"] = _r(laba_kini)
         data["in_sync"] = abs(laba_kini - float(fc.net_profit or 0)) < 0.01
     return data
@@ -455,7 +456,7 @@ def daftar_tahun(client_id: UUID = Query(...), _u: Dict[str, Any] = Depends(get_
         tahun = []
         for fy in range(tahun_ini, awal - 1, -1):
             dari, sampai = _periode(buku, fy)
-            laba = buku.laba(dari, sampai)
+            laba = buku.untuk(sampai).laba(dari, sampai)
             fc = closings.get(fy)
             tahun.append({
                 "fiscal_year": fy,
@@ -573,6 +574,8 @@ def tutup_buku(payload: CloseRequest, current_user: Dict[str, Any] = Depends(_re
         fc.reopened_at = fc.reopened_by = fc.reopened_by_name = fc.reopen_reason = None
         fc.edited_at = datetime.now()
         session.flush()
+        # Mapping & laporan tahun ini dibekukan dalam transaksi yang sama: tutup buku dan laporannya jadi berdua, atau batal berdua.
+        fs_snapshot.bekukan(session, kid, fy, revisi, dari, sampai, buku, current_user)
         _log(session, fc, "close", current_user, je_id=je.id if je else None, reason=fc.notes, snapshot=snapshot)
         session.flush()
         return _closing_dict(session, fc, ringkas["net_profit"])
@@ -603,6 +606,7 @@ def buka_kembali(payload: ReopenRequest, current_user: Dict[str, Any] = Depends(
         fc.status = "reopened"
         fc.reopened_at, fc.reopened_by, fc.reopened_by_name = datetime.now(), current_user.get("id"), _nama(current_user)
         fc.reopen_reason, fc.edited_at = alasan, datetime.now()
+        fs_snapshot.gugurkan(session, kid, fy, alasan, current_user)
         session.flush()
 
         rv = None
@@ -655,10 +659,20 @@ _SQL_AWAL_PEMBUKUAN = text("""
          group by 1
         union all
         select management_client_id, min(invoice_date) from financial_transaction_sales_invoices
-         where deleted_at is null and lower(posting_status) = 'posted' and not is_opening_balance group by 1
+         where deleted_at is null and lower(posting_status) in ('posted', 'partial', 'paid') and not is_opening_balance group by 1
         union all
         select management_client_id, min(purchase_date) from financial_transaction_purchase_transactions
          where deleted_at is null and lower(status) = 'posted' and not is_opening_balance group by 1
+        union all
+        select client_id, min(tx_date) from financial_transaction_bank_cash_transactions
+         where deleted_at is null and status in ('posted', 'reversed') group by 1
+        union all
+        select client_id, min(journal_date) from asset_fixed_asset_journals where status in ('posted', 'reversed') group by 1
+        union all
+        select client_id, min(journal_date) from asset_inventory_journals where status in ('posted', 'reversed') group by 1
+        union all
+        select client_id, min(journal_date) from asset_other_transactions
+         where deleted_at is null and status in ('posted', 'reversed') group by 1
     ) x where k is not null group by k
 """)
 

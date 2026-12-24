@@ -19,19 +19,19 @@ export default function PlanningStatusHero() {
   const STATUS_ITEMS = [
     { label: 'Budget Achievement', value: `${achievement}%`, trend: kpis.variance >= 0 ? 'Above budget' : 'Below budget', status: achievement >= 95 ? 'positive' : 'neutral', icon: 'CheckCircleIcon' },
     { label: 'Forecast vs Budget', value: `${forecastVsBudget >= 0 ? '+' : ''}${forecastVsBudget.toFixed(1)}%`, trend: forecastVsBudget >= 0 ? 'Above Plan' : 'Below Plan', status: forecastVsBudget >= 0 ? 'positive' : 'neutral', icon: 'ArrowTrendingUpIcon' },
-    { label: 'Actual Revenue', value: formatIDR(kpis.totalActual * 1_000_000, true), trend: `YTD ${periodLabel || ''}`, status: 'neutral', icon: 'BanknotesIcon' },
-    { label: 'Forecast Revenue', value: formatIDR(lines.revenue.forecast * 1_000_000, true), trend: 'Full Year', status: 'positive', icon: 'ChartBarIcon' },
+    { label: 'Actual Revenue', value: formatIDR(kpis.totalActual, true), trend: `YTD ${periodLabel || ''}`, status: 'neutral', icon: 'BanknotesIcon' },
+    { label: 'Forecast Revenue', value: formatIDR(lines.revenue.forecast, true), trend: 'Full Year', status: 'positive', icon: 'ChartBarIcon' },
     { label: 'Forecast Confidence', value: `${forecastConfidence.toFixed(1)}%`, trend: forecastConfidence >= 80 ? 'High Confidence' : 'Moderate Confidence', status: forecastConfidence >= 80 ? 'positive' : 'neutral', icon: 'ShieldCheckIcon' },
     // [BARU] Dari asumsi tersimpan (forecast_assumption.collection_rate_pct
     // & .capex) -- sebelumnya kedua kolom ini tersimpan di database tapi
     // tidak dipakai perhitungan/tampilan apa pun.
-    { label: 'Expected Collections', value: formatIDR(expectedCollections * 1_000_000, true), trend: 'From revenue budget × collection rate', status: 'neutral', icon: 'BanknotesIcon' },
-    { label: 'CapEx Budget', value: formatIDR(capexBudget * 1_000_000, true), trend: 'Planned, not yet in Assets module', status: 'neutral', icon: 'CubeIcon' },
+    { label: 'Expected Collections', value: formatIDR(expectedCollections, true), trend: 'From revenue budget × collection rate', status: 'neutral', icon: 'BanknotesIcon' },
+    { label: 'CapEx Budget', value: formatIDR(capexBudget, true), trend: 'Planned, not yet in Assets module', status: 'neutral', icon: 'CubeIcon' },
   ];
 
   return (
     <div className="card-base p-6 bg-gradient-to-br from-card to-muted/40 border-primary/20">
-      <div className="flex flex-col lg:flex-row lg:items-center gap-6">
+      <div className="flex flex-col gap-6">
         {/* Left: Title + progress */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3 mb-4">
@@ -64,18 +64,18 @@ export default function PlanningStatusHero() {
               />
             </div>
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>{fx(formatIDR(kpis.totalActual * 1_000_000, true))}</span>
-              <span>{fx(`Budget: ${formatIDR(kpis.totalBudget * 1_000_000, true)}`)}</span>
+              <span>{fx(formatIDR(kpis.totalActual, true))}</span>
+              <span>{fx(`Budget: ${formatIDR(kpis.totalBudget, true)}`)}</span>
             </div>
           </div>
         </div>
 
         {/* Right: Status items */}
-        <div className="flex flex-wrap lg:flex-nowrap gap-3">
+        <div className="flex flex-wrap gap-3">
           {STATUS_ITEMS.map((item) => (
             <div
               key={`status-${item.label}`}
-              className="flex-1 min-w-[140px] lg:min-w-[120px] bg-muted/60 border border-border rounded-xl p-3"
+              className="flex-1 min-w-[140px] bg-muted/60 border border-border rounded-xl p-3"
             >
               <div className="flex items-center gap-2 mb-2">
                 <Icon

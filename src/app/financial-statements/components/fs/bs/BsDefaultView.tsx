@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ExternalLink, Pause, Play } from 'lucide-react';
-import { CheckBanner, WarningsPanel } from '../CheckBanner';
+import { CheckBanner, MappingNotice, WarningsPanel } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { useBsPeriod } from './BsPeriodFilter';
 import { fmtAmount, fmtDate, glHref, todayIso } from '../fsFormat';
@@ -84,6 +84,7 @@ export default function BsDefaultView({ clientId, companyName, printedBy }: View
 
       {!period.valid && <ErrorBlock message="The start date must be on or before the end date." />}
       {error && <ErrorBlock message={error} />}
+      <MappingNotice meta={data?.client} />
       {loading && !m && <LoadingBlock />}
       {m && snap && (
         <>

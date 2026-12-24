@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, text
 import db_client as dbc
 from ..api_response import gagal, sukses
+from ..financial_statements import dimensi
 from ..logging_config import get_module_logger
 
 logger = get_module_logger("transactions_bank_cash_v1")
@@ -167,6 +168,7 @@ def _tulis_baris(session, tx: Any, baris: List[Dict[str, Any]]) -> None:
     session.query(TL).filter(TL.transaction_id == tx.id).delete(synchronize_session=False)
     for no, b in enumerate(baris, 1):
         session.add(TL(transaction_id=tx.id, line_no=no, **b))
+    dimensi.warisi(session, tx, baris)
     session.flush()
 
 

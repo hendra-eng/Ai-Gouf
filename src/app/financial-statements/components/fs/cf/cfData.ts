@@ -6,6 +6,7 @@ import type { PrintColumn, PrintReport, PrintRow, PrintRowStyle } from '@/lib/pr
 import { iso, monthEnd, parts, shiftYear } from '../bs/bsData';
 import { kodeAkun } from '@/lib/accountCode';
 import { FS } from '../ui/tokens';
+import { useLedgerVersion } from '@/lib/ledgerSync';
 
 // Data bersama tampilan Cash Flow (direct / indirect). Satu panggilan
 // /cash-flow/series berisi kolom periode (bulan / kuartal / tahun di dalam
@@ -201,6 +202,7 @@ export function useCfSeries(clientId: string, columns: Period[], from: string, t
   const key = clientId + '|' + all.map(p => `${p.start}:${p.end}`).join(',');
   const [state, setState] = useState<{ key: string; merged: CfMerged | null; error: string | null }>({ key: "", merged: null, error: null });
   const [loading, setLoading] = useState(false);
+  const ledgerVersion = useLedgerVersion();
 
   useEffect(() => {
     if (!clientId || !enabled) return;
@@ -213,7 +215,7 @@ export function useCfSeries(clientId: string, columns: Period[], from: string, t
       .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clientId, key, enabled]);
+  }, [clientId, key, enabled, ledgerVersion]);
 
   const fresh = enabled && state.key === key;
   return { merged: fresh ? state.merged : null, error: fresh ? state.error : null, loading: enabled && (!fresh || loading) };

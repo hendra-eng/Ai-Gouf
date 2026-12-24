@@ -187,6 +187,7 @@ export interface Settlement {
   payment_method: PaymentMethod | null;
   currency: string;
   source: 'bank_feed' | 'manual' | 'ar' | 'ap' | 'tax';
+  branch?: string | null; department?: string | null; project?: string | null; cost_center?: string | null;
   status: SettlementStatus;
   approved_at: string | null;
   approved_by_name: string | null;
@@ -225,6 +226,8 @@ export interface SettlementInput {
   fx_rate?: number | null;
   unapplied_amount?: number;
   unapplied_coa_id?: string | null;
+  /** Kosong = diwarisi dari invoice yang dilunasi (kalau semuanya sama). */
+  branch?: string | null; department?: string | null; project?: string | null; cost_center?: string | null;
   submit: boolean;
 }
 

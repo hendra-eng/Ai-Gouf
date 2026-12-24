@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import { AlertTriangle, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ExternalLink } from 'lucide-react';
-import { CheckBanner } from '../CheckBanner';
+import { CheckBanner, MappingNotice } from '../CheckBanner';
 import { useBsPeriod } from '../bs/BsPeriodFilter';
 import { PeriodFilter } from '../ui/PeriodFilter';
 import { Card, DrillPanel, Findings, KpiStrip, StatementSummary, idr, type Kpi } from '../ui/kit';
@@ -88,6 +88,7 @@ export default function CashFlowView({ clientId, method, printedBy }: CfViewProp
       {from > to && <ErrorBlock message="The start date must be on or before the end date." />}
       {tooMany && <ErrorBlock message={`The range has more than ${MAX_COLUMNS} ${gran === 'monthly' ? 'months' : 'periods'}. Shorten the range or use a quarterly / annual view.`} />}
       {error && <ErrorBlock message={error} />}
+      <MappingNotice meta={m?.data.client} />
       {loading && !m && valid && <LoadingBlock />}
       {m && valid && (
         <div className="space-y-4">
@@ -124,6 +125,8 @@ function Body({ clientId, m, method, labels, totalLabel, range, showCmp, setShow
   const V: Record<Focus, number[]> = { operating: m.operating[method], investing: row('t-inv'), financing: row('t-fin'), net: row('net') };
   const ending = row('end');
   const ind = m.data.periods.find(p => p.period.start === range.start && p.period.end === range.end)?.indirect;
+  // Tanpa akun kas ter-mapping tidak ada yang bisa dicocokkan; penyebabnya dijelaskan di pemberitahuan di bawah.
+  const noCash = ind?.check.cash_accounts_mapped === false;
   const unmappedMoving = m.data.unmapped_accounts.filter(a => a.has_movement);
   const trendYear = Number(range.start.slice(0, 4));
   const trendLast = Number(range.end.slice(0, 4));
@@ -146,7 +149,7 @@ function Body({ clientId, m, method, labels, totalLabel, range, showCmp, setShow
   return (
     <>
       <StatementSummary
-        status={ind ? { ok: ind.check.reconciled, label: ind.check.reconciled ? 'Matches the Balance Sheet' : 'Does not match the Balance Sheet', title: `Closing cash on the Balance Sheet: ${fmtAmount(ind.balance_sheet_ending_cash)}` } : undefined}
+        status={ind ? { ok: ind.check.reconciled, label: ind.check.reconciled ? 'Matches the Balance Sheet' : noCash ? 'No cash account mapped' : 'Does not match the Balance Sheet', title: `Closing cash on the Balance Sheet: ${fmtAmount(ind.balance_sheet_ending_cash)}` } : undefined}
         note={<>{fmtRange(range.start, range.end)}, {method} method. Click an activity below to follow it through the page.</>}
         meterTitle="Cash on hand"
         bars={[{ label: 'At the start', value: m.opening[T], color: FS.rest }, { label: 'At the end', value: ending[T], color: net >= 0 ? FS.own : FS.owe }]}
@@ -156,7 +159,7 @@ function Body({ clientId, m, method, labels, totalLabel, range, showCmp, setShow
 
       {ind && (
         <CheckBanner
-          ok={ind.check.reconciled}
+          ok={ind.check.reconciled || noCash}
           failText={`Not reconciled: a difference of ${fmtAmount(ind.check.difference)}, caused by journals whose debit and credit do not match.`}
           journals={ind.check.unbalanced_journals}
         />

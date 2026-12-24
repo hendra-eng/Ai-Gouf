@@ -42,6 +42,7 @@ from pydantic import BaseModel, Field, field_validator
 import db_client as dbc
 from ..auth.v1 import get_current_user_v1
 from ..api_response import gagal, sukses
+from ..financial_statements import saldo_bulanan
 from ..logging_config import get_module_logger
 from .clients_v1 import _require_level_v1
 
@@ -215,8 +216,11 @@ def saldo_coa_client(
     mengubahnya ke sisi saldo normal akun."""
     if dbc.get_management_client_by_id(client_id) is None:
         return gagal(message="Client tidak ditemukan.", errors={"code": "NOT_FOUND"}, status_code=404)
+    ringkas = saldo_bulanan.total_per_akun(client_id, as_of)  # klien yang buku besarnya aktif: cukup saldo bulanan
+    if ringkas is not None:
+        return sukses(data=[{"acc_no": kode, "debit": round(d, 2), "credit": round(k, 2), "balance": round(d - k, 2)} for kode, d, k in ringkas], message="OK")
     total: Dict[str, Dict[str, float]] = {}
-    for baris in dbc.ambil_baris_jurnal_posted_transaksi(management_client_id=client_id, sampai_tanggal=as_of):
+    for baris in dbc.ambil_baris_jurnal_posted_transaksi(management_client_id=client_id, sampai_tanggal=as_of, ringkas=True):
         kode = (baris.get("account_code") or "").strip()
         if not kode:
             continue

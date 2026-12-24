@@ -32,7 +32,7 @@ export default function BudgetAIInsights() {
       summary: achievement >= 95
         ? 'Revenue is tracking close to or above the annual budget trajectory based on posted transactions.'
         : 'Revenue is currently below the annual budget trajectory based on posted transactions.',
-      numbers: [`YTD Budget Achievement: ${achievement.toFixed(1)}%`, `Forecast FY Revenue: ${fx(formatIDR(lines.revenue.forecast * 1_000_000, true))} (${revForecastVar >= 0 ? '+' : ''}${revForecastVar.toFixed(1)}% vs Budget)`],
+      numbers: [`YTD Budget Achievement: ${achievement.toFixed(1)}%`, `Forecast FY Revenue: ${fx(formatIDR(lines.revenue.forecast, true))} (${revForecastVar >= 0 ? '+' : ''}${revForecastVar.toFixed(1)}% vs Budget)`],
       recommendation: achievement >= 95 ? 'Maintain current sales cadence to protect the FY trajectory.' : 'Prioritize pipeline conversion in the remaining months to close the gap to budget.',
       severity: achievement >= 95 ? 'positive' : 'info',
       icon: 'ArrowTrendingUpIcon',
@@ -44,7 +44,7 @@ export default function BudgetAIInsights() {
         id: 'ai-budget-expense',
         title: `${worstOverspend.name} Overspend Alert`,
         summary: `${worstOverspend.name} expenses are currently ${worstOverspend.variancePct.toFixed(1)}% above budget for the period.`,
-        numbers: [`Budget: ${fx(formatIDR(worstOverspend.budget * 1_000_000, true))}`, `Actual YTD: ${fx(formatIDR(worstOverspend.actual * 1_000_000, true))}`, `Overspend: ${fx(formatIDR(worstOverspend.variance * 1_000_000, true))} (+${worstOverspend.variancePct.toFixed(1)}%)`],
+        numbers: [`Budget: ${fx(formatIDR(worstOverspend.budget, true))}`, `Actual YTD: ${fx(formatIDR(worstOverspend.actual, true))}`, `Overspend: ${fx(formatIDR(worstOverspend.variance, true))} (+${worstOverspend.variancePct.toFixed(1)}%)`],
         recommendation: `Review ${worstOverspend.name.toLowerCase()} spend for the remaining months and consider reallocating budget.`,
         severity: 'warning',
         icon: 'ExclamationTriangleIcon',
@@ -58,7 +58,7 @@ export default function BudgetAIInsights() {
       summary: ebitdaVar >= 0
         ? `Based on current trends, projected full-year EBITDA is expected to exceed budget by ${ebitdaVar.toFixed(1)}%.`
         : `Based on current trends, projected full-year EBITDA is tracking ${Math.abs(ebitdaVar).toFixed(1)}% below budget.`,
-      numbers: [`Budget EBITDA: ${fx(formatIDR(lines.ebitda.budget * 1_000_000, true))}`, `Forecast EBITDA: ${fx(formatIDR(lines.ebitda.forecast * 1_000_000, true))}`],
+      numbers: [`Budget EBITDA: ${fx(formatIDR(lines.ebitda.budget, true))}`, `Forecast EBITDA: ${fx(formatIDR(lines.ebitda.forecast, true))}`],
       recommendation: ebitdaVar >= 0 ? 'Protect the EBITDA margin by maintaining cost discipline in remaining months.' : 'Identify cost efficiencies or revenue upside to close the EBITDA gap.',
       severity: ebitdaVar >= 0 ? 'positive' : 'negative',
       icon: 'CheckCircleIcon',
@@ -67,8 +67,8 @@ export default function BudgetAIInsights() {
     list.push({
       id: 'ai-budget-cash',
       title: 'Cash Position Update',
-      summary: `Current cash position is ${fx(formatIDR(CF_CORE.endingCash * 1_000_000, true))}, based on posted cash flow transactions for ${periodLabel || 'the period'}.`,
-      numbers: [`Current Cash: ${fx(formatIDR(CF_CORE.endingCash * 1_000_000, true))}`, `Beginning Cash: ${fx(formatIDR(CF_CORE.beginningCash * 1_000_000, true))}`],
+      summary: `Current cash position is ${fx(formatIDR(CF_CORE.endingCash, true))}, based on posted cash flow transactions for ${periodLabel || 'the period'}.`,
+      numbers: [`Current Cash: ${fx(formatIDR(CF_CORE.endingCash, true))}`, `Beginning Cash: ${fx(formatIDR(CF_CORE.beginningCash, true))}`],
       recommendation: CF_CORE.endingCash >= CF_CORE.beginningCash ? 'Consider deploying excess cash into short-term instruments to optimize returns.' : 'Monitor upcoming payables closely to maintain adequate liquidity.',
       severity: CF_CORE.endingCash >= CF_CORE.beginningCash ? 'positive' : 'warning',
       icon: 'BanknotesIcon',

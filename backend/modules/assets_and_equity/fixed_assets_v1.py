@@ -385,8 +385,9 @@ def _tulis_jurnal(session, kid: str, user: Dict[str, Any], *, jenis: str, tangga
     if total_d != total_k:
         raise _Gagal(f"Journal is not balanced (debit {total_d:,.2f} vs credit {total_k:,.2f}).")
     waktu = _sekarang()
+    aset = session.get(dbc.FixedAsset, asset_id) if asset_id else None
     j = JR(client_id=kid, journal_no=_nomor_jurnal(session, kid, tanggal), journal_type=jenis, journal_date=tanggal,
-           asset_id=asset_id, depreciation_run_id=run_id, disposal_id=disposal_id, reference=reference,
+           asset_id=asset_id, branch=aset.branch if aset else None, department=aset.department if aset else None, depreciation_run_id=run_id, disposal_id=disposal_id, reference=reference,
            description=description, amount=total_d, cost_change=_bulat(biaya), accum_change=_bulat(akumulasi),
            status="posted", posted_at=waktu, posted_by=user.get("id"), posted_by_name=_nama(user))
     session.add(j)

@@ -26,7 +26,7 @@ export type InvReportType = 'stock_summary' | 'stock_card' | 'stock_aging' | 'va
 export interface AccountRef { id: string; code: string; name: string }
 export interface CoaAccount extends AccountRef { classification: string | null; sub: string | null; standard_code: string | null; is_active: boolean }
 
-export interface Warehouse { id: string; code: string; name: string; address: string | null; is_active: boolean }
+export interface Warehouse { id: string; code: string; name: string; address: string | null; branch?: string | null; is_active: boolean }
 
 export interface InvCategory {
   id: string; name: string; description: string | null; item_count: number;
@@ -121,7 +121,7 @@ const c = (clientId: string) => ({ client_id: clientId });
 
 export const fetchInvAccounts = (clientId: string, s?: AbortSignal) => api.get<CoaAccount[]>('/accounts', c(clientId), s);
 export const fetchWarehouses = (clientId: string, s?: AbortSignal) => api.get<Warehouse[]>('/warehouses', c(clientId), s);
-export const saveWarehouse = (clientId: string, body: { code?: string | null; name: string; address?: string | null; is_active: boolean }, id?: string) =>
+export const saveWarehouse = (clientId: string, body: { code?: string | null; name: string; address?: string | null; branch?: string | null; is_active: boolean }, id?: string) =>
   api.send<Warehouse>(id ? 'PUT' : 'POST', id ? `/warehouses/${id}` : '/warehouses', { client_id: clientId, ...body });
 export const deleteWarehouse = (clientId: string, id: string) => api.send<{ id: string }>('DELETE', `/warehouses/${id}`, undefined, c(clientId));
 export const fetchInvCategories = (clientId: string, s?: AbortSignal) => api.get<InvCategory[]>('/categories', c(clientId), s);

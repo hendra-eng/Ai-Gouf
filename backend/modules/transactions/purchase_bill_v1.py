@@ -50,6 +50,7 @@ import db_client as dbc
 from ..auth.v1 import get_current_user_v1
 from ..management.clients_v1 import _require_level_v1  # satu definisi bersama (sebelumnya disalin di file ini)
 from ..api_response import gagal, sukses
+from ..financial_statements import dimensi
 from ..logging_config import get_module_logger
 
 logger = get_module_logger("transactions_purchase_bill_v1")
@@ -90,7 +91,7 @@ class BillLineIn(BaseModel):
         return data
 
 
-class BillIn(BaseModel):
+class BillIn(dimensi.DimensiIn):
     management_client_id: str
     purchase_no: str = Field(..., min_length=1, max_length=100)
     purchase_date: date
@@ -390,6 +391,7 @@ def _validasi_dan_susun(session, payload: BillIn, exclude_id: Optional[str], own
         "ap_account_name": header_akun.get("ap_account_name"),
         "tax_account_code": header_akun.get("tax_account_code"),
         "tax_account_name": header_akun.get("tax_account_name"),
+        **dimensi.dari_payload(payload),
     }
     return {"header": header, "lines": baris}
 

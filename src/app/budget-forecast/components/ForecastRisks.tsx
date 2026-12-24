@@ -38,7 +38,7 @@ export default function ForecastRisks() {
         severity: pctAchieved < 90 ? 'High' : pctAchieved < 97 ? 'Medium' : 'Low',
         category: 'Revenue',
         icon: 'ArrowTrendingDownIcon',
-        detail: `Cumulative revenue shortfall of ${fx(formatIDR(Math.abs(revShortfall) * 1_000_000, true))} vs budget. Remaining months' pipeline needs to close the gap to meet the annual target.`,
+        detail: `Cumulative revenue shortfall of ${fx(formatIDR(Math.abs(revShortfall), true))} vs budget. Remaining months' pipeline needs to close the gap to meet the annual target.`,
       });
     }
 
@@ -53,7 +53,7 @@ export default function ForecastRisks() {
         severity: worstOverspend.variancePct > 15 ? 'High' : worstOverspend.variancePct > 8 ? 'Medium' : 'Low',
         category: 'Expenses',
         icon: 'ReceiptPercentIcon',
-        detail: `${worstOverspend.name} overspend of ${fx(formatIDR(worstOverspend.variance * 1_000_000, true))} YTD vs budget of ${fx(formatIDR(worstOverspend.budget * 1_000_000, true))}.`,
+        detail: `${worstOverspend.name} overspend of ${fx(formatIDR(worstOverspend.variance, true))} YTD vs budget of ${fx(formatIDR(worstOverspend.budget, true))}.`,
       });
     }
 
@@ -67,7 +67,7 @@ export default function ForecastRisks() {
         severity: CF_CORE.endingCash < CF_CORE.beginningCash * 0.25 ? 'High' : 'Medium',
         category: 'Cash Flow',
         icon: 'BanknotesIcon',
-        detail: `Cash moved from ${fx(formatIDR(CF_CORE.beginningCash * 1_000_000, true))} to ${fx(formatIDR(CF_CORE.endingCash * 1_000_000, true))} this period. Monitor upcoming payables closely.`,
+        detail: `Cash moved from ${fx(formatIDR(CF_CORE.beginningCash, true))} to ${fx(formatIDR(CF_CORE.endingCash, true))} this period. Monitor upcoming payables closely.`,
       });
     }
 

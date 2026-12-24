@@ -16,7 +16,7 @@
 // menandai jurnal ekuitas per jenis (belum ada modulnya).
 
 import { useMemo } from 'react';
-import { useNeracaAccounts, bulatkanJuta, NAMA_BULAN, type AkunNeraca, type NeracaAccounts } from '@/lib/neracaBridge';
+import { useNeracaAccounts, teksAkun, bulatkanJuta, NAMA_BULAN, type AkunNeraca, type NeracaAccounts } from '@/lib/neracaBridge';
 import { formatMoney } from '@/lib/currency';
 
 export interface EquityKpiCard {
@@ -65,7 +65,7 @@ function sumAt(list: AkunNeraca[], idx: number): number {
 }
 
 function matchAny(a: AkunNeraca, re: RegExp): boolean {
-  return re.test(`${a.subKategori || ''} ${a.namaAkun || ''}`.toLowerCase());
+  return re.test(teksAkun(a));
 }
 
 export function useEquityData(): EquityData {

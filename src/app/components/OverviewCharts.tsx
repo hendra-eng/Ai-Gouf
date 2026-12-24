@@ -479,7 +479,7 @@ export default function OverviewCharts({ viewMode = 'Actual', branchId }: { view
         if (mIdx === -1) return;
         map.set(utc(year, mIdx, 1), {
           revenue: row.revenue * 1e6,
-          expenses: (row.cogs + row.opEx + row.da + row.interest + row.tax) * 1e6,
+          expenses: (row.cogs + row.opEx + row.da + row.interest + row.tax + (row.otherNet ?? 0)) * 1e6,
           netProfit: row.netProfit * 1e6,
         });
       });

@@ -28,7 +28,7 @@
 //    jelas di UI sebagai estimasi, dan dikembalikan null kalau data beban
 //    bunga tidak ditemukan sama sekali (drpd menampilkan angka yang salah).
 
-import type { AkunNeraca } from '@/lib/neracaBridge';
+import { teksAkun, type AkunNeraca } from '@/lib/neracaBridge';
 import type { Transaction } from '@/app/transactions/components/transactionData';
 
 export interface LiabAccountInfo {
@@ -64,7 +64,7 @@ export function buildLiabilityAccountMap(liabilitas: AkunNeraca[]): Map<string, 
     map.set(a.noAkun, {
       namaAkun: a.namaAkun,
       subKategori: a.subKategori,
-      type: classifyLiabilityType(`${a.subKategori || ''} ${a.namaAkun || ''}`),
+      type: classifyLiabilityType(teksAkun(a)),
     });
   }
   return map;

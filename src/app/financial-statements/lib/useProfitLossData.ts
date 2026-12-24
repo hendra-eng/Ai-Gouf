@@ -41,7 +41,7 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useActiveClient } from '@/lib/activeClient';
-import { ambilLaporanBulanan, generateLaporanBulanan, ambilCoaClient } from '@/app/zafeb-ai/lib/api';
+import { ambilLaporanBulanan, generateLaporanBulanan } from '@/app/zafeb-ai/lib/api';
 import { listenClientDataChanged } from '@/lib/dataSync';
 import { COMPANY } from '@/lib/financialData';
 
@@ -54,6 +54,8 @@ export interface MarginValues { grossMargin: number; ebitdaMargin: number; ebitM
 export interface MonthlyPLRow {
   month: string; revenue: number; cogs: number; grossProfit: number; opEx: number;
   ebitda: number; da: number; ebit: number; interest: number; tax: number; netProfit: number;
+  /** Beban lain-lain dikurangi pendapatan lain-lain. */
+  otherNet?: number;
 }
 export interface BreakdownItem { name: string; value: number; pct: number; }
 
@@ -71,14 +73,18 @@ interface ProfitLossData {
 
 const NAMA_BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-type EmberBeban = 'cogs' | 'da' | 'interest' | 'tax' | 'opex';
+// 'lain' = beban lain-lain dikurangi pendapatan lain-lain (bisa negatif).
+type EmberBeban = 'cogs' | 'da' | 'interest' | 'tax' | 'opex' | 'lain';
 
+// `kata_kunci` = teks baku hasil mapping COA dari backend (ringkasan_core.py). Kalau ada, penggolongan akun
+// memakai teks itu saja, bukan nama akun klien, supaya sama dengan halaman Financial Statements.
 function klasifikasiBeban(subKategori: string | null | undefined, namaAkun: string | null | undefined): EmberBeban {
   const teks = `${subKategori || ''} ${namaAkun || ''}`.toLowerCase();
   if (/(harga pokok|hpp|cogs|produksi|bahan baku)/.test(teks)) return 'cogs';
   if (/(penyusutan|depresiasi|amortisasi|depreciation|amortization)/.test(teks)) return 'da';
   if (/(beban bunga|biaya bunga|interest expense|bunga pinjaman|bunga bank)/.test(teks)) return 'interest';
   if (/(pajak penghasilan|pph badan|income tax|pph *29|pph *25)/.test(teks)) return 'tax';
+  if (/other net/.test(teks)) return 'lain';
   return 'opex';
 }
 
@@ -113,13 +119,8 @@ interface AkunPendapatan {
   noAkun: string; namaAkun: string; subKategori: string | null; perBulan: number[];
 }
 
-function hitungDataProfitLoss(hasil: any, coa: any[], tahun: number) {
+function hitungDataProfitLoss(hasil: any, tahun: number) {
   if (!hasil?.trial_balance_bulanan || !hasil?.laba_rugi_bulanan) return null;
-
-  const petaCoa: Record<string, any> = {};
-  for (const akun of coa || []) {
-    if (akun?.no_akun) petaCoa[String(akun.no_akun)] = akun;
-  }
 
   const { trial_balance_bulanan, laba_rugi_bulanan } = hasil;
   const totalPendapatanYtd: number[] = laba_rugi_bulanan.total_pendapatan_ytd || [];
@@ -136,14 +137,14 @@ function hitungDataProfitLoss(hasil: any, coa: any[], tahun: number) {
   const akunPendapatan: AkunPendapatan[] = [];
   const akunBeban: AkunBeban[] = [];
   for (const [noAkun, infoRaw] of Object.entries<any>(trial_balance_bulanan)) {
-    const coaInfo = petaCoa[noAkun] || {};
-    const subKategori: string | null = coaInfo.sub_kategori || null;
+    const subKategori: string | null = infoRaw.sub_kategori || null;
+    const kelas: string | null = infoRaw.kata_kunci || null;
     const perBulan: number[] = infoRaw.per_bulan || [];
     const namaAkun: string = infoRaw.nama_akun || noAkun;
     if (infoRaw.kategori === 'PENDAPATAN') {
       akunPendapatan.push({ noAkun, namaAkun, subKategori, perBulan });
     } else if (infoRaw.kategori === 'BEBAN') {
-      akunBeban.push({ noAkun, namaAkun, subKategori, perBulan, ember: klasifikasiBeban(subKategori, namaAkun) });
+      akunBeban.push({ noAkun, namaAkun, subKategori, perBulan, ember: kelas ? klasifikasiBeban(kelas, null) : klasifikasiBeban(subKategori, namaAkun) });
     }
   }
 
@@ -152,31 +153,31 @@ function hitungDataProfitLoss(hasil: any, coa: any[], tahun: number) {
   // ── MONTHLY_PL (bulan 0..lastIdx) ──
   const MONTHLY_PL: MonthlyPLRow[] = [];
   for (let i = 0; i <= lastIdx; i++) {
-    const ember = { cogs: 0, da: 0, interest: 0, tax: 0, opex: 0 };
+    const ember = { cogs: 0, da: 0, interest: 0, tax: 0, opex: 0, lain: 0 };
     for (const a of akunBeban) ember[a.ember] += deltaBulan(a.perBulan, i);
     const revenue = totalPendapatanBulanan[i] || 0;
-    const { cogs, da, interest, tax, opex: opEx } = ember;
+    const { cogs, da, interest, tax, opex: opEx, lain } = ember;
     const grossProfit = revenue - cogs;
     const ebitda = grossProfit - opEx;
     const ebit = ebitda - da;
-    const netProfit = revenue - (cogs + opEx + da + interest + tax);
+    const netProfit = revenue - (cogs + opEx + da + interest + tax + lain);
     MONTHLY_PL.push({
       month: NAMA_BULAN[i],
       revenue: bulatkanJuta(revenue), cogs: bulatkanJuta(cogs), grossProfit: bulatkanJuta(grossProfit),
       opEx: bulatkanJuta(opEx), ebitda: bulatkanJuta(ebitda), da: bulatkanJuta(da), ebit: bulatkanJuta(ebit),
-      interest: bulatkanJuta(interest), tax: bulatkanJuta(tax), netProfit: bulatkanJuta(netProfit),
+      interest: bulatkanJuta(interest), tax: bulatkanJuta(tax), netProfit: bulatkanJuta(netProfit), otherNet: bulatkanJuta(lain),
     });
   }
 
   // ── PL_CORE (kumulatif YTD s.d. bulan terakhir yang ada transaksi) ──
-  const emberYtd = { cogs: 0, da: 0, interest: 0, tax: 0, opex: 0 };
+  const emberYtd = { cogs: 0, da: 0, interest: 0, tax: 0, opex: 0, lain: 0 };
   for (const a of akunBeban) emberYtd[a.ember] += a.perBulan[lastIdx] || 0;
   const revenueYtd = totalPendapatanYtd[lastIdx] || 0;
   const { cogs: cogsYtd, da: daYtd, interest: interestYtd, tax: taxYtd, opex: opExYtd } = emberYtd;
   const grossProfitYtd = revenueYtd - cogsYtd;
   const ebitdaYtd = grossProfitYtd - opExYtd;
   const ebitYtd = ebitdaYtd - daYtd;
-  const ebtYtd = ebitYtd - interestYtd;
+  const ebtYtd = ebitYtd - interestYtd - emberYtd.lain;
   const netProfitYtd = ebtYtd - taxYtd;
 
   const PL_CORE: PLCoreValues = {
@@ -231,13 +232,11 @@ export async function fetchMonthlyPLForYear(
 ): Promise<MonthlyPLRow[] | null> {
   const generateIfMissing = opts?.generateIfMissing !== false;
   try {
-    const [coaRes, laporanRes] = await Promise.all([
-      ambilCoaClient(clientId).catch(() => ({ coa: [] })),
+    const [laporanRes] = await Promise.all([
       ambilLaporanBulanan(clientId, tahun).catch(() => (generateIfMissing ? generateLaporanBulanan(clientId, tahun) : { hasil: null })),
     ]);
     const hasil = (laporanRes as any)?.hasil;
-    const coa = (coaRes as any)?.coa || [];
-    const computed = hitungDataProfitLoss(hasil, coa, tahun);
+    const computed = hitungDataProfitLoss(hasil, tahun);
     return computed?.MONTHLY_PL || null;
   } catch {
     return null;
@@ -254,16 +253,14 @@ function plQueryKey(clientId: string, tahun: number) {
 }
 
 async function fetchProfitLossData(clientId: string, tahun: number) {
-  const [coaRes, laporanRes] = await Promise.all([
-    ambilCoaClient(clientId).catch(() => ({ coa: [] })),
+  const [laporanRes] = await Promise.all([
     // Kalau belum pernah digenerate tahun ini, generate on-the-fly (sekali)
     // supaya halaman tetap bisa tampil data asli tanpa user harus buka
     // menu lain dulu.
     ambilLaporanBulanan(clientId, tahun).catch(() => generateLaporanBulanan(clientId, tahun)),
   ]);
   const hasil = (laporanRes as any)?.hasil;
-  const coa = (coaRes as any)?.coa || [];
-  return hitungDataProfitLoss(hasil, coa, tahun);
+  return hitungDataProfitLoss(hasil, tahun);
 }
 
 export function useProfitLossData(): ProfitLossData {
@@ -307,13 +304,11 @@ export function useProfitLossData(): ProfitLossData {
       const key = plQueryKey(activeClientId, tahun);
       (async () => {
         try {
-          const [coaRes, laporanRes] = await Promise.all([
-            ambilCoaClient(activeClientId).catch(() => ({ coa: [] })),
+          const [laporanRes] = await Promise.all([
             generateLaporanBulanan(activeClientId, tahun),
           ]);
           const hasil = (laporanRes as any)?.hasil;
-          const coa = (coaRes as any)?.coa || [];
-          queryClient.setQueryData(key, hitungDataProfitLoss(hasil, coa, tahun));
+          queryClient.setQueryData(key, hitungDataProfitLoss(hasil, tahun));
         } catch {
           // Regenerate gagal (mis. user login tidak punya level Supervisor+)
           // -- biarkan data lama tetap tampil drpd halaman jadi kosong.

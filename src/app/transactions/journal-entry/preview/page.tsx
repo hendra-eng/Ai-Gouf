@@ -17,7 +17,7 @@ import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs'
 import { useAuth } from '@/lib/auth';
 import { useLanguage } from '@/lib/language';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
-import { useJeDrafts, useJeDraftLines, mapJeDraftToUi, mapJeDraftLineToUi, runJeDraftAction, JE_ACTION_FROM, JE_ACTION_LEVEL, jeRoleLevel, type JeUiStatus, type JeStatusAction } from '@/lib/journalEntryStore';
+import { jeLineSegments, useJeDrafts, useJeDraftLines, mapJeDraftToUi, mapJeDraftLineToUi, runJeDraftAction, JE_ACTION_FROM, JE_ACTION_LEVEL, jeRoleLevel, type JeUiStatus, type JeStatusAction } from '@/lib/journalEntryStore';
 import { PickerPagination } from '@/app/transactions/components/PreviewLayout';
 import { JE_PAGE_SIZE } from '@/app/transactions/journal-entry/components/JePagination';
 import SalesLoading from '@/app/transactions/sales/components/SalesLoading';
@@ -500,7 +500,7 @@ export default function JournalPreviewPage() {
                       { h: t('Account Code'), cls: 'text-left' },
                       { h: t('Account Name'), cls: 'text-left' },
                       { h: t('Description'), cls: 'text-left' },
-                      { h: t('Cost Center'), cls: 'text-left' },
+                      { h: t('Branch / Cost Center'), cls: 'text-left' },
                       { h: t('Debit (IDR)'), cls: 'text-right' },
                       { h: t('Credit (IDR)'), cls: 'text-right' },
                     ].map(c => (
@@ -515,7 +515,7 @@ export default function JournalPreviewPage() {
                       <td className="whitespace-nowrap px-4 py-2.5 font-mono font-semibold text-neutral-900">{l.accountCode ? kodeAkun(l.accountCode) : '—'}</td>
                       <td className="px-4 py-2.5 font-medium text-neutral-900">{l.accountName || '—'}</td>
                       <td className="px-4 py-2.5 text-neutral-700">{l.description || '—'}</td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-neutral-700">{l.costCenter || '—'}</td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-neutral-700">{jeLineSegments(l) || '—'}</td>
                       <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums">{l.debit !== 0 ? fmtAngka(l.debit) : '—'}</td>
                       <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums">{l.credit !== 0 ? fmtAngka(l.credit) : '—'}</td>
                     </tr>

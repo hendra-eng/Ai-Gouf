@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { FS } from '../ui/tokens';
+import { useLedgerVersion } from '@/lib/ledgerSync';
 import { fetchBalanceSheetSeries, type BalanceSheetSeries, type BsSnapshot } from '@/lib/fsStore';
 
 // Data bersama 4 tampilan Balance Sheet (default / trend / comparison /
@@ -157,6 +158,7 @@ export function useBsSeries(clientId: string | null, dates: string[], enabled = 
   const key = `${clientId ?? ''}|${dates.join(',')}`;
   const [state, setState] = useState<{ key: string; data: BalanceSheetSeries | null; merged: Merged | null; error: string | null }>({ key: '', data: null, merged: null, error: null });
   const [loading, setLoading] = useState(false);
+  const ledgerVersion = useLedgerVersion();
 
   useEffect(() => {
     if (!clientId || !enabled || !dates.length) return;
@@ -174,7 +176,7 @@ export function useBsSeries(clientId: string | null, dates: string[], enabled = 
       .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clientId, key, enabled]);
+  }, [clientId, key, enabled, ledgerVersion]);
 
   // Selama fetch untuk key baru (tanggal / klien berubah), jangan tampilkan data atau error milik key lama.
   const fresh = state.key === key;

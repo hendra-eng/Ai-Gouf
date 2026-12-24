@@ -177,6 +177,7 @@ def _parse_flat_grouped_by_voucher(rows: List[List[str]], template: Dict[str, An
     i_debit = idx.get(recipe.get("debit_source", "debit"))
     i_credit = idx.get(recipe.get("credit_source", "credit"))
     i_cost_center = idx.get(recipe.get("cost_center_source", ""))
+    i_dimensi = {k: idx.get(recipe.get(f"{k}_source", "")) for k in ("branch", "department", "project")}
 
     desimal_baris = int(recipe["round_decimals"]) if recipe.get("round_decimals") is not None else None
     desimal_total = desimal_baris if desimal_baris is not None else 2
@@ -210,6 +211,7 @@ def _parse_flat_grouped_by_voucher(rows: List[List[str]], template: Dict[str, An
             "debit": angka(_ambil_kolom(row, i_debit + 1) if i_debit is not None else ""),
             "credit": angka(_ambil_kolom(row, i_credit + 1) if i_credit is not None else ""),
             "cost_center": (_ambil_kolom(row, i_cost_center + 1) if i_cost_center is not None else "") or None,
+            **{k: _ambil_kolom(row, i + 1).strip()[:150] or None for k, i in i_dimensi.items() if i is not None},
         }
         if not key:
             skipped_no_key += 1

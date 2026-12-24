@@ -13,6 +13,7 @@ import { formatIDR } from '../lib/formatMoney';
 import type { AkunLawan, BarisLawanInput } from '../lib/useBankReconciliation';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import { FilterSelect } from './sourceUi';
+import { DimensionInput } from '@/components/shared/DimensionFields';
 
 const KATEGORI = [
   'Bank charges',
@@ -37,12 +38,13 @@ interface Props {
   masuk: boolean;
   akun: AkunLawan[];
   busy: boolean;
-  onSubmit: (kategori: string, baris: BarisLawanInput[]) => Promise<void>;
+  clientId: string | null;
+  onSubmit: (kategori: string, baris: BarisLawanInput[], branch: string | null) => Promise<void>;
 }
 
 let seq = 0;
 
-export default function NonInvoiceForm({ nominal, masuk, akun, busy, onSubmit }: Props) {
+export default function NonInvoiceForm({ nominal, masuk, akun, busy, clientId, onSubmit }: Props) {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   const sisiUtama: 'debit' | 'credit' = masuk ? 'credit' : 'debit';
   const [buka, setBuka] = useState(false);
@@ -51,6 +53,7 @@ export default function NonInvoiceForm({ nominal, masuk, akun, busy, onSubmit }:
     { key: ++seq, coaId: '', side: sisiUtama, amount: String(nominal), cari: '' },
   ]);
   const [pesan, setPesan] = useState<string | null>(null);
+  const [cabang, setCabang] = useState('');
 
   // Selisih jurnal: sisi Bank ditambah baris akun lawan harus nol.
   const ringkas = useMemo(() => {
@@ -85,6 +88,7 @@ export default function NonInvoiceForm({ nominal, masuk, akun, busy, onSubmit }:
       await onSubmit(
         kategori,
         baris.map((b) => ({ coaId: b.coaId, side: b.side, amount: Number(b.amount) })),
+        cabang.trim() || null,
       );
       setBuka(false);
     } catch (e: any) {
@@ -122,6 +126,12 @@ export default function NonInvoiceForm({ nominal, masuk, akun, busy, onSubmit }:
           ariaLabel="Transaction type"
           options={KATEGORI.map((k) => ({ value: k, label: k }))}
         />
+      </div>
+
+      <div className="block">
+        <span className="text-[11px] text-neutral-500">Branch (optional)</span>
+        <DimensionInput clientId={clientId} dimension="branch" value={cabang} onChange={setCabang}
+          className="mt-1 w-full rounded-lg border border-neutral-300 px-2 py-1 text-xs placeholder:text-neutral-400 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300" />
       </div>
 
       <div className="flex justify-between rounded-lg border border-neutral-300 bg-card px-2.5 py-2 text-[11px] text-neutral-600">

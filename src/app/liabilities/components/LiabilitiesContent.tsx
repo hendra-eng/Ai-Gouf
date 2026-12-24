@@ -90,11 +90,12 @@ export default function LiabilitiesContent() {
     <div className="min-h-screen bg-background pb-16">
       <div className="mx-auto max-w-screen-2xl px-6 py-5 lg:px-8 xl:px-10">
       <PageHeader
+        key={liabData.periodLabel}
         moduleHeading
         title="Liabilities"
         subtitle="Monitor company obligations, debt, payables, and upcoming financial commitments"
-        period={liabData.periodLabel || 'Jan 2026 – Aug 2026'}
-        periodOptions={['Jan 2026 – Aug 2026','Jan 2025 – Dec 2025','Jan 2025 – Aug 2025','Q2 2026','Q1 2026']}
+        period={liabData.periodLabel || 'No posted data'}
+        periodOptions={[liabData.periodLabel || 'No posted data']}
         filters={[
           { key: 'branch', label: 'Branch', options: ['All Branches','Jakarta HQ','Surabaya','Bandung','Medan'] },
           { key: 'currency', label: 'Currency', options: ['IDR','USD','EUR'] },
@@ -112,13 +113,15 @@ export default function LiabilitiesContent() {
       )}
 
       <div className="mb-5">
-        <BalanceValidationCard
-          assets={fx('Rp 0')}
-          liabilities={fx(liabData.isSampleData ? 'Rp 0' : formatMoney(liabData.totalLiabilities, 'IDR'))}
-          equity={fx('Rp 0')}
-          difference={fx('Rp 0')}
-          balanced={true}
-        />
+        {liabData.accounts && (
+          <BalanceValidationCard
+            assets={fx(formatMoney(liabData.accounts.validasi.aset, 'IDR'))}
+            liabilities={fx(formatMoney(liabData.accounts.validasi.liabilitas, 'IDR'))}
+            equity={fx(formatMoney(liabData.accounts.validasi.ekuitas, 'IDR'))}
+            difference={fx(formatMoney(liabData.accounts.validasi.selisih, 'IDR'))}
+            balanced={liabData.accounts.validasi.seimbang}
+          />
+        )}
       </div>
 
       <LiabilitiesKPIGrid cards={liabData.kpiCards} />

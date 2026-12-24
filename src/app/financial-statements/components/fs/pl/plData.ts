@@ -5,6 +5,7 @@ import { fetchProfitLossSeries, type PlReport, type ProfitLossSeries } from '@/l
 import { iso, monthEnd, parts, shiftYear, type MAccount, type MLine, type MSection } from '../bs/bsData';
 import { fmtDate } from '../fsFormat';
 import { FS } from '../ui/tokens';
+import { useLedgerVersion } from '@/lib/ledgerSync';
 
 // Data bersama 4 tampilan Profit & Loss (default / trend / comparison /
 // gross vs net profit). Semua tampilan memakai 1 panggilan
@@ -209,6 +210,7 @@ export function usePlSeries(clientId: string | null, periods: Period[], segment:
   const key = `${clientId ?? ""}|${periods.map(p => `${p.start}:${p.end}`).join(',')}|${segment?.type ?? ''}=${segment?.value ?? ''}`;
   const [state, setState] = useState<{ key: string; data: ProfitLossSeries | null; merged: PlMerged | null; error: string | null }>({ key: '', data: null, merged: null, error: null });
   const [loading, setLoading] = useState(false);
+  const ledgerVersion = useLedgerVersion();
 
   useEffect(() => {
     if (!clientId || !enabled || !periods.length) return;
@@ -226,7 +228,7 @@ export function usePlSeries(clientId: string | null, periods: Period[], segment:
       .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clientId, key, enabled]);
+  }, [clientId, key, enabled, ledgerVersion]);
 
   const fresh = enabled && state.key === key;
   return { key: state.key, data: fresh ? state.data : null, merged: fresh ? state.merged : null, error: fresh ? state.error : null, loading: enabled && (!fresh || loading) };

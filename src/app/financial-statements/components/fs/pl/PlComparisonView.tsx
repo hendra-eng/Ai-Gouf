@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, Database, FileText, Percent } from 'lucide-react';
+import { MappingNotice, SegmentCoverageNotice } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { fmtAmount, todayIso } from '../fsFormat';
 import { fmtCompact, pctChange } from '../bs/bsData';
@@ -78,6 +79,8 @@ export default function PlComparisonView({ clientId, segment, printedBy, filters
       {qn === 0 && <EmptyData text={`FY${year} has not started yet.`} />}
       {error && <ErrorBlock message={error} />}
       {loading && !m && qn > 0 && <LoadingBlock />}
+      <SegmentCoverageNotice coverage={data?.segment_coverage} />
+      <MappingNotice meta={data?.client} />
       {m && qn > 0 && (
         <div className={loading ? 'opacity-60' : ''}>
           <ComparisonBody m={m} qn={qn} B={B} labels={labels} basisLabel={basisLabel} year={year} glRange={{ start: periods[0].start, end: periods[qn - 1].end }} />

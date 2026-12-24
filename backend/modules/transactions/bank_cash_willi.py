@@ -71,6 +71,7 @@ from sqlalchemy import func, or_, text
 import db_client as dbc
 from ..api_response import gagal, sukses
 from ..auth.v1 import get_current_user_v1
+from ..financial_statements import dimensi
 from ..logging_config import get_module_logger
 from ..management.clients_v1 import _require_level_v1
 from . import bank_statement_extractor as bx
@@ -889,6 +890,7 @@ def _tx_dict(session, tx: Any, baris: Optional[List[Any]] = None, mutasi: Any = 
         "amount": _f(tx.amount), "kind": tx.kind, "category": tx.category, "counterparty": tx.counterparty,
         "description": tx.description, "reference": tx.reference, "source": tx.source,
         "currency": (tx.currency or IDR).upper(), "fx": _ringkas_fx(baris),
+        **{k: getattr(tx, k) for k in dimensi.KUNCI},
         "mutation": None if mutasi is None else {
             "id": mutasi.id, "date": mutasi.mutation_date, "description": mutasi.description,
             "debit": _f(mutasi.debit), "credit": _f(mutasi.credit), "statement_id": mutasi.statement_id,
@@ -2091,7 +2093,7 @@ def saran_mutasi(client_id: UUID = Query(...), _u: Dict[str, Any] = Depends(get_
 
 def _buat_tx_dari_mutasi(session, kid: str, m: Any, baris_in: List[BarisIn], user: Dict[str, Any], *,
                          kategori: Optional[str], pihak: Optional[str], deskripsi: Optional[str],
-                         adjustment: Optional[AdjustmentIn] = None) -> Any:
+                         adjustment: Optional[AdjustmentIn] = None, segmen: Optional[Dict[str, Optional[str]]] = None) -> Any:
     if m.status != "unmatched":
         raise _Gagal("This mutation is already matched or ignored.", kode="CONFLICT", status_code=409)
     arah = "payment" if _dec(m.debit) > 0 else "receipt"
@@ -2108,7 +2110,7 @@ def _buat_tx_dari_mutasi(session, kid: str, m: Any, baris_in: List[BarisIn], use
         description=(deskripsi or "").strip() or m.description,
         reference=((getattr(m, "reference", None) or "").strip() or None), source="bank_feed", mutation_id=m.id, status="draft",
         currency=mata_uang_transaksi(session, baris),
-        created_by=user.get("id"), created_by_name=_nama(user),
+        created_by=user.get("id"), created_by_name=_nama(user), **(segmen or {}),
     )
     session.add(tx)
     session.flush()
@@ -2119,7 +2121,7 @@ def _buat_tx_dari_mutasi(session, kid: str, m: Any, baris_in: List[BarisIn], use
     return tx
 
 
-class CocokkanInvoiceRequest(BaseModel):
+class CocokkanInvoiceRequest(dimensi.DimensiIn):
     client_id: UUID
     allocations: List[BarisIn] = Field(..., min_length=1)
     description: Optional[str] = Field(None, max_length=2000)
@@ -2139,12 +2141,12 @@ def cocokkan_invoice(mutation_id: UUID, payload: CocokkanInvoiceRequest,
         m = _ambil_mutasi(session, kid, mutation_id)
         tx = _buat_tx_dari_mutasi(session, kid, m, payload.allocations, current_user,
                                   kategori=None, pihak=None, deskripsi=payload.description,
-                                  adjustment=payload.adjustment)
+                                  adjustment=payload.adjustment, segmen=dimensi.dari_payload(payload))
         return _tx_dict(session, tx, mutasi=m)
     return _respon(aksi, "Mutation matched. The transaction is saved as draft.")
 
 
-class CocokkanAkunRequest(BaseModel):
+class CocokkanAkunRequest(dimensi.DimensiIn):
     client_id: UUID
     category: str = Field(..., min_length=1, max_length=100)
     counterparty: Optional[str] = Field(None, max_length=255)
@@ -2161,7 +2163,7 @@ def cocokkan_akun(mutation_id: UUID, payload: CocokkanAkunRequest,
         _kunci_klien(session, kid)
         m = _ambil_mutasi(session, kid, mutation_id)
         tx = _buat_tx_dari_mutasi(session, kid, m, payload.lines, current_user, kategori=payload.category,
-                                  pihak=payload.counterparty, deskripsi=payload.description)
+                                  pihak=payload.counterparty, deskripsi=payload.description, segmen=dimensi.dari_payload(payload))
         return _tx_dict(session, tx, mutasi=m)
     return _respon(aksi, "Mutation recorded. The transaction is saved as draft.")
 
@@ -3244,7 +3246,7 @@ def detail_transaksi(tx_id: UUID, client_id: UUID = Query(...), _u: Dict[str, An
     return _respon(aksi)
 
 
-class TransaksiRequest(BaseModel):
+class TransaksiRequest(dimensi.DimensiIn):
     client_id: UUID
     direction: str = Field(..., pattern="^(receipt|payment)$")
     tx_date: date
@@ -3321,7 +3323,7 @@ def buat_transaksi(payload: TransaksiRequest, current_user: Dict[str, Any] = Dep
             counterparty=(payload.counterparty or "").strip() or pihak, description=(payload.description or "").strip() or None,
             reference=(payload.reference or "").strip() or None, source="manual", status="draft",
             currency=mata_uang_transaksi(session, baris),
-            created_by=current_user.get("id"), created_by_name=_nama(current_user),
+            created_by=current_user.get("id"), created_by_name=_nama(current_user), **dimensi.dari_payload(payload),
         )
         session.add(tx)
         session.flush()
@@ -3368,6 +3370,8 @@ def ubah_transaksi(tx_id: UUID, payload: TransaksiRequest, current_user: Dict[st
         tx.counterparty = (payload.counterparty or "").strip() or pihak
         tx.description = (payload.description or "").strip() or tx.description
         tx.reference = (payload.reference or "").strip() or None
+        for k, v in dimensi.dari_payload(payload).items():
+            setattr(tx, k, v)
         tx.edited_at, tx.edited_by = _sekarang(), current_user.get("id")
         _tulis_baris(session, tx, baris)
         return _tx_dict(session, tx)

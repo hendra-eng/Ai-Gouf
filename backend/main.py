@@ -132,6 +132,9 @@ from modules.financial_statements import general_ledger_v1 as reports_general_le
 from modules.financial_statements import trial_balance_v1 as reports_trial_balance_v1  # [BARU] Reports > Trial Balance: /api/v1/reports/trial-balance
 from modules.financial_statements import adjustment_v1 as reports_adjustment_v1  # [BARU] Reports > Adjustment: /api/v1/reports/adjustment
 from modules.financial_statements import statements_v1 as reports_fs_statements_v1  # [BARU] FS berbasis mapping COA: /api/v1/reports/financial-statements/...
+from modules.financial_statements import ringkasan_v1 as fs_ringkasan_v1  # Ringkasan bulanan & KPI Overview dari mesin FS: .../monthly-summary|overview-kpi
+from modules.financial_statements import dimensi_v1 as fs_dimensi_v1  # Dimensi cabang dst. & penandaan dokumen posted: /api/v1/management/dimensions
+from modules.financial_statements import ledger_v1 as fs_ledger_v1  # Buku besar permanen (gl_entries): /api/v1/reports/ledger
 from modules.financial_statements import fs_mapping_v1 as management_fs_mapping_v1  # [BARU] master mapping FS per klien: /api/v1/management/fs-mapping
 from modules.financial_statements import isi_ai_v1 as reports_isi_ai_v1  # [BARU] Reports > Isi AI untuk Download Excel: /api/v1/reports/ai-fill
 from modules.financial_statements import saldo_rk_v1 as reports_saldo_rk_v1  # [BARU] Reports > Saldo RK (TB): /api/v1/reports/bank-statement-balances
@@ -365,6 +368,7 @@ _BATAS_ENTRI_CACHE_EXPORT_18_SHEET = 200
 
 # [DIPULIHKAN] Error trigger kunci periode (PERIOD_LOCKED) -> respons 409 yang jelas,
 # untuk jalur yang tidak menangkapnya sendiri. Pengganti middleware lama.
+from sqlalchemy import text as _sql_text
 from sqlalchemy.exc import DBAPIError as _DBAPIError
 from fastapi.responses import JSONResponse as _JSONResponse
 
@@ -395,7 +399,7 @@ async def _respon_periode_terkunci_tertelan(request: Request, call_next):
                 raise
             respon = None
         if wadah.get("pesan") and (respon is None or respon.status_code >= 400):
-            return _gagal_v1(message=wadah["pesan"], errors={"code": "PERIOD_LOCKED"}, status_code=409)
+            return _gagal_v1(message=wadah["pesan"], errors={"code": wadah.get("kode") or "PERIOD_LOCKED"}, status_code=409)
         return respon
     finally:
         dbc.WADAH_KUNCI_PERIODE.reset(token)
@@ -468,6 +472,9 @@ app.include_router(reports_adjustment_v1.router)  # [BARU] /api/v1/reports/adjus
 app.include_router(reports_isi_ai_v1.router)  # [BARU] /api/v1/reports/ai-fill -- prefix sudah di router-nya sendiri
 app.include_router(reports_saldo_rk_v1.router)  # [BARU] /api/v1/reports/bank-statement-balances -- prefix sudah di router-nya sendiri
 app.include_router(reports_fs_statements_v1.router)  # [BARU] /api/v1/reports/financial-statements/balance-sheet|profit-loss|changes-in-equity|cash-flow|segments|notes
+app.include_router(fs_ringkasan_v1.router)  # /api/v1/reports/financial-statements/monthly-summary|overview-kpi
+app.include_router(fs_ledger_v1.router)  # /api/v1/reports/ledger/status|check|sync|mode|corrections|document
+app.include_router(fs_dimensi_v1.router)  # /api/v1/management/dimensions -- cabang, departemen, proyek, cost center
 app.include_router(management_fs_mapping_v1.router)  # [BARU] /api/v1/management/fs-mapping -- mapping FS per klien
 
 
@@ -483,6 +490,16 @@ def _startup_buat_tabel_db():
         accounting_core.ensure_seed_data()
     except Exception as e:  # noqa: BLE001
         print(f"[PERINGATAN] Gagal inisialisasi tabel database saat startup: {e}")
+    try:
+        if dbc.engine.dialect.name == "postgresql":
+            with dbc.engine.connect() as c:
+                ada = c.execute(_sql_text("SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND column_name = 'branch' "
+                                     "AND table_name = 'financial_transaction_purchase_transactions'")).scalar()
+            if not ada:
+                print("\n" + "!" * 78 + "\n[PERINGATAN] Migration 83 belum dijalankan: Purchase, Cash & Bank, Journal Entry, dan laporan akan error.\n"
+                      "Hentikan backend, lalu jalankan:  python migrations/run_fs_upgrade.py\n" + "!" * 78 + "\n")
+    except Exception as e:  # noqa: BLE001
+        print(f"[PERINGATAN] Gagal memeriksa skema laporan keuangan: {e}")
 
 
 # Scheduler latar belakang: pembersihan cache ekstraksi PDF & Office

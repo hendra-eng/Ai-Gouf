@@ -10,7 +10,7 @@ import { fetchChangesInEquity, type ChangesInEquity, type EquityRow, type Period
 import type { PrintColumn, PrintReport, PrintRow, PrintRowStyle } from '@/lib/printExport';
 import FsShell, { ErrorBlock, LoadingBlock, NoClient } from './FsShell';
 import DownloadMenu from './DownloadMenu';
-import { CheckBanner, WarningsPanel } from './CheckBanner';
+import { CheckBanner, MappingNotice, WarningsPanel } from './CheckBanner';
 import { fmtAmount, fmtDate, glHref, todayIso } from './fsFormat';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import { BsDropdown, thCls, thRowCls, trCls } from './bs/BsMono';
@@ -77,6 +77,7 @@ export default function EquityClient() {
             <DownloadMenu variant="mono" disabled={!data || loading} build={() => buildReport(data!, company, user?.nama || user?.username)} />
           </FsActions>
           {error && <ErrorBlock message={error} />}
+          <MappingNotice meta={data?.client} />
           {loading && !data && <LoadingBlock />}
           {data && (
             <div className={`space-y-4 motion-safe:transition-opacity ${loading ? 'opacity-60' : ''}`}>

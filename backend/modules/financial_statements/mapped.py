@@ -37,11 +37,12 @@ liabilitas/ekuitas/pendapatan positif di kredit.
 
 from __future__ import annotations
 
+import copy
 import re
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from datetime import date, timedelta
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 # ============================================================
 # KATALOG
@@ -232,6 +233,7 @@ def info_akun_coa(c: Dict[str, Any], mapping: Optional[Dict[str, Any]], aturan: 
         "equity_component": komponen,
         "cash_flow_category": kategori_kas,
         "cash_flow_line": cash_line,
+        "cash_flow_direct": m.get("cash_flow_direct") or None,
         "note_key": m.get("note_key") or aturan_cocok.get("note_key"),
         "mapping_source": "client" if mapping else ("default" if aturan_cocok else "none"),
         "warnings": peringatan,
@@ -296,6 +298,34 @@ class Buku:
             semua_tgl.append(daftar[0]["tanggal"])
         self.awal_pembukuan: Optional[date] = min(semua_tgl) if semua_tgl else None
         self.ada_data = bool(semua_tgl)
+        self._siapkan_versi()
+
+    # --- mapping berversi (tahap 4) ---
+    def _siapkan_versi(self) -> None:
+        # (akhir periode, info versi, peta) tiap tahun buku tertutup, urut tanggal. Diisi fs_store.buat_buku.
+        self.peta_beku: List[Tuple[date, Dict[str, Any], Dict[str, Dict[str, Any]]]] = []
+        self.versi_mapping: Optional[Dict[str, Any]] = None  # None = mapping yang berlaku sekarang
+        self._versi: Dict[date, "Buku"] = {}
+
+    def untuk(self, tanggal: date) -> "Buku":
+        """Buku yang sama (jurnal sama) dengan mapping yang berlaku untuk laporan BERAKHIR di `tanggal`: mapping beku
+        tahun buku tertutup yang memuat tanggal itu, atau mapping sekarang. Kolom pembanding ikut mapping periode
+        utamanya, supaya kedua kolom satu laporan dikelompokkan dengan cara yang sama."""
+        cocok = next((v for v in self.peta_beku if tanggal <= v[0]), None)
+        if cocok is None:
+            return self
+        akhir, info, beku = cocok
+        if akhir not in self._versi:
+            # Akun yang belum ada saat tutup buku tetap memakai mapping sekarang.
+            self._versi[akhir] = self.dengan_peta({k: {**self.peta.get(k, {}), **beku.get(k, {})} for k in self.peta.keys() | beku.keys()}, info)
+        return self._versi[akhir]
+
+    def dengan_peta(self, peta: Dict[str, Dict[str, Any]], versi: Optional[Dict[str, Any]] = None) -> "Buku":
+        """Salinan ringan: jurnal yang sama, mapping lain, tanpa mapping beku."""
+        b = copy.copy(self)
+        b._siapkan_versi()
+        b.peta, b.versi_mapping = peta, versi
+        return b
 
     # --- dasar ---
     def saldo(self, kode: str, sampai: Optional[date]) -> float:
@@ -369,25 +399,51 @@ class Buku:
         jurnal penutup."""
         return self.laba_sd(date(tgl.year, 1, 1) - timedelta(days=1))
 
-    def jurnal_dalam(self, dari: date, sampai: date) -> Dict[str, List[Tuple[str, float]]]:
-        """Baris jurnal dalam [dari, sampai] dikelompokkan per jurnal:
-        {jurnal: [(kode akun, debit - kredit), ...]} -- dasar arus kas langsung."""
-        hasil: Dict[str, List[Tuple[str, float]]] = defaultdict(list)
-        for kode, daftar in self.baris.items():
-            tgl = self._tgl[kode]
-            for b in daftar[bisect_left(tgl, dari):bisect_right(tgl, sampai)]:
-                kunci = b.get("jurnal_id") or f"{b.get('nomor')}|{b['tanggal']}"
-                hasil[kunci].append((kode, float(b.get("debit") or 0) - float(b.get("kredit") or 0)))
+    def _baris_dalam(self, kode: str, dari: date, sampai: date) -> List[Dict[str, Any]]:
+        tgl = self._tgl.get(kode, [])
+        return self.baris[kode][bisect_left(tgl, dari):bisect_right(tgl, sampai)] if tgl else []
+
+    def jurnal_kas(self, dari: date, sampai: date, kas: Set[str]) -> Dict[str, List[Tuple[str, date, Optional[str], float]]]:
+        """Jurnal dalam [dari, sampai] yang menyentuh akun kas, LENGKAP dengan baris lawannya:
+        {jurnal: [(kode akun, tanggal, keterangan, debit - kredit), ...]} -- dasar arus kas langsung."""
+        kunci = lambda b: b.get("jurnal_id") or f"{b.get('nomor')}|{b['tanggal']}"  # noqa: E731
+        kena = {kunci(b) for kode in kas for b in self._baris_dalam(kode, dari, sampai)}
+        hasil: Dict[str, List[Tuple[str, date, Optional[str], float]]] = defaultdict(list)
+        for kode in self.baris if kena else ():
+            for b in self._baris_dalam(kode, dari, sampai):
+                if kunci(b) in kena:
+                    hasil[kunci(b)].append((kode, b["tanggal"], b.get("keterangan"), float(b.get("debit") or 0) - float(b.get("kredit") or 0)))
         return hasil
 
+    def tanpa_segmen(self, dari: date, sampai: date, tipe: str) -> List[Tuple[str, str, float, float]]:
+        """Baris dalam [dari, sampai] yang dimensi `tipe`-nya kosong, dijumlah per (akun, modul):
+        [(kode, modul, debit - kredit, jumlah nilai mutlak)]."""
+        hasil: Dict[Tuple[str, str], List[float]] = defaultdict(lambda: [0.0, 0.0])
+        for kode in self.baris:
+            for b in self._baris_dalam(kode, dari, sampai):
+                if not str((b.get("segmen") or {}).get(tipe) or "").strip():
+                    v = float(b.get("debit") or 0) - float(b.get("kredit") or 0)
+                    h = hasil[(kode, b.get("sumber") or "unknown")]
+                    h[0] += v
+                    h[1] += abs(v)
+        return [(k, m, v, a) for (k, m), (v, a) in hasil.items()]
+
+    def bulan_terakhir_berjurnal(self, dari: date, sampai: date) -> Optional[date]:
+        """Tanggal 1 bulan terakhir yang ada jurnalnya dalam [dari, sampai]."""
+        ada = [self._baris_dalam(k, dari, sampai)[-1:] for k in self.baris]
+        akhir = max((x[0]["tanggal"] for x in ada if x), default=None)
+        return akhir.replace(day=1) if akhir else None
+
     def segmen_tersedia(self) -> Dict[str, List[str]]:
-        hasil: Dict[str, set] = defaultdict(set)
-        for daftar in self.baris.values():
-            for b in daftar:
-                for tipe, nilai in (b.get("segmen") or {}).items():
-                    if nilai and str(nilai).strip():
-                        hasil[tipe].add(str(nilai).strip())
-        return {k: sorted(v) for k, v in hasil.items()}
+        return rapikan_segmen((tipe, nilai) for daftar in self.baris.values() for b in daftar for tipe, nilai in (b.get("segmen") or {}).items())
+
+
+def rapikan_segmen(pasangan: Iterable[Tuple[str, Any]]) -> Dict[str, List[str]]:
+    """Nilai unik per tipe; beda huruf besar/kecil saja = 1 pilihan (saringannya juga tidak membedakan)."""
+    hasil: Dict[str, Dict[str, str]] = defaultdict(dict)
+    for tipe, nilai in sorted({(t, str(n).strip()) for t, n in pasangan if n and str(n).strip()}):
+        hasil[tipe].setdefault(nilai.lower(), nilai)
+    return {k: sorted(v.values()) for k, v in hasil.items()}
 
 
 def _cocok_segmen(b: Dict[str, Any], tipe: str, nilai: str) -> bool:
@@ -698,6 +754,11 @@ def susun_perubahan_ekuitas(buku: Buku, dari: date, sampai: date) -> Dict[str, A
 # 6) CASH FLOW (metode tidak langsung)
 # ============================================================
 
+def _arus_kas_cocok(buku: Buku, selisih: float, ada_akun_kas: bool) -> bool:
+    """Tanpa akun kas ter-mapping, kedua sisi sama-sama tidak bermakna -- jangan dilaporkan "cocok"."""
+    return abs(selisih) < 1 and (ada_akun_kas or not buku.ada_data)
+
+
 def susun_arus_kas(buku: Buku, dari: date, sampai: date) -> Dict[str, Any]:
     kemarin = dari - timedelta(days=1)
     akun_kas = [(k, i) for k, i in buku.akun("BS") if i["cash_flow_category"] == "CASH"]
@@ -764,7 +825,8 @@ def susun_arus_kas(buku: Buku, dari: date, sampai: date) -> Dict[str, Any]:
         "balance_sheet_ending_cash": _r(kas_akhir),
         "check": {
             "difference": _r(kenaikan - kenaikan_aktual),
-            "reconciled": abs(kenaikan - kenaikan_aktual) < 1,
+            "cash_accounts_mapped": bool(akun_kas),
+            "reconciled": _arus_kas_cocok(buku, kenaikan - kenaikan_aktual, bool(akun_kas)),
             # Selisih rekonsiliasi hanya bisa berasal dari jurnal yang tidak seimbang.
             "unbalanced_journals": [j for j in buku.jurnal_tidak_seimbang(sampai) if j["date"] >= dari.isoformat()]
             if abs(kenaikan - kenaikan_aktual) >= 1 else [],
@@ -796,16 +858,71 @@ _BARIS_LANGSUNG_OPERASI: List[Tuple[str, str]] = [
     ("paid_interest", "Cash Paid for Interest"),
     ("other_operating", "Other Operating Cash Flows"),
 ]
+_KUNCI_LANGSUNG_OPERASI = {k for k, _ in _BARIS_LANGSUNG_OPERASI}
 _RE_PIUTANG = re.compile(r"receivable|piutang|\bar\b", re.I)
 _RE_PERSEDIAAN = re.compile(r"inventor|persediaan|stock|stok", re.I)
 _RE_UTANG_USAHA = re.compile(r"(account|trade)s? payable|utang usaha|hutang usaha|hutang dagang|utang dagang|\bap\b", re.I)
-_RE_PAJAK = re.compile(r"tax|pajak|ppn|pph|vat|gst", re.I)
+_RE_PAJAK = re.compile(r"\btax(es|ation)?\b|pajak|ppn|pph|\bvat\b|\bgst\b", re.I)
 _RE_BUNGA = re.compile(r"interest|bunga", re.I)
+_RE_PENYUSUTAN = re.compile(r"depreciat|amorti[sz]|penyusutan|depresiasi", re.I)
+_RE_AKRUAL = re.compile(r"accru|akru|masih harus dibayar|\bymh\b", re.I)
+_RE_SEWA = re.compile(r"\bleases?\b|liabilitas sewa|sewa pembiayaan", re.I)
+_RE_PINJAMAN = re.compile(r"borrowing|\bloans?\b|pinjaman|(hutang|utang) bank|obligasi", re.I)
+
+# Peran akun dari standard_account_code (prefix terpanjang menang). Nama akun baru dipakai kalau
+# standard code-nya kosong / tidak menunjuk peran apa pun.
+_PERAN_STD: List[Tuple[str, str]] = [
+    ("std_asset_current_cash", "cash"),
+    ("std_asset_current_receivable_trade", "receivable"), ("std_asset_current_receivable_allowance", "receivable"),
+    ("std_asset_current_receivable", "other_receivable"),
+    ("std_asset_current_inventory", "inventory"), ("std_asset_current_tax", "prepaid_tax"),
+    ("std_liability_current_payable_trade", "payable"), ("std_liability_current_payable", "other_payable"),
+    ("std_liability_current_tax", "tax_payable"), ("std_liability_current_accrued", "accrued"),
+    ("std_liability_current_deferred_revenue", "customer_deposit"),
+    ("std_liability_current_borrowing", "borrowing"), ("std_liability_noncurrent_borrowing", "borrowing"),
+    ("std_liability_noncurrent_lease", "lease"),
+    ("std_expense_operating_depreciation", "da"), ("std_expense_operating_amortisation", "da"),
+    ("std_expense_operating_amortization", "da"), ("std_other_expense_interest", "interest"),
+]
+_PERAN_NAMA: Dict[str, List[Tuple["re.Pattern[str]", str]]] = {
+    "current_assets": [(_RE_PAJAK, "prepaid_tax"), (_RE_PIUTANG, "receivable"), (_RE_PERSEDIAAN, "inventory")],
+    "current_liabilities": [(_RE_PAJAK, "tax_payable"), (_RE_UTANG_USAHA, "payable"), (_RE_AKRUAL, "accrued"),
+                            (_RE_SEWA, "lease"), (_RE_PINJAMAN, "borrowing")],
+    "non_current_liabilities": [(_RE_SEWA, "lease"), (_RE_PINJAMAN, "borrowing")],
+    "operating_expenses": [(_RE_PENYUSUTAN, "da"), (_RE_BUNGA, "interest")],
+    "other_expense": [(_RE_PENYUSUTAN, "da"), (_RE_BUNGA, "interest")],
+}
+
+
+def peran_akun(info: Dict[str, Any]) -> Optional[str]:
+    """Peran akun (kas, piutang usaha, utang usaha, penyusutan, ...) untuk arus kas langsung & KPI."""
+    if info["cash_flow_category"] == "CASH":
+        return "cash"
+    std = (info.get("standard_account_code") or "").strip().lower()
+    cocok = [(p, r) for p, r in _PERAN_STD if std == p or std.startswith(p + "_")]
+    if cocok:
+        peran = max(cocok, key=lambda x: len(x[0]))[1]
+        # Dikeluarkan klien dari akun kas lewat mapping -> bukan kas lagi.
+        return None if peran == "cash" else peran
+    nama = info.get("name") or ""
+    return next((peran for pola, peran in _PERAN_NAMA.get(info["section"], []) if pola.search(nama)), None)
+
+
+_PERAN_KE_BARIS_LANGSUNG = {
+    "receivable": "receipts_customers", "other_receivable": "receipts_customers", "customer_deposit": "receipts_customers",
+    "inventory": "paid_suppliers", "payable": "paid_suppliers",
+    "tax_payable": "paid_taxes", "prepaid_tax": "paid_taxes",
+}
 
 
 def _baris_langsung(info: Dict[str, Any]) -> Tuple[str, str]:
     """(aktivitas, kunci/label baris) arus kas langsung untuk akun lawan."""
     nama, seksi, kategori = info.get("name") or "", info["section"], info["cash_flow_category"]
+    # Pilihan klien (Statement Mapping > Direct method line). Akun investasi / pendanaan tetap di aktivitasnya, supaya
+    # total operasi metode langsung = metode tidak langsung.
+    pilihan = info.get("cash_flow_direct")
+    if pilihan in _KUNCI_LANGSUNG_OPERASI and kategori not in ("CASH", "INVESTING", "FINANCING") and not (seksi == "equity" and not kategori):
+        return "operating", pilihan
     if info["jenis"] == "PL":
         if seksi == "revenue":
             return "operating", "receipts_customers"
@@ -815,13 +932,16 @@ def _baris_langsung(info: Dict[str, Any]) -> Tuple[str, str]:
             return "operating", "paid_suppliers"
         if seksi == "income_tax":
             return "operating", "paid_taxes"
-        if _RE_BUNGA.search(nama):
+        if peran_akun(info) == "interest":
             return "operating", "paid_interest"
         return "operating", "paid_operating"
     if kategori in ("INVESTING", "FINANCING"):
         return kategori.lower(), info["cash_flow_line"] or LABEL_DEFAULT_ARUS_KAS[kategori]
     if seksi == "equity" and not kategori:
         return "financing", LABEL_DEFAULT_ARUS_KAS["FINANCING"]
+    baris_peran = _PERAN_KE_BARIS_LANGSUNG.get(peran_akun(info) or "")
+    if baris_peran:
+        return "operating", baris_peran
     if _RE_PAJAK.search(nama):
         return "operating", "paid_taxes"
     if _RE_PIUTANG.search(nama):
@@ -835,6 +955,14 @@ def _baris_langsung(info: Dict[str, Any]) -> Tuple[str, str]:
     return "operating", "other_operating"
 
 
+def baris_langsung_efektif(info: Dict[str, Any]) -> Optional[Dict[str, str]]:
+    """Baris arus kas langsung yang dipakai akun ini; None untuk akun kas."""
+    if info["cash_flow_category"] == "CASH":
+        return None
+    aktivitas, kunci = _baris_langsung(info)
+    return {"activity": aktivitas, "key": kunci, "label": dict(_BARIS_LANGSUNG_OPERASI).get(kunci, kunci)}
+
+
 def susun_arus_kas_langsung(buku: Buku, dari: date, sampai: date) -> Dict[str, Any]:
     kemarin = dari - timedelta(days=1)
     kas = {k for k, i in buku.akun("BS") if i["cash_flow_category"] == "CASH"}
@@ -845,11 +973,11 @@ def susun_arus_kas_langsung(buku: Buku, dari: date, sampai: date) -> Dict[str, A
     efek: Dict[str, Dict[str, Dict[str, float]]] = {"operating": defaultdict(lambda: defaultdict(float)),
                                                     "investing": defaultdict(lambda: defaultdict(float)),
                                                     "financing": defaultdict(lambda: defaultdict(float))}
-    for baris in buku.jurnal_dalam(dari, sampai).values():
-        mutasi_kas = sum(v for k, v in baris if k in kas)
+    for baris in buku.jurnal_kas(dari, sampai, kas).values():
+        mutasi_kas = sum(v for k, _, _, v in baris if k in kas)
         if abs(mutasi_kas) < 0.005:
             continue
-        for kode, v in baris:
+        for kode, _, _, v in baris:
             if kode in kas or abs(v) < 0.005:
                 continue
             akt, kunci = _baris_langsung(buku.peta[kode])
@@ -889,7 +1017,8 @@ def susun_arus_kas_langsung(buku: Buku, dari: date, sampai: date) -> Dict[str, A
         "balance_sheet_ending_cash": _r(kas_akhir),
         "check": {
             "difference": _r(kenaikan - kenaikan_aktual),
-            "reconciled": abs(kenaikan - kenaikan_aktual) < 1,
+            "cash_accounts_mapped": bool(kas),
+            "reconciled": _arus_kas_cocok(buku, kenaikan - kenaikan_aktual, bool(kas)),
         },
     }
 
@@ -995,4 +1124,24 @@ def susun_calk(
         "compare_period": {"start": pembanding[0].isoformat(), "end": pembanding[1].isoformat()} if pembanding else None,
         "notes": hasil,
         "accounts_without_note": tanpa_note,
+    }
+
+
+def cakupan_segmen(buku: Buku, dari: date, sampai: date, tipe: str) -> Dict[str, Any]:
+    """Nilai laba rugi periode yang TIDAK punya dimensi `tipe` -- tidak ikut di segmen mana pun, sehingga laba
+    per segmen belum lengkap. `sources` = modul asalnya (nilai mutlak)."""
+    pendapatan_, beban, sumber = 0.0, 0.0, defaultdict(float)
+    for kode, modul, nilai, mutlak in buku.tanpa_segmen(dari, sampai, tipe):
+        info = buku.peta[kode]
+        if info["jenis"] != "PL":
+            continue
+        if info["section"] in SEKSI_KREDIT:
+            pendapatan_ += tampil(info, nilai)
+        else:
+            beban += tampil(info, nilai)
+        sumber[modul] += mutlak
+    return {
+        "type": tipe, "start": dari.isoformat(), "end": sampai.isoformat(), "complete": not sumber or all(v < 0.005 for v in sumber.values()),
+        "untagged_income": _r(pendapatan_), "untagged_expense": _r(beban),
+        "sources": [{"source": k, "amount": _r(v)} for k, v in sorted(sumber.items(), key=lambda x: -x[1]) if v >= 0.005],
     }

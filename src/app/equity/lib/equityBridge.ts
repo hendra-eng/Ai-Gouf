@@ -26,7 +26,7 @@
 //  - "Prior Year Adjustments" adalah sisa/residual (delta total ekuitas - net
 //    profit movement - dividends), ditandai jelas sebagai estimasi di UI.
 
-import type { AkunNeraca } from '@/lib/neracaBridge';
+import { teksAkun, type AkunNeraca } from '@/lib/neracaBridge';
 import type { Transaction } from '@/app/transactions/components/transactionData';
 
 export interface EqAccountInfo {
@@ -53,7 +53,7 @@ export function buildEquityAccountMap(ekuitas: AkunNeraca[]): Map<string, EqAcco
     map.set(a.noAkun, {
       namaAkun: a.namaAkun,
       subKategori: a.subKategori,
-      type: classifyEquityType(`${a.subKategori || ''} ${a.namaAkun || ''}`),
+      type: classifyEquityType(teksAkun(a)),
     });
   }
   return map;
@@ -126,7 +126,7 @@ export function buildEquityClassificationTree(params: {
   totalEquity: number;
 }): EquityTreeItem[] {
   const { equityAccounts, lastIdx, netIncomeYtd, totalEquity } = params;
-  const teks = (a: AkunNeraca) => `${a.subKategori || ''} ${a.namaAkun || ''}`.toLowerCase();
+  const teks = teksAkun;
   const at = (a: AkunNeraca) => (lastIdx >= 0 ? a.perBulan[lastIdx] || 0 : 0);
   const pct = (v: number) => (Math.abs(totalEquity) > 0.01 ? Math.round((v / totalEquity) * 1000) / 10 : 0);
 

@@ -21,7 +21,7 @@ import { buildJeListReport, buildJeDetailReport, type JePrintRow } from '@/app/t
 import { printReport, type PrintFormat } from '@/lib/printExport';
 import { useAuth } from '@/lib/auth';
 import { useActiveClient } from '@/lib/activeClient';
-import {
+import { jeLineSegments,
   useJeDrafts, useJeDraftLines, useJeActivityLogs, listJeDraftLines,
   mapJeDraftToUi, mapJeDraftLineToUi, type JeUiEntry,
 } from '@/lib/journalEntryStore';
@@ -607,8 +607,8 @@ export default function JournalEntryPostedPage() {
                 <JeWorkflow entry={selected} balanced={!linesLoading&&!linesError&&selectedLines.length>=2&&selected.totalDebit>0&&Math.abs(selected.totalDebit-selected.totalCredit)<0.01}/>
                 <p className="mt-4 text-sm font-semibold">Journal Lines</p>
                 {linesError?<div role="alert" className="text-red-700 text-xs">{linesError} <button onClick={refreshLines} className="underline">Retry</button></div>:linesLoading?<p className="text-xs">Loading journal lines…</p>:
-                <JournalTable lines={selectedLines.map(l=>({key:l.id,code:l.accountCode,name:l.accountName,description:l.description,costCenter:l.costCenter,debit:l.debit,credit:l.credit}))}
-                  totalDebit={selectedLines.reduce((n,l)=>n+l.debit,0)} totalCredit={selectedLines.reduce((n,l)=>n+l.credit,0)} showDescription showCostCenter formatAmount={fmt}/>}
+                <JournalTable lines={selectedLines.map(l=>({key:l.id,code:l.accountCode,name:l.accountName,description:l.description,costCenter:jeLineSegments(l),debit:l.debit,credit:l.credit}))}
+                  totalDebit={selectedLines.reduce((n,l)=>n+l.debit,0)} totalCredit={selectedLines.reduce((n,l)=>n+l.credit,0)} showDescription showCostCenter labels={{costCenter:'Branch / Cost Center'}} formatAmount={fmt}/>}
 
 
                 {selected.notes && (

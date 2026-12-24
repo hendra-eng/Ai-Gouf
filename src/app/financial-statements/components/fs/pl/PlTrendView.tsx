@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Database, FileText, Lightbulb, LineChart, Trophy } from 'lucide-react';
+import { MappingNotice, SegmentCoverageNotice } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { fmtAmount, todayIso } from '../fsFormat';
 import { fmtCompact, fmtMillions, pctChange } from '../bs/bsData';
@@ -69,6 +70,8 @@ export default function PlTrendView({ clientId, segment, printedBy, filters }: V
       {n === 0 && <EmptyData text={`${year} has not started yet.`} />}
       {error && <ErrorBlock message={error} />}
       {loading && !m && n > 0 && <LoadingBlock />}
+      <SegmentCoverageNotice coverage={data?.segment_coverage} />
+      <MappingNotice meta={data?.client} />
       {m && n > 0 && (
         <div className={loading ? 'opacity-60' : ''}>
           <TrendBody m={m} n={n} sel={sel} onPick={setPicked} year={year} millions={millions} setMillions={setMillions} label={i => label(periods[i])} />

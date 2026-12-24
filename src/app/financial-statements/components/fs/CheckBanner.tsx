@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react';
+import { AlertTriangle, Archive, ChevronDown, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-import type { FsWarning, UnbalancedJournal } from '@/lib/fsStore';
+import type { ClientMeta, FsWarning, SegmentCoverage, UnbalancedJournal } from '@/lib/fsStore';
 import { fmtAmount, fmtDate } from './fsFormat';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 
@@ -47,6 +47,51 @@ export function CheckBanner({ ok, failText, journals }: {
           </tbody>
         </table>
       )}
+    </div>
+  );
+}
+
+const SOURCE_LABEL: Record<string, string> = {
+  journal_entry: 'Journal Entry', sales: 'Sales', purchase: 'Purchase', cash_bank: 'Cash & Bank',
+  fixed_asset: 'Fixed Assets', inventory: 'Inventory', other: 'Other Transactions',
+};
+
+/** Laba per segment belum lengkap: sebagian transaksi tidak punya dimensi itu. */
+export function SegmentCoverageNotice({ coverage }: { coverage?: SegmentCoverage | null }) {
+  if (!coverage || coverage.complete) return null;
+  const dim = coverage.type.replace(/_/g, ' ');
+  const parts = [
+    Math.abs(coverage.untagged_expense) >= 0.5 && `${fmtAmount(coverage.untagged_expense)} of costs`,
+    Math.abs(coverage.untagged_income) >= 0.5 && `${fmtAmount(coverage.untagged_income)} of income`,
+  ].filter(Boolean).join(' and ');
+  return (
+    <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+      <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" />
+      <span>
+        <span className="font-semibold">This profit is not complete.</span>{' '}
+        {parts || 'Some transactions'} in the periods shown have no {dim}, so they are not included here
+        {coverage.sources.length > 0 && <> (from {coverage.sources.slice(0, 4).map(s => SOURCE_LABEL[s.source] ?? s.source.replace(/_/g, ' ')).join(', ')})</>}.{' '}
+        {coverage.start && coverage.end && (
+          <Link href={`/financial-statements/tagging?${new URLSearchParams({ dimension: coverage.type, start: coverage.start, end: coverage.end })}`} className="whitespace-nowrap font-semibold underline">Assign a {dim} to them</Link>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** Laporan memakai mapping beku tahun tertutup, atau menampilkan tahun tertutup dengan pengelompokan sekarang. */
+export function MappingNotice({ meta }: { meta?: ClientMeta | null }) {
+  const m = meta?.mapping;
+  const years = m?.regrouped_years ?? [];
+  if (!m || (!m.version && !years.length)) return null;
+  return (
+    <div role="status" className="flex items-start gap-2 rounded-xl border border-neutral-300 bg-white px-4 py-3 text-xs text-neutral-700 print:hidden">
+      <Archive size={16} className="mt-0.5 shrink-0 text-neutral-500" />
+      <span>
+        {m.version ? <>This period belongs to a closed year, so accounts are grouped the way they were when FY {m.version.fiscal_year} was closed.</>
+          : <>FY {years.join(', ')} {years.length === 1 ? 'is' : 'are'} shown with today&apos;s account mapping so the columns can be compared. Totals are the same; some accounts sit on a different line than in the published report.</>}{' '}
+        <Link href="/financial-statements/closed-years" className="whitespace-nowrap font-semibold text-neutral-900 underline">See closed years</Link>
+      </span>
     </div>
   );
 }

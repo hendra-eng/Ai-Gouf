@@ -73,7 +73,6 @@ export default function PageHeader({ title, subtitle, period, periodOptions, fil
           <div className="flex items-center gap-2 mt-1.5">
             <span className="text-[11px] font-semibold text-primary bg-blue-50 px-2 py-0.5 rounded">{selectedPeriod}</span>
             <span className="text-[11px] text-muted-foreground bg-muted px-2 py-0.5 rounded">YTD</span>
-            <span className="text-[11px] text-muted-foreground">Last updated: 26 Aug 2026, 00:39 WIB</span>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap justify-end">

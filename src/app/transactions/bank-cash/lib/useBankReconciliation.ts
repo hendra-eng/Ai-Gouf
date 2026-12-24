@@ -206,10 +206,11 @@ export function useBankReconciliation() {
   }, [clientId, adj.refresh, sg.refresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Catat mutasi tanpa invoice (akun lawan bebas) sebagai transaksi DRAFT. */
-  const catatNonInvoice = useCallback(async (m: BankFeedMutation, kategori: string, baris: BarisLawanInput[]) => {
+  const catatNonInvoice = useCallback(async (m: BankFeedMutation, kategori: string, baris: BarisLawanInput[], branch?: string | null) => {
     const cid = wajibKlien();
     await denganBusy(m.id, () => matchMutationToAccounts(cid, m.id, {
       category: kategori,
+      branch: branch ?? null,
       lines: baris.map(b => ({ type: 'account', coa_id: b.coaId, side: b.side, amount: b.amount, description: b.description || null })),
     }));
   }, [clientId, denganBusy]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
 import { BarChart3, Database, PieChart as PieIcon, TrendingUp } from 'lucide-react';
-import { WarningsPanel } from '../CheckBanner';
+import { MappingNotice, SegmentCoverageNotice, WarningsPanel } from '../CheckBanner';
 import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { FS_SERIES } from '../ui/tokens';
 import { fmtAmount, fmtDate, todayIso } from '../fsFormat';
@@ -74,6 +74,8 @@ export default function PlGrossNetView({ clientId, segment, printedBy, filters }
       />
       {error && <ErrorBlock message={error} />}
       {loading && !m && <LoadingBlock />}
+      <SegmentCoverageNotice coverage={data?.segment_coverage} />
+      <MappingNotice meta={data?.client} />
       {m && (
         <div className={`space-y-4 ${loading ? 'opacity-60' : ''}`}>
           {data && <WarningsPanel warnings={data.warnings} />}

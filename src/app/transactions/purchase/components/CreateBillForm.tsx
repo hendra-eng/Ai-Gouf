@@ -1,5 +1,7 @@
 'use client';
 
+import DimensionFields from '@/components/shared/DimensionFields';
+import { dimensionsFrom, dimensionsPayload, emptyDimensions } from '@/lib/dimensionsStore';
 import JournalVoucherField from '@/components/arap/JournalVoucherField';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import { FormDocumentsHint, FORM_LINE_EDITOR, FORM_CONTAINER, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows } from '@/app/transactions/components/TransactionFormLayout';
@@ -322,6 +324,7 @@ function CreateBillInner() {
   const [akunAp, setAkunAp] = useState('');
   const [akunVat, setAkunVat] = useState('');
   const [catatan, setCatatan] = useState('');
+  const [segmen, setSegmen] = useState(emptyDimensions);
   const [baris, setBaris] = useState<Baris[]>(() => [barisKosong('ppn_11')]);
   const [dobel, setDobel] = useState<string | null>(null);
   const [busy, setBusy] = useState<null | 'draft' | 'submit'>(null);
@@ -368,6 +371,7 @@ function CreateBillInner() {
       setKategori(e.category || 'Other'); setDeskripsi(e.description ?? '');
       setInklusif(!!e.tax_inclusive);
       setAkunAp(e.ap_account_code ?? ''); setAkunVat(e.tax_account_code ?? ''); setCatatan(e.notes ?? '');
+      setSegmen(dimensionsFrom(e));
       const pajakBaris = e.lines.map(l => pajakDariTarif(Number(l.tax_rate)));
       setPajak(e.tax_type ?? pajakBaris.find(t => t !== 'non_ppn') ?? 'non_ppn');
       setBaris(e.lines.length ? e.lines.map((l, i) => ({
@@ -473,7 +477,7 @@ function CreateBillInner() {
       invoice_number: invoice.trim(), po_number: po.trim() || null, invoice_date: tglInvoice, purchase_date: tglBeli, due_date: jatuhTempo,
       payment_terms: termin, currency: mataUang, exchange_rate: valas ? kurs : null, source_doc_type: sumber, source_ref: refSumber.trim() || null, category: kategori,
       description: deskripsi.trim() || null, tax_type: pajak, tax_inclusive: inklusif, ap_account_code: akunAp, tax_account_code: akunVat || null,
-      notes: catatan.trim() || null, submit,
+      notes: catatan.trim() || null, submit, ...dimensionsPayload(segmen),
       lines: baris.filter(isiBaris).map(b => ({
         item_code: b.item_code.trim() || null, description: b.description.trim(), account_code: b.account_code, quantity: b.quantity,
         unit: b.unit.trim() || null, unit_price: b.unit_price, discount_type: b.discount_type, discount_value: b.discount_value, tax_code: b.tax_type,
@@ -630,6 +634,8 @@ function CreateBillInner() {
                   <Label>Description</Label>
                   <input value={deskripsi} disabled={nonaktif} maxLength={2000} onChange={e => setDeskripsi(e.target.value)} placeholder="Short summary of what was purchased" className={inputCls} />
                 </div>
+                <DimensionFields clientId={kid} value={segmen} onChange={setSegmen} disabled={nonaktif} inputClassName={inputCls} labelClassName="mb-1 block text-sm font-medium text-foreground" placeholder="Optional" />
+                <p className="text-[11px] text-muted-foreground sm:col-span-2">Applies to the whole bill. Used by Profit &amp; Loss per branch, department, project and cost center.</p>
               </div>
             </Section>
 
