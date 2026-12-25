@@ -15,7 +15,8 @@ import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { fmtAmount, fmtDate, glHref, todayIso } from '../fsFormat';
 import { iso, monthEnd, pctChange, fmtRpCompact } from '../bs/bsData';
 import { BsToolbar, Panel, Segmented, filterLabelCls, thCls, thRowCls, trCls } from '../bs/BsMono';
-import { CF_COLORS, MAX_COLUMNS, cfReport, fmtRange, mergeSeries, splitRange, useCfSeries, type CfMerged, type CfRow, type Granularity, type Method, type Tone } from './cfData';
+import { CF_COLORS, MAX_COLUMNS, fmtRange, mergeSeries, splitRange, useCfSeries, type CfMerged, type CfRow, type Granularity, type Method, type Tone } from './cfData';
+import { cfReport } from '../statementExport';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import InteractiveDonutChart, { type DonutLivePreview } from '@/components/shared/InteractiveDonutChart';
 import { fetchCashFlowSeries } from '@/lib/fsStore';
@@ -78,12 +79,10 @@ export default function CashFlowView({ clientId, method, printedBy }: CfViewProp
         loading={loading}
         exportReady={!!m && valid}
         templateSheet={{ sheet: 'PNL CF', asOf: to }}
-        buildExport={() => {
-          const cmp = showCmp ? { label: cmpBasis === 'previous_period' ? 'Previous Period' : 'Same Period Last Year', index: cmpBasis === 'previous_period' ? m!.PREV : m!.LY } : null;
-          return cfReport(m!, method, columns.map(c => c.label), totalLabel, {
-            companyName: company, subtitle: `For the period ${fmtRange(from, to)}`, fileBase: `Cash-Flow-${method}-${from}_${to}`, printedBy, compare: cmp,
-          });
-        }}
+        buildExport={() => cfReport(m!, method, columns.map(c => c.label), totalLabel, {
+          companyName: company, period: { start: from, end: to }, fileBase: `Cash-Flow-${method}-${from}_${to}`, printedBy,
+          compare: (index => ({ index, label: fmtRange(m!.periods[index].start, m!.periods[index].end) }))(cmpBasis === 'previous_period' ? m!.PREV : m!.LY),
+        })}
       />
 
       {from > to && <ErrorBlock message="The start date must be on or before the end date." />}

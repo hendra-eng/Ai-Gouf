@@ -9,7 +9,7 @@ import { FS_SERIES } from '../ui/tokens';
 import { fmtAmount, fmtDate, todayIso, fmtRp } from '../fsFormat';
 import { fmtCompact, pctChange, fmtRpCompact } from '../bs/bsData';
 import { BsToolbar, ChartTooltip, Delta, Panel, Select, filterLabelCls, yearAsOf } from '../bs/BsMono';
-import { PL_COLORS, margin, usePlSeries, yearPeriod, type Period, type PlMerged, type ViewProps } from './plData';
+import { segmentNote, PL_COLORS, margin, usePlSeries, yearPeriod, type Period, type PlMerged, type ViewProps } from './plData';
 import { KpiDelta, PlKpiRow, PlKpiTile, ratioPct } from './PlUi';
 import { fmtLongDate, plTemplateReport, todayLong } from '../statementTemplate';
 
@@ -69,7 +69,7 @@ export default function PlGrossNetView({ clientId, segment, printedBy, filters }
           title: 'Profit and Loss Statement', fileBase: `Profit-Loss-${year}${span === 'ytd' ? '-YTD' : ''}`, companyName: company,
           subtitle: caption, printedBy,
           meta: [['Report Date', todayLong()], ['Currency', 'Indonesian Rupiah (IDR)'], ['Period', `${fmtLongDate(periods[CUR].start)} – ${fmtLongDate(periods[CUR].end)}`], ...(segment ? [[segment.type, segment.value] as [string, string]] : [])],
-          extra: [{ header: 'Variance', values: v => v[CUR] - v[LY] }],
+          period: periods[CUR], note: segmentNote(segment), compare: { a: CUR, b: LY },
         })}
       />
       {error && <ErrorBlock message={error} />}

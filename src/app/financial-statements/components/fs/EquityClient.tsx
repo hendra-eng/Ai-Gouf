@@ -7,9 +7,9 @@ import { ChevronDown, ChevronRight, ExternalLink, History, Landmark, Printer, Tr
 import { useActiveClient } from '@/lib/activeClient';
 import { useAuth } from '@/lib/auth';
 import { fetchChangesInEquity, type ChangesInEquity, type EquityRow, type PeriodQuery } from '@/lib/fsStore';
-import type { PrintColumn, PrintReport, PrintRow, PrintRowStyle } from '@/lib/printExport';
 import FsShell, { ErrorBlock, LoadingBlock, NoClient } from './FsShell';
 import DownloadMenu from './DownloadMenu';
+import { equityReport } from './statementExport';
 import { CheckBanner, MappingNotice, WarningsPanel } from './CheckBanner';
 import { fmtAmount, fmtDate, glHref, todayIso } from './fsFormat';
 import { useKodeAkun } from '@/lib/accountCode';
@@ -30,23 +30,6 @@ import { FS, btnIcon, focusCls } from './ui/tokens';
 function rowLabel(label: string): string {
   // "Balance as at 2026-01-01" -> tanggal ramah baca
   return label.replace(/(\d{4}-\d{2}-\d{2})/, m => fmtDate(m));
-}
-
-function buildReport(d: ChangesInEquity, company: string, printedBy?: string): PrintReport {
-  const columns: PrintColumn[] = [{ key: 'desc', header: 'Description', width: 44 }];
-  d.components.forEach(c => columns.push({ key: c.key, header: c.label, type: 'money', width: 18 }));
-  columns.push({ key: 'total', header: 'Total Equity', type: 'money', width: 18 });
-  const rows: PrintRow[] = [];
-  const styles: (PrintRowStyle | undefined)[] = [];
-  d.rows.forEach(r => {
-    rows.push({ desc: rowLabel(r.label), ...r.values, total: r.total });
-    styles.push(r.type === 'movement' ? undefined : 'total');
-  });
-  return {
-    title: 'Statement of Changes in Equity', fileBase: `Changes-in-Equity-${d.period.start}_${d.period.end}`,
-    companyName: company, subtitle: `Period ${d.period_info.label}`, orientation: 'landscape', printedBy,
-    table: { columns, rows, rowStyles: styles },
-  };
 }
 
 type Finding = { tone: 'good' | 'bad' | 'flat'; text: string };
@@ -75,7 +58,7 @@ export default function EquityClient() {
           <PeriodFilter p={period} loading={loading} />
           <FsActions>
             <button type="button" onClick={() => window.print()} className={btnIcon} title="Print" aria-label="Print"><Printer size={15} /></button>
-            <DownloadMenu variant="mono" disabled={!data || loading} build={() => buildReport(data!, company, user?.nama || user?.username)} />
+            <DownloadMenu variant="mono" disabled={!data || loading} build={() => equityReport(data!, company, user?.nama || user?.username)} />
           </FsActions>
           {error && <ErrorBlock message={error} />}
           <MappingNotice meta={data?.client} />

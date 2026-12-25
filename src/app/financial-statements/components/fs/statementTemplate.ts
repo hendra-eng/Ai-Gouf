@@ -1,5 +1,7 @@
 import type { PrintColumn, PrintLetterhead, PrintReport, PrintRow, PrintRowStyle } from '@/lib/printExport';
+import { ledgerRender, type Model } from '@/lib/ledgerStyleExport';
 import type { Client } from '@/lib/clientsStore';
+import { bsModel, ledgerSubtitle, plModel, type Compare } from './statementExport';
 import { ASSET_SECTIONS, LIAB_SECTIONS, type Merged } from './bs/bsData';
 import type { PlMerged } from './pl/plData';
 
@@ -7,7 +9,7 @@ import type { PlMerged } from './pl/plData';
 // (template 'statement' di src/lib/printExport.ts), mengikuti
 // dataset/picture/Template UI/{Balance sheet,Profit loss}/*print.jpeg:
 // kop logo klien, judul besar, seksi -> baris laporan -> subtotal, total
-// utama berlatar gelap. Rincian per akun tidak ikut (sama seperti template).
+// utama berlatar gelap. Rincian per akun hanya ada di Excel & CSV.
 
 /** "2025-12-31" -> "31 December 2025" */
 export function fmtLongDate(iso: string): string {
@@ -28,6 +30,13 @@ export function clientLetterhead(c: Client | null | undefined, fallbackName: str
 }
 
 interface Extra { header: string; values: (v: number[]) => number | null }
+
+/** Excel & CSV bergaya General Ledger (statementExport.ts); PDF tetap laporan resmi dengan kop klien. */
+function withLedger(r: PrintReport, model: Model, opts: Opts): PrintReport {
+  r.ledgerSubtitle = ledgerSubtitle(opts.period, opts.note);
+  r.render = ledgerRender(model, r, { pdf: false });
+  return r;
+}
 interface Opts {
   title: string;
   fileBase: string;
@@ -35,8 +44,19 @@ interface Opts {
   subtitle: string;
   meta?: [string, string][];
   printedBy?: string;
-  extra?: Extra[];
+  /** Untuk keterangan di Excel; `start` kosong = posisi per tanggal. */
+  period: { start?: string; end: string };
+  note?: string;
+  /** Kolom perubahan antara dua kolom yang ditampilkan. */
+  compare?: Compare;
+  /** Kolom jumlah semua kolom (P&L bulanan). */
+  sum?: string;
 }
+
+const extras = (cols: number[], o: Opts): Extra[] => [
+  ...(o.sum ? [{ header: o.sum, values: (v: number[]) => cols.reduce((t, i) => t + v[i], 0) }] : []),
+  ...(o.compare ? [{ header: o.compare.header ?? 'Change', values: (v: number[]) => v[o.compare!.a] - v[o.compare!.b] }] : []),
+];
 
 /** Penyusun baris bersama: kolom `cols` dari Merged + kolom turunan `extra`. */
 function makeTable(cols: number[], colLabels: string[], extra: Extra[]) {
@@ -80,12 +100,12 @@ const BS_FALLBACK: Record<string, string> = {
 };
 
 export function bsTemplateReport(m: Merged, cols: number[], colLabels: string[], opts: Opts): PrintReport {
-  const t = makeTable(cols, colLabels, opts.extra ?? []);
+  const t = makeTable(cols, colLabels, extras(cols, opts));
   const sectionBlock = (key: string, withHeader = true) => {
     const s = m.sec(key);
     const label = s.label || BS_FALLBACK[key] || key;
     if (withHeader) t.push(label, null, 'section');
-    s.lines.forEach(l => t.push(l.label, l.v));
+    s.lines.filter(l => cols.some(c => Math.abs(l.v[c]) >= 0.005)).forEach(l => t.push(l.label, l.v));
     t.push(`Total ${label}`, s.v, 'total');
   };
 
@@ -103,7 +123,7 @@ export function bsTemplateReport(m: Merged, cols: number[], colLabels: string[],
   sectionBlock('equity', false);
   t.push('', null, 'spacer');
   t.push('TOTAL LIABILITIES & EQUITY', m.le, 'grand');
-  return finish(t, opts, 'Rp ');
+  return withLedger(finish(t, opts, 'Rp '), bsModel(m, cols, colLabels, opts.compare), opts);
 }
 
 // ── Profit and Loss ──────────────────────────────────────────────────
@@ -111,13 +131,13 @@ export function bsTemplateReport(m: Merged, cols: number[], colLabels: string[],
 const neg = (v: number[]) => v.map(x => -x);
 
 export function plTemplateReport(m: PlMerged, cols: number[], colLabels: string[], opts: Opts): PrintReport {
-  const t = makeTable(cols, colLabels, opts.extra ?? []);
+  const t = makeTable(cols, colLabels, extras(cols, opts));
   // Beban ditampilkan negatif -> dicetak dalam kurung seperti template.
   const block = (key: string, title: string, totalLabel: string, expense: boolean) => {
     const s = m.sec(key);
     const sign = (v: number[]) => (expense ? neg(v) : v);
     t.push(title, null, 'group');
-    s.lines.forEach(l => t.push(l.label, sign(l.v)));
+    s.lines.filter(l => cols.some(c => Math.abs(l.v[c]) >= 0.005)).forEach(l => t.push(l.label, sign(l.v)));
     t.push(totalLabel, sign(s.v), 'total');
     t.push('', null, 'spacer');
   };
@@ -137,5 +157,5 @@ export function plTemplateReport(m: PlMerged, cols: number[], colLabels: string[
   t.push('Income Tax Expense', neg(m.tax), 'item');
   t.push('', null, 'spacer');
   t.push('NET PROFIT', m.netProfit, 'grand');
-  return finish(t, opts);
+  return withLedger(finish(t, opts), plModel(m, cols, colLabels, { compare: opts.compare, sum: opts.sum }), opts);
 }

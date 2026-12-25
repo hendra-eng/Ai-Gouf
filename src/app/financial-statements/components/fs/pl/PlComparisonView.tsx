@@ -8,7 +8,7 @@ import { ErrorBlock, LoadingBlock } from '../FsShell';
 import { fmtAmount, todayIso, fmtRp } from '../fsFormat';
 import { fmtCompact, pctChange } from '../bs/bsData';
 import { BsToolbar, ChartTooltip, EmptyData, Legend, Panel, filterLabelCls, Select, thCls, thRowCls, yearAsOf } from '../bs/BsMono';
-import { PL_COLORS, margin, quarterPeriod, usePlSeries, type Period, type PlMerged, type ViewProps } from './plData';
+import { segmentNote, capPeriod, PL_COLORS, margin, quarterPeriod, usePlSeries, type Period, type PlMerged, type ViewProps } from './plData';
 import { KpiDelta, Num, PlKpiRow, PlKpiTile, PlTable, ratioPct, type CellCtx } from './PlUi';
 import { plTemplateReport, todayLong } from '../statementTemplate';
 
@@ -34,7 +34,7 @@ export default function PlComparisonView({ clientId, segment, printedBy, filters
     for (let q = 1; q <= 4; q++) {
       const p = quarterPeriod(year, q);
       if (p.start > today) break;
-      cur.push(p);
+      cur.push(capPeriod(p, today));
       labels.push(`Q${q} ${year}${p.end > today ? ' (to date)' : ''}`);
     }
     const prev = [1, 2, 3, 4].map(q => quarterPeriod(year - 1, q));
@@ -68,11 +68,11 @@ export default function PlComparisonView({ clientId, segment, printedBy, filters
         loading={loading}
         exportReady={!!m && qn > 0}
         templateSheet={{ sheet: 'PNL CF', asOf: yearAsOf(year) }}
-        buildExport={() => plTemplateReport(m!, Array.from({ length: qn }, (_, i) => i), labels, {
+        buildExport={() => plTemplateReport(m!, [...Array.from({ length: qn }, (_, i) => i), ...(B < qn ? [] : [B])], [...labels, ...(B < qn ? [] : [basisLabel])], {
           title: 'Profit and Loss Comparison', fileBase: `Profit-Loss-Comparison-FY${year}`, companyName: company,
           subtitle: `Quarterly view – FY${year}, variance Q${qn} vs ${basisLabel}`, printedBy,
           meta: [['Report Date', todayLong()], ['Currency', 'Indonesian Rupiah (IDR)'], ...(segment ? [[segment.type, segment.value] as [string, string]] : [])],
-          extra: [{ header: `Variance vs ${basisLabel}`, values: v => v[L] - v[B] }],
+          period: { start: periods[0].start, end: periods[qn - 1].end }, note: segmentNote(segment), compare: { a: L, b: B, header: `Change vs ${basisLabel}` },
         })}
       />
 

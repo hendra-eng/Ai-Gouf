@@ -58,7 +58,7 @@ export default function BsAssetsLiabView({ clientId, companyName, printedBy }: V
         buildExport={() => bsTemplateReport(m!, [CUR, CMP], [fmtDate(asOf), cmpLbl], {
           title: 'Statement of Financial Position (Balance Sheet)', fileBase: `Balance-Sheet-${asOf}`, companyName: company,
           subtitle: `As of ${fmtLongDate(asOf)}`, printedBy,
-          extra: [{ header: 'Variance', values: v => v[CUR] - v[CMP] }],
+          period: { end: asOf }, compare: { a: CUR, b: CMP },
         })}
       />
       {error && <ErrorBlock message={error} />}

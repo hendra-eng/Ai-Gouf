@@ -60,7 +60,7 @@ export default function BsTrendView({ clientId, companyName, printedBy }: ViewPr
         templateSheet={{ sheet: 'BS', asOf: cur[n - 1] ?? `${year}-01-31` }}
         buildExport={() => bsTemplateReport(m!, cur.map((_, i) => i), cur.map(d => monthLabel(d)), {
           title: 'Balance Sheet Trend', fileBase: `Balance-Sheet-Trend-${year}`, companyName: company,
-          subtitle: `Month-end positions, ${year}`, printedBy,
+          subtitle: `Month-end positions, ${year}`, printedBy, period: { end: cur[n - 1] }, note: 'balances at the end of each month',
         })}
       />
 

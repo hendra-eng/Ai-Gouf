@@ -9,7 +9,7 @@ import { fmtAmount, todayIso, fmtRp } from '../fsFormat';
 import { fmtCompact, fmtMillions, pctChange } from '../bs/bsData';
 import { BsToolbar, ChartTooltip, EmptyData, InsightCard, Legend, filterLabelCls, Panel, Select, thCls, thRowCls, trCls, yearAsOf } from '../bs/BsMono';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
-import { PL_COLORS, margin, monthName, monthPeriod, usePlSeries, type Period, type PlMerged, type ViewProps } from './plData';
+import { segmentNote, capPeriod, PL_COLORS, margin, monthName, monthPeriod, usePlSeries, type Period, type PlMerged, type ViewProps } from './plData';
 import { KpiDelta, PlKpiRow, PlKpiTile, ratioPct } from './PlUi';
 import { plTemplateReport, todayLong } from '../statementTemplate';
 
@@ -31,7 +31,7 @@ export default function PlTrendView({ clientId, segment, printedBy, filters }: V
     for (let mo = 1; mo <= 12; mo++) {
       const p = monthPeriod(year, mo);
       if (p.start > today) break;
-      cur.push(p);
+      cur.push(capPeriod(p, today));
     }
     const prev = Array.from({ length: 12 }, (_, i) => monthPeriod(year - 1, i + 1));
     return { cur, periods: [...cur, ...prev] };
@@ -63,7 +63,7 @@ export default function PlTrendView({ clientId, segment, printedBy, filters }: V
           title: 'Profit and Loss Trend', fileBase: `Profit-Loss-Trend-${year}`, companyName: company,
           subtitle: `Monthly performance, ${year}`, printedBy,
           meta: [['Report Date', todayLong()], ['Currency', 'Indonesian Rupiah (IDR)'], ...(segment ? [[segment.type, segment.value] as [string, string]] : [])],
-          extra: [{ header: `Total ${year}`, values: v => v.slice(0, n).reduce((t, x) => t + x, 0) }],
+          period: { start: cur[0].start, end: cur[n - 1].end }, note: segmentNote(segment), sum: `Total ${year}`,
         })}
       />
 

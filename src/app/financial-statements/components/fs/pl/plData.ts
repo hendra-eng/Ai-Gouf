@@ -35,6 +35,10 @@ export const monthPeriod = (y: number, m: number): Period => {
   return { start: iso(yy, mm, 1), end };
 };
 export const quarterPeriod = (y: number, q: number): Period => ({ start: iso(y, q * 3 - 2, 1), end: monthEnd(y, q * 3) });
+/** Periode berjalan berhenti di hari ini, sama dengan posisi "to date" di Balance Sheet. */
+export const capPeriod = (p: Period, today: string): Period => (p.end > today ? { ...p, end: today } : p);
+/** Keterangan segment di file Excel. */
+export const segmentNote = (s: Segment | null) => (s ? `${s.type.replace(/_/g, ' ')}: ${s.value}` : undefined);
 export const yearPeriod = (y: number): Period => ({ start: iso(y, 1, 1), end: iso(y, 12, 31) });
 
 // ── Periode bebas (Start Date .. End Date) ───────────────────────────

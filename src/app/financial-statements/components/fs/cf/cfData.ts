@@ -2,9 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { fetchCashFlowSeries, type CashFlowSeries, type CfDirectLine, type CfLine } from '@/lib/fsStore';
-import type { PrintColumn, PrintReport, PrintRow, PrintRowStyle } from '@/lib/printExport';
 import { iso, monthEnd, parts, shiftYear } from '../bs/bsData';
-import { kodeAkun } from '@/lib/accountCode';
 import { FS } from '../ui/tokens';
 import { useLedgerVersion } from '@/lib/ledgerSync';
 
@@ -107,6 +105,8 @@ export interface CfMerged {
   revenue: number[];
   opening: number[];
   ending: number[];
+  /** Saldo akun kas di Balance Sheet pada akhir tiap periode. */
+  balanceSheetCash: number[];
   data: CashFlowSeries;
 }
 
@@ -189,6 +189,7 @@ export function mergeSeries(data: CashFlowSeries, periods: { start: string; end:
     rows: { direct, indirect },
     operating: { direct: opDir, indirect: opInd },
     investing, financing, net, opening, ending,
+    balanceSheetCash: map(i => I(i).balance_sheet_ending_cash),
     revenue: map(i => ps[i].revenue),
     data,
   };
@@ -219,45 +220,4 @@ export function useCfSeries(clientId: string, columns: Period[], from: string, t
 
   const fresh = enabled && state.key === key;
   return { merged: fresh ? state.merged : null, error: fresh ? state.error : null, loading: enabled && (!fresh || loading) };
-}
-
-// ── Export ───────────────────────────────────────────────────────────
-
-export function cfReport(m: CfMerged, method: Method, labels: string[], totalLabel: string, opts: {
-  companyName: string; subtitle: string; fileBase: string; printedBy?: string; compare?: { label: string; index: number } | null;
-}): PrintReport {
-  const columns: PrintColumn[] = [{ key: 'desc', header: 'Description', width: 46 }];
-  labels.forEach((l, i) => columns.push({ key: `c${i}`, header: l, type: 'money', width: 15 }));
-  columns.push({ key: 'tot', header: totalLabel, type: 'money', width: 17 });
-  if (opts.compare) {
-    columns.push({ key: 'cmp', header: opts.compare.label, type: 'money', width: 17 });
-    columns.push({ key: 'var', header: 'Variance', type: 'money', width: 16 });
-  }
-  const rows: PrintRow[] = [];
-  const styles: (PrintRowStyle | undefined)[] = [];
-  const push = (desc: string, v: number[] | null, style?: PrintRowStyle) => {
-    const r: PrintRow = { desc };
-    labels.forEach((_, i) => { r[`c${i}`] = v ? v[i] : null; });
-    r.tot = v ? v[m.TOTAL] : null;
-    if (opts.compare) {
-      r.cmp = v ? v[opts.compare.index] : null;
-      r.var = v ? v[m.TOTAL] - v[opts.compare.index] : null;
-    }
-    rows.push(r);
-    styles.push(style);
-  };
-  m.rows[method].forEach(row => {
-    if (row.kind === 'heading') push(row.label.toUpperCase(), null, 'section');
-    else if (row.kind === 'sub') push(`  ${row.label}`, null);
-    else if (row.kind === 'total' || row.kind === 'grand') push(row.label, row.v, 'total');
-    else {
-      push(`  ${row.label}`, row.v);
-      row.accounts?.forEach(a => push(`      ${kodeAkun(a.code)} ${a.name}`, a.v));
-    }
-  });
-  return {
-    title: `Cash Flow Statement (${method === 'direct' ? 'Direct' : 'Indirect'} Method)`,
-    fileBase: opts.fileBase, companyName: opts.companyName, subtitle: opts.subtitle,
-    orientation: 'landscape', printedBy: opts.printedBy, table: { columns, rows, rowStyles: styles },
-  };
 }

@@ -192,3 +192,19 @@ def test_calk_grup_override_dan_akun_tanpa_note():
     ppe = calk["notes"][1]
     assert [g["label"] for g in ppe["groups"]] == ["Property, Plant & Equipment", "Accumulated Depreciation"]
     assert "2101" in {a["code"] for a in calk["accounts_without_note"]}
+
+
+def test_laba_tahun_lalu_selalu_di_baris_yang_sama():
+    """Baris hitungan tidak berpindah hanya karena akun saldo laba mulai punya transaksi."""
+    from datetime import date as tgl
+    coa = [{"id": n, "acc_no": n, "account_name": nama, "account_classification": k, "account_head": h, "account_sub": sub} for n, nama, k, h, sub in (
+        ("1101", "Kas", "ASSET", "CURRENT ASSET", "Cash"), ("3201", "Saldo Laba", "EQUITY", "EQUITY", None), ("4101", "Jual", "REVENUE", "OPERATING REVENUE", "Sales"))]
+    def b(t, kode, d=0, k=0):
+        return {"tanggal": t, "account_code": kode, "debit": d, "kredit": k, "jurnal_id": str(t)}
+    baris = [b(tgl(2025, 5, 1), "1101", 90), b(tgl(2025, 5, 1), "4101", 0, 90), b(tgl(2026, 8, 1), "3201", 20), b(tgl(2026, 8, 1), "1101", 0, 20)]
+    for sub, harap in ((None, "Retained Earnings"), ("Laba Ditahan", "Laba Ditahan")):
+        coa[1]["account_sub"] = sub
+        buku = mapped.Buku(baris, mapped.susun_peta_akun(coa, {"3201": {"equity_component": "retained_earnings"}}, []))
+        for t in (tgl(2026, 3, 31), tgl(2026, 9, 30)):
+            ekuitas = next(s for s in mapped.susun_neraca(buku, t)["sections"] if s["key"] == "equity")
+            assert [l["label"] for l in ekuitas["lines"] for a in l["accounts"] if a["name"].startswith("Accumulated")] == [harap]

@@ -14,7 +14,7 @@ import { TbMismatch, TbPill } from '../TbLink';
 import { Card, Change, DrillPanel, Findings, KpiStrip, RatioScale, StatementSummary, idr, type DrillLine, type Kpi } from '../ui/kit';
 import { Timeline, Waterfall } from '../ui/charts';
 import { FS, btnGhost } from '../ui/tokens';
-import { comparePeriods, margin, monthName, monthPeriod, periodLabel, plMovers, usePlSeries, ym, type Period, type PlMerged, type ViewProps } from './plData';
+import { segmentNote, comparePeriods, margin, monthName, monthPeriod, periodLabel, plMovers, usePlSeries, ym, type Period, type PlMerged, type ViewProps } from './plData';
 import { Num, PctCell, PlTable, SegmentFilter, profitSteps, type CellCtx } from './PlUi';
 import ProfitFlow, { canFlow, type FlowKey, type FlowValues } from './ProfitFlow';
 import { fmtLongDate, plTemplateReport, todayLong } from '../statementTemplate';
@@ -67,10 +67,11 @@ export default function PlDefaultView({ clientId, segment, printedBy, onSegmentC
         loading={loading}
         exportReady={!!m && period.valid}
         templateSheet={{ sheet: 'PNL CF', asOf: to, from }}
-        buildExport={() => plTemplateReport(m!, [CUR], ['Amount (IDR)'], {
+        buildExport={() => plTemplateReport(m!, [CUR, basis === 'prev' ? PREV : LY], [periodLabel(periods[CUR]), periodLabel(periods[basis === 'prev' ? PREV : LY])], {
           title: 'Profit and Loss Statement', fileBase: `Profit-Loss-${from}_to_${to}`, companyName: company,
           subtitle: `For the period ${fmtLongDate(from)} – ${fmtLongDate(to)}`, printedBy,
           meta: [['Report Date', todayLong()], ['Currency', 'Indonesian Rupiah (IDR)'], ['Period', `${fmtLongDate(from)} – ${fmtLongDate(to)}`], ...(segment ? [[segment.type, segment.value] as [string, string]] : [])],
+          period: { start: from, end: to }, note: segmentNote(segment), compare: { a: CUR, b: basis === 'prev' ? PREV : LY },
         })}
       />
 

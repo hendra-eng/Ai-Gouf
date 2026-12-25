@@ -513,9 +513,14 @@ def susun_neraca(buku: Buku, per_tanggal: date, pembanding: Optional[date] = Non
             continue
         _tambah_ke_baris(seksi_lines[info["section"]], info["line"], kode, _baris_akun(info, cur, prev, equity_component=info["equity_component"]), ada_pemb)
 
-    # Laba yang belum ditutup lewat jurnal -> baris hitungan di ekuitas,
-    # ditaruh di baris COA yang komponennya sama (kalau ada).
+    # Laba yang belum ditutup lewat jurnal -> baris hitungan di ekuitas, ditaruh di baris COA yang komponennya sama.
+    # Ditentukan dari mapping, bukan dari akun yang kebetulan bersaldo: di laporan beberapa tanggal, laba tahun lalu
+    # harus tetap di baris yang sama. Akun tanpa kelompok ("Other") tidak dijadikan acuan.
     ekuitas = seksi_lines["equity"]
+    baris_komponen: Dict[str, str] = {}
+    for _, i in buku.akun("BS"):
+        if i["section"] == "equity" and i["equity_component"] and i["line"] != "Other":
+            baris_komponen.setdefault(i["equity_component"], i["line"])
     for komponen, label_baris, nama, fn in (
         ("retained_earnings", "Retained Earnings", "Accumulated prior years' profit/(loss)", buku.laba_tahun_lalu),
         ("current_year_earnings", "Current Year Earnings", "Current year profit/(loss)", buku.laba_berjalan),
@@ -524,7 +529,7 @@ def susun_neraca(buku: Buku, per_tanggal: date, pembanding: Optional[date] = Non
         prev = fn(pembanding) if ada_pemb else None
         if _nol(cur, prev):
             continue
-        target = next((lbl for lbl, l in ekuitas.items() if any(a.get("equity_component") == komponen for a in l["accounts"])), label_baris)
+        target = baris_komponen.get(komponen, label_baris)
         _tambah_ke_baris(ekuitas, target, "~" + komponen, {
             "code": None, "name": nama, "coa_id": None, "amount": _r(cur), "compare_amount": None if prev is None else _r(prev),
             "warnings": [], "computed": True, "equity_component": komponen,

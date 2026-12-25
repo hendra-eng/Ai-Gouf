@@ -53,6 +53,8 @@ export default function BsComparisonView({ clientId, companyName, printedBy }: V
   const dates = useMemo(() => [...quarters, basisDate], [quarters, basisDate]);
   const { data, merged: m, loading, error } = useBsSeries(clientId, dates, quarters.length > 0);
   const qn = quarters.length;
+  // Kuartal pembanding sudah menjadi salah satu kolom; selain itu ditambahkan supaya selisihnya bisa ditelusuri.
+  const shownBasis = basis === 'previous_quarter' && qn > 1;
   const company = data?.client.company_name ?? companyName ?? '';
   const years = Array.from({ length: 6 }, (_, i) => thisYear - i);
 
@@ -74,10 +76,10 @@ export default function BsComparisonView({ clientId, companyName, printedBy }: V
         loading={loading}
         exportReady={!!m && qn > 0}
         templateSheet={{ sheet: 'BS', asOf: quarters[qn - 1] ?? `${year}-12-31` }}
-        buildExport={() => bsTemplateReport(m!, quarters.map((_, i) => i), labels, {
+        buildExport={() => bsTemplateReport(m!, [...quarters.map((_, i) => i), ...(shownBasis ? [] : [qn])], [...labels, ...(shownBasis ? [] : [basisLabel])], {
           title: 'Balance Sheet Comparison', fileBase: `Balance-Sheet-Comparison-FY${year}`, companyName: company,
           subtitle: `Quarterly view – FY${year}, variance vs ${basisLabel}`, printedBy,
-          extra: [{ header: `Variance vs ${basisLabel}`, values: v => v[qn - 1] - v[qn] }],
+          period: { end: quarters[qn - 1] }, note: 'balances at the end of each quarter', compare: { a: qn - 1, b: shownBasis ? qn - 2 : qn, header: `Change vs ${basisLabel}` },
         })}
       />
 
