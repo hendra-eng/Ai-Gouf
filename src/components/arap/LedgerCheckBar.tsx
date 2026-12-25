@@ -51,8 +51,8 @@ export default function LedgerCheckBar({ cfg, clientId, asOf }: { cfg: SideConfi
       <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex w-full items-start gap-2.5 rounded-[10px] px-4 py-3 text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700">
         <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-700" />
         <span className="min-w-0 flex-1">
-          The Balance Sheet shows <b className="font-semibold">{rupiah(c.ledger)}</b>, but the {cfg.docs.toLowerCase()} here add up to <b className="font-semibold">{rupiah(c.subledger)}</b>.
-          {' '}Difference: <b className="font-semibold text-rose-600">{rupiah(c.difference)}</b>
+          The Balance Sheet shows <b className="whitespace-nowrap font-semibold">{rupiah(c.ledger)}</b>, but the {cfg.docs.toLowerCase()} here add up to <b className="whitespace-nowrap font-semibold">{rupiah(c.subledger)}</b>.
+          {' '}Difference: <b className="whitespace-nowrap font-semibold text-rose-600">{rupiah(c.difference)}</b>
         </span>
         <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold">{open ? 'Hide' : 'See what causes it'} <ChevronDown size={14} className={open ? 'rotate-180' : ''} /></span>
       </button>

@@ -452,7 +452,7 @@ export default function AuditPage() {
         />
 
         {/* Audit Progress Hero */}
-        <div className="relative rounded-xl border border-neutral-300 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 p-5">
+        <div className="relative rounded-xl border border-neutral-300 bg-white shadow-sm panel-top-line p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Audit Progress</h2>
             <span className="text-xs text-neutral-500">FY 2026 Annual Audit</span>
@@ -511,7 +511,7 @@ export default function AuditPage() {
         {/* Findings + Risk Matrix */}
         <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
           {/* Findings Table */}
-          <div className="xl:col-span-3 relative rounded-xl border border-neutral-300 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 overflow-hidden">
+          <div className="xl:col-span-3 relative rounded-xl border border-neutral-300 bg-white shadow-sm panel-top-line overflow-hidden">
             <div className="p-4 border-b border-neutral-300 bg-neutral-50 rounded-t-xl">
               <div className="flex items-center justify-between mb-3">
                 <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Audit Findings</h2>
@@ -575,13 +575,13 @@ export default function AuditPage() {
           </div>
 
           {/* Risk Heatmap */}
-          <div className="xl:col-span-2 relative rounded-xl border border-neutral-300 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 p-5">
+          <div className="xl:col-span-2 relative rounded-xl border border-neutral-300 bg-white shadow-sm panel-top-line p-5">
             <RiskHeatmap findings={findings} onFindingClick={setSelectedFinding} />
           </div>
         </div>
 
         {/* Audit Timeline */}
-        <div className="relative rounded-xl border border-neutral-300 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 p-5">
+        <div className="relative rounded-xl border border-neutral-300 bg-white shadow-sm panel-top-line p-5">
           <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900 mb-4">Audit Activity Timeline</h2>
           <div className="space-y-0">
             {auditActivities.map((activity, i) => {
@@ -619,7 +619,7 @@ export default function AuditPage() {
         </div>
 
         {/* Audit Trail */}
-        <div className="relative rounded-xl border border-neutral-300 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 overflow-hidden">
+        <div className="relative rounded-xl border border-neutral-300 bg-white shadow-sm panel-top-line overflow-hidden">
           <div className="p-4 border-b border-neutral-300 bg-neutral-50 rounded-t-xl">
             <div className="flex items-center justify-between mb-3">
               <div>

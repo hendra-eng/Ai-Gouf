@@ -21,7 +21,7 @@ const inputCls =
   'transition-shadow focus:border-neutral-800 focus:outline-none focus:ring-1 focus:ring-neutral-800 disabled:bg-neutral-50 disabled:text-neutral-400';
 const labelCls = 'block text-xs font-semibold text-neutral-900 mb-1.5';
 // Kartu bergaya Sales: garis hitam tipis di atas, border netral.
-const cardCls = 'relative overflow-hidden rounded-lg border border-neutral-400 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-neutral-800';
+const cardCls = 'relative overflow-hidden rounded-lg border border-neutral-400 bg-white shadow-sm panel-top-line';
 
 export default function OpeningBalanceNewClient() {
   const router = useRouter();

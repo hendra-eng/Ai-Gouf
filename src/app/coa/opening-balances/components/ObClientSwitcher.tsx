@@ -83,7 +83,7 @@ export function ObClientSwitcher({ value, onChange, disabled }: {
 /** Pemberitahuan: client terpilih belum punya opening balance. */
 export function ObMissingNotice({ clientName }: { clientName: string }) {
   return (
-    <div className="relative flex flex-col items-center overflow-hidden rounded-lg border border-neutral-300 bg-white px-6 py-16 text-center shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-neutral-800">
+    <div className="relative flex flex-col items-center overflow-hidden rounded-lg border border-neutral-300 bg-white px-6 py-16 text-center shadow-sm panel-top-line">
       <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200"><AlertTriangle size={20} /></span>
       <p className="text-sm font-semibold text-neutral-900">Opening balance has not been created for this client</p>
       <p className="mt-1 max-w-md text-xs font-medium text-neutral-500">

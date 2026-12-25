@@ -91,7 +91,7 @@ export default function ImportMonitorClient() {
   if (!meta || error) {
     return (
       <div className={`${salesFont.className} min-h-screen bg-background px-6 py-16`}>
-        <div className="relative mx-auto max-w-md overflow-hidden rounded-lg border border-neutral-300 bg-white p-8 text-center shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-neutral-800">
+        <div className="relative mx-auto max-w-md overflow-hidden rounded-lg border border-neutral-300 bg-white p-8 text-center shadow-sm panel-top-line">
           <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200"><Inbox size={20} /></span>
           <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Import module not found</h2>
           <p className="mt-1 text-xs font-medium text-neutral-500">{error ?? 'Unknown import module.'}</p>
@@ -149,7 +149,7 @@ export default function ImportMonitorClient() {
           <StatCard icon={XCircle} label="Rejected" value={batch ? hitung.rejected ?? 0 : '–'} note="Returned for fixes" />
         </div>
 
-        <div className="relative overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:z-20 before:h-0.5 before:bg-neutral-800">
+        <div className="relative overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-sm panel-top-line before:z-20">
           {/* Toolbar: chip status = filter cepat */}
           <div className="border-b border-neutral-300 bg-neutral-50 px-5 pb-4 pt-5">
             <div className="flex flex-wrap gap-1.5">

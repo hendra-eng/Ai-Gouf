@@ -94,7 +94,7 @@ export default function ExchangeRatesClient() {
             ) : latest.data.slice(0, 8).map(r => <LatestCard key={r.currency} r={r} />)}
         </div>
 
-        <section className="relative rounded-xl border border-neutral-300 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800">
+        <section className="relative rounded-xl border border-neutral-300 bg-white shadow-sm panel-top-line">
           <div className="flex flex-col gap-3 rounded-t-xl border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-4">
             <div>
               <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Rate history</h2>

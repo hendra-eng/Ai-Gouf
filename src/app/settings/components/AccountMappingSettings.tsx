@@ -173,7 +173,7 @@ export default function AccountMappingSettings() {
         const tertutup = !!tutup[g.key];
         const isi = g.items.filter(it => form[it.key]).length;
         return (
-          <section key={g.key} className="relative rounded-lg border border-neutral-400 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-lg before:bg-neutral-800">
+          <section key={g.key} className="relative rounded-lg border border-neutral-400 bg-white shadow-sm panel-top-line">
             <button
               type="button"
               onClick={() => setTutup(t => ({ ...t, [g.key]: !t[g.key] }))}

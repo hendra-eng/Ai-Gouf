@@ -232,7 +232,7 @@ export default function CompanySettings() {
   return (
     <div className={`space-y-5 ${edit ? 'pb-20' : ''}`}>
       {/* Kartu identitas */}
-      <section className="relative rounded-lg border border-neutral-400 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-lg before:bg-neutral-800 overflow-hidden">
+      <section className="relative rounded-lg border border-neutral-400 bg-white shadow-sm panel-top-line overflow-hidden">
         <div className="h-20 rounded-t-lg bg-gradient-to-r from-neutral-900 via-neutral-800 to-neutral-600" />
         <div className="flex flex-col gap-4 px-6 pb-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-end gap-4">
@@ -284,7 +284,7 @@ export default function CompanySettings() {
       {SECTIONS.map(sec => {
         const Icon = sec.icon;
         return (
-          <section key={sec.title} className="relative rounded-lg border border-neutral-400 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-lg before:bg-neutral-800">
+          <section key={sec.title} className="relative rounded-lg border border-neutral-400 bg-white shadow-sm panel-top-line">
             <header className="flex items-start gap-3 rounded-t-lg border-b border-neutral-400 bg-neutral-50 px-6 py-3.5">
               <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-300"><Icon size={16} /></span>
               <div>

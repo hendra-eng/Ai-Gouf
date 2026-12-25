@@ -512,7 +512,7 @@ Provisional balances — subledger detail still required for: ${pending.map(k =>
         )}
 
         {/* Pengaturan header */}
-        <section className="relative overflow-hidden rounded-lg border border-neutral-300 bg-white p-5 pt-6 shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-neutral-800">
+        <section className="relative overflow-hidden rounded-lg border border-neutral-300 bg-white p-5 pt-6 shadow-sm panel-top-line">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
             <div>
               <label className={labelCls}>Cut-off date</label>
@@ -552,7 +552,7 @@ Provisional balances — subledger detail still required for: ${pending.map(k =>
         </section>
 
         {/* Tabel saldo per akun */}
-        <div className="relative overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:z-20 before:h-0.5 before:bg-neutral-800">
+        <div className="relative overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-sm panel-top-line before:z-20">
           {/* Toolbar */}
           <div className="border-b border-neutral-300 bg-neutral-50 px-5 pb-4 pt-5">
             <div className="flex flex-col gap-2 sm:flex-row">

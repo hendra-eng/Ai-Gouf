@@ -244,7 +244,7 @@ export default function CoaPageClient() {
           </div>
         )}
 
-        <div className="relative overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:z-20 before:h-0.5 before:bg-neutral-800">
+        <div className="relative overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-sm panel-top-line before:z-20">
           {/* Toolbar */}
           <div className="space-y-3 border-b border-neutral-300 bg-neutral-50 px-5 pb-4 pt-5">
             <div className="flex flex-col gap-2 sm:flex-row">

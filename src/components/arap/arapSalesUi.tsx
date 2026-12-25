@@ -22,9 +22,9 @@ export function Card({ title, subtitle, action, children, className = '' }: {
 }) {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   return (
-    <section className={`relative rounded-lg border border-neutral-300 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 ${className}`}>
+    <section className={`relative rounded-lg border border-neutral-300 bg-white shadow-sm panel-top-line ${className}`}>
       {(title || action) && (
-        <div className="flex flex-col gap-3 rounded-t-xl border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-t-lg border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             {title && <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">{title}</h2>}
             {subtitle && <p className="mt-0.5 text-xs font-medium text-neutral-500">{subtitle}</p>}

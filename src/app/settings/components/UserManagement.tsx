@@ -76,7 +76,7 @@ export default function UserManagement() {
         ))}
       </div>
 
-      <div className="relative rounded-lg border border-neutral-400 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-lg before:bg-neutral-800 overflow-hidden">
+      <div className="relative rounded-lg border border-neutral-400 bg-white shadow-sm panel-top-line overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-neutral-400 p-4 xl:flex-row xl:items-center">
           <div className="relative flex-1">
             <Search size={15} className="absolute left-3.5 top-1/2 -tranneutral-y-1/2 text-neutral-400" />

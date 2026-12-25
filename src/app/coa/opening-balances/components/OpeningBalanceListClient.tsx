@@ -185,7 +185,7 @@ export default function OpeningBalanceListClient() {
 
 function Kosong({ icon: Icon, title, hint, action }: { icon: React.ElementType; title: string; hint: string; action?: React.ReactNode }) {
   return (
-    <div className="relative flex flex-col items-center overflow-hidden rounded-lg border border-neutral-300 bg-white px-6 py-16 text-center shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-neutral-800">
+    <div className="relative flex flex-col items-center overflow-hidden rounded-lg border border-neutral-300 bg-white px-6 py-16 text-center shadow-sm panel-top-line">
       <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-100 text-neutral-500 ring-1 ring-neutral-200"><Icon size={20} /></span>
       <p className="text-sm font-semibold text-neutral-900">{title}</p>
       <p className="mt-1 max-w-md text-xs font-medium text-neutral-500">{hint}</p>

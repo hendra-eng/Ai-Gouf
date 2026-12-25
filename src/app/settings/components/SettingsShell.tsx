@@ -60,7 +60,7 @@ export default function SettingsShell({ children }: { children: React.ReactNode 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[250px_minmax(0,1fr)]">
         {/* Sidebar kedua */}
         <aside className="lg:sticky lg:top-6">
-          <nav className="relative flex gap-1 overflow-x-auto rounded-lg border border-neutral-400 bg-white p-2 pt-2.5 shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-lg before:bg-neutral-800 lg:flex-col lg:overflow-visible">
+          <nav className="relative flex gap-1 overflow-x-auto rounded-lg border border-neutral-400 bg-white p-2 pt-2.5 shadow-sm panel-top-line lg:flex-col lg:overflow-visible">
             {MENU.map(m => {
               const Icon = m.icon;
               const on = pathname?.startsWith(m.href);

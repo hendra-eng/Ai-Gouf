@@ -544,8 +544,7 @@ export default function TrialBalanceClient() {
       </div>
 
       {/* Filter */}
-      <form onSubmit={e => { e.preventDefault(); apply(); }} className="relative space-y-4 rounded-[10px] border border-neutral-300 bg-white p-5 pt-6 shadow-sm">
-        <span className="absolute inset-x-0 top-0 h-0.5 rounded-t-[10px] bg-neutral-800" />
+      <form onSubmit={e => { e.preventDefault(); apply(); }} className="panel-top-line relative space-y-4 rounded-[10px] border border-neutral-300 bg-white p-5 pt-6 shadow-sm">
         <KpiSectionLabel><Filter size={14} className="text-neutral-700" /> Filters</KpiSectionLabel>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[12rem_11rem_11rem_16rem_minmax(0,1fr)] gap-4">
           <label className="block">

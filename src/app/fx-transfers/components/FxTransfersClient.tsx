@@ -150,7 +150,7 @@ export default function FxTransfersClient() {
         )}
 
         {/* ---------- Rekening ---------- */}
-        <section className="relative rounded-xl border border-neutral-300 bg-white before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 shadow-sm">
+        <section className="relative rounded-xl border border-neutral-300 bg-white panel-top-line shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-4">
             <div>
               <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Cash and bank accounts</h2>
@@ -265,7 +265,7 @@ export default function FxTransfersClient() {
         )}
 
         {/* ---------- Transfer baru ---------- */}
-        <section className="relative rounded-xl border border-neutral-300 bg-white before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 shadow-sm">
+        <section className="relative rounded-xl border border-neutral-300 bg-white panel-top-line shadow-sm">
           <div className="rounded-t-xl border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-4">
             <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">New currency transfer</h2>
             <p className="mt-0.5 text-xs text-neutral-500">
@@ -368,7 +368,7 @@ export default function FxTransfersClient() {
         </section>
 
         {/* ---------- Riwayat ---------- */}
-        <section className="relative rounded-xl border border-neutral-300 bg-white before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-xl before:bg-neutral-800 shadow-sm">
+        <section className="relative rounded-xl border border-neutral-300 bg-white panel-top-line shadow-sm">
           <div className="flex items-center justify-between rounded-t-xl border-b border-neutral-300 bg-neutral-50 px-5 pb-3 pt-4">
             <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Transfer history</h2>
             <button onClick={riwayat.refresh} className={btnOutline} aria-label="Refresh history"><RefreshCcw size={14} className={riwayat.loading ? 'animate-spin' : ''} /> Refresh</button>

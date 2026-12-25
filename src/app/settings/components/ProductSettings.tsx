@@ -102,7 +102,7 @@ function MasterTable({ clientId, kind, title, column, icon: Icon }: {
   const sampai = Math.min(page * PAGE_SIZE, total);
 
   return (
-    <section className="relative rounded-lg border border-neutral-400 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-lg before:bg-neutral-800 overflow-hidden">
+    <section className="relative rounded-lg border border-neutral-400 bg-white shadow-sm panel-top-line overflow-hidden">
       <header className="flex flex-col gap-3 rounded-t-lg border-b border-neutral-400 bg-neutral-50 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-300"><Icon size={16} /></span>
@@ -340,7 +340,7 @@ function SubfeatureSettings({ clientId }: { clientId: string }) {
   }
 
   return (
-    <section className="relative rounded-lg border border-neutral-400 bg-white shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-t-lg before:bg-neutral-800">
+    <section className="relative rounded-lg border border-neutral-400 bg-white shadow-sm panel-top-line">
       <header className="flex items-start gap-3 rounded-t-lg border-b border-neutral-400 bg-neutral-50 px-5 py-3.5">
         <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-300"><ToggleLeft size={16} /></span>
         <div>
