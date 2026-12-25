@@ -12,9 +12,11 @@ import {
   useJeSourceFiles, useJeSourceRows, deleteJeSourceFile, promoteJeSourceFileToJournals, listJeImportTemplates,
   getJeCoaCheck, applyJeCoaMapping, type JeCoaCheckResult,
   getJeAssetCheck, type JeAssetCheckResult,
-  useJeDrafts, mapJeDraftToUi, type BackendJeSourceFile,
+  useJeDrafts, mapJeDraftToUi, jeRoleLevel, jeRowMonthBlank, jeRowLeftOut, reviewJeSourceRows, getJeSourceRowDetail,
+  type BackendJeSourceFile, type BackendJeSourceRow, type JeUiEntry, type JeUiLine,
 } from '@/lib/journalEntryStore';
 import { COA_CHANGED_EVENT } from '@/lib/coaStore';
+import NewJournalEntryModal from '@/app/transactions/journal-entry/components/NewJournalEntryModal';
 import CoaMatchModal from '@/app/transactions/journal-entry/components/CoaMatchModal';
 import AssetMatchModal from '@/app/transactions/journal-entry/components/AssetMatchModal';
 import { formatTanggalWaktu, formatTanggalSingkat } from '@/lib/salesStore';
@@ -98,6 +100,8 @@ function SourcePanel({ title, leading, action, children }: {
   );
 }
 
+const ROW_BTN = 'rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-800 hover:border-neutral-700 disabled:opacity-50';
+
 function buildPageItems(current: number, total: number): (number | '…')[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
   const pages = new Set<number>([1, total, current - 1, current, current + 1]);
@@ -145,8 +149,39 @@ export default function SourceDataPage() {
   const [previewPage, setPreviewPage] = useState(1);
   const [onlyProblems, setOnlyProblems] = useState(false);
   useEffect(() => { setPreviewPage(1); setOnlyProblems(false); }, [selectedFile?.id]);
-  const problemRows = useMemo(() => previewRows.filter(r => !r.is_valid && !r.draft_id), [previewRows]);
-  const shownRows = onlyProblems ? problemRows : previewRows;
+  const problemRows = useMemo(() => previewRows.filter(r => !r.is_valid && !r.draft_id && !jeRowLeftOut(r)), [previewRows]);
+  const leftOutRows = useMemo(() => previewRows.filter(r => !r.draft_id && jeRowLeftOut(r)), [previewRows]);
+  const monthRows = useMemo(() => problemRows.filter(jeRowMonthBlank), [problemRows]);
+  // Bulan kosong tampil paling atas: hanya butuh keputusan, bukan perbaikan.
+  const shownRows = useMemo(() => (onlyProblems ? [...monthRows, ...problemRows.filter(r => !monthRows.includes(r)), ...leftOutRows] : previewRows), [onlyProblems, monthRows, problemRows, leftOutRows, previewRows]);
+  const bolehPutuskan = jeRoleLevel(user?.role) >= 3;
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const putuskan = async (rows: BackendJeSourceRow[], action: 'include' | 'leave_out' | 'undo', reason?: string) => {
+    if (!selectedFile || rows.length === 0) return;
+    setReviewBusy(true);
+    try {
+      await reviewJeSourceRows(selectedFile.id, rows.map(r => r.id), action, reason);
+      if (!reason) toast.success(action === 'include' ? `${rows.length} ${rows.length === 1 ? 'journal' : 'journals'} will be created` : action === 'leave_out' ? `${rows.length} ${rows.length === 1 ? 'journal' : 'journals'} left out` : 'Back on the review list');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'The change could not be saved');
+    } finally { setReviewBusy(false); }
+  };
+  // Jurnal bermasalah dibuka di form dengan isi dari file; setelah disimpan, jurnal aslinya di file tidak ikut dibuat lagi.
+  const [fixing, setFixing] = useState<{ row: BackendJeSourceRow; entry: JeUiEntry; lines: JeUiLine[] } | null>(null);
+  const bukaPerbaikan = async (row: BackendJeSourceRow) => {
+    if (!selectedFile) return;
+    setReviewBusy(true);
+    try {
+      const d = await getJeSourceRowDetail(selectedFile.id, row.id);
+      setFixing({
+        row,
+        entry: { id: row.id, jeNumber: 'AUTO', date: d.tanggal || '', postingDate: '', period: '', description: d.description || '', sourceType: 'Manual', sourceReference: d.reference || '', totalDebit: row.debit_total, totalCredit: row.credit_total, currency: 'IDR', status: 'draft', createdBy: '', createdDate: '', lastUpdated: '', notes: d.notes || undefined, isAdjustment: d.is_adjustment, adjustmentCategory: d.adjustment_category || '', reversalOf: '' },
+        lines: d.lines.map((l, i) => ({ id: String(i), accountCode: l.account_code || '', accountName: l.account_code ? l.account_name || '' : '', description: l.description || '', debit: Number(l.debit) || 0, credit: Number(l.credit) || 0, branch: l.branch, department: l.department, project: l.project, costCenter: l.cost_center || undefined })),
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'The journal could not be opened');
+    } finally { setReviewBusy(false); }
+  };
   // File tanpa template: sheet mana yang dibaca, dan mana yang dilewati beserta alasannya.
   const rules = selectedFile?.mapping_rules as { format_type?: string; sheets?: JeSheetInfo[]; already_uploaded?: number } | null | undefined;
   const sheets = rules?.format_type === 'journal_workbook' ? rules.sheets ?? [] : null;
@@ -185,7 +220,7 @@ export default function SourceDataPage() {
   // Create Journal disembunyikan). Dibaca dari draft_id di backend, jadi tetap tampil setelah refresh.
   // Sama dengan semuaSudahInvoice di Sales Source Data.
   const jumlahSudahJurnal = previewRows.filter(r => !!r.draft_id).length;
-  const jumlahTidakValid = previewRows.filter(r => !r.is_valid).length;
+  const jumlahTidakValid = previewRows.filter(r => !r.is_valid && !jeRowLeftOut(r)).length;
   const semuaSudahJurnal = previewRows.length > 0 && jumlahSudahJurnal > 0 && previewRows.every(r => !!r.draft_id || !r.is_valid);
   // Pencocokan akun file -> Chart of Accounts (tahap 1): dihitung live untuk file yang dipilih, dan dihitung ulang
   // tiap data JE / COA berubah. Banner di panel File Preview muncul kalau ada akun yang belum cocok.
@@ -382,6 +417,14 @@ export default function SourceDataPage() {
       <JournalEntryTabs activeTab="source" />
       {showCoaMatch && selectedFile && (
         <CoaMatchModal file={selectedFile} onClose={() => setShowCoaMatch(false)} onChanged={() => { refresh(); loadCoaCheck(); }} />
+      )}
+      {fixing && user && (
+        <NewJournalEntryModal
+          key={fixing.row.id} clientId={user.id} createdByName={user.nama || user.username || 'System'} fromFile
+          duplicate={{ entry: fixing.entry, lines: fixing.lines }}
+          onCreated={no => putuskan([fixing.row], 'leave_out', `entered as ${no}`)}
+          onClose={() => setFixing(null)}
+        />
       )}
       {showAssetMatch && selectedFile && (
         <AssetMatchModal file={selectedFile} onClose={() => setShowAssetMatch(false)} onChanged={() => { refresh(); loadAssetCheck(); }} />
@@ -602,14 +645,17 @@ export default function SourceDataPage() {
             {selectedFile && !loadingRows && previewRows.length === 0 && (
               <p className="py-6 text-center text-xs text-neutral-500">No data rows for this file yet.</p>
             )}
-            {selectedFile && problemRows.length > 0 && (
-              <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3">
-                <p className="text-xs font-semibold text-red-800">
-                  {problemRows.length.toLocaleString('id-ID')} journal entr{problemRows.length === 1 ? 'y needs' : 'ies need'} review and will not be created
-                </p>
+            {selectedFile && problemRows.length + leftOutRows.length > 0 && (
+              <div className={`mb-3 flex items-center justify-between gap-3 rounded-xl border p-3 ${problemRows.length ? 'border-red-200 bg-red-50' : 'border-neutral-200 bg-neutral-50'}`}>
+                <div className={`text-xs ${problemRows.length ? 'text-red-800' : 'text-neutral-700'}`}>
+                  <p className="font-semibold">{problemRows.length
+                    ? `${problemRows.length.toLocaleString('id-ID')} journal entr${problemRows.length === 1 ? 'y needs' : 'ies need'} your decision`
+                    : `${leftOutRows.length.toLocaleString('id-ID')} journal entr${leftOutRows.length === 1 ? 'y was' : 'ies were'} left out`}</p>
+                  {problemRows.length > 0 && <p className="mt-0.5">{monthRows.length > 0 ? `${monthRows.length.toLocaleString('id-ID')} with no month in the file. ` : ''}They are not created until you decide.</p>}
+                </div>
                 <button
                   onClick={() => { setOnlyProblems(v => !v); setPreviewPage(1); }}
-                  className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 shadow-sm transition-colors hover:bg-red-100"
+                  className={ACTION_BTN_SECONDARY}
                 >
                   {onlyProblems ? 'Show all' : 'Show them'}
                 </button>
@@ -623,7 +669,7 @@ export default function SourceDataPage() {
                 <p className="text-sm font-semibold text-emerald-700">Journals already created</p>
                 <p className="max-w-xs text-xs text-neutral-500">
                   {jumlahSudahJurnal} journal entries from this file are already in the JE Transaction tab.
-                  {jumlahTidakValid > 0 ? ` ${jumlahTidakValid} invalid rows were not created as journals.` : ''}
+                  {jumlahTidakValid > 0 ? ` ${jumlahTidakValid} still need your decision.` : ''}
                 </p>
               </div>
             )}
@@ -638,7 +684,18 @@ export default function SourceDataPage() {
                           <span className="shrink-0 tabular-nums text-neutral-900">{(r.debit_total || r.credit_total || 0).toLocaleString('id-ID')}</span>
                         </div>
                         <p className="mt-0.5 text-neutral-500">{r.je_number || 'No number'}, {r.tanggal ? formatTanggalSingkat(r.tanggal) : 'no date'}, {r.line_count} lines</p>
-                        <p className="mt-1 text-red-700">{r.validation_notes || 'Invalid journal entry.'}</p>
+                        <p className={`mt-1 ${jeRowLeftOut(r) ? 'text-neutral-600' : 'text-red-700'}`}>{r.validation_notes || 'Invalid journal entry.'}</p>
+                        {bolehPutuskan && (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {jeRowLeftOut(r)
+                              ? <button type="button" disabled={reviewBusy} onClick={() => putuskan([r], 'undo')} className={ROW_BTN}>Put back</button>
+                              : <>
+                                  {jeRowMonthBlank(r) && <button type="button" disabled={reviewBusy} onClick={() => putuskan([r], 'include')} className={ROW_BTN}>Create it</button>}
+                                  {!(r.validation_notes ?? '').includes('Account code not in COA') && <button type="button" disabled={reviewBusy} onClick={() => void bukaPerbaikan(r)} className={ROW_BTN}>Fix in form</button>}
+                                  <button type="button" disabled={reviewBusy} onClick={() => putuskan([r], 'leave_out')} className={ROW_BTN}>Leave out</button>
+                                </>}
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -760,13 +817,13 @@ export default function SourceDataPage() {
                 const withNumber = previewRows.filter(r => !!r.je_number).length;
                 const balanced = previewRows.filter(r => Math.abs((r.debit_total || 0) - (r.credit_total || 0)) < 0.005).length;
                 const duplicates = previewRows.filter(r => r.is_duplicate_candidate).length;
-                const invalid = previewRows.filter(r => !r.is_valid).length;
+                const invalid = previewRows.filter(r => !r.is_valid && !jeRowLeftOut(r)).length;
                 const checks = [
                   { label: 'Valid date format', val: `${withDate} / ${total}`, ok: withDate === total },
                   { label: 'JE number found', val: `${withNumber} / ${total}`, ok: withNumber === total },
                   { label: 'Debit = Credit (balanced)', val: `${balanced} / ${total}`, ok: balanced === total },
                   { label: 'Duplicate data', val: String(duplicates), ok: duplicates === 0 },
-                  { label: 'Invalid entries', val: String(invalid), ok: invalid === 0 },
+                  { label: 'Entries to decide', val: String(invalid), ok: invalid === 0 },
                 ];
                 const okCount = checks.filter(c => c.ok).length;
                 const okPct = Math.round((okCount / checks.length) * 100);

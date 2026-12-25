@@ -34,6 +34,8 @@ function fmtDate(iso: string | null | undefined): string {
   if (Number.isNaN(d.getTime())) return '-';
   return `${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
+/** Waktu server -> tanggal di zona waktu pengguna (YYYY-MM-DD). */
+const tglLokal = (iso?: string | null) => { const d = new Date(iso || ''); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-CA'); };
 const todayLocal = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -228,7 +230,7 @@ export default function JournalEntryPostedPage() {
   const totalDebit = postedEntries.reduce((s, r) => s + r.totalDebit, 0);
   const allDebit = allEntries.reduce((s, r) => s + r.totalDebit, 0);
   const today = todayLocal();
-  const postedToday = postedEntries.filter(r => (r.postingDate || '').slice(0, 10) === today).length;
+  const postedToday = postedEntries.filter(r => tglLokal(r.postedAt) === today).length;
   const pctOf = (n: number, d: number) => (d > 0 ? (n / d) * 100 : 0);
 
   const goToPage = (p: number) => setCurrentPage(Math.min(Math.max(1, p), totalPages));

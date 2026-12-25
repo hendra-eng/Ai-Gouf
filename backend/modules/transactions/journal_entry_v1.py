@@ -542,6 +542,36 @@ def promote_source_file_to_journals(
         )
 
 
+class JeRowReviewRequest(BaseModel):
+    row_ids: List[str] = Field(..., min_length=1, max_length=5000)
+    action: Literal["include", "leave_out", "undo"]
+    reason: Optional[str] = Field(None, max_length=200)
+
+
+@router.get("/source-files/{source_file_id}/rows/{row_id}", summary="Satu baris staging beserta baris debit/kreditnya")
+def detail_source_row(source_file_id: str, row_id: str, _current_user: Dict[str, Any] = Depends(get_current_user_v1)):
+    source_access(_current_user,dbc.JournalEntrySourceFile,source_file_id,1)
+    with dbc.SessionLocal() as s:
+        R = dbc.JournalEntrySourceRow
+        r = s.query(R).filter(R.source_file_id == source_file_id, R.id == row_id, R.deleted_at.is_(None)).first()
+        if r is None:
+            return gagal(message="Journal not found in this file.", errors={"code": "NOT_FOUND"}, status_code=404)
+        p = r.payload or {}
+        return sukses(data={"id": str(r.id), "tanggal": r.tanggal, "description": r.description, "reference": p.get("reference"), "notes": p.get("notes"),
+                            "is_adjustment": bool(p.get("is_adjustment")), "adjustment_category": p.get("adjustment_category"), "lines": p.get("lines") or []}, message="OK")
+
+
+@router.post("/source-files/{source_file_id}/rows/review", summary="Putuskan jurnal yang perlu diperiksa: tetap dibuat atau dikeluarkan (Supervisor ke atas)")
+def putuskan_source_rows(source_file_id: str, payload: JeRowReviewRequest, current_user: Dict[str, Any] = Depends(_require_level_v1(3))):
+    with source_operation(source_file_id):
+        source_access(current_user,dbc.JournalEntrySourceFile,source_file_id,3)
+        hasil = dbc.je_putuskan_baris(source_file_id, payload.row_ids, payload.action, current_user.get("nama") or current_user.get("username") or "user",
+                                      updated_by=current_user.get("id"), alasan=payload.reason)
+        if hasil is None:
+            return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+        return sukses(data=hasil, message=f"{hasil['rows_changed']} journal entries updated.")
+
+
 class JeCoaMappingItem(BaseModel):
     from_code: str = Field(..., min_length=1, max_length=100, description="Kode akun di file yang tidak dikenal.")
     to_acc_no: str = Field(..., min_length=1, max_length=50, description="acc_no akun COA tujuan (harus aktif).")

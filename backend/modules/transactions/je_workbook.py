@@ -81,6 +81,7 @@ def _baris_sheet(b: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[int]]:
     ambil = lambda sel, f: sel[kol[m[f]]] if f in m else ""
     kunci = [h for h in b["headers"] if h not in b["kosong"] and _KUNCI.search(n := k.p.norm(h)) and not _BUKAN_KUNCI.search(n)]
     ref = next((h for h in b["headers"] if h not in b["kosong"] and _REF.match(k.p.norm(h))), None)
+    bln = next((h for h in b["headers"] if h not in b["kosong"] and k.p.norm(h) in ("month", "bulan", "bln")), None)
     out, asing = [], []
     blok = bagian = 0
     judul = ""
@@ -117,11 +118,16 @@ def _baris_sheet(b: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[int]]:
             d, da, c, ca = d - c, da - ca, NOL, NOL
         out.append(dict(row=r["row"], date=tgl, account=akun, name=str(ambil(sel, "account_name")).strip() if m.get("account_name") != m.get("account") else "",
                         desc=ket, party=pihak, debit=d, credit=c, da=da, ca=ca, blok=blok, bagian=bagian, judul=judul, galat=galat,
+                        bulan=str(sel[kol[bln]]).strip() if bln else "-",
                         ref=str(sel[kol[ref]]).strip() if ref else "", kunci={h: str(sel[kol[h]]).strip() for h in kunci},
                         dim={x: str(ambil(sel, x)).strip()[:150] for x in DIMENSI if ambil(sel, x)}))
     for a, r in zip(out, out[1:]):  # tanggal kosong pada baris lanjutan blok yang sama
         if r["date"] is None and a["blok"] == r["blok"]:
             r["date"] = a["date"]
+    # Kolom Month terisi hampir di semua baris: baris yang kosong biasanya sengaja dikeluarkan (rumus Trial Balance di file menjumlah per bulan).
+    if sum(bool(r["bulan"]) for r in out) < 0.8 * len(out):
+        for r in out:
+            r["bulan"] = "-"
     return out, asing
 
 
@@ -306,7 +312,7 @@ def _jadi(j: Dict[str, Any], sheet: str, adj_sheet: bool) -> Dict[str, Any]:
         reference=(nomor or [None])[0], is_adjustment=adj, adjustment_category=next((x for x, pola in _KATEGORI if re.search(pola, teks, re.I)), "Other") if adj else None,
         lines=[dict(account_code=r["account"], account_name=r["name"] or None, description=" - ".join(OrderedDict.fromkeys(x for x in (r["desc"].strip(" -"), r["party"]) if x)) or None,
                     debit=float(r["d"]), credit=float(r["c"]), cost_center=r["dim"].get("cost_center"), **{x: r["dim"][x] for x in ("branch", "department", "project") if x in r["dim"]}) for r in baris],
-        total_debit=float(d), total_credit=float(c), balanced=not galat, errors=galat, notes=" | ".join(catatan), sheet=sheet, first_row=rs[0]["row"], how=j["how"])
+        total_debit=float(d), total_credit=float(c), balanced=not galat, errors=galat, month_blank=_rentang([r["row"] for r in rs if not r["bulan"]]) or None, notes=" | ".join(catatan), sheet=sheet, first_row=rs[0]["row"], how=j["how"])
 
 
 def sidik(groups: List[Dict[str, Any]]) -> None:

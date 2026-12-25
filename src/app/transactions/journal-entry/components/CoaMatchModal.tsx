@@ -5,9 +5,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { X, AlertTriangle, CheckCircle, RefreshCw, ExternalLink, Loader2 } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
-import { useClientCoa } from '@/lib/coaStore';
+import { ACCOUNT_CLASSIFICATIONS, createCoaAccount, useClientCoa, type AccountClassification, type CoaAccount } from '@/lib/coaStore';
+import { useAuth } from '@/lib/auth';
 import {
-  getJeCoaCheck, applyJeCoaMapping, revertJeCoaMapping,
+  jeRoleLevel, getJeCoaCheck, applyJeCoaMapping, revertJeCoaMapping,
   type BackendJeSourceFile, type JeCoaCheckResult, type JeCoaUnmatchedAccount,
 } from '@/lib/journalEntryStore';
 
@@ -23,6 +24,33 @@ import {
 
 const fmtIDR = (n: number) => 'Rp ' + (n || 0).toLocaleString('id-ID');
 
+const samaNama = (a: string, b: string) => a.trim().toLowerCase().replace(/\s+/g, ' ') === b.trim().toLowerCase().replace(/\s+/g, ' ');
+const pilihanAman = (u: JeCoaUnmatchedAccount) => {
+  if (u.saved_mapping) return u.saved_mapping.acc_no;
+  const persis = u.name ? u.suggestions.filter(s => samaNama(s.name, u.name)) : [];
+  return persis.length === 1 ? persis[0].acc_no : '';
+};
+const kodeTampil = (a: CoaAccount) => (a.source_acc_no || a.acc_no).trim();
+const NILAI_AWAL: Record<string, AccountClassification> = { '1': 'ASSET', '2': 'LIABILITY', '3': 'EQUITY', '4': 'REVENUE', '5': 'COST OF SALES', '6': 'EXPENSE' };
+/** Akun yang nomornya paling dekat (angka depan sama) menjadi contoh kelompok untuk akun baru. */
+function akunTerdekat(kode: string, accounts: CoaAccount[]): CoaAccount | null {
+  const n = Number(kode.replace(/\D/g, ''));
+  const calon = accounts.filter(a => kodeTampil(a)[0] === kode[0] && kodeTampil(a).replace(/\D/g, '').length === kode.replace(/\D/g, '').length);
+  // Akun yang sudah punya kelompok laporan didahulukan, supaya akun baru ikut masuk kelompok itu.
+  const berkelompok = calon.filter(a => a.standard_account_code);
+  return (berkelompok.length ? berkelompok : calon).sort((a, b) => Math.abs(Number(kodeTampil(a).replace(/\D/g, '')) - n) - Math.abs(Number(kodeTampil(b).replace(/\D/g, '')) - n))[0] ?? null;
+}
+/** Kode ZAFEB berikutnya setelah akun contoh yang belum dipakai akun mana pun. */
+function kodeZafebBaru(kode: string, contoh: CoaAccount | null, terpakai: Set<string>, lompat = 0): string {
+  let no = contoh && /^\d+$/.test(contoh.acc_no) && contoh.acc_no !== kodeTampil(contoh) ? contoh.acc_no : kode;
+  if (!/^\d+$/.test(no)) return no;
+  for (let i = 0; terpakai.has(no) || i < lompat; ) {
+    if (!terpakai.has(no)) i += 1;
+    no = String(Number(no) + 1).padStart(no.length, '0');
+  }
+  return no;
+}
+
 export default function CoaMatchModal({
   file, onClose, onChanged,
 }: {
@@ -32,7 +60,10 @@ export default function CoaMatchModal({
   onChanged?: () => void;
 }) {
   const { activeClientId } = useActiveClient();
-  const { accounts } = useClientCoa(activeClientId, { activeOnly: true });
+  const { user } = useAuth();
+  const { accounts: semuaAkun } = useClientCoa(activeClientId);
+  const accounts = useMemo(() => semuaAkun.filter(a => a.is_active), [semuaAkun]);
+  const bolehTambah = jeRoleLevel(user?.role) >= 3;
 
   const [check, setCheck] = useState<JeCoaCheckResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,10 +78,10 @@ export default function CoaMatchModal({
     try {
       const hasil = await getJeCoaCheck(file.id);
       setCheck(hasil);
-      // Isi awal: pilihan yang sudah dibuat dipertahankan, sisanya pakai saran pertama (kalau ada).
+      // Isi awal: pilihan yang sudah dibuat, pemetaan tersimpan, atau akun yang namanya persis sama. Nama yang hanya mirip tidak dipilihkan.
       setChoices(prev => {
         const next: Record<string, string> = {};
-        for (const u of hasil.unmatched) next[u.code] = prev[u.code] ?? u.suggestions[0]?.acc_no ?? '';
+        for (const u of hasil.unmatched) next[u.code] = prev[u.code] ?? pilihanAman(u);
         return next;
       });
     } catch (err) {
@@ -86,6 +117,35 @@ export default function CoaMatchModal({
     } finally {
       setSaving(false);
     }
+  };
+
+  const tambahAkun = async (u: JeCoaUnmatchedAccount, nama: string, klas: AccountClassification, contoh: CoaAccount | null): Promise<boolean> => {
+    setSaving(true);
+    const terpakai = new Set(semuaAkun.flatMap(a => [a.acc_no, kodeTampil(a)]));
+    try {
+      for (let coba = 0; ; coba += 1) {
+        try {
+          await createCoaAccount(activeClientId, {
+            acc_no: kodeZafebBaru(u.code, contoh, terpakai, coba), source_acc_no: u.code, account_name: nama.trim(), account_classification: klas,
+            normal_balance: contoh?.normal_balance ?? (['ASSET', 'EXPENSE', 'COST OF SALES', 'OTHER EXPENSE', 'INCOME TAX'].includes(klas) ? 'DEBIT' : 'CREDIT'),
+            account_head: contoh?.account_head ?? null, account_sub: contoh?.account_sub ?? null, standard_account_code: contoh?.standard_account_code ?? null,
+            international_standard_group: contoh?.international_standard_group ?? null, ifrs_taxonomy_reference: contoh?.ifrs_taxonomy_reference ?? null, is_active: true,
+          });
+          break;
+        } catch (err) {
+          // Kode ZAFEB dipakai akun yang sudah dihapus: coba nomor berikutnya.
+          if (coba >= 20 || !/^ACC NO /i.test(err instanceof Error ? err.message : '')) throw err;
+        }
+      }
+      await applyJeCoaMapping(file.id, []);
+      toast.success(`${u.code} ${nama.trim()} added to the Chart of Accounts`);
+      onChanged?.();
+      await muat();
+      return true;
+    } catch (err) {
+      toast.error('The account was not added', { description: err instanceof Error ? err.message : undefined });
+      return false;
+    } finally { setSaving(false); }
   };
 
   const handleReset = async (code: string) => {
@@ -208,13 +268,15 @@ export default function CoaMatchModal({
                         value={choices[u.code] ?? ''}
                         accounts={sortedAccounts}
                         onChange={v => setChoices(c => ({ ...c, [u.code]: v }))}
+                        busy={saving}
+                        onAdd={bolehTambah && u.reason === 'missing' ? tambahAkun : undefined}
                       />
                     ))}
                   </tbody>
                 </table>
               </div>
               <p className="text-[11px] text-neutral-500">
-                Account missing from the COA? Add it in the COA page, then press <strong>Re-check</strong>.
+                Choose the same account under another number, or add the account if the company does not have it yet. Similar names are only suggestions, so check them before you apply.
               </p>
             </>
           )}
@@ -276,15 +338,25 @@ export default function CoaMatchModal({
 }
 
 function UnmatchedRow({
-  u, value, accounts, onChange,
+  u, value, accounts, onChange, busy, onAdd,
 }: {
   u: JeCoaUnmatchedAccount;
   value: string;
-  accounts: { acc_no: string; source_acc_no: string | null; account_name: string }[];
+  accounts: CoaAccount[];
   onChange: (accNo: string) => void;
+  busy: boolean;
+  onAdd?: (u: JeCoaUnmatchedAccount, nama: string, klas: AccountClassification, contoh: CoaAccount | null) => Promise<boolean>;
 }) {
+  const [baru, setBaru] = useState<{ nama: string; klas: AccountClassification; contoh: string } | null>(null);
+  const buka = () => {
+    const dekat = akunTerdekat(u.code, accounts);
+    setBaru({ nama: u.name, klas: dekat?.account_classification ?? NILAI_AWAL[u.code[0]] ?? 'EXPENSE', contoh: dekat?.acc_no ?? '' });
+  };
+  const contoh = accounts.find(a => a.acc_no === baru?.contoh) ?? null;
+  const isian = 'mt-1 w-full rounded-lg border border-neutral-300 bg-white px-2 py-1.5 text-xs text-neutral-900 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300';
   const saranNo = new Set(u.suggestions.map(s => s.acc_no));
   return (
+    <>
     <tr className="align-top">
       <td className="px-3 py-2 font-mono font-semibold text-neutral-900 whitespace-nowrap">{u.code}</td>
       <td className="px-3 py-2 text-neutral-700">{u.name || <span className="text-neutral-400">-</span>}</td>
@@ -317,7 +389,37 @@ function UnmatchedRow({
             ))}
           </optgroup>
         </ZafebSelect>
+        {onAdd && !baru && !value && <button type="button" disabled={busy} onClick={buka} className="mt-1.5 text-[11px] font-semibold text-neutral-900 underline underline-offset-2 hover:text-neutral-600 disabled:opacity-50">Add {u.code} to the Chart of Accounts</button>}
       </td>
     </tr>
+    {baru && onAdd && (
+      <tr className="bg-neutral-50">
+        <td colSpan={7} className="px-3 py-3">
+          <div className="grid gap-3 sm:grid-cols-[1fr_170px_1.3fr_auto]">
+            <label className="text-[11px] font-semibold text-neutral-700">Account name
+              <input value={baru.nama} onChange={e => setBaru({ ...baru, nama: e.target.value })} className={isian} />
+            </label>
+            <label className="text-[11px] font-semibold text-neutral-700">Classification
+              <ZafebSelect value={baru.klas} onChange={e => setBaru({ ...baru, klas: e.target.value as AccountClassification, contoh: '' })} className={isian}>
+                {ACCOUNT_CLASSIFICATIONS.map(c => <option key={c} value={c}>{c}</option>)}
+              </ZafebSelect>
+            </label>
+            <label className="text-[11px] font-semibold text-neutral-700">Same report group as
+              <ZafebSelect value={baru.contoh} onChange={e => setBaru({ ...baru, contoh: e.target.value })} className={isian}>
+                <option value="">Choose an account</option>
+                {accounts.filter(a => a.account_classification === baru.klas).map(a => <option key={a.acc_no} value={a.acc_no}>{kodeTampil(a)} — {a.account_name}</option>)}
+              </ZafebSelect>
+            </label>
+            <div className="flex items-end gap-2">
+              <button type="button" onClick={() => setBaru(null)} disabled={busy} className="rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 hover:border-neutral-700">Cancel</button>
+              <button type="button" disabled={busy || !baru.nama.trim() || !contoh} onClick={async () => { if (await onAdd(u, baru.nama, baru.klas, contoh)) setBaru(null); }}
+                className="rounded-lg bg-[#0F7D4E] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#0B653E] disabled:opacity-50">{busy ? 'Adding…' : 'Add account'}</button>
+            </div>
+          </div>
+          <p className="mt-2 text-[11px] text-neutral-600">{contoh ? `It will appear in the statements under ${[contoh.account_head, contoh.account_sub].filter(Boolean).join(', ') || contoh.account_classification}.` : 'Choose an account that belongs to the same group in the financial statements.'}</p>
+        </td>
+      </tr>
+    )}
+    </>
   );
 }

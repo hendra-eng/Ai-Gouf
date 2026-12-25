@@ -289,6 +289,8 @@ export interface JeImportDraftResult {
  *  Lihat backend/modules/transactions/journal_entry_import_v1.py::upload_journal_entry_import.
  *  `created` selalu 0 di tahap upload (journal entry baru dibuat lewat promoteJeSourceFileToJournals). */
 export interface UploadJeSourceFileResult extends Partial<BackendJeSourceFile> {
+  /** Jurnal yang kolom Month-nya kosong di file: ditahan sampai pengguna memutuskan. */
+  month_blank_count?: number;
   template_matched: boolean;
   groups_detected: number;
   rows_extracted?: number;
@@ -472,6 +474,24 @@ export async function promoteJeSourceFileToJournals(
 // Pencocokan akun file upload ke Chart of Accounts (tahap 1)
 // Backend: GET /source-files/{id}/coa-check, POST /source-files/{id}/coa-map
 // ------------------------------------------------------------
+
+/** Awalan catatan backend (db_client.JE_MONTH_NOTE_PREFIX / JE_LEFT_OUT_PREFIX). */
+export const jeRowMonthBlank = (r: BackendJeSourceRow) => /(^|; )Month is blank/.test(r.validation_notes ?? '') && !jeRowLeftOut(r);
+export const jeRowLeftOut = (r: BackendJeSourceRow) => (r.validation_notes ?? '').startsWith('Left out');
+
+export interface JeSourceRowDetail {
+  id: string; tanggal: string | null; description: string | null; reference: string | null; notes: string | null;
+  is_adjustment: boolean; adjustment_category: string | null;
+  lines: { account_code?: string; account_name?: string | null; description?: string | null; debit?: number; credit?: number; branch?: string; department?: string; project?: string; cost_center?: string | null }[];
+}
+export async function getJeSourceRowDetail(sourceFileId: string, rowId: string): Promise<JeSourceRowDetail> {
+  return baca<JeSourceRowDetail>(await authenticatedFetch(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/rows/${encodeURIComponent(rowId)}`));
+}
+/** include = tetap dibuat, leave_out = tidak dibuat dan tidak lagi dihitung perlu diperiksa, undo = batalkan keputusan. */
+export async function reviewJeSourceRows(sourceFileId: string, rowIds: string[], action: 'include' | 'leave_out' | 'undo', reason?: string): Promise<void> {
+  await post(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/rows/review`, { row_ids: rowIds, action, reason });
+  notifyJeChanged();
+}
 
 export interface JeCoaSuggestion { acc_no: string; code: string; name: string }
 

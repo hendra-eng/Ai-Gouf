@@ -5,9 +5,9 @@ import React from 'react';
 // Banner error bersama halaman Journal Entry -- gaya sama dengan Sales
 // (merah lembut, tombol "Retry" bergaris bawah).
 export function JeErrorBanner({ message, onRetry }: { message: string; onRetry?: () => void }) {
-  const pesan = /not found/i.test(message)
-    ? `${message} (endpoint server tidak ditemukan)`
-    : message;
+  const pesan = /tidak memiliki akses ke klien/i.test(message)
+    ? 'Your account does not have access to this company. Ask a Partner or Admin to give you access, or choose another company in the header.'
+    : /not found/i.test(message) ? `${message} (the server does not have this endpoint)` : message;
   return (
     <div
       role="alert"

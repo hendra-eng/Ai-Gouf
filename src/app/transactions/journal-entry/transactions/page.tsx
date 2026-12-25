@@ -4,6 +4,7 @@ import { formatAccountingDate } from '@/lib/transactionTime';
 import JeDetailPanel from '../components/JeDetailPanel';
 import JeProgress from '../components/JeProgress';
 import JeBulkDialog from '../components/JeBulkDialog';
+import { JeErrorBanner } from '../components/JeNotice';
 import { JeEmptyState } from '../components/JeUploadContext';
 
 import JeFixActions, { rejectOrReopen } from '@/app/transactions/journal-entry/components/JeFixActions';
@@ -73,7 +74,7 @@ export default function JournalEntryTransactionPage() {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   const { user } = useAuth();
   const clientId = user?.id ?? null;
-  const { drafts: backendDrafts, loading } = useJeDrafts(clientId);
+  const { drafts: backendDrafts, loading, error, refresh } = useJeDrafts(clientId);
   const journalEntries = useMemo(() => backendDrafts.map(mapJeDraftToUi), [backendDrafts]);
 
   // Filters
@@ -276,13 +277,14 @@ export default function JournalEntryTransactionPage() {
       <JournalEntryTabs activeTab="transaction" />
 
       <div className="space-y-4">
+        {error && <JeErrorBanner message={error} onRetry={refresh} />}
         <JeProgress
           entries={journalEntries}
           stage={statusFilter}
           onStage={v => { setStatusFilter(prev => (prev === v ? 'All' : v)); setCheckedIds(new Set()); setCurrentPage(1); }}
         />
 
-        {!loading && journalEntries.length === 0 ? <JeEmptyState /> : (<>
+        {!loading && journalEntries.length === 0 ? (error ? null : <JeEmptyState />) : (<>
         {/* Table + Drawer */}
         <div className="!mt-1">
           <div className="card w-full min-w-0">

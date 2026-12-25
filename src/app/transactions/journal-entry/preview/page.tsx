@@ -254,7 +254,7 @@ export default function JournalPreviewPage() {
       <div className={`${salesFont.className} space-y-5`}>
         <JournalEntryTabs activeTab="preview" />
         {error && <JeErrorBanner message={error} onRetry={refresh} />}
-        {semuaJurnal.length === 0 ? <JeEmptyState /> : (<>
+        {semuaJurnal.length === 0 ? (error ? null : <JeEmptyState />) : (<>
           <JeProgress entries={semuaJurnal} />
           <div className="rounded-[10px] border border-neutral-300 bg-white px-6 py-14 text-center">
             <p className="text-base font-semibold text-neutral-900">{disaring ? 'No journal matches' : 'Nothing left to review'}</p>

@@ -7137,6 +7137,12 @@ def update_je_source_row(source_row_id: str, data: Dict[str, Any], updated_by: O
 # ============================================================
 
 JE_COA_NOTE_PREFIX = "Account code not in COA"
+JE_MONTH_NOTE_PREFIX = "Month is blank"
+JE_LEFT_OUT_PREFIX = "Left out"
+
+
+def je_catatan_bulan_kosong(baris: str) -> str:
+    return f"{JE_MONTH_NOTE_PREFIX} on row {baris}, so a trial balance in the file that adds up by month does not count this journal. Create it only if it is a real transaction"
 
 
 # --- Pemetaan permanen (alias) kode akun file -> COA (nomor 2) ---
@@ -7290,7 +7296,14 @@ def _je_evaluasi_baris_staging(je_number: Optional[str], tanggal: Any, payload: 
     tgl = payload.get("entry_date") or tanggal
     masalah = je_akun_bermasalah(lines, peta)
     valid = seimbang and bool((je_number or "").strip()) and tgl is not None and not masalah and not payload.get("blocked")
-    catatan = [x for x in (notes_lama or "").split("; ") if x and not x.startswith(JE_COA_NOTE_PREFIX)]
+    # Bulan kosong ditahan sampai pengguna memutuskan; jurnal yang dikeluarkan pengguna tidak pernah dibuat.
+    bulan = payload.get("month_blank")
+    valid = valid and not payload.get("left_out") and not (bulan and not payload.get("month_ok"))
+    catatan = [x for x in (notes_lama or "").split("; ") if x and not x.startswith((JE_COA_NOTE_PREFIX, JE_MONTH_NOTE_PREFIX, JE_LEFT_OUT_PREFIX))]
+    if bulan and not payload.get("month_ok") and not payload.get("left_out"):
+        catatan.append(je_catatan_bulan_kosong(bulan))
+    if payload.get("left_out"):
+        catatan.insert(0, f"{JE_LEFT_OUT_PREFIX} by {payload['left_out']}")
     if masalah:
         catatan.append(f"{JE_COA_NOTE_PREFIX}: " + ", ".join(sorted(masalah)) + ".")
     return {"is_valid": valid, "validation_notes": "; ".join(dict.fromkeys(catatan)) or None, "masalah": masalah}
@@ -7444,7 +7457,7 @@ def je_coa_terapkan_pemetaan(source_file_id: str, mappings: List[Dict[str, Any]]
     nama_di_file: Dict[str, str] = {}
 
     rows = list_je_source_rows(source_file_id=source_file_id, dengan_payload=True)
-    n_valid = 0
+    n_valid = n_keluar = 0
     n_dipetakan = 0
     for r in rows:
         valid_baru = bool(r.get("is_valid"))
@@ -7479,8 +7492,10 @@ def je_coa_terapkan_pemetaan(source_file_id: str, mappings: List[Dict[str, Any]]
             valid_baru = ev["is_valid"]
         if valid_baru:
             n_valid += 1
+        elif (r.get("payload") or {}).get("left_out"):
+            n_keluar += 1
 
-    n_invalid = len(rows) - n_valid
+    n_invalid = len(rows) - n_valid - n_keluar
     ringkas: Dict[str, Any] = {"rows_valid": n_valid, "rows_invalid": n_invalid}
     if f.get("status_ekstraksi") in ("Completed", "Needs Review"):
         ringkas["status_ekstraksi"] = "Completed" if rows and n_invalid == 0 else "Needs Review"
@@ -7502,6 +7517,35 @@ def je_coa_terapkan_pemetaan(source_file_id: str, mappings: List[Dict[str, Any]]
         "rejected_mappings": ditolak,
         "remaining_unmatched": [u["code"] for u in sisa.get("unmatched", [])],
     }
+
+
+def je_putuskan_baris(source_file_id: str, row_ids: List[str], aksi: str, oleh_nama: str, updated_by: Optional[str] = None,
+                      alasan: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Keputusan pengguna atas baris staging yang belum jadi jurnal: include = bulan kosong tetap dibuat, leave_out = tidak
+    dibuat dan tidak lagi dihitung perlu diperiksa, undo = batalkan keputusan. Angka ringkasan file dihitung ulang."""
+    if get_je_source_file_by_id(source_file_id) is None:
+        return None
+    session = SessionLocal()
+    try:
+        R = JournalEntrySourceRow
+        rows = session.query(R).filter(R.source_file_id == source_file_id, R.id.in_(row_ids), R.deleted_at.is_(None), R.draft_id.is_(None)).with_for_update().all()
+        for r in rows:
+            p = {k: v for k, v in (r.payload or {}).items() if k not in ("month_ok", "left_out")}
+            if aksi == "include" and p.get("month_blank"):
+                p["month_ok"] = True
+            elif aksi == "leave_out":
+                p["left_out"] = (oleh_nama + (f" ({alasan})" if alasan else "")).replace("; ", ", ")[:300]
+            r.payload = p
+            r.edited_at, r.edited_by = datetime.now(timezone.utc), updated_by
+        session.commit()
+        n = len(rows)
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+    ringkas = je_coa_terapkan_pemetaan(source_file_id, [], updated_by=updated_by) or {}
+    return {"rows_changed": n, "rows_valid": ringkas.get("rows_valid", 0), "rows_invalid": ringkas.get("rows_invalid", 0)}
 
 
 # ============================================================
@@ -8496,6 +8540,10 @@ def ubah_status_je_drafts(
         # Riwayat pembanding dibaca sekali untuk semua jurnal, sebelum ada yang berubah status.
         peringatan = ctl.warnings_for_many(session, list(drafts.values()), lines_per, batch_ids or draft_ids) if drafts and aksi == "post" else {}
         coa_per: Dict[str, Tuple[set, Dict[str, Tuple[str, str]]]] = {}
+        # Nomor jurnal buku besar terbit saat posting, jadi urutannya mengikuti tanggal dan nomor JE, bukan urutan klik.
+        if aksi == "post":
+            urut = lambda i: ((d := drafts.get(i)) is None, str(d.entry_date) if d else "", d.je_number or "" if d else "")
+            draft_ids = sorted(draft_ids, key=urut)
         for draft_id in dict.fromkeys(draft_ids):
             d = drafts.get(draft_id)
             if d is None:
@@ -8558,6 +8606,7 @@ def ubah_status_je_drafts(
                 d.posting_date = posting_date or d.posting_date or d.entry_date
                 ctl.schedule_reversal(session, d)
                 _log_je(session, d, "Posted", f"Journal {d.je_number} posted to the general ledger.", oleh_nama, oleh_id)
+                session.flush()  # nomor terbit satu per satu sesuai urutan di atas
             elif aksi == "reject":
                 if status_lama not in JE_STATUS_BISA_REJECT:
                     hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": f"Status '{d.status}' cannot be rejected."})

@@ -6,7 +6,10 @@ import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle, Send, X } from 'lucide-react';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
+import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
+import { useActiveClient } from '@/lib/activeClient';
+import { fetchJournalSetting } from '@/lib/settingsStore';
 import { formatAccountingDate } from '@/lib/transactionTime';
 import { JE_ACTION_LEVEL, jeRoleLevel, runJeDraftAction, type JeStatusActionResult, type JeUiEntry } from '@/lib/journalEntryStore';
 
@@ -20,8 +23,18 @@ type Dilewati = JeStatusActionResult['skipped'];
 
 export default function JeBulkDialog({ action, entries, onClose }: { action: 'approve' | 'post'; entries: JeUiEntry[]; onClose: (selesai: boolean) => void }) {
   // Daftar dibekukan saat dibuka: data di halaman berubah selama proses berjalan.
-  const [semua] = useState(entries);
+  // Urut tanggal lalu nomor JE, supaya nomor jurnal buku besar juga urut waktu.
+  const [semua] = useState(() => [...entries].sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.jeNumber.localeCompare(b.jeNumber, undefined, { numeric: true })));
   const { user } = useAuth();
+  const { activeClientId } = useActiveClient();
+  // Perusahaan yang mewajibkan pemeriksa berbeda: beri tahu sebelum dijalankan, bukan setelah semuanya ditolak.
+  const [bolehSendiri, setBolehSendiri] = useState(true);
+  useEffect(() => {
+    if (action !== 'approve' || !activeClientId) return;
+    let batal = false;
+    fetchJournalSetting(activeClientId).then(s => { if (!batal) setBolehSendiri(s.allow_self_approval); }).catch(() => { /* server tetap memeriksa */ });
+    return () => { batal = true; };
+  }, [action, activeClientId]);
   const bisaPost = action === 'approve' && jeRoleLevel(user?.role) >= JE_ACTION_LEVEL.post;
   const [bulan, setBulan] = useState('all');
   const [lanjutPost, setLanjutPost] = useState(false);
@@ -36,6 +49,7 @@ export default function JeBulkDialog({ action, entries, onClose }: { action: 'ap
     return [...m].sort(([a], [b]) => a.localeCompare(b));
   }, [semua]);
   const pilih = useMemo(() => (bulan === 'all' ? semua : semua.filter(e => bulanDari(e) === bulan)), [semua, bulan]);
+  const buatanSendiri = bolehSendiri ? 0 : pilih.filter(e => e.creatorId === user?.id).length;
   const total = pilih.reduce((s, e) => s + e.totalDebit, 0);
   const tanggal = pilih.map(e => (e.date || '').slice(0, 10)).filter(Boolean).sort();
 
@@ -145,6 +159,13 @@ export default function JeBulkDialog({ action, entries, onClose }: { action: 'ap
                   <div key={k} className="flex justify-between gap-3 py-2"><dt>{k}</dt><dd className="font-semibold tabular-nums text-neutral-900">{v}</dd></div>
                 ))}
               </dl>
+              {buatanSendiri > 0 && (
+                <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+                  <p className="font-semibold">You created {buatanSendiri === pilih.length ? (pilih.length === 1 ? 'this journal' : 'all of these journals') : `${angka(buatanSendiri)} of these journals`}</p>
+                  <p className="mt-1">This company requires someone else to approve them. Ask a colleague with Supervisor access or higher to do it.
+                    {jeRoleLevel(user?.role) >= 5 && <> If you work alone, you can change this rule in <Link href="/settings/company" className="font-semibold underline">Settings, Company</Link>.</>}</p>
+                </div>
+              )}
               {bisaPost && (
                 <label className="flex cursor-pointer items-start gap-2.5">
                   <input type="checkbox" checked={lanjutPost} onChange={e => setLanjutPost(e.target.checked)} className="mt-0.5 accent-neutral-800" />
@@ -163,7 +184,7 @@ export default function JeBulkDialog({ action, entries, onClose }: { action: 'ap
               <button type="button" className={utama} onClick={() => cek.jawab(true)}><AlertTriangle size={14} /> Post anyway</button>
             </> : hasil ? <button type="button" className={utama} onClick={() => onClose(true)}>Close</button> : <>
               <button type="button" className={kedua} onClick={() => onClose(false)}>Cancel</button>
-              <button type="button" className={utama} disabled={!pilih.length} onClick={mulai}>
+              <button type="button" className={utama} disabled={!pilih.length || (buatanSendiri === pilih.length)} onClick={mulai}>
                 {action === 'post' || lanjutPost ? <Send size={14} /> : <CheckCircle size={14} />} {action === 'post' ? 'Post' : lanjutPost ? 'Approve and post' : 'Approve'} {jurnal(pilih.length)}
               </button>
             </>}

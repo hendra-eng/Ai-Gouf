@@ -62,7 +62,7 @@ export default function NewJournalEntryModal({
   clientId,
   createdByName,
   onClose,
-  editing, duplicate, inline = false,
+  editing, duplicate, inline = false, fromFile = false, onCreated,
 }: {
   clientId: string;
   createdByName: string;
@@ -71,14 +71,18 @@ export default function NewJournalEntryModal({
   /** Mode edit: isi form dari jurnal yang ada, simpan lewat PUT /drafts/{id}/full (hanya draft/pending/exception/rejected). */
   editing?: { entry: JeUiEntry; lines: JeUiLine[] };
   duplicate?: { entry: JeUiEntry; lines: JeUiLine[] };
+  /** `duplicate` berasal dari file upload yang perlu diperbaiki: tanggal, referensi dan catatannya ikut dipakai. */
+  fromFile?: boolean;
+  onCreated?: (jeNumber: string) => void | Promise<void>;
 }) {
   const isEdit = !!editing;
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   const today = new Date().toISOString().slice(0, 10);
   const ed = editing?.entry ?? duplicate?.entry;
   const [jeNumber, setJeNumber] = useState(editing?.entry.jeNumber ?? 'AUTO');
-  const [entryDate, setEntryDate] = useState((editing?.entry.date || '').slice(0, 10) || today);
-  const [periodLabel, setPeriodLabel] = useState(editing?.entry.period ?? periodeDariTanggal(today));
+  const tetap = editing?.entry ?? (fromFile ? duplicate?.entry : undefined);
+  const [entryDate, setEntryDate] = useState((tetap?.date || '').slice(0, 10) || today);
+  const [periodLabel, setPeriodLabel] = useState(editing?.entry.period ?? periodeDariTanggal((tetap?.date || '').slice(0, 10) || today));
   const [description, setDescription] = useState(ed?.description ?? '');
   const [sourceType, setSourceType] = useState(editing?.entry.sourceType || 'Manual');
   const [isAdjustment, setIsAdjustment] = useState(ed?.isAdjustment ?? false);
@@ -88,8 +92,8 @@ export default function NewJournalEntryModal({
   const [templateId, setTemplateId] = useState('');
   const [templateAmount, setTemplateAmount] = useState('');
   const [tplSides, setTplSides] = useState<Record<number, 'debit' | 'credit'>>({});
-  const [sourceReference, setSourceReference] = useState(editing?.entry.sourceReference ?? '');
-  const [notes, setNotes] = useState(editing?.entry.notes ?? '');
+  const [sourceReference, setSourceReference] = useState(tetap?.sourceReference ?? '');
+  const [notes, setNotes] = useState(tetap?.notes ?? '');
   const [lines, setLines] = useState<LineDraft[]>(() => (editing || duplicate)
     ? (editing || duplicate)!.lines.map((l, i) => ({
         key: i + 1,
@@ -419,6 +423,7 @@ export default function NewJournalEntryModal({
       try { sessionStorage.removeItem(storageKey+':draft'); } catch {}
       if(serverAutosave){await saveChain.current;try{await advanced('/recovery'+companyQuery(companyAtOpen),'DELETE');}catch{toast.warning('Journal saved; server recovery was not cleared.');}}
       toast.success('Journal saved as draft', { description: dibuat.je_number });
+      if (onCreated) await onCreated(dibuat.je_number);
       if (lagi) kosongkan(); else onClose();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : isEdit ? 'Failed to update journal entry' : 'Failed to create journal entry');
@@ -429,7 +434,7 @@ export default function NewJournalEntryModal({
 
   return (
     <TransactionEditor inline={inline} label="Journal Entry" onKeyDown={e=>{if(e.altKey&&e.key==='Enter'&&!submitting){e.preventDefault();addLine();}}}>
-        <FormHeader title={isEdit ? `Edit Journal Entry · ${editing!.entry.jeNumber}` : 'Add Journal Entry'} onBack={onClose} status={isEdit ? <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{editing!.entry.status}</span> : undefined} />
+        <FormHeader title={isEdit ? `Edit Journal Entry · ${editing!.entry.jeNumber}` : fromFile ? 'Fix journal from file' : 'Add Journal Entry'} onBack={onClose} status={isEdit ? <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{editing!.entry.status}</span> : undefined} />
         <div className="space-y-4">
         {recovery && (
           <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">

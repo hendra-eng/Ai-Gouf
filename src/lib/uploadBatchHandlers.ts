@@ -76,6 +76,9 @@ export function buatHandlerJournal(clientId: string): BatchHandler {
           const sudahAda = hasil.already_uploaded ?? 0;
           const perluCek = (hasil.rows_invalid ?? 0) > 0 ? ` ${hasil.rows_invalid} need review.` : '';
           const infoPeriode = dilewati > 0 ? ` ${dilewati} entries outside ${hasil.file_name_period ?? 'the file-name period'} were skipped.` : '';
+          if ((hasil.month_blank_count ?? 0) > 0) {
+            toast.warning(`${hasil.month_blank_count} journals have no month in the file`, { description: 'They are not created until you decide. Click Show them in File Preview.', duration: 20000 });
+          }
           toast.success('File extracted', {
             description: `${file.name}: ${hasil.groups_detected} journal entries detected and added to Source Data.${perluCek}${infoSudahAda(sudahAda)}${infoPeriode}`,
           });

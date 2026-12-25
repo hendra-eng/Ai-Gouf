@@ -1028,7 +1028,9 @@ async def upload_journal_entry_import(
                 nonlocal baris_coa_bermasalah
                 baris_coa_bermasalah += 1
                 catatan.append(f"{dbc.JE_COA_NOTE_PREFIX}: " + ", ".join(sorted(masalah_coa)) + ".")
-            valid = bool(g.get("balanced")) and bool(no) and tgl is not None and not masalah_coa
+            if g.get("month_blank"):
+                catatan.append(dbc.je_catatan_bulan_kosong(g["month_blank"]))
+            valid = bool(g.get("balanced")) and bool(no) and tgl is not None and not masalah_coa and not g.get("month_blank")
             hasil.append({
                 "row_no": i,
                 "tanggal": tgl,
@@ -1048,7 +1050,7 @@ async def upload_journal_entry_import(
                     "source_type": g.get("source_type"),
                     "currency": currency,
                     "notes": g.get("notes") or None,
-                    **{k: g[k] for k in ("auto_number", "fingerprint", "reference", "is_adjustment", "adjustment_category") if g.get(k)},
+                    **{k: g[k] for k in ("auto_number", "fingerprint", "reference", "is_adjustment", "adjustment_category", "month_blank") if g.get(k)},
                     # Masalah dari pembacaan otomatis tidak hilang walau debit = kredit (cek ulang COA menghitung ulang validitas).
                     **({"blocked": True} if g.get("auto_number") and g.get("errors") else {}),
                     "lines": json.loads(json.dumps(g.get("lines") or [], default=str)),
@@ -1059,6 +1061,7 @@ async def upload_journal_entry_import(
     baris = await run_in_threadpool(_susun_baris_staging)
     rows_valid = sum(1 for b in baris if b["is_valid"])
     rows_invalid = len(baris) - rows_valid
+    n_bulan_kosong = sum(1 for b in baris if b["payload"].get("month_blank"))
     duplicate_count = sum(1 for b in baris if b["is_duplicate_candidate"])
     tanggal_ada = sorted(b["tanggal"] for b in baris if b["tanggal"])
     if tanggal_ada:
@@ -1140,6 +1143,7 @@ async def upload_journal_entry_import(
             "coa_auto_mapped_count": len(akun_otomatis),
             "asset_candidate_count": baris_aset,
             "asset_match_required": bool(dbc.JE_ASSET_MATCH_REQUIRED),
+            "month_blank_count": n_bulan_kosong,
         },
         message=(
             f"{len(baris)} journal entries extracted ({rows_valid} valid, {rows_invalid} need review). "
@@ -1147,6 +1151,7 @@ async def upload_journal_entry_import(
             + (f"{len(akun_otomatis)} account code(s) were matched automatically from your saved mappings. " if akun_otomatis else "")
             + (f"{len(akun_tidak_cocok)} account code(s) in {baris_coa_bermasalah} journal entries are not in the Chart of Accounts -- match them in Source Data before creating journals. " if akun_tidak_cocok else "")
             + (f"{baris_aset} journal line(s) touch fixed asset accounts -- " + ("match them to the asset register in Source Data (Match Assets) before creating journals. " if dbc.JE_ASSET_MATCH_REQUIRED else "review them against the asset register in Source Data. ") if baris_aset else "")
+            + (f"{n_bulan_kosong} journal entries have a blank Month in the file -- decide in Source Data whether to create them. " if n_bulan_kosong else "")
             + (f"{info_periode['dilewati']} entries outside {info_periode['label']} (from the file name) were skipped. " if info_periode and info_periode["dilewati"] else "")
             + "Open Source Data and click Create Journal to create them."
         ),

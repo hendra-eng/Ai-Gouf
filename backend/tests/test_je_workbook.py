@@ -93,3 +93,14 @@ def test_nominal_minus_dan_akun_debit_kredit_satu_baris():
 def test_tidak_ada_jurnal():
     with pytest.raises(ValueError):
         baca(Catatan=[["Nama", "Alamat"], ["a", "b"]])
+
+
+def test_kolom_month_kosong_ditandai_tetapi_bukan_kesalahan():
+    def isi_bulan(bulan, i):
+        return [[None, "1102", "x", bulan, A, f"Sewa {i}", "P", 100 + i, 0], [None, "4101", "x", bulan, A, f"Sewa {i}", "P", 0, 100 + i], [None]]
+    rows = [r for i in range(9) for r in isi_bulan(1, i)] + isi_bulan(None, 9)
+    h = baca(GL=[H, *rows])
+    tanda = [g for g in h["groups"] if g["month_blank"]]
+    assert len(h["groups"]) == 10 and [g["total_debit"] for g in tanda] == [109] and tanda[0]["month_blank"] == "29-30" and not tanda[0]["errors"]
+    # Kolom Month yang memang jarang diisi tidak dipakai sebagai tanda.
+    assert not any(g["month_blank"] for g in baca(GL=[H, *[r for i in range(9) for r in isi_bulan(None, i)], *isi_bulan(1, 9)])["groups"])

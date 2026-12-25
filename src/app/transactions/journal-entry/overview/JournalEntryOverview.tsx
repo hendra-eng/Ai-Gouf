@@ -21,6 +21,7 @@ import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import SalesLoading from '@/app/transactions/sales/components/SalesLoading';
 import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
 import JeProgress from '../components/JeProgress';
+import { JeErrorBanner } from '../components/JeNotice';
 import { JeEmptyState } from '../components/JeUploadContext';
 import JeTrendCard from './JeTrendCard';
 import {
@@ -235,7 +236,7 @@ function ExceptionBreakdownCard({ items, totalEntries }: { items: { type: string
 export default function JournalEntryOverview() {
   const { user } = useAuth();
   const clientId = user?.id ?? null;
-  const { drafts, loading: draftsLoading, error: draftsError } = useJeDrafts(clientId);
+  const { drafts, loading: draftsLoading, error: draftsError, refresh } = useJeDrafts(clientId);
   const { logs, loading: logsLoading } = useJeActivityLogs(clientId);
 
   const entries = useMemo(() => drafts.map(mapJeDraftToUi), [drafts]);
@@ -322,12 +323,7 @@ export default function JournalEntryOverview() {
 
   return (
     <div className={`${salesFont.className} space-y-6`}>
-      {draftsError && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
-          <span className="font-semibold">Error:</span>
-          <span>{draftsError}</span>
-        </div>
-      )}
+      {draftsError && <JeErrorBanner message={draftsError} onRetry={refresh} />}
 
       {/* Peringatan -- gaya sama dengan banner "Perhatian" di Sales Overview */}
       {(stats.unbalanced > 0 || stats.exceptions > 0) && (
@@ -343,7 +339,7 @@ export default function JournalEntryOverview() {
         </div>
       )}
 
-      {draftsLoading && drafts.length === 0 ? <SalesLoading loading message="Loading..." /> : drafts.length === 0 ? <JeEmptyState /> : (<>
+      {draftsLoading && drafts.length === 0 ? <SalesLoading loading message="Loading..." /> : drafts.length === 0 ? (draftsError ? null : <JeEmptyState />) : (<>
       <JeProgress entries={entries} />
 
       {/* KPI Cards */}
