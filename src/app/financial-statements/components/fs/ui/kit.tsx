@@ -4,9 +4,9 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronRight, ExternalLink, Info, ListTree, Minus } from 'lucide-react';
-import { kodeAkun } from '@/lib/accountCode';
 import { fmtAmount, glHref, fmtRp } from '../fsFormat';
 import { fmtCompact, pctChange, fmtRpCompact } from '../bs/bsData';
+import { TbCode } from '../TbLink';
 import { FS, FS_ON_DARK, btnGhost, cardCls, focusCls } from './tokens';
 import SimpleKpiCard, { KpiDelta, kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
@@ -43,12 +43,16 @@ export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, n
 
 export interface MeterSegment { label: string; value: number; color: string; text?: string }
 
-export function StatementSummary({ children, note, status, meterTitle, segments, bars }: {
+export function StatementSummary({ children, note, status, badge, aside, meterTitle, segments, bars }: {
   /** Kesimpulan satu kalimat, bahasa sehari-hari. */
   children: React.ReactNode;
   note?: React.ReactNode;
   /** `todo` = belum selesai (kuning), bukan kesalahan (merah). */
   status?: { ok: boolean; label: string; title?: string; todo?: boolean };
+  /** Pil tambahan di samping status, mis. <TbPill>. */
+  badge?: React.ReactNode;
+  /** Isi kolom kanan bila bukan batang. */
+  aside?: React.ReactNode;
   meterTitle?: string;
   /** Satu batang terbagi (bagian dari keseluruhan). */
   segments?: MeterSegment[];
@@ -67,9 +71,11 @@ export function StatementSummary({ children, note, status, meterTitle, segments,
             {status.ok ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />} {status.label}
           </span>
         )}
+        {badge}
         <p data-zafeb-type="section-title" className="max-w-[60ch] text-balance text-white">{children}</p>
         {note && <p className="mt-1.5 max-w-[72ch] text-xs leading-relaxed text-white/70">{note}</p>}
       </div>
+      {aside}
       {total > 0 && (
         <div className="min-w-0">
           {meterTitle && <p className="mb-2 text-xs font-medium text-white/70">{meterTitle}</p>}
@@ -212,7 +218,7 @@ export function DrillPanel({ title, color, total, prev, compareLabel, upIsGood =
                   {r.accounts!.map((a, i) => (
                     <li key={`${a.code}-${i}`} className="flex items-baseline justify-between gap-3 text-[11px] text-neutral-600">
                       <span className="min-w-0 truncate" title={a.name}>
-                        {a.code && <span className="mr-1.5 text-neutral-400">{kodeAkun(a.code)}</span>}{a.name}
+                        {a.code && <TbCode code={a.code} className="mr-1.5 text-neutral-400" />}{a.name}
                         {a.code && <Link href={glHref(a.code, range.start, range.end)} target="_blank" title="Open in General Ledger" className="ml-1 inline-block align-[-2px] text-neutral-400 hover:text-primary"><ExternalLink size={11} /></Link>}
                       </span>
                       <span className="shrink-0 tabular-nums text-neutral-900">{fmtAmount(a.value)}</span>

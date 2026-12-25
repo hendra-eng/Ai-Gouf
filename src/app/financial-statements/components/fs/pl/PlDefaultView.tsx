@@ -10,6 +10,7 @@ import { fmtCompact, monthEnd, pctChange, shiftYear, type MSection } from '../bs
 import { BsToolbar, Segmented, filterLabelCls, thCls, thRowCls } from '../bs/BsMono';
 import { useActivePeriod } from '@/lib/activePeriod';
 import { PeriodFilter } from '../ui/PeriodFilter';
+import { TbMismatch, TbPill } from '../TbLink';
 import { Card, Change, DrillPanel, Findings, KpiStrip, RatioScale, StatementSummary, idr, type DrillLine, type Kpi } from '../ui/kit';
 import { Timeline, Waterfall } from '../ui/charts';
 import { FS, btnGhost } from '../ui/tokens';
@@ -78,12 +79,12 @@ export default function PlDefaultView({ clientId, segment, printedBy, onSegmentC
       {loading && !m && <LoadingBlock />}
       <SegmentCoverageNotice coverage={data?.segment_coverage} />
       <MappingNotice meta={data?.client} />
-      {m && <Dashboard key={`${from}:${to}`} m={m} periods={periods} basis={basis} warnings={data?.warnings ?? []} />}
+      {m && <Dashboard key={`${from}:${to}`} m={m} periods={periods} basis={basis} warnings={data?.warnings ?? []} segmented={!!segment} />}
     </div>
   );
 }
 
-function Dashboard({ m, periods, basis, warnings }: { m: PlMerged; periods: Period[]; basis: Basis; warnings: React.ComponentProps<typeof WarningsPanel>['warnings'] }) {
+function Dashboard({ m, periods, basis, warnings, segmented }: { m: PlMerged; periods: Period[]; basis: Basis; warnings: React.ComponentProps<typeof WarningsPanel>['warnings']; /** Hanya 1 cabang / proyek: Trial Balance tidak dipisah seperti itu, jadi tidak dicocokkan. */ segmented: boolean }) {
   const { setCustom } = useActivePeriod();
   const [metric, setMetric] = useState<Metric>('revenue');
   const [month, setMonth] = useState(11);
@@ -120,6 +121,7 @@ function Dashboard({ m, periods, basis, warnings }: { m: PlMerged; periods: Peri
     <>
       <StatementSummary
         status={empty ? undefined : { ok: net >= 0, label: net >= 0 ? 'Profitable period' : 'Loss for the period' }}
+        badge={segmented ? undefined : <TbPill statement="profit_loss" />}
         note={<>{periodLabel(periods[CUR])}, compared with {cmpName} ({periodLabel(periods[C])}).</>}
         meterTitle={profitable ? 'Where every 100 rupiah of revenue went' : 'What the money was spent on'}
         segments={[...costSegs, ...(profitable ? [{ label: 'Net profit', value: net, color: FS.keep }] : [])]}
@@ -131,6 +133,7 @@ function Dashboard({ m, periods, basis, warnings }: { m: PlMerged; periods: Peri
           </>
         )}
       </StatementSummary>
+      {!segmented && <TbMismatch statement="profit_loss" />}
 
       <WarningsPanel warnings={warnings} />
 

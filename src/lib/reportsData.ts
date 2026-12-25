@@ -33,6 +33,8 @@ export interface ReportsSourceQuery {
   /** Opsional (YYYY-MM-DD). Diisi hanya oleh download GL satu sheet agar isi file sama dengan filter di layar. Kosong = 1 Januari s.d. akhir bulan. */
   startDate?: string;
   endDate?: string;
+  /** Status jurnal untuk Trial Balance. Kosong = semua (workbook Reports menandai yang belum posted). */
+  statusFilter?: 'all' | 'posted';
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -49,7 +51,7 @@ export async function fetchReportsSourceData(q: ReportsSourceQuery): Promise<Rep
       endDate: q.endDate ?? `${q.year}-${pad2(q.endMonth)}-${pad2(lastDay)}`,
       include: 'with_activity',
     }),
-    fetchTrialBalance({ managementClientId: clientId, year: q.year, endMonth: q.endMonth, include: 'all', statusFilter: 'all' }),
+    fetchTrialBalance({ managementClientId: clientId, year: q.year, endMonth: q.endMonth, include: 'all', statusFilter: q.statusFilter ?? 'all' }),
     fetchAdjustment({ managementClientId: clientId, year: q.year, endMonth: q.endMonth, statusFilter: 'all' }),
   ]);
   return { coa, gl, tb, adj };

@@ -69,6 +69,14 @@ export function rangeFor(period: PeriodId, today = new Date()): { start: string;
   }
 }
 
+/** Transaksi asal 1 baris buku besar. Fixed Assets & Inventory tidak punya halaman detail per jurnal. */
+const SOURCE_MODULE: Record<string, string> = { je: 'journal-entry', sales: 'sales', purchase: 'purchase', cash_bank: 'bank-cash', other: 'other' };
+function sourceHref(l: { journal_id?: string | null; number: string }): string | null {
+  const [kind, id] = (l.journal_id ?? '').split(':');
+  const module = SOURCE_MODULE[kind.replace(/_rv$/, '')];
+  return module && id && l.number ? `/transactions/workbench?${new URLSearchParams({ module, id, q: l.number })}` : null;
+}
+
 export const fmtNumber = (n: number) => Math.abs(n).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 function fmtAmount(n: number): string {
@@ -442,7 +450,7 @@ function AccountGroup({ account, expanded, onToggle }: { account: GlAccount; exp
                   <tr key={`${l.number}-${i}`} className="border-t border-neutral-200 transition-colors hover:bg-neutral-50">
                     <td className="px-4 py-2 whitespace-nowrap text-neutral-900">{fmtDate(l.date)}</td>
                     <td className="px-3 py-2 whitespace-nowrap text-neutral-500">{l.source}</td>
-                    <td className="px-3 py-2 whitespace-nowrap font-mono text-xs text-neutral-900">{l.number || '–'}</td>
+                    <td className="px-3 py-2 whitespace-nowrap font-mono text-xs text-neutral-900">{sourceHref(l) ? <Link href={sourceHref(l)!} title="Open the transaction" className="underline-offset-2 hover:text-primary hover:underline">{l.number}</Link> : l.number || '–'}</td>
                     <td className="px-3 py-2 whitespace-nowrap font-medium text-blue-700">{l.journal_voucher_no || ''}</td>
                     <td className="px-3 py-2 whitespace-nowrap"><StatusBadge status={l.status} /></td>
                     <td className="px-3 py-2 text-neutral-900">{l.description || '–'}</td>

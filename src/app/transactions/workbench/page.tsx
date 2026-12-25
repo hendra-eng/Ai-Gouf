@@ -46,7 +46,9 @@ export default function Workbench(){
  const [month,setMonth]=useState(localDate().slice(0,7)),[checks,setChecks]=useState<CheckRow[]>([]);
  const cid=activeClientId||'';
  // V7 source deep links: use the existing company-scoped detail endpoint, not a new data path.
- useEffect(()=>{if(!cid)return;const params=new URLSearchParams(window.location.search);const module=params.get('module') as TxModule|null;const id=params.get('id');if(module&&Object.prototype.hasOwnProperty.call(LABELS,module)&&id&&/^[0-9a-f-]{36}$/i.test(id)){const initial={...EMPTY,module,q:params.get('q')||''};setF(initial);setApplied(initial);setPage(1);setTab('search');setSel({module,id})}},[cid]);
+ useEffect(()=>{if(!cid)return;const params=new URLSearchParams(window.location.search);const module=params.get('module') as TxModule|null;const id=params.get('id');if(module&&Object.prototype.hasOwnProperty.call(LABELS,module)&&id&&/^[0-9a-f-]{36}$/i.test(id)){const initial={...EMPTY,module,q:params.get('q')||''};setF(initial);setApplied(initial);setPage(1);setTab('search');setSel({module,id});return}
+  // Dari Trial Balance: daftar transaksi yang belum di-post sampai tanggal laporan.
+  if(params.get('bucket')==='unposted'){const end=params.get('end')||'';const initial={...EMPTY,bucket:'unposted',module:module&&Object.prototype.hasOwnProperty.call(LABELS,module)?module:'',end:/^\d{4}-\d{2}-\d{2}$/.test(end)?end:''};setF(initial);setApplied(initial);setPage(1);setTab('search')}},[cid]);
  const change=(k:keyof Filters,v:string)=>setF(p=>({...p,[k]:v}));
  const reload=()=>setRefresh(n=>n+1);
  const action=async(fn:()=>Promise<unknown>,ok:string)=>{setBusy(true);try{await fn();toast.success(ok);reload()}catch(e){toast.error(message(e))}finally{setBusy(false)}};
@@ -88,7 +90,7 @@ export default function Workbench(){
  <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();apply()}}>
  <input className={input+' flex-1 min-w-[180px]'} placeholder="Number, reference, party, description" value={f.q} onChange={e=>change('q',e.target.value)}/>
  <ZafebSelect className={input} value={f.module} onChange={e=>change('module',e.target.value)}><option value="">All modules</option>{Object.entries(LABELS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</ZafebSelect>
- <ZafebSelect className={input} value={f.bucket} onChange={e=>change('bucket',e.target.value)}>{[['all','All statuses'],['review','Awaiting review'],['ready','Ready to post'],['issues','Exceptions'],['posted','Posted / reversed'],['unmatched','Unmatched bank feed']].map(([k,v])=><option key={k} value={k}>{v}</option>)}</ZafebSelect>
+ <ZafebSelect className={input} value={f.bucket} onChange={e=>change('bucket',e.target.value)}>{[['all','All statuses'],['unposted','Not posted yet'],['review','Awaiting review'],['ready','Ready to post'],['issues','Exceptions'],['posted','Posted / reversed'],['unmatched','Unmatched bank feed']].map(([k,v])=><option key={k} value={k}>{v}</option>)}</ZafebSelect>
  <input type="date" aria-label="From" className={input} value={f.start} onChange={e=>change('start',e.target.value)}/><input type="date" aria-label="To" className={input} value={f.end} onChange={e=>change('end',e.target.value)}/>
  <button className={primary}><Search className="inline mr-1" size={14}/>Search</button><button type="button" className={btn} onClick={()=>{setF(EMPTY);setApplied(EMPTY);setPage(1);setSel(null)}}>Reset</button>
  </form>

@@ -12,8 +12,8 @@ Journal Entry bertanda `is_adjustment` (migrations/63, checkbox "Adjusting entry
 di form New Journal Entry). Mesin hitung: adjustment_core.py.
 
 `status_filter`:
-    all     (default) semua jurnal di Journal Preview (draft/pending/approved/posted)
-    posted  hanya yang sudah POSTED (angka resmi)
+    all     semua jurnal di Journal Preview (draft/pending/approved/posted)
+    posted  (default) hanya yang sudah POSTED (angka resmi, sama dengan Trial Balance)
 Daftar tahun yang punya transaksi: pakai GET /api/v1/reports/trial-balance/periods.
 """
 
@@ -41,7 +41,7 @@ router = APIRouter(prefix="/api/v1/reports/adjustment", tags=["reports-adjustmen
 def laporan_adjustment(
     year: Optional[int] = Query(None, ge=1900, le=9999, description="Tahun buku. Default: tahun terbaru yang punya transaksi."),
     end_month: Optional[int] = Query(None, ge=1, le=12, description="Bulan terakhir. Default: 12."),
-    status_filter: str = Query("all", description="all (semua yang ada di Journal Preview) | posted (hanya posted)"),
+    status_filter: str = Query("posted", description="all (semua yang ada di Journal Preview) | posted (hanya posted)"),
     management_client_id: Optional[str] = Query(None, description="id management_clients (klien); filter utama"),
     client_id: Optional[str] = Query(None, description="id_user management_users; default user yang login kalau management_client_id kosong"),
     current_user: Dict[str, Any] = Depends(get_current_user_v1),

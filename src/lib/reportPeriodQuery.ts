@@ -1,7 +1,7 @@
 // Periode report lewat alamat halaman: Tahun + "Sampai bulan" (kumulatif sejak 1 Januari).
 // Dipakai halaman Reports (kartu -> "Open Report") dan halaman laporan yang membacanya.
 //
-//   /reports/trial-balance?year=2026&month=10
+//   /financial-statements/trial-balance?year=2026&month=10
 //   /reports/adjustment?year=2026&month=10
 //   /reports/general-ledger?start=2026-01-01&end=2026-10-31   (GL & Journal Report memakai rentang tanggal)
 
@@ -34,7 +34,7 @@ export function reportPeriodRange(year: number, month: number): { start: string;
  * `range` (opsional, yyyy-mm-dd): rentang persis dari halaman Reports untuk GL & Journal Report; kosong = 1 Januari s.d. akhir bulan.
  */
 export function withReportPeriod(href: string, year: number, month: number, range?: { start: string; end: string }): string {
-  if (href === '/reports/trial-balance' || href === '/reports/adjustment') {
+  if (href === '/financial-statements/trial-balance' || href === '/reports/adjustment') {
     return `${href}?year=${year}&month=${month}`;
   }
   if (href === '/reports/general-ledger' || href === '/reports/journal-report') {

@@ -14,11 +14,12 @@ import {
 import { BsToolbar, Panel, Segmented, filterLabelCls, thCls, thRowCls, trCls, type ViewProps } from './BsMono';
 import BalanceColumns, { BLOCKS, sideTotal, type BlockKey } from './BalanceColumns';
 import { PeriodFilter } from '../ui/PeriodFilter';
+import { TbCode, TbMismatch, TbPill } from '../TbLink';
 import { Card, DrillPanel, Findings, KpiStrip, RatioScale, StatementSummary, idr, type Kpi } from '../ui/kit';
 import { Timeline, Waterfall } from '../ui/charts';
 import { FS, btnGhost } from '../ui/tokens';
 import { bsTemplateReport, fmtLongDate } from '../statementTemplate';
-import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import { useKodeAkun } from '@/lib/accountCode';
 
 // (a) Balance Sheet default -- dashboard posisi keuangan: ringkasan, 4 angka utama yang
 // mengatur grafik 12 bulan, neraca visual yang mengikuti bulan terpilih, penyebab
@@ -136,6 +137,7 @@ function Dashboard({ m, basis, balanced, from, warnings }: { m: Merged; basis: B
     <>
       <StatementSummary
         status={{ ok: balanced, label: balanced ? 'Balanced' : 'Not balanced', title: `Assets ${fmtAmount(A)}; liabilities plus equity ${fmtAmount(m.le[CUR])}` }}
+        badge={<TbPill statement="balance_sheet" />}
         note={<>Position at {fmtDate(m.dates[CUR])}{pA !== null ? <>. Total assets {pA >= 0 ? 'grew' : 'shrank'} {Math.abs(pA).toFixed(1)}% from {cmpName}</> : null}.</>}
         meterTitle={E >= 0 ? 'Who funded the assets' : undefined}
         segments={E >= 0 ? [{ label: 'Lenders and suppliers', value: L, color: FS.owe }, { label: 'Owners', value: E, color: FS.keep }] : undefined}
@@ -145,6 +147,7 @@ function Dashboard({ m, basis, balanced, from, warnings }: { m: Merged; basis: B
           ? <>The company owns {idr(A)} and owes {idr(L)}, so {idr(E)} belongs to the owners.</>
           : A >= 0 ? <>The company owes {idr(L)} but owns only {idr(A)}, a shortfall of {idr(-E)}.</> : <>Recorded assets are negative ({idr(A)}) while the company owes {idr(L)}. Check the cash and bank balances.</>}
       </StatementSummary>
+      <TbMismatch statement="balance_sheet" />
 
       <WarningsPanel warnings={warnings} />
 
@@ -263,7 +266,7 @@ function DefaultTable({ m, cols, both, setBoth, focus, glRange }: {
     <tr key={`${a.code ?? 'calc'}-${i}`} className={trCls}>
       <td className="pl-14 pr-3 py-1">
         <span className="inline-flex items-center gap-2 min-w-0 text-neutral-500">
-          {a.code ? <span className="font-mono text-[11px]">{kodeAkun(a.code)}</span> : <span className="rounded bg-neutral-200 px-1.5 text-[10px] font-semibold uppercase text-neutral-700">Auto</span>}
+          {a.code ? <TbCode code={a.code} /> : <span className="rounded bg-neutral-200 px-1.5 text-[10px] font-semibold uppercase text-neutral-700">Auto</span>}
           <span className="truncate">{a.name}</span>
           {a.code && <Link href={glHref(a.code, glRange.start, glRange.end)} target="_blank" title="Open in General Ledger" className="hover:text-neutral-900"><ExternalLink size={12} /></Link>}
         </span>

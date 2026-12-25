@@ -240,7 +240,7 @@ export default function AdjustmentClient() {
   const [periods, setPeriods] = useState<TbPeriods | null>(null);
   const [year, setYear] = useState<number>(new Date().getFullYear());
   const [endMonth, setEndMonth] = useState<number>(12);
-  const [statusFilter, setStatusFilter] = useState<AdjStatusFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<AdjStatusFilter>('posted');
   const [data, setData] = useState<AdjustmentReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -325,7 +325,7 @@ export default function AdjustmentClient() {
   const reset = () => {
     const y = periods?.default_year ?? new Date().getFullYear();
     setYear(y); setEndMonth(12); setStatusFilter('all');
-    runQuery({ year: y, endMonth: 12, statusFilter: 'all' });
+    runQuery({ year: y, endMonth: 12, statusFilter: 'posted' });
   };
 
   const download = async (format: PrintFormat) => {

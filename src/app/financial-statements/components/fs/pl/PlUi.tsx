@@ -7,7 +7,8 @@ import { fetchSegments, type SegmentType } from '@/lib/fsStore';
 import { fmtAmount, glHref } from '../fsFormat';
 import { pctChange, type MLine, type MSection } from '../bs/bsData';
 import { PL_LAYOUT, type PlMerged, type Segment } from './plData';
-import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import { useKodeAkun } from '@/lib/accountCode';
+import { TbCode } from '../TbLink';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { KpiCard, KpiRow, Select, filterLabelCls, trCls } from '../bs/BsMono';
 import { btnGhost, cardCls } from '../ui/tokens';
@@ -100,7 +101,7 @@ export function PlTable({ m, head, cells, colCount, glRange, title, minWidth = 8
           <tr key={`${a.code ?? 'calc'}-${i}`} className={trCls}>
             <td className="pl-14 pr-3 py-1 whitespace-nowrap">
               <span className="inline-flex items-center gap-2 min-w-0 text-neutral-500">
-                {a.code ? <span className="font-mono text-[11px]">{kodeAkun(a.code)}</span> : <span className="rounded bg-neutral-200 px-1.5 text-[10px] font-semibold uppercase text-neutral-700">Auto</span>}
+                {a.code ? <TbCode code={a.code} /> : <span className="rounded bg-neutral-200 px-1.5 text-[10px] font-semibold uppercase text-neutral-700">Auto</span>}
                 <span className="truncate">{a.name}</span>
                 {a.code && (
                   <Link href={glHref(a.code, glRange.start, glRange.end)} target="_blank" title="Open in General Ledger" onClick={e => e.stopPropagation()} className="hover:text-neutral-900">

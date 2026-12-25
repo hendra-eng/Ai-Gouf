@@ -1,693 +1,473 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import {
-  AlertTriangle, ArrowLeft, Check, CheckCircle2, ChevronDown, Download, FileSpreadsheet, FileText,
-  Filter, Loader2, RotateCcw, Scale, Search, Wallet, Landmark, TrendingUp, ShieldCheck,
-} from 'lucide-react';
-import { salesFont } from '@/app/transactions/sales/components/salesFont';
-import { KpiSectionLabel, PurchaseKpiTile } from '@/app/transactions/purchase/components/PurchaseKpiTile';
-import { rupiah } from '@/lib/receivablesPayablesStore';
+import { useSearchParams } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Clock, Database, ListTree, Printer, Search, TrendingUp, Wrench, X } from 'lucide-react';
+import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
+import FsShell, { ErrorBlock, LoadingBlock, NoClient } from '@/app/financial-statements/components/fs/FsShell';
+import DownloadMenu from '@/app/financial-statements/components/fs/DownloadMenu';
+import { BsDropdown, Segmented, filterLabelCls, thCls, thRowCls, trCls } from '@/app/financial-statements/components/fs/bs/BsMono';
+import { useBsPeriod } from '@/app/financial-statements/components/fs/bs/BsPeriodFilter';
+import { PeriodFilter } from '@/app/financial-statements/components/fs/ui/PeriodFilter';
+import { FsActions, StatementSummary } from '@/app/financial-statements/components/fs/ui/kit';
+import { btnGhost, btnIcon, cardCls, controlCls, focusCls } from '@/app/financial-statements/components/fs/ui/tokens';
+import { fmtAmount, fmtDate, fmtRp, glHref, todayIso } from '@/app/financial-statements/components/fs/fsFormat';
+import { useTbCheck } from '@/app/financial-statements/components/fs/TbLink';
 import { useActiveClient } from '@/lib/activeClient';
+import { useActivePeriod } from '@/lib/activePeriod';
 import { useAuth } from '@/lib/auth';
-import {
-  fetchTrialBalance, fetchTrialBalancePeriods,
-  type TbAccount, type TbInclude, type TbPeriods, type TbStatusFilter, type TrialBalance,
-} from '@/lib/trialBalanceStore';
-import { printReport, type PrintColumn, type PrintFormat, type PrintReport, type PrintRow, type PrintRowStyle } from '@/lib/printExport';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
-import { readReportPeriodParams } from '@/lib/reportPeriodQuery';
-import { downloadReportsSheet } from '@/lib/reportsWorkbook';
+import { reportPeriodRange } from '@/lib/reportPeriodQuery';
+import type { PrintColumn, PrintReport, PrintRow, PrintRowStyle } from '@/lib/printExport';
+import { fetchTrialBalance, type TbAccount, type TbCheck, type TbGoesTo, type TbGroup, type TbInclude, type TbStatusFilter, type TrialBalance } from '@/lib/trialBalanceStore';
 
-// Reports > Trial Balance. Susunan meniru sheet "TB" Excel: No Account | Account | Saldo Awal |
-// (Debet, Kredit, Balance) per bulan | YTD. Tanpa kolom ADJ (adjustment dikerjakan di aplikasi terpisah).
-// Sumber data = SAMA dengan General Ledger: semua transaksi di Journal Preview (draft / pending /
-// approved / posted) langsung masuk; bagian yang belum posted ditandai. Filter "Posted only" = angka resmi.
+// Trial Balance: semua saldo akun yang menjadi sumber laporan keuangan, sekaligus tempat memeriksa sebelum laporan dibuka.
+//   Transaksi -> Post -> General Ledger -> Trial Balance -> Balance Sheet, P&L, Cash Flow, Changes in Equity
+// Angka "Posted only" dibaca dari saldo per akun yang sama dengan laporan (backend tb_sumber.py).
+// Tiga tampilan: Summary (periode terpilih), Monthly (per bulan), Adjustments (sebelum dan sesudah penyesuaian).
 
-const INCLUDE_OPTIONS: { id: TbInclude; label: string }[] = [
-  { id: 'non_zero', label: 'Accounts with balance or transactions' },
-  { id: 'with_activity', label: 'Accounts with transactions' },
-  { id: 'all', label: 'All accounts' },
+type View = 'summary' | 'monthly' | 'adjustments';
+const VIEWS = [['summary', 'Summary'], ['monthly', 'Monthly'], ['adjustments', 'Adjustments']] as const;
+const INCLUDE: { value: TbInclude; label: string }[] = [
+  { value: 'non_zero', label: 'With a balance' }, { value: 'with_activity', label: 'With transactions' }, { value: 'all', label: 'All accounts' },
 ];
-
-const STATUS_OPTIONS: { id: TbStatusFilter; label: string }[] = [
-  { id: 'all', label: 'All journals (incl. not yet posted)' },
-  { id: 'posted', label: 'Posted only' },
-];
-
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-const STATUS_LABEL: Record<string, string> = {
-  draft: 'Draft', pending: 'Pending', approved: 'Approved', posted: 'Posted', reversed: 'Reversed',
-  need_review: 'Need review', open: 'Open',
+const STATUS: { value: TbStatusFilter; label: string }[] = [{ value: 'posted', label: 'Posted only' }, { value: 'all', label: 'Include not posted' }];
+const GROUP_LABEL: Record<string, string> = {
+  ASSET: 'Assets', LIABILITY: 'Liabilities', EQUITY: 'Equity', REVENUE: 'Revenue', 'COST OF SALES': 'Cost of sales', EXPENSE: 'Operating expenses',
+  'OTHER INCOME': 'Other income', 'OTHER EXPENSE': 'Other expenses', 'INCOME TAX': 'Income tax',
 };
-
-const statusLabel = (s: string) => STATUS_LABEL[s] ?? s.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
-
-const fmtNumber = (n: number) => Math.abs(n).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-
-/** Angka di sisi normal akun: 0 -> "–", negatif -> "(1.000)". */
-function fmt(n: number | null | undefined): string {
-  if (n === null || n === undefined || Math.abs(n) < 0.005) return '–';
-  return n < 0 ? `(${fmtNumber(n)})` : fmtNumber(n);
-}
-
-function pad2(n: number) { return String(n).padStart(2, '0'); }
-
-// Dropdown Period (sama dengan General Ledger). Trial Balance dihitung per bulan dalam satu tahun, jadi tiap pilihan
-// diterjemahkan ke tahun + bulan awal + bulan akhir. Saldo tetap dihitung sejak 1 Januari; bulan awal hanya membatasi kolom yang tampil/diunduh.
-type TbPeriodId = 'latest' | 'this_month' | 'last_month' | 'this_quarter' | 'last_quarter' | 'this_year' | 'last_year' | 'custom';
-
-const TB_PERIODS: { id: TbPeriodId; label: string }[] = [
-  { id: 'latest', label: 'Year to Date (latest data)' },
-  { id: 'this_month', label: 'This Month' },
-  { id: 'last_month', label: 'Last Month' },
-  { id: 'this_quarter', label: 'This Quarter' },
-  { id: 'last_quarter', label: 'Last Quarter' },
-  { id: 'this_year', label: 'This Year' },
-  { id: 'last_year', label: 'Last Year' },
-  { id: 'custom', label: 'Custom' },
-];
-
-function periodRange(p: TbPeriodId, today = new Date()): { year: number; from: number; to: number } | null {
-  const y = today.getFullYear();
-  const m = today.getMonth() + 1; // 1..12
-  const q = Math.floor((m - 1) / 3); // 0..3
-  switch (p) {
-    case 'this_month': return { year: y, from: m, to: m };
-    case 'last_month': return m === 1 ? { year: y - 1, from: 12, to: 12 } : { year: y, from: m - 1, to: m - 1 };
-    case 'this_quarter': return { year: y, from: q * 3 + 1, to: q * 3 + 3 };
-    case 'last_quarter': return q === 0 ? { year: y - 1, from: 10, to: 12 } : { year: y, from: (q - 1) * 3 + 1, to: q * 3 };
-    case 'this_year': return { year: y, from: 1, to: 12 };
-    case 'last_year': return { year: y - 1, from: 1, to: 12 };
-    default: return null;
-  }
-}
-
-function monthRange(year: number, month: number): { start: string; end: string } {
-  const last = new Date(year, month, 0).getDate();
-  return { start: `${year}-${pad2(month)}-01`, end: `${year}-${pad2(month)}-${pad2(last)}` };
-}
-
-const inputClass = 'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 shadow-sm transition-colors focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300';
-
-function NeutralSelect<T extends string>({ value, onChange, options }: {
-  value: T; onChange: (v: T) => void; options: { id: T; label: string }[];
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
-  }, [open]);
-  const current = options.find(o => o.id === value);
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(o => !o)}
-        className={`${inputClass} flex items-center justify-between gap-2 text-left hover:border-neutral-700`}
-      >
-        <span className="truncate">{current?.label ?? ''}</span>
-        <ChevronDown size={16} className={`shrink-0 text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div role="listbox" className="absolute left-0 z-30 mt-1 w-full min-w-max overflow-hidden rounded-lg border border-neutral-300 bg-white py-1 shadow-lg">
-          {options.map(o => {
-            const active = o.id === value;
-            return (
-              <button
-                key={o.id} type="button" role="option" aria-selected={active}
-                onClick={() => { onChange(o.id); setOpen(false); }}
-                className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-neutral-200 hover:text-neutral-900 ${active ? 'bg-neutral-100 font-semibold text-neutral-900' : 'font-medium text-neutral-700'}`}
-              >
-                {o.label}
-                {active && <Check size={14} className="shrink-0 text-neutral-800" />}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Export ───────────────────────────────────────────────────────────
-
-function buildPrintReport(tb: TrialBalance, companyName: string, printedBy?: string, fromMonth = 1): PrintReport {
-  const n = tb.periode.end_month;
-  const from = Math.min(Math.max(fromMonth, 1), n);
-  const columns: PrintColumn[] = [
-    { key: 'code', header: 'No Account', width: 14 },
-    { key: 'name', header: 'Account', width: 40 },
-    { key: 'opening', header: 'Opening', type: 'money', width: 18 },
-  ];
-  for (let i = from - 1; i < n; i++) {
-    columns.push({ key: `d${i}`, header: `${MONTH_NAMES[i]} Debit`, type: 'money', width: 16, excelOnly: true });
-    columns.push({ key: `k${i}`, header: `${MONTH_NAMES[i]} Credit`, type: 'money', width: 16, excelOnly: true });
-    columns.push({ key: `b${i}`, header: `${MONTH_NAMES[i]}`, type: 'money', width: 18 });
-  }
-  columns.push({ key: 'ytd', header: 'YTD', type: 'money', width: 20 });
-
-  const rows: PrintRow[] = [];
-  const styles: (PrintRowStyle | undefined)[] = [];
-  const push = (r: PrintRow, s?: PrintRowStyle) => { rows.push(r); styles.push(s); };
-  const monthCells = (ms: { debit?: number; kredit?: number; balance: number }[]) => {
-    const o: PrintRow = {};
-    ms.forEach((m, i) => { if (m.debit !== undefined) o[`d${i}`] = m.debit || null; if (m.kredit !== undefined) o[`k${i}`] = m.kredit || null; o[`b${i}`] = m.balance; });
-    return o;
-  };
-
-  tb.groups.forEach(g => {
-    push({ code: g.label }, 'section');
-    g.accounts.forEach(a => push({
-      code: kodeAkun(a.account_code), name: a.account_name + (a.in_coa ? '' : ' (not in COA)'),
-      opening: a.opening_balance, ...monthCells(a.months), ytd: a.ytd,
-    }));
-    if (g.key === 'EQUITY') {
-      if (Math.abs(tb.carry_forward.prior_year_profit) >= 0.005) {
-        const v = tb.carry_forward.prior_year_profit;
-        push({ name: 'Prior Year Profit / Loss (not yet closed)', opening: v, ...monthCells(Array.from({ length: n }, () => ({ balance: v }))), ytd: v });
-      }
-      push({ code: '3300', name: 'Current Year Profit / Loss', ...monthCells(tb.current_year_profit.cumulative.map(v => ({ balance: v }))), ytd: tb.current_year_profit.ytd });
-    }
-    push({ name: `Total ${g.label}`, opening: g.total.opening_balance, ...monthCells(g.total.months), ytd: g.total.ytd }, 'total');
-  });
-  push({ name: 'Total Assets', ...monthCells(tb.totals.total_asset.map(v => ({ balance: v }))), ytd: tb.totals.total_asset_ytd }, 'total');
-  push({ name: 'Total Liabilities + Equities', ...monthCells(tb.totals.total_liabilities_equity.map(v => ({ balance: v }))), ytd: tb.totals.total_liabilities_equity_ytd }, 'total');
-  push({ name: 'Control (Assets − Liabilities − Equities)', ...monthCells(tb.totals.control.map(v => ({ balance: v }))), ytd: tb.totals.control_ytd }, 'total');
-  push({ name: 'Profit (Loss)', ...monthCells(tb.current_year_profit.months.map(v => ({ balance: v }))), ytd: tb.current_year_profit.ytd }, 'total');
-
-  const statusTxt = tb.filter.status_filter === 'posted' ? 'Posted journals only' : 'All journals in Journal Preview (incl. not yet posted)';
-  return {
-    title: 'Trial Balance',
-    fileBase: `Trial-Balance-${tb.periode.year}-${from > 1 ? `${MONTH_NAMES[from - 1]}-` : ''}${MONTH_NAMES[n - 1]}`,
-    companyName,
-    subtitle: `${MONTH_NAMES[from - 1]} – ${MONTH_NAMES[n - 1]} ${tb.periode.year} · ${statusTxt} · Balance shown on the normal side of each account; P&L accounts per month, YTD = sum of months`,
-    orientation: 'landscape',
-    printedBy,
-    table: { columns, rows, rowStyles: styles },
-  };
-}
-
-// ── Tabel ────────────────────────────────────────────────────────────
-
-const TH = 'border-t border-b border-neutral-800 bg-neutral-300 text-[11px] font-bold uppercase tracking-wide text-black';
-const STICKY_1 = 'sticky left-0 z-10 w-28 min-w-[7rem]';
-const STICKY_2 = 'sticky left-[7rem] z-10 w-64 min-w-[16rem] shadow-[1px_0_0_0_rgb(212,212,212)]';
-
-function Cell({ v, bold, muted }: { v: number | null | undefined; bold?: boolean; muted?: boolean }) {
-  return (
-    <td className={`px-3 py-2 text-right tabular-nums whitespace-nowrap ${bold ? 'font-semibold' : ''} ${typeof v === 'number' && v < 0 ? 'text-red-700' : bold ? 'text-neutral-900' : muted ? 'text-neutral-500' : 'text-neutral-800'}`}>
-      {fmt(v)}
-    </td>
-  );
-}
-
-function AccountRow({ a, tb, from }: { a: TbAccount; tb: TrialBalance; from: number }) {
-  const { year } = tb.periode;
-  const tag = a.unposted_lines > 0
-    ? `${a.unposted_lines} line(s) not posted yet — Dr ${fmtNumber(a.unposted_debit)} / Cr ${fmtNumber(a.unposted_kredit)}`
-    : null;
-  const canDrill = a.account_code !== '(no code)';
-  return (
-    <tr className="group border-t border-neutral-200 hover:bg-neutral-50">
-      <td className={`${STICKY_1} bg-white px-4 py-2 font-mono text-xs text-neutral-900 group-hover:bg-neutral-50`}>{a.account_code === '(no code)' ? a.account_code : kodeAkun(a.account_code)}</td>
-      <td className={`${STICKY_2} bg-white px-3 py-2 text-neutral-900 group-hover:bg-neutral-50`}>
-        <span className="flex items-center gap-2">
-          <span className="truncate">{a.account_name}</span>
-          {tag && <span title={tag} className="h-2 w-2 shrink-0 rounded-full bg-amber-500" aria-label={tag} />}
-          {!a.in_coa && <span title="Account is not in the client's COA" className="shrink-0 rounded-full border border-amber-400 bg-amber-50 px-1.5 text-[10px] font-semibold uppercase text-amber-800">No COA</span>}
-        </span>
-      </td>
-      <Cell v={a.opening_balance} muted />
-      {a.months.map((m, i) => {
-        if (i + 1 < from) return null;
-        const active = m.debit !== 0 || m.kredit !== 0;
-        const r = monthRange(year, i + 1);
-        return (
-          <React.Fragment key={i}>
-            <Cell v={m.debit} muted />
-            <Cell v={m.kredit} muted />
-            <td className={`px-3 py-2 text-right tabular-nums whitespace-nowrap ${m.balance < 0 ? 'text-red-700' : 'text-neutral-900'}`}>
-              {active && canDrill ? (
-                <Link
-                  href={`/reports/general-ledger?account=${encodeURIComponent(a.account_code)}&start=${r.start}&end=${r.end}&status_filter=${tb.filter.status_filter}`}
-                  title="Open in General Ledger" className="underline-offset-2 hover:underline"
-                >{fmt(m.balance)}</Link>
-              ) : fmt(m.balance)}
-            </td>
-          </React.Fragment>
-        );
-      })}
-      <Cell v={a.ytd} bold />
-    </tr>
-  );
-}
-
-function SumRow({ label, opening, months, ytd, tone = 'total', showDK, n, from = 1 }: {
-  label: string; opening?: number; months: { debit?: number; kredit?: number; balance: number }[]; ytd: number;
-  tone?: 'total' | 'grand' | 'plain'; showDK?: boolean; n: number; from?: number;
-}) {
-  const cls = tone === 'grand' ? 'bg-neutral-800 text-white' : tone === 'total' ? 'bg-neutral-100 font-semibold' : '';
-  const stickyBg = tone === 'grand' ? 'bg-neutral-800' : tone === 'total' ? 'bg-neutral-100' : 'bg-white';
-  const num = (v: number | undefined) => (
-    <td className={`px-3 py-2 text-right tabular-nums whitespace-nowrap ${tone === 'grand' ? 'text-white' : v !== undefined && v < 0 ? 'text-red-700' : 'text-neutral-900'}`}>{fmt(v)}</td>
-  );
-  return (
-    <tr className={`border-t border-neutral-300 ${cls}`}>
-      <td className={`${STICKY_1} ${stickyBg} px-4 py-2`} />
-      <td className={`${STICKY_2} ${stickyBg} px-3 py-2`}>{label}</td>
-      {num(opening)}
-      {Array.from({ length: n }, (_, i) => {
-        if (i + 1 < from) return null;
-        const m = months[i];
-        return (
-          <React.Fragment key={i}>
-            {showDK ? num(m?.debit) : <td />}
-            {showDK ? num(m?.kredit) : <td />}
-            {num(m?.balance)}
-          </React.Fragment>
-        );
-      })}
-      {num(ytd)}
-    </tr>
-  );
-}
-
-function TbTable({ tb, search, fromMonth }: { tb: TrialBalance; search: string; fromMonth: number }) {
-  const n = tb.periode.end_month;
-  const from = Math.min(Math.max(fromMonth, 1), n);
-  const q = search.trim().toLowerCase();
-  const match = (a: TbAccount) => !q || a.account_code.toLowerCase().includes(q) || kodeAkun(a.account_code).toLowerCase().includes(q) || a.account_name.toLowerCase().includes(q);
-  const span = 3 + (n - from + 1) * 3;
-  const prior = tb.carry_forward.prior_year_profit;
-  const searching = q.length > 0;
-
-  return (
-    <div className="overflow-auto scrollbar-thin max-h-[75vh] rounded-[10px] border border-neutral-300 bg-white shadow-sm">
-      <table className="w-full border-separate border-spacing-0 text-xs">
-        <thead className="sticky top-0 z-20">
-          <tr>
-            <th rowSpan={2} className={`${TH} ${STICKY_1} !z-30 px-4 py-2.5 text-left`}>No Account</th>
-            <th rowSpan={2} className={`${TH} ${STICKY_2} !z-30 px-3 py-2.5 text-left`}>Account</th>
-            <th rowSpan={2} className={`${TH} px-3 py-2.5 text-right min-w-[7rem]`}>{from > 1 ? 'Opening (1 Jan)' : 'Opening'}</th>
-            {tb.periode.months.filter((_, i) => i + 1 >= from).map(m => (
-              <th key={m} colSpan={3} className={`${TH} border-l border-neutral-500 px-3 py-2 text-center`}>{m} {tb.periode.year}</th>
-            ))}
-            <th rowSpan={2} className={`${TH} border-l border-neutral-500 px-3 py-2.5 text-right min-w-[7.5rem]`}>YTD</th>
-          </tr>
-          <tr>
-            {tb.periode.months.filter((_, i) => i + 1 >= from).map(m => (
-              <React.Fragment key={m}>
-                <th className={`${TH} border-l border-neutral-500 px-3 py-1.5 text-right min-w-[6rem]`}>Debit</th>
-                <th className={`${TH} px-3 py-1.5 text-right min-w-[6rem]`}>Credit</th>
-                <th className={`${TH} px-3 py-1.5 text-right min-w-[6.5rem]`}>Balance</th>
-              </React.Fragment>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {tb.groups.map(g => {
-            const accounts = g.accounts.filter(match);
-            if (searching && accounts.length === 0) return null;
-            return (
-              <React.Fragment key={g.key}>
-                <tr><td colSpan={span + 1} className="border-t border-neutral-800 bg-neutral-200 py-2 text-[11px] font-bold uppercase tracking-wide text-neutral-900"><div className="sticky left-4 w-max">{g.label}</div></td></tr>
-                {accounts.map(a => <AccountRow key={a.account_code} a={a} tb={tb} from={from} />)}
-                {g.key === 'EQUITY' && !searching && (
-                  <>
-                    {Math.abs(prior) >= 0.005 && (
-                      <SumRow from={from} tone="plain" n={n} label="Prior Year Profit / Loss (not yet closed)" opening={prior}
-                        months={Array.from({ length: n }, () => ({ balance: prior }))} ytd={prior} />
-                    )}
-                    <SumRow from={from} tone="plain" n={n} label="3300 · Current Year Profit / Loss"
-                      months={tb.current_year_profit.cumulative.map(v => ({ balance: v }))} ytd={tb.current_year_profit.ytd} />
-                  </>
-                )}
-                {!searching && (
-                  <SumRow from={from} tone="total" n={n} showDK label={`Total ${g.label}`} opening={g.total.opening_balance} months={g.total.months} ytd={g.total.ytd} />
-                )}
-              </React.Fragment>
-            );
-          })}
-          {!searching && (
-            <>
-              <tr><td colSpan={span + 1} className="h-3" /></tr>
-              <SumRow from={from} tone="grand" n={n} label="Total Assets" months={tb.totals.total_asset.map(v => ({ balance: v }))} ytd={tb.totals.total_asset_ytd} />
-              <SumRow from={from} tone="grand" n={n} label="Total Liabilities + Equities" months={tb.totals.total_liabilities_equity.map(v => ({ balance: v }))} ytd={tb.totals.total_liabilities_equity_ytd} />
-              <SumRow from={from} tone="total" n={n} label="Control (Assets − Liabilities − Equities)" months={tb.totals.control.map(v => ({ balance: v }))} ytd={tb.totals.control_ytd} />
-              <SumRow from={from} tone="total" n={n} label="Profit (Loss)" months={tb.current_year_profit.months.map(v => ({ balance: v }))} ytd={tb.current_year_profit.ytd} />
-            </>
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-// ── Page ─────────────────────────────────────────────────────────────
+const STATEMENT_HREF: Record<string, string> = {
+  balance_sheet: '/financial-statements/balance-sheet', profit_loss: '/financial-statements/profit-loss',
+  cash_flow: '/financial-statements/cash-flow', changes_in_equity: '/financial-statements/changes-in-equity',
+};
+const NO_CODE = '(no code)';
+const n = (v: number) => v.toLocaleString('id-ID');
+const plural = (v: number, s: string) => `${n(v)} ${s}${v === 1 ? '' : 's'}`;
+const code = (c: string) => (c === NO_CODE ? c : kodeAkun(c));
+const hasAdj = (a: TbAccount) => Math.abs(a.range.adj_debit) >= 0.005 || Math.abs(a.range.adj_kredit) >= 0.005;
 
 export default function TrialBalanceClient() {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
-  const { clients, activeClientId, activeClientName, hydrated } = useActiveClient();
+  const { activeClientId, activeClientName, hydrated } = useActiveClient();
   const { user } = useAuth();
-
-  const [periods, setPeriods] = useState<TbPeriods | null>(null);
-  // Filter tanggal (sama seperti General Ledger). Trial Balance dihitung per bulan dalam satu tahun,
-  // jadi tanggal dibulatkan ke bulan penuh; endAuto = "bulan terakhir yang punya data".
-  const [startDate, setStartDate] = useState<string>(`${new Date().getFullYear()}-01-01`);
-  const [endDate, setEndDate] = useState<string>('');
-  const [endAuto, setEndAuto] = useState(true);
-  const [period, setPeriod] = useState<TbPeriodId>('latest');
-  const [viewFrom, setViewFrom] = useState<number>(1); // bulan awal yang sedang tampil (hasil Apply Filter terakhir)
+  const { setCustom } = useActivePeriod();
+  const params = useSearchParams();
+  const period = useBsPeriod(todayIso());
+  const { from, to } = period;
+  const [view, setView] = useState<View>('summary');
   const [include, setInclude] = useState<TbInclude>('non_zero');
-  const [statusFilter, setStatusFilter] = useState<TbStatusFilter>('posted');
-  const year = Number(startDate.slice(0, 4)) || new Date().getFullYear();
-  const startMonth = Number(startDate.slice(5, 7)) || 1;
-  const endMonth = endAuto ? 'auto' : String(Number(endDate.slice(5, 7)) || 12);
-
-  const [data, setData] = useState<TrialBalance | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<TbStatusFilter>('posted');
   const [search, setSearch] = useState('');
-  const [downloadOpen, setDownloadOpen] = useState(false);
-  const [downloading, setDownloading] = useState<PrintFormat | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const downloadRef = useRef<HTMLDivElement>(null);
 
-  const companyName = activeClientName ?? clients.find(c => c.id === activeClientId)?.companyName ?? '';
-
-  const runQuery = useCallback(async (q: { year: number; endMonth: string; include: TbInclude; statusFilter: TbStatusFilter; from?: number }) => {
-    if (!activeClientId) return;
-    abortRef.current?.abort();
-    const ctrl = new AbortController();
-    abortRef.current = ctrl;
-    setLoading(true);
-    setError(null);
-    try {
-      const tb = await fetchTrialBalance({
-        managementClientId: activeClientId, year: q.year, include: q.include, statusFilter: q.statusFilter,
-        endMonth: q.endMonth === 'auto' ? undefined : Number(q.endMonth),
-      }, ctrl.signal);
-      setData(tb);
-      if (q.endMonth === 'auto') setEndDate(monthRange(q.year, tb.periode.end_month).end);
-      setViewFrom(q.from ?? 1);
-      setSearch('');
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return;
-      setError(e instanceof Error ? e.message : 'Failed to load trial balance');
-      setData(null);
-    } finally {
-      if (abortRef.current === ctrl) setLoading(false);
-    }
-  }, [activeClientId]);
-
-  // Klien aktif siap / berganti -> muat daftar tahun, lalu langsung tampilkan tahun terbaru.
+  // Tautan masuk: ?start=&end= atau ?year=&month= (halaman Reports), dan ?account= dari angka di laporan.
+  const linkDone = useRef(false);
   useEffect(() => {
-    abortRef.current?.abort();
-    setData(null);
-    setError(null);
-    setPeriods(null);
-    if (!hydrated || !activeClientId) return;
-    const ctrl = new AbortController();
-    fetchTrialBalancePeriods(activeClientId, statusFilter, ctrl.signal)
-      .then(p => {
-        setPeriods(p);
-        // Dari halaman Reports: ?year=2026&month=10 -> periode terpilih dipakai; selain itu default.
-        const dariReports = readReportPeriodParams(window.location.search);
-        const y = dariReports ? dariReports.year : p.default_year;
-        const em = dariReports ? String(dariReports.month) : 'auto';
-        setStartDate(`${y}-01-01`);
-        setEndAuto(!dariReports);
-        setEndDate(dariReports ? monthRange(y, dariReports.month).end : '');
-        setPeriod(dariReports ? 'custom' : 'latest');
-        runQuery({ year: y, endMonth: em, include, statusFilter, from: 1 });
-      })
-      .catch(e => { if ((e as Error).name !== 'AbortError') setError(e instanceof Error ? e.message : 'Failed to load periods'); });
-    return () => ctrl.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- hanya saat klien aktif berganti
-  }, [hydrated, activeClientId]);
+    if (linkDone.current) return;
+    linkDone.current = true;
+    const ok = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
+    const s = params.get('start'), e = params.get('end'), y = Number(params.get('year')), m = Number(params.get('month'));
+    if (ok(s) && ok(e) && s <= e) setCustom(s, e);
+    else if (y >= 1900 && y <= 9999) { const r = reportPeriodRange(y, m >= 1 && m <= 12 ? m : 12); setCustom(r.start, r.end); }
+    if (params.get('view') === 'adjustments') setView('adjustments');
+    const acc = params.get('account');
+    if (acc) setSearch(acc);
+  }, [params, setCustom]);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
-
-  useEffect(() => {
-    if (!downloadOpen) return;
-    const close = (e: MouseEvent) => { if (downloadRef.current && !downloadRef.current.contains(e.target as Node)) setDownloadOpen(false); };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [downloadOpen]);
-
-  const changePeriod = (p: TbPeriodId) => {
-    setPeriod(p);
-    if (p === 'latest') {
-      const y = periods?.default_year ?? new Date().getFullYear();
-      setStartDate(`${y}-01-01`);
-      setEndAuto(true);
-      setEndDate('');
-      return;
-    }
-    const r = periodRange(p);
-    if (r) {
-      setStartDate(monthRange(r.year, r.from).start);
-      setEndDate(monthRange(r.year, r.to).end);
-      setEndAuto(false);
-    }
+  const tbQuery = useQuery({
+    queryKey: ['fs', 'trial-balance', activeClientId, from, to, include, status],
+    queryFn: ({ signal }) => fetchTrialBalance({ managementClientId: activeClientId!, year: Number(to.slice(0, 4)), include, statusFilter: status, startDate: from, endDate: to }, signal),
+    enabled: hydrated && !!activeClientId && period.valid,
+    placeholderData: (prev, q) => (q?.queryKey[2] === activeClientId ? prev : undefined),
+  });
+  const check = useTbCheck(true);
+  const tb = tbQuery.data ?? null;
+  const loading = tbQuery.isFetching;
+  const company = activeClientName ?? '';
+  const build = () => buildReport(tb!, view, company, user?.nama || user?.username);
+  // Excel per bulan memakai sheet TB yang sama dengan workbook di halaman Reports.
+  const monthlyExcel = async () => {
+    const { downloadReportsSheet } = await import('@/lib/reportsWorkbook');
+    const { year, end_month: end, range_start } = tb!.periode;
+    await downloadReportsSheet({ companyName: company, periodLabel: rangeLabel(tb!), year, endMonth: end, startMonth: Number(range_start.slice(5, 7)), managementClientId: activeClientId, statusFilter: status }, 'TB');
   };
-
-  const validation = !activeClientId
-    ? 'Select a company first.'
-    : !startDate || (!endAuto && !endDate)
-      ? 'Start date and end date are required.'
-      : !endAuto && startDate > endDate
-        ? 'Start date must be on or before end date.'
-        : !endAuto && endDate.slice(0, 4) !== startDate.slice(0, 4)
-          ? 'Start and end date must be in the same year — the trial balance is calculated per year.'
-          : null;
-  const apply = () => { if (!validation) runQuery({ year, endMonth, include, statusFilter, from: startMonth }); };
-  const reset = () => {
-    const y = periods?.default_year ?? new Date().getFullYear();
-    setStartDate(`${y}-01-01`); setEndAuto(true); setEndDate(''); setPeriod('latest'); setInclude('non_zero'); setStatusFilter('posted');
-    runQuery({ year: y, endMonth: 'auto', include: 'non_zero', statusFilter: 'posted', from: 1 });
-  };
-
-  const download = async (format: PrintFormat) => {
-    if (!data) return;
-    setDownloadOpen(false);
-    setDownloading(format);
-    try {
-      if (format === 'excel') {
-        // Excel = sheet "TB" saja, dengan template yang sama seperti sheet TB di workbook Financial Statement (halaman Reports).
-        // Periode mengikuti data yang sedang tampil di halaman ini.
-        const { year: y, end_month: m } = data.periode;
-        const from = Math.min(viewFrom, m);
-        const label = from === m ? `${MONTH_NAMES[m - 1]} ${y}` : `${MONTH_NAMES[from - 1]} – ${MONTH_NAMES[m - 1]} ${y}`;
-        await downloadReportsSheet({ companyName, periodLabel: label, year: y, endMonth: m, startMonth: from, managementClientId: activeClientId ?? null }, 'TB');
-      } else {
-        await printReport(buildPrintReport(data, companyName, user?.nama || user?.username, viewFrom), format);
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to download the Excel file.');
-    } finally {
-      setDownloading(null);
-    }
-  };
-
-  const accountCount = data ? data.groups.reduce((s, g) => s + g.accounts.length, 0) : 0;
-  const balanced = data ? data.balance_check.debit_equals_kredit && data.balance_check.balance_sheet_balanced : true;
+  const wholeMonths = !!tb && Number(tb.periode.end_date.slice(8)) === new Date(tb.periode.year, tb.periode.end_month, 0).getDate();
 
   return (
-    <div className={`${salesFont.className} px-6 py-5 lg:px-8 xl:px-10 max-w-screen-2xl mx-auto space-y-5 fade-in`}>
-      {/* Header */}
-      <div data-zafeb-header="true" className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-        <div>
-          <Link href="/reports" className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-neutral-500 transition-colors hover:text-neutral-900">
-            <ArrowLeft size={15} /> Reports
-          </Link>
-          <h1 data-zafeb-type="page-title" className="flex items-center gap-3 text-2xl font-semibold tracking-tight text-neutral-900">
-            <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-neutral-100 ring-1 ring-neutral-200">
-              <Scale size={22} className="text-neutral-700" />
-            </span>
-            Trial Balance
-          </h1>
-          <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">
-            Opening balance, monthly movements, and ending balances by account{companyName ? ` · ${companyName}` : ''}.
-          </p>
-        </div>
-
-        <div className="relative" ref={downloadRef}>
-          <button
-            type="button" onClick={() => setDownloadOpen(o => !o)}
-            disabled={!data || accountCount === 0 || downloading !== null}
-            className="inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-            Download <ChevronDown size={15} />
-          </button>
-          {downloadOpen && (
-            <div className="absolute right-0 z-30 mt-1 w-48 rounded-lg border border-neutral-300 bg-white py-1 shadow-lg">
-              {([['pdf', 'PDF', FileText], ['csv', 'CSV', FileText], ['excel', 'Excel (XLSX)', FileSpreadsheet]] as const).map(([fmtId, label, Icon]) => (
-                <button
-                  key={fmtId} type="button" onClick={() => download(fmtId)}
-                  className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-200"
-                >
-                  <Icon size={16} className="text-neutral-600" /> {label}
-                </button>
-              ))}
+    <FsShell title="Trial Balance" subtitle="Every account balance behind the financial statements." actions={<Segmented value={view} onChange={setView} options={VIEWS} />}>
+      {!hydrated ? <LoadingBlock /> : !activeClientId ? <NoClient /> : (
+        <>
+          <PeriodFilter p={period} loading={loading}>
+            <div className={filterLabelCls}>Accounts<BsDropdown value={include} onChange={v => setInclude(v as TbInclude)} options={INCLUDE} align="right" /></div>
+            <div className={filterLabelCls}>Transactions<BsDropdown value={status} onChange={v => setStatus(v as TbStatusFilter)} options={STATUS} align="right" /></div>
+          </PeriodFilter>
+          <FsActions>
+            <button type="button" onClick={() => window.print()} className={btnIcon} title="Print" aria-label="Print"><Printer size={15} /></button>
+            <DownloadMenu variant="mono" disabled={!tb?.has_data || loading} build={build} excelOverride={view === 'monthly' && wholeMonths ? monthlyExcel : undefined} />
+          </FsActions>
+          {!period.valid && <ErrorBlock message="The start date must be on or before the end date." />}
+          {tbQuery.error && <ErrorBlock message={(tbQuery.error as Error).message} />}
+          {!tb && loading && <LoadingBlock />}
+          {tb && (
+            <div className={`space-y-4 motion-safe:transition-opacity ${loading ? 'opacity-60' : ''}`}>
+              <Summary tb={tb} check={check.data} checking={check.isFetching} failed={check.isError} />
+              <Kpis tb={tb} check={check.data} to={to} />
+              <Issues check={check.data} from={tb.periode.range_start} to={to} />
+              <Accounts key={activeClientId} tb={tb} view={view} search={search} setSearch={setSearch} />
             </div>
           )}
-        </div>
-      </div>
-
-      {/* Filter */}
-      <form onSubmit={e => { e.preventDefault(); apply(); }} className="panel-top-line relative space-y-4 rounded-[10px] border border-neutral-300 bg-white p-5 pt-6 shadow-sm">
-        <KpiSectionLabel><Filter size={14} className="text-neutral-700" /> Filters</KpiSectionLabel>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[12rem_11rem_11rem_16rem_minmax(0,1fr)] gap-4">
-          <label className="block">
-            <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">Period</span>
-            <NeutralSelect value={period} onChange={changePeriod} options={TB_PERIODS} />
-          </label>
-          <label className="block">
-            <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">Start Date</span>
-            <input type="date" value={startDate} max={endDate || undefined} onChange={e => { setStartDate(e.target.value); setPeriod('custom'); }} className={inputClass} required />
-          </label>
-          <label className="block">
-            <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">End Date</span>
-            <input type="date" value={endDate} min={startDate || undefined} onChange={e => { setEndDate(e.target.value); setEndAuto(false); setPeriod('custom'); }} className={inputClass} required={!endAuto} />
-          </label>
-          <label className="block">
-            <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">Include Account</span>
-            <NeutralSelect value={include} onChange={setInclude} options={INCLUDE_OPTIONS} />
-          </label>
-          <label className="block">
-            <span className="block text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1.5">Journal Status</span>
-            <NeutralSelect value={statusFilter} onChange={setStatusFilter} options={STATUS_OPTIONS} />
-          </label>
-        </div>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-          <p className={`text-xs font-medium ${validation && hydrated ? 'text-amber-700' : 'text-neutral-500'}`}>
-            {hydrated && validation ? validation : 'Transactions in Journal Preview (draft, pending, approved, posted) go straight into the trial balance, same as the General Ledger. Rejected and voided are excluded. The trial balance is monthly, so the dates are rounded to whole months.'}
-          </p>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={reset} className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">
-              <RotateCcw size={15} /> Reset
-            </button>
-            <button
-              type="submit" disabled={!!validation || loading}
-              className="inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-800 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {loading ? <Loader2 size={15} className="animate-spin" /> : <Filter size={15} />} Apply Filter
-            </button>
-          </div>
-        </div>
-      </form>
-
-      {error && <div className="border border-neutral-800 bg-neutral-100 text-neutral-900 rounded-[10px] px-4 py-3 text-sm">{error}</div>}
-
-      {loading && !data && (
-        <div className="space-y-2">{[0, 1, 2, 3].map(i => <div key={i} className="h-16 rounded-[10px] bg-neutral-100 animate-pulse" />)}</div>
+        </>
       )}
+    </FsShell>
+  );
+}
 
-      {data && (
-        <div className={`space-y-4 ${loading ? 'opacity-60 pointer-events-none' : ''}`}>
-          {/* Banner */}
-          <div className="space-y-2">
-            <div className={`flex items-start gap-2.5 rounded-[10px] border px-4 py-3 text-sm ${balanced ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-red-300 bg-red-50 text-red-900'}`}>
-              {balanced ? <CheckCircle2 size={18} className="mt-0.5 shrink-0" /> : <AlertTriangle size={18} className="mt-0.5 shrink-0" />}
-              <p>
-                {balanced
-                  ? `Balanced: total debit equals total credit (${fmtNumber(data.balance_check.total_debit)}) and Assets = Liabilities + Equities.`
-                  : `Out of balance: debit − credit = ${fmtNumber(data.balance_check.difference)}, control (Assets − Liabilities − Equities) = ${fmtNumber(data.totals.control_ytd)}.`}
-              </p>
-            </div>
+const rangeLabel = (tb: TrialBalance) => `${fmtDate(tb.periode.range_start)} – ${fmtDate(tb.periode.end_date)}`;
 
-            {data.unposted.has_unposted && (
-              <div className="rounded-[10px] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                <div className="flex items-start gap-2.5">
-                  <AlertTriangle size={18} className="mt-0.5 shrink-0" />
-                  <div className="space-y-1.5">
-                    <p>
-                      {data.unposted.lines.toLocaleString('id-ID')} journal lines (Dr {fmtNumber(data.unposted.debit)} / Cr {fmtNumber(data.unposted.kredit)}) are not posted yet.
-                      They are already included in this trial balance. Accounts with an amber dot contain them.
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {data.status_summary.map(s => (
-                        <span key={s.status} className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${s.posted ? 'border-neutral-300 bg-white text-neutral-700' : 'border-amber-400 bg-amber-100 text-amber-900'}`}>
-                          {statusLabel(s.status)} · {s.journals.toLocaleString('id-ID')} journals
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+// ── Kesimpulan & pemeriksaan ─────────────────────────────────────────
 
-            {data.tanpa_coa.accounts > 0 && (
-              <div className="flex items-start gap-2.5 rounded-[10px] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                <AlertTriangle size={18} className="mt-0.5 shrink-0" />
-                <p>
-                  {data.tanpa_coa.accounts} account(s) in the journals are not in this client&apos;s COA
-                  ({data.tanpa_coa.codes.slice(0, 8).map(c => (c === '(no code)' ? c : kodeAkun(c))).join(', ')}{data.tanpa_coa.codes.length > 8 ? ', …' : ''};
-                  Dr {fmtNumber(data.tanpa_coa.debit)} / Cr {fmtNumber(data.tanpa_coa.kredit)}).
-                  They are still counted and grouped by the first digit of their code. Add them to the COA to classify them properly.
-                </p>
-              </div>
-            )}
-          </div>
+const isBalanced = (tb: TrialBalance) => tb.balance_check.debit_equals_kredit && Math.abs(tb.range.debit - tb.range.kredit) < 1;
 
-          {/* KPI */}
-          <div>
-            <KpiSectionLabel>Trial Balance Summary · {data.periode.months[Math.min(viewFrom, data.periode.months.length) - 1]} – {data.periode.months[data.periode.months.length - 1]} {data.periode.year}</KpiSectionLabel>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <PurchaseKpiTile
-                label="Total Assets" value={rupiah(data.totals.total_asset_ytd)} icon={Wallet}
-                sub={`${accountCount.toLocaleString('id-ID')} accounts listed`}
-                pct={data.totals.total_liabilities_equity_ytd !== 0 ? (data.totals.total_asset_ytd / data.totals.total_liabilities_equity_ytd) * 100 : 0} pctLabel="of liabilities + equities"
-              />
-              <PurchaseKpiTile
-                label="Liabilities + Equities" value={rupiah(data.totals.total_liabilities_equity_ytd)} icon={Landmark}
-                sub="Incl. current year profit / loss"
-                pct={data.totals.total_asset_ytd !== 0 ? (data.totals.total_liabilities_equity_ytd / data.totals.total_asset_ytd) * 100 : 0} pctLabel="of total assets"
-              />
-              <PurchaseKpiTile
-                label="Control" value={rupiah(data.totals.control_ytd)} icon={ShieldCheck}
-                sub={balanced ? 'Balanced' : 'Needs review'} pct={balanced ? 100 : 0} pctLabel={balanced ? 'balanced' : 'out of balance'}
-              />
-              <PurchaseKpiTile
-                label={data.current_year_profit.ytd >= 0 ? 'Profit (YTD)' : 'Loss (YTD)'} value={rupiah(data.current_year_profit.ytd)} icon={TrendingUp}
-                sub="Revenue − costs − expenses" pct={data.current_year_profit.ytd > 0 ? 100 : 0} pctLabel="current year result"
-              />
-            </div>
-          </div>
+function Summary({ tb, check, checking, failed }: { tb: TrialBalance; check?: TbCheck; checking: boolean; failed: boolean }) {
+  const working = tb.filter.status_filter === 'all';
+  const count = tb.groups.reduce((s, g) => s + g.accounts.length, 0);
+  const ok = isBalanced(tb);
+  const diff = tb.balance_check.difference;
+  return (
+    <StatementSummary
+      status={tb.has_data ? { ok, label: ok ? 'Balanced' : 'Not balanced' } : undefined}
+      note={<>{rangeLabel(tb)}. {working ? 'Transactions that are not posted yet are included, so these figures differ from the financial statements.' : 'Only posted transactions are counted, the same as in the financial statements.'}</>}
+      aside={working ? undefined : <Checks check={check} checking={checking} failed={failed} />}
+    >
+      {!tb.has_data ? 'There are no posted transactions up to this date.'
+        : ok ? <>{plural(count, 'account')} in balance. Debits and credits in this period are both {fmtRp(tb.range.debit)}.</>
+          : <>Debits and credits differ by {fmtRp(Math.abs(diff))}. Fix this before using the financial statements.</>}
+    </StatementSummary>
+  );
+}
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-sm text-neutral-500">
-              {STATUS_OPTIONS.find(o => o.id === data.filter.status_filter)?.label} · {INCLUDE_OPTIONS.find(o => o.id === data.periode.include)?.label} · click a monthly balance to open it in the General Ledger
-            </p>
-            <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
-              <input
-                value={search} onChange={e => setSearch(e.target.value)} placeholder="Find account"
-                className="w-56 rounded-lg border border-neutral-300 bg-white py-2 pl-8 pr-3 text-sm text-neutral-900 shadow-sm placeholder:text-neutral-400 focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300"
-              />
-            </div>
-          </div>
-
-          {accountCount === 0 ? (
-            <div className="bg-white border border-dashed border-neutral-300 rounded-[10px] p-10 text-center">
-              <Scale size={30} className="mx-auto text-neutral-300 mb-3" />
-              <p className="text-sm font-semibold text-neutral-900">No accounts to show</p>
-              <p className="text-xs text-neutral-500 mt-1">There are no transactions for this filter.</p>
-            </div>
-          ) : (
-            <TbTable tb={data} search={search} fromMonth={viewFrom} />
-          )}
-        </div>
-      )}
+/** Jalur angka: General Ledger -> Trial Balance -> empat laporan, masing-masing dengan hasil pencocokan. */
+function Checks({ check, checking, failed }: { check?: TbCheck; checking: boolean; failed: boolean }) {
+  if (!check) return <p className="text-xs text-white/70">{failed ? 'The statements could not be compared just now. Reload the page to try again.' : checking ? 'Comparing the statements with these balances…' : null}</p>;
+  const l = check.ledger;
+  const items: { label: string; href: string; ok: boolean | null; text: string }[] = [
+    { label: 'General Ledger', href: '/financial-statements/ledger', ok: l?.active ? !!l.matched : null, text: !l?.active ? 'Not checked' : l.matched ? 'Matches' : `${plural(l.different, 'balance')} differ` },
+    ...check.statements.map(s => ({
+      label: s.label, href: s.needs_mapping ? '/financial-statements/mapping' : STATEMENT_HREF[s.key], ok: s.needs_mapping || !check.has_data ? null : s.matched,
+      text: !check.has_data ? 'No data' : s.needs_mapping ? 'Choose the cash accounts' : s.matched ? 'Matches' : `Differs by ${fmtRp(Math.abs(s.difference))}`,
+    })),
+  ];
+  return (
+    <div className="min-w-0">
+      <p className="mb-1.5 text-xs font-medium text-white/70">Compared with this Trial Balance</p>
+      <ul className="divide-y divide-white/10 text-xs">
+        {items.map(i => (
+          <li key={i.label}>
+            <Link href={i.href} className="-mx-2 flex items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
+              {i.ok === null ? <CircleDashed size={14} className="shrink-0 text-white/50" /> : i.ok ? <CheckCircle2 size={14} className="shrink-0 text-green-300" /> : <AlertTriangle size={14} className="shrink-0 text-red-300" />}
+              <span className="font-medium text-white">{i.label}</span>
+              <span className={`ml-auto text-right tabular-nums ${i.ok === false ? 'font-semibold text-red-200' : 'text-white/70'}`}>{i.text}</span>
+              <ChevronRight size={13} className="shrink-0 text-white/40" />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
+}
+
+const unpostedHref = (to: string, module?: string) => `/transactions/workbench?${new URLSearchParams({ bucket: 'unposted', end: to, ...(module ? { module } : {}) })}`;
+
+function Kpis({ tb, check, to }: { tb: TrialBalance; check?: TbCheck; to: string }) {
+  const i = check?.issues;
+  const unposted = i?.unposted.reduce((s, x) => s + x.count, 0) ?? 0;
+  const accounts = new Set([...(i?.not_in_coa ?? []), ...(i?.mapping ?? []), ...(i?.negative_cash ?? [])].map(a => a.code)).size;
+  return (
+    <div className={kpiGridClass(4)}>
+      <SimpleKpiCard label="Total assets" value={fmtRp(tb.range.total_asset)} icon={Database} note={`At ${fmtDate(tb.periode.end_date)}`} href="/financial-statements/balance-sheet" />
+      <SimpleKpiCard label={tb.current_year_profit.ytd < 0 ? 'Loss this year' : 'Profit this year'} value={fmtRp(tb.current_year_profit.ytd)} icon={TrendingUp} note={`1 Jan to ${fmtDate(tb.periode.end_date)}`} href="/financial-statements/profit-loss" />
+      <SimpleKpiCard label="Not posted yet" value={i ? unposted : '–'} icon={Clock} note={!i ? 'Checking' : unposted ? 'Not in the statements' : 'Everything is posted'} href={unposted ? unpostedHref(to) : undefined} />
+      <SimpleKpiCard label="Accounts to fix" value={i ? accounts : '–'} icon={Wrench} danger={accounts > 0} note={!i ? 'Checking' : accounts ? 'Listed below' : 'Every account in use is set up'} />
+    </div>
+  );
+}
+
+function Issues({ check, from, to }: { check?: TbCheck; from: string; to: string }) {
+  const i = check?.issues;
+  if (!i) return null;
+  const unposted = i.unposted.reduce((s, x) => s + x.count, 0);
+  const oldest = i.unposted.map(x => x.oldest).filter((x): x is string => !!x).sort()[0];
+  const acc = (list: { code: string; name: string; balance: number }[], href: (c: string) => string) => (
+    <>{list.slice(0, 6).map((a, x) => <React.Fragment key={a.code}>{x > 0 && ', '}<Link href={href(a.code)} title={fmtRp(a.balance)} className="font-medium text-neutral-900 underline-offset-2 hover:underline">{code(a.code)}{a.name !== a.code ? ` ${a.name}` : ''}</Link></React.Fragment>)}{list.length > 6 && ` and ${n(list.length - 6)} more`}</>
+  );
+  const gl = (c: string) => glHref(c, from, to);
+  const rows: { key: string; title: string; body: React.ReactNode; href: string; action: string; red?: boolean }[] = [];
+  if (i.unbalanced_journals.length) rows.push({ key: 'u', red: true, title: `${plural(i.unbalanced_journals.length, 'journal')} with different debit and credit`, href: '/financial-statements/ledger', action: 'Open Ledger Check',
+    body: i.unbalanced_journals.slice(0, 5).map(j => `${j.number || 'No number'} (${fmtDate(j.date)}, ${fmtRp(j.difference)})`).join(', ') });
+  if (check.ledger?.active && !check.ledger.matched) rows.push({ key: 'l', red: true, title: 'Balances differ from the General Ledger', body: 'Run Check now, then Sync, to rebuild them from the ledger.', href: '/financial-statements/ledger', action: 'Open Ledger Check' });
+  if (i.negative_cash.length) rows.push({ key: 'c', red: true, title: `${plural(i.negative_cash.length, 'cash or bank account')} below zero`, body: <>{acc(i.negative_cash, gl)}. A receipt or an opening balance may be missing.</>, href: gl(i.negative_cash[0].code), action: 'Open General Ledger' });
+  if (unposted) rows.push({ key: 'p', title: `${plural(unposted, 'transaction')} not posted yet`, href: unpostedHref(to), action: 'Review and post',
+    body: <>{i.unposted.map((x, k) => <React.Fragment key={x.module}>{k > 0 && ', '}<Link href={unpostedHref(to, x.module)} className="font-medium text-neutral-900 underline-offset-2 hover:underline">{x.label} {n(x.count)}</Link></React.Fragment>)}. They are not in the statements{oldest ? `; the oldest is from ${fmtDate(oldest)}` : ''}.</> });
+  if (i.not_in_coa.length) rows.push({ key: 'n', title: `${plural(i.not_in_coa.length, 'account')} not in the Chart of Accounts`, body: <>{acc(i.not_in_coa, gl)}. They are placed by the first digit of the code.</>, href: '/coa', action: 'Open Chart of Accounts' });
+  if (i.mapping.length) rows.push({ key: 'm', title: `${plural(i.mapping.length, 'account')} without a complete mapping`, body: <>{acc(i.mapping, gl)}. Some figures may sit on the wrong line.</>, href: '/financial-statements/mapping', action: 'Open Mapping' });
+  if (!rows.length) return null;
+  return (
+    <section className={`${cardCls} print:hidden`}>
+      <h2 data-zafeb-type="card-title" className="px-5 pt-4 text-neutral-900">Check before using the statements</h2>
+      <ul className="divide-y divide-neutral-200 px-5 pb-2 pt-1">
+        {rows.map(r => (
+          <li key={r.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+            <AlertTriangle size={16} className={`shrink-0 ${r.red ? 'text-red-600' : 'text-amber-600'}`} />
+            <div className="min-w-0 flex-1 basis-60 text-xs">
+              <p className="font-semibold text-neutral-900">{r.title}</p>
+              <p className="mt-0.5 text-neutral-600">{r.body}</p>
+            </div>
+            <Link href={r.href} className={btnGhost}>{r.action}</Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ── Tabel akun ───────────────────────────────────────────────────────
+
+const STICKY = 'sticky left-0 z-10';
+const num = (v: number) => (v < -0.004 ? 'text-red-700' : 'text-neutral-900');
+function Money({ v, bold, muted, className = '' }: { v: number | null | undefined; bold?: boolean; muted?: boolean; className?: string }) {
+  return <td className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums ${bold ? 'font-semibold' : ''} ${muted && (v ?? 0) >= 0 ? 'text-neutral-500' : num(v ?? 0)} ${className}`}>{fmtAmount(v)}</td>;
+}
+
+/** Satu kolom angka di ketiga tampilan. */
+interface Col {
+  key: string; head: string; group?: string; muted?: boolean; bold?: boolean; line?: boolean;
+  account: (a: TbAccount) => number; total: (g: TbGroup) => number;
+  /** Laba berjalan & laba tahun lalu (baris hitungan di Equity); null = kosong. */
+  profit?: (tb: TrialBalance) => number; prior?: boolean;
+  href?: (a: TbAccount, tb: TrialBalance) => string;
+}
+
+function columns(tb: TrialBalance, view: View, detail: boolean): Col[] {
+  const gl = (s: string, e: string) => (a: TbAccount) => glHref(a.account_code, s, e).replace('status_filter=posted', `status_filter=${tb.filter.status_filter}`);
+  const { range_start: s, end_date: e, year } = tb.periode;
+  if (view === 'summary') return [
+    { key: 'opening', head: 'Opening', muted: true, account: a => a.range.opening, total: g => g.total.range.opening, profit: t => t.range.profit_opening, prior: true },
+    { key: 'debit', head: 'Debit', account: a => a.range.debit, total: g => g.total.range.debit },
+    { key: 'credit', head: 'Credit', account: a => a.range.kredit, total: g => g.total.range.kredit },
+    { key: 'ending', head: 'Ending', bold: true, account: a => a.range.ending, total: g => g.total.range.ending, profit: t => t.range.profit_ending, prior: true, href: gl(s, e) },
+  ];
+  if (view === 'adjustments') return [
+    { key: 'before', head: 'Before adjustments', account: a => a.range.before_adjustment, total: g => g.total.range.before_adjustment },
+    { key: 'adj_debit', head: 'Adjustment debit', account: a => a.range.adj_debit, total: g => g.total.range.adj_debit },
+    { key: 'adj_credit', head: 'Adjustment credit', account: a => a.range.adj_kredit, total: g => g.total.range.adj_kredit },
+    { key: 'after', head: 'After adjustments', bold: true, account: a => a.range.ending, total: g => g.total.range.ending, href: gl(s, e) },
+  ];
+  const first = Number(s.slice(5, 7));
+  const cols: Col[] = [{ key: 'opening', head: first > 1 ? 'Opening (1 Jan)' : 'Opening', muted: true, account: a => a.opening_balance, total: g => g.total.opening_balance, prior: true }];
+  tb.periode.months.forEach((m, i) => {
+    if (i + 1 < first) return;
+    const a1 = `${year}-${String(i + 1).padStart(2, '0')}-01`, last = new Date(year, i + 1, 0).getDate();
+    const a2 = i === tb.periode.months.length - 1 ? e : `${a1.slice(0, 8)}${last}`;
+    if (detail) {
+      cols.push({ key: `d${i}`, head: 'Debit', group: m, muted: true, line: true, account: a => a.months[i].debit, total: g => g.total.months[i].debit });
+      cols.push({ key: `k${i}`, head: 'Credit', group: m, muted: true, account: a => a.months[i].kredit, total: g => g.total.months[i].kredit });
+    }
+    cols.push({ key: `b${i}`, head: detail ? 'Balance' : m, group: detail ? m : undefined, account: a => a.months[i].balance, total: g => g.total.months[i].balance,
+      profit: t => t.current_year_profit.cumulative[i], prior: true, href: gl(a1, a2) });
+  });
+  cols.push({ key: 'ytd', head: 'Year to date', bold: true, line: true, account: a => a.ytd, total: g => g.total.ytd, profit: t => t.current_year_profit.ytd, prior: true });
+  return cols;
+}
+
+/** Total kelompok seperti di laporan: ekuitas termasuk laba yang belum ditutup lewat jurnal. */
+const groupTotal = (tb: TrialBalance, g: TbGroup, c: Col) =>
+  c.total(g) + (g.key === 'EQUITY' ? (c.prior ? tb.carry_forward.prior_year_profit : 0) + (c.profit?.(tb) ?? 0) : 0);
+
+const goesTo = (g: TbGoesTo) => `${g.statement}, ${g.line}`;
+function GoesTo({ g }: { g: TbGoesTo | null }) {
+  if (!g) return <span className="text-neutral-400">–</span>;
+  return (
+    <Link href={g.statement === 'Balance Sheet' ? STATEMENT_HREF.balance_sheet : STATEMENT_HREF.profit_loss} title={`${g.statement}: ${g.section_label}, ${g.line}`} className="group/g inline-flex max-w-72 items-baseline gap-1.5 text-neutral-600">
+      <span className="shrink-0 text-neutral-500">{g.statement}</span><ChevronRight size={11} className="shrink-0 self-center text-neutral-400" />
+      <span className="truncate text-neutral-900 underline-offset-2 group-hover/g:underline">{g.line}</span>
+    </Link>
+  );
+}
+
+function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: View; search: string; setSearch: (v: string) => void }) {
+  const [closed, setClosed] = useState<Set<string>>(new Set());
+  const [detail, setDetail] = useState(false);
+  const [allAdj, setAllAdj] = useState(false);
+  const cols = useMemo(() => columns(tb, view, detail), [tb, view, detail]);
+  const q = search.trim().toLowerCase();
+  const onlyAdj = view === 'adjustments' && !allAdj;
+  const match = (a: TbAccount) => (!onlyAdj || hasAdj(a)) && (!q || [a.account_code, code(a.account_code), a.account_name, a.goes_to?.line ?? ''].some(s => s.toLowerCase().includes(q)));
+  const groups = tb.groups.map(g => ({ g, accounts: g.accounts.filter(match) })).filter(x => x.accounts.length || (!q && !onlyAdj && x.g.key === 'EQUITY'));
+  const filtered = !!q || onlyAdj;
+  const shown = groups.reduce((s, x) => s + x.accounts.length, 0);
+  const allClosed = groups.length > 0 && groups.every(x => closed.has(x.g.key));
+  const withPlace = view === 'summary';
+  const prior = tb.carry_forward.prior_year_profit;
+  const toggle = (k: string) => setClosed(p => { const s = new Set(p); if (s.has(k)) s.delete(k); else s.add(k); return s; });
+  const adjusted = tb.groups.some(g => g.accounts.some(hasAdj));
+  const month = `?year=${tb.periode.year}&month=${tb.periode.end_month}`;
+
+  const calcRow = (key: string, label: string, title: string, value: (c: Col) => number | null) => (
+    <tr key={key} className={trCls}>
+      <td className={`${STICKY} bg-white py-1.5 pl-9 pr-3 text-neutral-600`} title={title}><span className="inline-flex items-center gap-2"><span className="rounded bg-neutral-200 px-1.5 text-[10px] font-semibold text-neutral-700">Auto</span>{label}</span></td>
+      {withPlace && <td className="hidden px-3 text-neutral-500 lg:table-cell">Balance Sheet <ChevronRight size={11} className="inline text-neutral-400" /> <span className="text-neutral-900">Equity</span></td>}
+      {cols.map(c => { const v = value(c); return v === null ? <td key={c.key} className="px-3" /> : <Money key={c.key} v={v} bold={c.bold} muted={c.muted} />; })}
+    </tr>
+  );
+  const totalRow = (label: string, value: (c: Col) => number | null, strong?: boolean) => (
+    <tr key={label} className={strong ? 'bg-neutral-800 text-xs font-semibold text-white' : `${trCls} font-semibold`}>
+      <td className={`${STICKY} ${strong ? 'bg-neutral-800' : 'bg-neutral-100'} px-3 py-2`}>{label}</td>
+      {withPlace && <td className={`hidden lg:table-cell ${strong ? '' : 'bg-neutral-100'}`} />}
+      {cols.map(c => { const v = value(c); return <td key={c.key} className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${strong ? '' : `bg-neutral-100 ${num(v ?? 0)}`}`}>{v === null ? '' : fmtAmount(v)}</td>; })}
+    </tr>
+  );
+  const sum = (key: string, c: Col) => { const g = tb.groups.find(x => x.key === key); return g ? groupTotal(tb, g, c) : 0; };
+
+  return (
+    <section className={`${cardCls} min-w-0`}>
+      <header className="flex flex-wrap items-center gap-3 px-5 pb-3 pt-4">
+        <div className="min-w-0">
+          <h2 data-zafeb-type="card-title" className="text-neutral-900">{view === 'summary' ? 'Accounts' : view === 'monthly' ? 'Balance at the end of each month' : 'Balances before and after adjustments'}</h2>
+          <p className="mt-0.5 text-xs text-neutral-500">{view === 'adjustments' ? <>Adjusting entries dated {rangeLabel(tb)}. <Link href={`/reports/adjustment${month}`} className="font-medium text-neutral-900 underline-offset-2 hover:underline">See the journals</Link></> : 'Click an amount to see its transactions in the General Ledger.'}</p>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2 print:hidden">
+          {view === 'monthly' && <Segmented value={detail ? 'd' : 'b'} onChange={v => setDetail(v === 'd')} options={[['b', 'Balance'], ['d', 'With debit and credit']] as const} />}
+          {view === 'adjustments' && adjusted && <Segmented value={allAdj ? 'a' : 't'} onChange={v => setAllAdj(v === 'a')} options={[['t', 'Adjusted only'], ['a', 'All accounts']] as const} />}
+          <button type="button" onClick={() => setClosed(allClosed ? new Set() : new Set(groups.map(x => x.g.key)))} className={btnGhost}><ListTree size={14} /> {allClosed ? 'Expand all' : 'Collapse all'}</button>
+          <label className="relative block w-52">
+            <span className="sr-only">Find an account</span>
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Find an account" className={`${controlCls} !pl-8 !pr-8`} />
+            {search && <button type="button" onClick={() => setSearch('')} aria-label="Clear search" className={`absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-neutral-500 hover:text-neutral-900 ${focusCls}`}><X size={13} /></button>}
+          </label>
+        </div>
+      </header>
+      {shown === 0 ? (
+        <div className="px-5 pb-10 pt-6 text-center text-xs text-neutral-500">
+          {q ? <>No account matches “{search}” in this period.</> : onlyAdj ? <>No adjusting entries in this period. Tick <b className="font-semibold text-neutral-900">Adjusting entry</b> when you <Link href="/transactions/journal-entry" className="font-medium text-neutral-900 underline">create a journal</Link> to see it here.</> : 'No accounts to show for this filter.'}
+        </div>
+      ) : (
+        <div className="max-h-[75vh] overflow-auto px-3 pb-3 scrollbar-thin print:max-h-none">
+          <table className="w-full border-separate border-spacing-0 text-xs">
+            <thead className="sticky top-0 z-20">
+              {view === 'monthly' && detail && (
+                <tr className={thRowCls}>
+                  <th className={`${thCls} ${STICKY} !z-30 bg-neutral-300 border-b-0`} /><th className={`${thCls} border-b-0`} />
+                  {cols.filter(c => c.head === 'Debit').map(c => <th key={c.key} colSpan={3} className={`${thCls} border-l text-center`}>{c.group} {tb.periode.year}</th>)}
+                  <th className={`${thCls} border-b-0 border-l`} />
+                </tr>
+              )}
+              <tr className={thRowCls}>
+                <th className={`${thCls} ${STICKY} !z-30 min-w-44 bg-neutral-300 !text-left sm:min-w-64 ${view === 'monthly' && detail ? 'border-t-0' : ''}`}>Account</th>
+                {withPlace && <th className={`${thCls} hidden !text-left lg:table-cell`}>Goes to</th>}
+                {cols.map(c => <th key={c.key} className={`${thCls} !text-right ${detail && view === 'monthly' ? 'border-t-0' : ''} ${c.line ? 'border-l' : ''}`}>{c.head}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map(({ g, accounts }) => {
+                const isClosed = closed.has(g.key) && !q;
+                const label = GROUP_LABEL[g.key] ?? g.label;
+                return (
+                  <React.Fragment key={g.key}>
+                    <tr className="cursor-pointer text-xs font-semibold text-neutral-900" onClick={() => toggle(g.key)}>
+                      <td className={`${STICKY} border-b border-neutral-300 bg-neutral-100 px-3 py-2`}>
+                        <button type="button" aria-expanded={!isClosed} className={`inline-flex items-center gap-1.5 rounded ${focusCls}`}>{isClosed ? <ChevronRight size={14} className="text-neutral-500" /> : <ChevronDown size={14} className="text-neutral-500" />}{label}<span className="font-normal text-neutral-500">{n(accounts.length)}</span></button>
+                      </td>
+                      {withPlace && <td className="hidden border-b border-neutral-300 bg-neutral-100 lg:table-cell" />}
+                      {cols.map(c => <td key={c.key} className={`whitespace-nowrap border-b border-neutral-300 bg-neutral-100 px-3 py-2 text-right tabular-nums ${filtered ? '' : num(groupTotal(tb, g, c))}`}>{filtered ? '' : fmtAmount(groupTotal(tb, g, c))}</td>)}
+                    </tr>
+                    {!isClosed && accounts.map(a => (
+                      <tr key={a.account_code} className={trCls}>
+                        <td className={`${STICKY} max-w-44 bg-white py-1.5 pl-9 pr-3 sm:max-w-none`}>
+                          <span className="flex items-baseline gap-2">
+                            <span className="shrink-0 text-neutral-500">{code(a.account_code)}</span>
+                            <span className="truncate text-neutral-900" title={a.account_name}>{a.account_name}</span>
+                            {!a.in_coa && <span className="shrink-0 rounded bg-amber-100 px-1.5 text-[10px] font-semibold text-amber-900">Not in COA</span>}
+                            {a.unposted_lines > 0 && <span className="shrink-0 rounded bg-amber-100 px-1.5 text-[10px] font-semibold text-amber-900" title={`Not posted: debit ${fmtAmount(a.unposted_debit)}, credit ${fmtAmount(a.unposted_kredit)}`}>Not posted</span>}
+                          </span>
+                          {withPlace && a.goes_to && <span className="block truncate text-[11px] text-neutral-500 lg:hidden">{goesTo(a.goes_to)}</span>}
+                        </td>
+                        {withPlace && <td className="hidden px-3 py-1.5 lg:table-cell"><GoesTo g={a.goes_to} /></td>}
+                        {cols.map(c => {
+                          const v = c.account(a);
+                          return c.href && a.account_code !== NO_CODE && Math.abs(v) >= 0.005
+                            ? <td key={c.key} className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums ${c.bold ? 'font-semibold' : ''} ${num(v)}`}><Link href={c.href(a, tb)} title="Open in General Ledger" className="underline-offset-2 hover:underline">{fmtAmount(v)}</Link></td>
+                            : <Money key={c.key} v={v} bold={c.bold} muted={c.muted} />;
+                        })}
+                      </tr>
+                    ))}
+                    {!isClosed && g.key === 'EQUITY' && !filtered && view !== 'adjustments' && (
+                      <>
+                        {Math.abs(prior) >= 0.005 && calcRow('prior', 'Profit from earlier years, not closed', 'Profit or loss of earlier years without a Year-End Closing journal.', c => (c.prior ? prior : null))}
+                        {calcRow('cur', 'Profit or loss this year', 'Calculated from the revenue and expense accounts below.', c => (c.profit ? c.profit(tb) : null))}
+                      </>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              {!filtered && view === 'summary' && totalRow('Total debit and credit', c => (c.key === 'debit' ? tb.range.debit : c.key === 'credit' ? tb.range.kredit : null), true)}
+              {view === 'adjustments' && !q && totalRow('Total adjustments', c => (c.key === 'adj_debit' ? tb.range.adj_debit : c.key === 'adj_credit' ? tb.range.adj_kredit : null), true)}
+              {!filtered && view !== 'adjustments' && (
+                <>
+                  {totalRow('Total assets', c => (c.prior ? sum('ASSET', c) : null))}
+                  {totalRow('Total liabilities and equity', c => (c.prior ? sum('LIABILITY', c) + sum('EQUITY', c) : null))}
+                </>
+              )}
+            </tfoot>
+          </table>
+          {!isBalanced(tb) && <p className="px-3 pt-2 text-xs font-medium text-red-700">Debit minus credit is {fmtRp(tb.balance_check.difference)}.</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ── Download ─────────────────────────────────────────────────────────
+
+/** PDF, CSV, dan Excel mengikuti tampilan yang sedang dibuka. */
+function buildReport(tb: TrialBalance, view: View, company: string, printedBy?: string): PrintReport {
+  const cols = columns(tb, view, view === 'monthly');
+  const adjOnly = view === 'adjustments';
+  const columnsOut: PrintColumn[] = [
+    { key: 'code', header: 'Account No.', width: 14 }, { key: 'name', header: 'Account', width: 40 },
+    ...(view === 'summary' ? [{ key: 'place', header: 'Goes to', width: 38 } as PrintColumn] : []),
+    ...cols.map(c => ({ key: c.key, header: c.group ? `${c.group} ${c.head}` : c.head, type: 'money' as const, width: 18, excelOnly: view === 'monthly' && /^[dk]\d/.test(c.key) })),
+  ];
+  const rows: PrintRow[] = [], rowStyles: (PrintRowStyle | undefined)[] = [];
+  const push = (r: PrintRow, s?: PrintRowStyle) => { rows.push(r); rowStyles.push(s); };
+  const cells = (f: (c: Col) => number | null) => Object.fromEntries(cols.map(c => [c.key, f(c)]));
+  const prior = tb.carry_forward.prior_year_profit;
+  tb.groups.forEach(g => {
+    const list = adjOnly ? g.accounts.filter(hasAdj) : g.accounts;
+    if (!list.length && (adjOnly || g.key !== 'EQUITY')) return;
+    const label = GROUP_LABEL[g.key] ?? g.label;
+    push({ code: label }, 'section');
+    list.forEach(a => push({ code: code(a.account_code), name: a.account_name + (a.in_coa ? '' : ' (not in COA)'), place: a.goes_to ? goesTo(a.goes_to) : '', ...cells(c => c.account(a)) }));
+    if (adjOnly) return;
+    if (g.key === 'EQUITY') {
+      if (Math.abs(prior) >= 0.005) push({ name: 'Profit from earlier years, not closed', ...cells(c => (c.prior ? prior : null)) });
+      push({ name: 'Profit or loss this year', ...cells(c => c.profit?.(tb) ?? null) });
+    }
+    push({ name: `Total ${label.toLowerCase()}`, ...cells(c => groupTotal(tb, g, c)) }, 'total');
+  });
+  const sum = (key: string, c: Col) => { const g = tb.groups.find(x => x.key === key); return g ? groupTotal(tb, g, c) : 0; };
+  if (view === 'summary') push({ name: 'Total debit and credit', debit: tb.range.debit, credit: tb.range.kredit }, 'total');
+  if (adjOnly) push({ name: 'Total adjustments', adj_debit: tb.range.adj_debit, adj_credit: tb.range.adj_kredit }, 'total');
+  else {
+    push({ name: 'Total assets', ...cells(c => (c.prior ? sum('ASSET', c) : null)) }, 'total');
+    push({ name: 'Total liabilities and equity', ...cells(c => (c.prior ? sum('LIABILITY', c) + sum('EQUITY', c) : null)) }, 'total');
+  }
+  return {
+    title: adjOnly ? 'Trial Balance, Before and After Adjustments' : 'Trial Balance', fileBase: `Trial-Balance-${tb.periode.range_start}_to_${tb.periode.end_date}`, companyName: company,
+    subtitle: `${rangeLabel(tb)} · ${tb.filter.status_filter === 'posted' ? 'Posted transactions only' : 'Includes transactions that are not posted'}`,
+    orientation: 'landscape', printedBy, table: { columns: columnsOut, rows, rowStyles },
+  };
 }

@@ -4,11 +4,11 @@ modules/financial_statements/trial_balance_core.py
 Mesin hitung TRIAL BALANCE (Neraca Saldo) -- MURNI fungsi Python tanpa akses
 DB/FastAPI supaya gampang dites. Router ada di trial_balance_v1.py.
 
-Sumber data = baris jurnal yang SAMA dengan General Ledger
-(db_client.ambil_baris_jurnal_posted_transaksi). Mode default
-`status_filter="all"`: semua transaksi yang sudah masuk Journal Preview
-(draft / pending / approved / posted) langsung masuk TB tanpa menunggu Post;
-yang rejected / void / cancelled / dihapus tidak ikut. Tiap baris membawa
+Sumber data: transaksi POSTED dibaca dari saldo per akun per bulan yang juga
+dipakai Financial Statements (tb_sumber.py). `status_filter="all"` (Working)
+membaca semua transaksi di Journal Preview (draft / pending / approved /
+posted) langsung dari modul transaksi; yang rejected / void / cancelled /
+dihapus tidak ikut. Tiap baris membawa
 `status` transaksi sumbernya, jadi TB bisa menampilkan berapa nominal yang
 BELUM posted per akun dan ringkasan per status.
 
@@ -42,7 +42,7 @@ from __future__ import annotations
 import calendar
 import re
 from datetime import date
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 NAMA_BULAN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -162,6 +162,19 @@ def tentukan_sampai_bulan(baris: Iterable[Dict[str, Any]], tahun: int, hari_ini:
     return hari_ini.month if tahun == hari_ini.year else 1
 
 
+KOLOM_RENTANG = ("opening", "debit", "kredit", "ending", "adj_debit", "adj_kredit", "before_adjustment")
+
+
+def _rentang(a: Dict[str, Any], tanda: float, adj: Optional[Tuple[float, float]]) -> Dict[str, float]:
+    """Saldo awal periode, mutasi, saldo akhir, dan pemisahan jurnal penyesuaian. Saldo di sisi normal akun. Akun laba rugi
+    dihitung sejak 1 Januari, jadi saldo awalnya = mutasi 1 Januari s.d. sehari sebelum periode."""
+    awal = (a["_awal"] if a["tipe"] == "neraca" else 0.0) + a["_sebelum"]
+    akhir = awal + a["_rd"] - a["_rk"]
+    ad, ak = adj or (0.0, 0.0)
+    return {"opening": _r(tanda * awal), "debit": _r(a["_rd"]), "kredit": _r(a["_rk"]), "ending": _r(tanda * akhir),
+            "adj_debit": _r(ad), "adj_kredit": _r(ak), "before_adjustment": _r(tanda * (akhir - ad + ak))}
+
+
 def _belum_posted(status: Optional[str]) -> bool:
     return (status or "").strip().lower() not in STATUS_POSTED
 
@@ -172,13 +185,27 @@ def susun_trial_balance(
     tahun: int,
     sampai_bulan: int,
     include: str = "non_zero",
+    mulai: Optional[date] = None,
+    sampai: Optional[date] = None,
+    penyesuaian: Optional[Dict[str, Tuple[float, float]]] = None,
+    tujuan: Optional[Dict[str, Dict[str, Any]]] = None,
+    jumlah_jurnal: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Susun Trial Balance `tahun` s.d. akhir `sampai_bulan` dari baris jurnal
     datar ({sumber, jurnal_id, nomor, tanggal, account_code, account_name,
-    debit, kredit, status}). Baris sesudah akhir `sampai_bulan` diabaikan."""
+    debit, kredit, status}). Baris sesudah akhir `sampai_bulan` diabaikan.
+
+    Baris boleh juga saldo yang sudah dijumlah per akun per bulan / hari (tb_sumber): `jumlah` = banyaknya baris jurnal di
+    dalamnya, dan `jumlah_jurnal` = banyaknya jurnal seluruhnya.
+    `mulai` / `sampai`: periode tampilan ringkas (`range` tiap akun: saldo awal, debit, kredit, saldo akhir). `sampai` boleh
+    di tengah bulan. `penyesuaian` {kode: (debit, kredit)} dan `tujuan` {kode: tempat di laporan} ditempelkan ke akunnya."""
     sampai_bulan = max(1, min(12, int(sampai_bulan)))
     batas = akhir_bulan(tahun, sampai_bulan)
+    if sampai is not None:
+        batas = min(batas, sampai)
     awal_tahun = date(tahun, 1, 1)
+    mulai = max(awal_tahun, min(mulai or awal_tahun, batas))
+    penyesuaian, tujuan = penyesuaian or {}, tujuan or {}
     coa_per_kode = {str(c["acc_no"]).strip(): c for c in coa if c.get("acc_no")}
 
     akun: Dict[str, Dict[str, Any]] = {}
@@ -199,6 +226,9 @@ def susun_trial_balance(
                 "_awal": 0.0,
                 "_debit": [0.0] * 12,
                 "_kredit": [0.0] * 12,
+                "_sebelum": 0.0,    # mutasi 1 Januari s.d. sehari sebelum `mulai`
+                "_rd": 0.0,
+                "_rk": 0.0,
                 "_bp_debit": 0.0,   # nominal belum posted (s.d. batas)
                 "_bp_kredit": 0.0,
                 "_bp_baris": 0,
@@ -230,7 +260,8 @@ def susun_trial_balance(
 
         rs = ringkas_status.setdefault(status, {"status": status, "posted": status in STATUS_POSTED,
                                                  "journals": 0, "lines": 0, "debit": 0.0, "kredit": 0.0})
-        rs["lines"] += 1
+        jumlah = b.get("jumlah", 1)
+        rs["lines"] += jumlah
         rs["debit"] += debit
         rs["kredit"] += kredit
         jurnal_status.setdefault(status, set()).add(str(b.get("jurnal_id") or f"{b.get('nomor')}|{tgl}"))
@@ -238,7 +269,7 @@ def susun_trial_balance(
         if _belum_posted(status):
             a["_bp_debit"] += debit
             a["_bp_kredit"] += kredit
-            a["_bp_baris"] += 1
+            a["_bp_baris"] += jumlah
 
         if tgl < awal_tahun:
             if a["tipe"] == "pnl":
@@ -249,10 +280,15 @@ def susun_trial_balance(
         m = tgl.month - 1
         a["_debit"][m] += debit
         a["_kredit"][m] += kredit
+        if tgl < mulai:
+            a["_sebelum"] += debit - kredit
+        else:
+            a["_rd"] += debit
+            a["_rk"] += kredit
         a["ada_mutasi"] = True
 
     for status, rs in ringkas_status.items():
-        rs["journals"] = len(jurnal_status.get(status, ()))
+        rs["journals"] = jumlah_jurnal if jumlah_jurnal is not None and status == "posted" else len(jurnal_status.get(status, ()))
         rs["debit"] = _r(rs["debit"])
         rs["kredit"] = _r(rs["kredit"])
 
@@ -307,6 +343,8 @@ def susun_trial_balance(
             "unposted_debit": _r(a["_bp_debit"]),
             "unposted_kredit": _r(a["_bp_kredit"]),
             "unposted_lines": a["_bp_baris"],
+            "range": _rentang(a, tanda, penyesuaian.get(kode)),
+            "goes_to": tujuan.get(kode),
         })
 
     # ---- kelompok + total ----
@@ -342,13 +380,14 @@ def susun_trial_balance(
                 "ytd": _r(sum(dlm(x, x["ytd"]) for x in daftar)),
                 "unposted_debit": _r(sum(x["unposted_debit"] for x in daftar)),
                 "unposted_kredit": _r(sum(x["unposted_kredit"] for x in daftar)),
+                "range": {k: _r(sum((dlm(x, x["range"][k]) if k in ("opening", "ending", "before_adjustment") else x["range"][k]) for x in daftar)) for k in KOLOM_RENTANG},
             },
         })
 
     def _tot(key: str) -> Dict[str, Any]:
         g = next((x for x in groups if x["key"] == key), None)
         if g is None:
-            return {"opening_balance": 0.0, "months": [{"balance": 0.0}] * sampai_bulan, "ytd": 0.0}
+            return {"opening_balance": 0.0, "months": [{"balance": 0.0}] * sampai_bulan, "ytd": 0.0, "range": dict.fromkeys(KOLOM_RENTANG, 0.0)}
         return g["total"]
 
     # laba rugi per bulan (pendapatan - beban), semua kelompok PNL
@@ -366,6 +405,22 @@ def susun_trial_balance(
         laba_kum.append(jalan_laba)
 
     laba_lalu = -laba_tahun_lalu_ds  # sisi kredit positif = laba
+
+    # Tampilan ringkas: total tiap kolom, laba berjalan, dan persamaan neraca pada akhir periode.
+    def _laba(kolom: str) -> float:
+        return sum((1.0 if g["normal_balance"] == "CREDIT" else -1.0) * g["total"]["range"][kolom] for g in groups if g["tipe"] == "pnl")
+
+    laba_akhir = _laba("ending")
+    rentang = {
+        "debit": _r(sum(g["total"]["range"]["debit"] for g in groups)),
+        "kredit": _r(sum(g["total"]["range"]["kredit"] for g in groups)),
+        "adj_debit": _r(sum(g["total"]["range"]["adj_debit"] for g in groups)),
+        "adj_kredit": _r(sum(g["total"]["range"]["adj_kredit"] for g in groups)),
+        "profit_opening": _r(_laba("opening")), "profit_ending": _r(laba_akhir), "profit_before_adjustment": _r(_laba("before_adjustment")),
+        "total_asset": _r(_tot("ASSET")["range"]["ending"]),
+        "total_liabilities_equity": _r(_tot("LIABILITY")["range"]["ending"] + _tot("EQUITY")["range"]["ending"] + laba_lalu + laba_akhir),
+    }
+    rentang["difference"] = _r(rentang["total_asset"] - rentang["total_liabilities_equity"])
 
     t_aset, t_liab, t_ekuitas = _tot("ASSET"), _tot("LIABILITY"), _tot("EQUITY")
     total_aset = [t_aset["months"][i]["balance"] for i in bulan_ke]
@@ -386,9 +441,11 @@ def susun_trial_balance(
             "start_date": awal_tahun.isoformat(),
             "end_date": batas.isoformat(),
             "months": NAMA_BULAN[:sampai_bulan],
+            "range_start": mulai.isoformat(),
             "include": include,
         },
         "groups": groups,
+        "range": rentang,
         "carry_forward": {
             # laba/rugi tahun lalu yang belum ditutup (sisi kredit positif = laba) -> baris ekuitas
             "prior_year_profit": _r(laba_lalu),

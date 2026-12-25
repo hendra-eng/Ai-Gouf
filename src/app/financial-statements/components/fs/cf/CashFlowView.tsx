@@ -7,6 +7,7 @@ import { AlertTriangle, Building2, ChevronDown, ChevronRight, ChevronsDownUp, Ch
 import { CheckBanner, MappingNotice } from '../CheckBanner';
 import { useBsPeriod } from '../bs/BsPeriodFilter';
 import { PeriodFilter } from '../ui/PeriodFilter';
+import { TbCode, TbMismatch, TbPill } from '../TbLink';
 import { Card, DrillPanel, Findings, KpiStrip, StatementSummary, idr, type Kpi } from '../ui/kit';
 import { Waterfall } from '../ui/charts';
 import { FS, btnGhost } from '../ui/tokens';
@@ -150,6 +151,7 @@ function Body({ clientId, m, method, labels, totalLabel, range, showCmp, setShow
   return (
     <>
       <StatementSummary
+        badge={<TbPill statement="cash_flow" />}
         status={ind ? { ok: ind.check.reconciled, label: ind.check.reconciled ? 'Matches the Balance Sheet' : noCash ? 'No cash account mapped' : 'Does not match the Balance Sheet', title: `Closing cash on the Balance Sheet: ${fmtAmount(ind.balance_sheet_ending_cash)}` } : undefined}
         note={<>{fmtRange(range.start, range.end)}, {method} method. Click an activity below to follow it through the page.</>}
         meterTitle="Cash on hand"
@@ -157,6 +159,7 @@ function Body({ clientId, m, method, labels, totalLabel, range, showCmp, setShow
       >
         {Math.abs(net) < 0.5 ? <>Cash is unchanged at {idr(ending[T])}.</> : <>Cash {net > 0 ? 'grew' : 'fell'} by {idr(Math.abs(net))} and now stands at {idr(ending[T])}.</>}
       </StatementSummary>
+      <TbMismatch statement="cash_flow" />
 
       {ind && (
         <CheckBanner
@@ -787,7 +790,7 @@ function CfTable({ m, method, labels, totalLabel, range, jump, showCmp, setShowC
           <tr key={`${r.key}:${a.code}`} className={trCls}>
             <td className="pl-16 pr-3 py-1">
               <span className="inline-flex items-center gap-2 text-neutral-500">
-                <span className="font-mono text-[11px]">{kodeAkun(a.code)}</span>
+                <TbCode code={a.code} />
                 <span className="truncate max-w-[220px]">{a.name}</span>
                 <Link href={glHref(a.code, range.start, range.end)} target="_blank" title="Open in General Ledger" className="hover:text-neutral-900"><ExternalLink size={12} /></Link>
               </span>

@@ -21,6 +21,7 @@ const PAGES: Row[] = [
   ['/', 'Financial Overview', 'Overview'],
 
   // Financial Statements
+  ['/financial-statements/trial-balance', 'Trial Balance', 'Financial Statements'],
   ['/financial-statements/profit-loss', 'Profit & Loss', 'Financial Statements'],
   ['/financial-statements/balance-sheet', 'Balance Sheet', 'Financial Statements'],
   ['/financial-statements/cash-flow', 'Cash Flow Statement', 'Financial Statements'],
@@ -105,7 +106,6 @@ const PAGES: Row[] = [
 
   // Management
   ['/reports', 'Reports', 'Management'],
-  ['/reports/trial-balance', 'Trial Balance', 'Reports'],
   ['/reports/general-ledger', 'General Ledger', 'Reports'],
   ['/reports/adjustment', 'Adjustment', 'Reports'],
   ['/clients', 'Clients', 'Management'],

@@ -12,12 +12,13 @@ import FsShell, { ErrorBlock, LoadingBlock, NoClient } from './FsShell';
 import DownloadMenu from './DownloadMenu';
 import { CheckBanner, MappingNotice, WarningsPanel } from './CheckBanner';
 import { fmtAmount, fmtDate, glHref, todayIso } from './fsFormat';
-import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import { useKodeAkun } from '@/lib/accountCode';
 import { BsDropdown, thCls, thRowCls, trCls } from './bs/BsMono';
 import { useBsPeriod } from './bs/BsPeriodFilter';
 import { pctChange } from './bs/bsData';
 import { Num } from './pl/PlUi';
 import { PeriodFilter } from './ui/PeriodFilter';
+import { TbCode, TbMismatch, TbPill } from './TbLink';
 import { Card, Change, DrillPanel, Findings, FsActions, KpiStrip, StatementSummary, idr, type DrillLine, type Kpi } from './ui/kit';
 import { Waterfall } from './ui/charts';
 import { FS, btnIcon, focusCls } from './ui/tokens';
@@ -138,6 +139,7 @@ function Dashboard({ d }: { d: ChangesInEquity }) {
   return (
     <>
       <StatementSummary
+        badge={<TbPill statement="changes_in_equity" />}
         status={{ ok: d.check.reconciled, label: d.check.reconciled ? 'Matches the Balance Sheet' : 'Does not match the Balance Sheet', title: `Equity on the Balance Sheet: ${fmtAmount(d.check.balance_sheet_equity)}` }}
         note={<>{fmtDate(d.period.start)} – {fmtDate(d.period.end)}{p !== null ? <>, a change of {p > 0 ? '+' : ''}{p.toFixed(1)}%</> : null}.</>}
         meterTitle="Owners’ equity"
@@ -145,6 +147,7 @@ function Dashboard({ d }: { d: ChangesInEquity }) {
       >
         {Math.abs(net) < 0.5 ? <>The owners’ share is unchanged at {idr(c)}.</> : <>The owners’ share {net > 0 ? 'grew' : 'shrank'} by {idr(Math.abs(net))} to {idr(c)}.</>}
       </StatementSummary>
+      <TbMismatch statement="changes_in_equity" />
 
       <CheckBanner ok={d.check.reconciled} failText={`Not reconciled with the Balance Sheet: a difference of ${fmtAmount(d.check.difference)}.`} />
       <WarningsPanel warnings={d.warnings} />
@@ -246,7 +249,7 @@ function EquityTable({ d: data, focus }: { d: ChangesInEquity; focus: { key: str
                                 <tr key={`${r.key}-${c.key}-${a.code ?? 'auto'}-${i}`} className={trCls}>
                                   <td className="pl-14 pr-3 py-1 whitespace-nowrap">
                                     <span className="inline-flex items-center gap-2 min-w-0 text-neutral-500">
-                                      {a.code ? <span className="font-mono text-[11px]">{kodeAkun(a.code)}</span> : <span className="rounded bg-neutral-200 px-1.5 text-[10px] font-semibold uppercase text-neutral-700">Auto</span>}
+                                      {a.code ? <TbCode code={a.code} /> : <span className="rounded bg-neutral-200 px-1.5 text-[10px] font-semibold uppercase text-neutral-700">Auto</span>}
                                       <span className="truncate">{a.name}</span>
                                       {a.code && (
                                         <Link href={glHref(a.code, data.period.start, data.period.end)} target="_blank" title="Open in General Ledger" onClick={e => e.stopPropagation()} className="hover:text-neutral-900">

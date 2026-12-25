@@ -46,6 +46,7 @@ export const navGroups: NavGroup[] = [
       {
         id: 'nav-statements', label: 'Financial Statements', icon: FileText,
         children: [
+          { id: 'nav-tb', label: 'Trial Balance', icon: TxListChecks, href: '/financial-statements/trial-balance' },
           { id: 'nav-pl', label: 'Profit & Loss', icon: TrendingUp, href: '/financial-statements/profit-loss' },
           { id: 'nav-bs', label: 'Balance Sheet', icon: Scale, href: '/financial-statements/balance-sheet' },
           { id: 'nav-cf', label: 'Cash Flow', icon: Activity, href: '/financial-statements/cash-flow' },

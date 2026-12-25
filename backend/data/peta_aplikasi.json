@@ -1,17 +1,17 @@
 {
  "ringkas": {
-  "dibuat": "2026-12-24T16:55:56",
-  "jumlah_halaman": 104,
+  "dibuat": "2026-12-25T13:16:13",
+  "jumlah_halaman": 105,
   "jumlah_menu": 0,
   "jumlah_grup_menu": 0,
-  "jumlah_file_tsx": 465,
+  "jumlah_file_tsx": 472,
   "jumlah_tag_button": 1659,
   "total": {
-   "tombol": 2127,
-   "tanpa_label": 121,
-   "link": 338,
-   "tab": 383,
-   "field": 1745
+   "tombol": 2206,
+   "tanpa_label": 127,
+   "link": 347,
+   "tab": 405,
+   "field": 1754
   }
  },
  "menu": [],
@@ -111,12 +111,13 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/page.tsx",
-   "jumlah_file_komponen": 13,
+   "jumlah_file_komponen": 14,
    "komponen": [
     "OverviewContent",
     "ZafebSelect",
     "AppIcon",
     "TransactionsContext",
+    "SimpleKpiCard",
     "ImportRekeningKoranModal",
     "KPIBentoGrid",
     "OverviewCharts",
@@ -169,6 +170,14 @@
      "nonaktif": true,
      "tooltip": "Muat ulang data dashboard",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     },
     {
      "label": "[ikon X]",
@@ -270,14 +279,6 @@
    "tombol_tanpa_label": 1,
    "link": [
     {
-     "label": "Accounts Receivable",
-     "href": "/accounts-receivable"
-    },
-    {
-     "label": "Accounts Payable",
-     "href": "/accounts-payable"
-    },
-    {
      "label": "AI Financial Analyst 0 analyses ready Ask a financial question →",
      "href": "/ai-financial-analyst"
     }
@@ -298,17 +299,19 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/accounts-payable/page.tsx",
-   "jumlah_file_komponen": 16,
+   "jumlah_file_komponen": 18,
    "komponen": [
     "ArApWorkspace",
     "arapSalesUi",
     "PageHeading",
+    "LedgerCheckBar",
     "OverviewTab",
     "InvoicesTab",
     "AgingTab",
     "SettlementsTab",
     "StatementsTab",
     "CollectionsTab",
+    "SimpleKpiCard",
     "ZafebSelect",
     "FilterSelect",
     "InteractiveDonutChart",
@@ -443,6 +446,14 @@
      "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "The Balance Sheet shows , but the here add up to . Difference: Hide / See what causes it",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
      "tooltip": "",
      "dinamis": false
     },
@@ -679,14 +690,6 @@
      "dinamis": false
     },
     {
-     "label": "[label dari data: COLLECTION_STATUS_LABEL[s], n]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
      "label": "Assign collector",
      "tipe": "button",
      "tujuan": "",
@@ -733,6 +736,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     },
     {
      "label": "[ikon Chevron Down]",
@@ -1464,17 +1475,19 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/accounts-receivable/page.tsx",
-   "jumlah_file_komponen": 16,
+   "jumlah_file_komponen": 18,
    "komponen": [
     "ArApWorkspace",
     "arapSalesUi",
     "PageHeading",
+    "LedgerCheckBar",
     "OverviewTab",
     "InvoicesTab",
     "AgingTab",
     "SettlementsTab",
     "StatementsTab",
     "CollectionsTab",
+    "SimpleKpiCard",
     "ZafebSelect",
     "FilterSelect",
     "InteractiveDonutChart",
@@ -1609,6 +1622,14 @@
      "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "The Balance Sheet shows , but the here add up to . Difference: Hide / See what causes it",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
      "tooltip": "",
      "dinamis": false
     },
@@ -1845,14 +1866,6 @@
      "dinamis": false
     },
     {
-     "label": "[label dari data: COLLECTION_STATUS_LABEL[s], n]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
      "label": "Assign collector",
      "tipe": "button",
      "tujuan": "",
@@ -1899,6 +1912,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     },
     {
      "label": "[ikon Chevron Down]",
@@ -3115,7 +3136,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/ai-financial-analyst/page.tsx",
-   "jumlah_file_komponen": 16,
+   "jumlah_file_komponen": 17,
    "komponen": [
     "AIAnalystLayout",
     "AIConversationSidebar",
@@ -3129,6 +3150,7 @@
     "QuarterComparison",
     "ExpenseAnomalyAnalysis",
     "APRiskAnalysis",
+    "SimpleKpiCard",
     "StatusBadge",
     "InteractiveDonutChart",
     "ARAgingChartInner",
@@ -3447,6 +3469,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 2,
@@ -3470,7 +3500,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/assets/page.tsx",
-   "jumlah_file_komponen": 32,
+   "jumlah_file_komponen": 34,
    "komponen": [
     "FixedAssetsWorkspace",
     "arapUi",
@@ -3489,6 +3519,7 @@
     "RunDepreciationModal",
     "DisposalFormDrawer",
     "ZafebSelect",
+    "SimpleKpiCard",
     "FaKpi",
     "FaTable",
     "FaTrendChart",
@@ -3503,7 +3534,8 @@
     "salesStyleKit",
     "DownloadMenu",
     "kit",
-    "BsToolbar"
+    "BsToolbar",
+    "TbLink"
    ],
    "judul": [
     "Fixed Assets",
@@ -3974,6 +4006,14 @@
      "dinamis": false
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "Halaman sebelumnya",
      "tipe": "button",
      "tujuan": "",
@@ -3988,14 +4028,6 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
-    },
-    {
-     "label": "[label dari data: body]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
     },
     {
      "label": "[ikon Chevron Down]",
@@ -4020,6 +4052,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: body]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     },
     {
      "label": "All issues · <review.length>",
@@ -4127,6 +4167,10 @@
     {
      "label": "Open in Cash & Bank",
      "href": "/transactions/bank-cash/posted"
+    },
+    {
+     "label": "Open Ledger Check",
+     "href": "/financial-statements/ledger"
     }
    ],
    "field": [
@@ -4169,11 +4213,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/audit/page.tsx",
-   "jumlah_file_komponen": 3,
+   "jumlah_file_komponen": 4,
    "komponen": [
     "ZafebSelect",
     "PageHeading",
-    "arapSalesUi"
+    "arapSalesUi",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Risk Matrix",
@@ -4305,6 +4350,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 5,
@@ -4374,9 +4427,9 @@
     "ForecastRisks",
     "BudgetAllInsights",
     "AppIcon",
+    "SimpleKpiCard",
     "BudgetChartInner",
-    "WaterfallChartInner",
-    "TransactionsContext"
+    "WaterfallChartInner"
    ],
    "judul": [
     "Budget & Forecast",
@@ -4613,6 +4666,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 1,
@@ -4637,11 +4698,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/clients/page.tsx",
-   "jumlah_file_komponen": 3,
+   "jumlah_file_komponen": 4,
    "komponen": [
     "ClientsPageClient",
     "ZafebSelect",
-    "TabNav"
+    "TabNav",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Edit Client / Add New Client",
@@ -4661,13 +4723,7 @@
     "Cash",
     "Accounts Receivable",
     "Accounts Payable",
-    "Gross Margin",
-    "Total Clients",
-    "Healthy",
-    "Stable",
-    "Needs Attention",
-    "Critical",
-    "Avg Health Score"
+    "Gross Margin"
    ],
    "tombol": [
     {
@@ -4837,6 +4893,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": true
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 2,
@@ -4870,11 +4934,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/coa/page.tsx",
-   "jumlah_file_komponen": 4,
+   "jumlah_file_komponen": 5,
    "komponen": [
     "CoaPageClient",
     "PageHeading",
     "arapSalesUi",
+    "SimpleKpiCard",
     "ZafebSelect"
    ],
    "judul": [
@@ -5034,6 +5099,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 1,
@@ -5396,7 +5469,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/coa/opening-balances/[id]/page.tsx",
-   "jumlah_file_komponen": 7,
+   "jumlah_file_komponen": 8,
    "komponen": [
     "OpeningBalanceEditorClient",
     "ObClientSwitcher",
@@ -5404,6 +5477,7 @@
     "importUi",
     "obUi",
     "arapSalesUi",
+    "SimpleKpiCard",
     "ZafebSelect"
    ],
    "judul": [
@@ -5590,6 +5664,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 2,
@@ -5670,12 +5752,13 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/coa/opening-balances/[id]/imports/[module]/page.tsx",
-   "jumlah_file_komponen": 5,
+   "jumlah_file_komponen": 6,
    "komponen": [
     "ImportMonitorClient",
     "importUi",
     "obUi",
     "arapSalesUi",
+    "SimpleKpiCard",
     "ZafebSelect"
    ],
    "judul": [
@@ -5779,6 +5862,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 1,
@@ -5840,11 +5931,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/coa/opening-balances/[id]/imports/[module]/[batchId]/page.tsx",
-   "jumlah_file_komponen": 3,
+   "jumlah_file_komponen": 4,
    "komponen": [
     "ImportBatchReviewClient",
     "importUi",
-    "obUi"
+    "obUi",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Import batch not found",
@@ -5935,6 +6027,14 @@
     },
     {
      "label": "[label dari data: a.account_name]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: isi]",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
@@ -6107,12 +6207,13 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/documents/page.tsx",
-   "jumlah_file_komponen": 4,
+   "jumlah_file_komponen": 5,
    "komponen": [
     "DocumentsPageClient",
     "ZafebSelect",
     "PageHeading",
-    "arapSalesUi"
+    "arapSalesUi",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Documents"
@@ -6282,6 +6383,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 1,
@@ -6320,7 +6429,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/equity/page.tsx",
-   "jumlah_file_komponen": 17,
+   "jumlah_file_komponen": 18,
    "komponen": [
     "EquityContent",
     "PageHeader",
@@ -6334,6 +6443,7 @@
     "EquityTransactions",
     "RetainedEarningsAnalysis",
     "EquityAllInsights",
+    "SimpleKpiCard",
     "FinancialKPICard",
     "ZafebSelect",
     "FinancialStatusBadge",
@@ -6420,6 +6530,14 @@
      "dinamis": false
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "[label dari data: action.label]",
      "tipe": "",
      "tujuan": "",
@@ -6452,13 +6570,14 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/exchange-rates/page.tsx",
-   "jumlah_file_komponen": 6,
+   "jumlah_file_komponen": 7,
    "komponen": [
     "ExchangeRatesClient",
     "ZafebSelect",
     "arapSalesUi",
     "moduleUi",
     "PageHeading",
+    "SimpleKpiCard",
     "arapUi"
    ],
    "judul": [
@@ -6627,6 +6746,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": true
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 2,
@@ -6691,12 +6818,12 @@
     "FinancialAIInsights",
     "AppIcon",
     "HealthRadarInner",
+    "SimpleKpiCard",
     "ProfitabilityChartInner",
     "LiquidityChartInner",
     "SolvencyChartInner",
     "GrowthChartInner",
-    "TrendExplorerChartInner",
-    "TransactionsContext"
+    "TrendExplorerChartInner"
    ],
    "judul": [
     "Financial Analytics",
@@ -6722,18 +6849,6 @@
     "Quick Ratio",
     "Debt-to-Equity",
     "Return on Equity",
-    "Current",
-    "Internal Target",
-    "Cash Ratio",
-    "Working Capital",
-    "Cash Runway",
-    "Debt Ratio",
-    "Interest Coverage",
-    "Total Liabilities",
-    "Asset Turnover",
-    "DSO",
-    "DPO",
-    "Cash Conv. Cycle",
     "Gross Profit Growth",
     "EBITDA Growth",
     "Net Profit Growth",
@@ -6745,6 +6860,7 @@
     "Outstanding AR",
     "Collection Rate",
     "Contribution %",
+    "DSO",
     "Profitability"
    ],
    "tombol": [
@@ -6883,6 +6999,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 1,
@@ -6899,7 +7023,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/financial-statements/balance-sheet/page.tsx",
-   "jumlah_file_komponen": 15,
+   "jumlah_file_komponen": 17,
    "komponen": [
     "BalanceSheetClient",
     "FsShell",
@@ -6913,12 +7037,15 @@
     "BsPeriodFilter",
     "BalanceColumns",
     "PeriodFilter",
+    "TbLink",
     "charts",
     "DownloadMenu",
+    "SimpleKpiCard",
     "BsToolbar"
    ],
    "judul": [],
    "tab": [
+    "Trial Balance",
     "Profit & Loss",
     "Balance Sheet",
     "Cash Flow",
@@ -7009,14 +7136,6 @@
      "dinamis": false
     },
     {
-     "label": "[label dari data: body]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
      "label": "[label dari data: r.label]",
      "tipe": "button",
      "tujuan": "",
@@ -7049,14 +7168,6 @@
      "dinamis": false
     },
     {
-     "label": "…: IDR …. ….",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "…: IDR …. ….",
-     "dinamis": false
-    },
-    {
      "label": "Apply",
      "tipe": "submit",
      "tujuan": "",
@@ -7073,12 +7184,12 @@
      "dinamis": false
     },
     {
-     "label": "<p.label> : IDR",
+     "label": "[label dari data: p.label]",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
      "tooltip": "",
-     "dinamis": false
+     "dinamis": true
     },
     {
      "label": "Download",
@@ -7095,9 +7206,17 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": true
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
-   "tombol_tanpa_label": 2,
+   "tombol_tanpa_label": 3,
    "link": [
     {
      "label": "FY ⟨last.fiscal_year⟩ closed · locked through",
@@ -7110,6 +7229,10 @@
     {
      "label": "Open Mapping",
      "href": "/financial-statements/mapping"
+    },
+    {
+     "label": "Open Ledger Check",
+     "href": "/financial-statements/ledger"
     }
    ],
    "field": [
@@ -7135,7 +7258,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/financial-statements/cash-flow/page.tsx",
-   "jumlah_file_komponen": 12,
+   "jumlah_file_komponen": 14,
    "komponen": [
     "CashFlowClient",
     "BsMono",
@@ -7143,15 +7266,18 @@
     "CashFlowView",
     "DownloadMenu",
     "kit",
+    "SimpleKpiCard",
     "BsToolbar",
     "CheckBanner",
     "BsPeriodFilter",
     "PeriodFilter",
+    "TbLink",
     "charts",
     "InteractiveDonutChart"
    ],
    "judul": [],
    "tab": [
+    "Trial Balance",
     "Profit & Loss",
     "Balance Sheet",
     "Cash Flow",
@@ -7240,14 +7366,6 @@
      "dinamis": true
     },
     {
-     "label": "[label dari data: body]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
      "label": "[label dari data: r.label]",
      "tipe": "button",
      "tujuan": "",
@@ -7262,6 +7380,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     },
     {
      "label": "<journals.length> unbalanced journal",
@@ -7296,12 +7422,12 @@
      "dinamis": false
     },
     {
-     "label": "<p.label> : IDR",
+     "label": "[label dari data: p.label]",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
      "tooltip": "",
-     "dinamis": false
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -7329,6 +7455,10 @@
     {
      "label": "Open Mapping",
      "href": "/financial-statements/mapping"
+    },
+    {
+     "label": "Open Ledger Check",
+     "href": "/financial-statements/ledger"
     }
    ],
    "field": [
@@ -7347,7 +7477,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/financial-statements/changes-in-equity/page.tsx",
-   "jumlah_file_komponen": 11,
+   "jumlah_file_komponen": 13,
    "komponen": [
     "EquityClient",
     "FsShell",
@@ -7357,12 +7487,15 @@
     "BsPeriodFilter",
     "PlUi",
     "PeriodFilter",
+    "TbLink",
     "kit",
     "charts",
+    "SimpleKpiCard",
     "BsToolbar"
    ],
    "judul": [],
    "tab": [
+    "Trial Balance",
     "Profit & Loss",
     "Balance Sheet",
     "Cash Flow",
@@ -7490,14 +7623,6 @@
      "dinamis": false
     },
     {
-     "label": "[label dari data: body]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
      "label": "[label dari data: r.label]",
      "tipe": "button",
      "tujuan": "",
@@ -7514,12 +7639,20 @@
      "dinamis": false
     },
     {
-     "label": "<p.label> : IDR",
+     "label": "[label dari data: p.label]",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
      "tooltip": "",
-     "dinamis": false
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -7535,6 +7668,10 @@
     {
      "label": "Open Mapping",
      "href": "/financial-statements/mapping"
+    },
+    {
+     "label": "Open Ledger Check",
+     "href": "/financial-statements/ledger"
     }
    ],
    "field": [
@@ -7553,17 +7690,20 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/financial-statements/closed-years/page.tsx",
-   "jumlah_file_komponen": 6,
+   "jumlah_file_komponen": 8,
    "komponen": [
     "ClosedYearsClient",
     "FsShell",
     "BsMono",
     "kit",
     "DownloadMenu",
-    "BsToolbar"
+    "SimpleKpiCard",
+    "BsToolbar",
+    "TbLink"
    ],
    "judul": [],
    "tab": [
+    "Trial Balance",
     "Profit & Loss",
     "Balance Sheet",
     "Cash Flow",
@@ -7625,14 +7765,6 @@
      "dinamis": false
     },
     {
-     "label": "[label dari data: body]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
      "label": "[label dari data: r.label]",
      "tipe": "button",
      "tujuan": "",
@@ -7663,6 +7795,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": true
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -7678,6 +7818,10 @@
     {
      "label": "FY ⟨last.fiscal_year⟩ closed · locked through",
      "href": "/year-end-closing"
+    },
+    {
+     "label": "Open Ledger Check",
+     "href": "/financial-statements/ledger"
     }
    ],
    "field": [],
@@ -7690,17 +7834,20 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/financial-statements/ledger/page.tsx",
-   "jumlah_file_komponen": 6,
+   "jumlah_file_komponen": 8,
    "komponen": [
     "LedgerClient",
     "FsShell",
     "BsMono",
     "kit",
     "DownloadMenu",
-    "BsToolbar"
+    "SimpleKpiCard",
+    "BsToolbar",
+    "TbLink"
    ],
    "judul": [],
    "tab": [
+    "Trial Balance",
     "Profit & Loss",
     "Balance Sheet",
     "Cash Flow",
@@ -7806,14 +7953,6 @@
      "dinamis": false
     },
     {
-     "label": "[label dari data: body]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
      "label": "[label dari data: r.label]",
      "tipe": "button",
      "tujuan": "",
@@ -7844,6 +7983,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": true
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -7851,6 +7998,10 @@
     {
      "label": "FY ⟨last.fiscal_year⟩ closed · locked through",
      "href": "/year-end-closing"
+    },
+    {
+     "label": "Open Ledger Check",
+     "href": "/financial-statements/ledger"
     }
    ],
    "field": [],
@@ -7863,18 +8014,21 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/financial-statements/mapping/page.tsx",
-   "jumlah_file_komponen": 7,
+   "jumlah_file_komponen": 9,
    "komponen": [
     "MappingClient",
     "FsShell",
     "PeriodPicker",
     "BsMono",
     "kit",
+    "SimpleKpiCard",
     "DownloadMenu",
-    "BsToolbar"
+    "BsToolbar",
+    "TbLink"
    ],
    "judul": [],
    "tab": [
+    "Trial Balance",
     "Profit & Loss",
     "Balance Sheet",
     "Cash Flow",
@@ -7945,14 +8099,6 @@
      "dinamis": false
     },
     {
-     "label": "[label dari data: t.label, t.n, t.help]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
      "label": "[label dari data: x.label, x.n]",
      "tipe": "button",
      "tujuan": "",
@@ -7993,14 +8139,6 @@
      "dinamis": false
     },
     {
-     "label": "[label dari data: body]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
      "label": "[label dari data: r.label]",
      "tipe": "button",
      "tujuan": "",
@@ -8015,6 +8153,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     },
     {
      "label": "Download",
@@ -8038,6 +8184,10 @@
     {
      "label": "FY ⟨last.fiscal_year⟩ closed · locked through",
      "href": "/year-end-closing"
+    },
+    {
+     "label": "Open Ledger Check",
+     "href": "/financial-statements/ledger"
     }
    ],
    "field": [
@@ -8055,7 +8205,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/financial-statements/notes/page.tsx",
-   "jumlah_file_komponen": 10,
+   "jumlah_file_komponen": 12,
    "komponen": [
     "NotesClient",
     "CheckBanner",
@@ -8066,10 +8216,13 @@
     "PeriodFilter",
     "kit",
     "DownloadMenu",
-    "BsToolbar"
+    "SimpleKpiCard",
+    "BsToolbar",
+    "TbLink"
    ],
    "judul": [],
    "tab": [
+    "Trial Balance",
     "Profit & Loss",
     "Balance Sheet",
     "Cash Flow",
@@ -8307,14 +8460,6 @@
      "dinamis": false
     },
     {
-     "label": "[label dari data: body]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
      "label": "[label dari data: r.label]",
      "tipe": "button",
      "tujuan": "",
@@ -8345,6 +8490,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": true
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 2,
@@ -8364,6 +8517,10 @@
     {
      "label": "FY ⟨last.fiscal_year⟩ closed · locked through",
      "href": "/year-end-closing"
+    },
+    {
+     "label": "Open Ledger Check",
+     "href": "/financial-statements/ledger"
     }
    ],
    "field": [
@@ -8389,7 +8546,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/financial-statements/profit-loss/page.tsx",
-   "jumlah_file_komponen": 16,
+   "jumlah_file_komponen": 18,
    "komponen": [
     "ProfitLossClient",
     "FsShell",
@@ -8403,15 +8560,18 @@
     "CheckBanner",
     "BsPeriodFilter",
     "PeriodFilter",
+    "TbLink",
     "charts",
     "ProfitFlow",
     "DownloadMenu",
+    "SimpleKpiCard",
     "BsToolbar"
    ],
    "judul": [
     "Full statement"
    ],
    "tab": [
+    "Trial Balance",
     "Profit & Loss",
     "Balance Sheet",
     "Cash Flow",
@@ -8496,14 +8656,6 @@
      "dinamis": false
     },
     {
-     "label": "[label dari data: body]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
      "label": "[label dari data: r.label]",
      "tipe": "button",
      "tujuan": "",
@@ -8552,12 +8704,12 @@
      "dinamis": false
     },
     {
-     "label": "<p.label> : IDR",
+     "label": "[label dari data: p.label]",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
      "tooltip": "",
-     "dinamis": false
+     "dinamis": true
     },
     {
      "label": "Download",
@@ -8569,6 +8721,14 @@
     },
     {
      "label": "[label dari data: it.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: isi]",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
@@ -8589,6 +8749,10 @@
     {
      "label": "Open Mapping",
      "href": "/financial-statements/mapping"
+    },
+    {
+     "label": "Open Ledger Check",
+     "href": "/financial-statements/ledger"
     }
    ],
    "field": [
@@ -8614,7 +8778,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/financial-statements/tagging/page.tsx",
-   "jumlah_file_komponen": 8,
+   "jumlah_file_komponen": 10,
    "komponen": [
     "TaggingClient",
     "DimensionFields",
@@ -8623,10 +8787,13 @@
     "BsMono",
     "kit",
     "DownloadMenu",
-    "BsToolbar"
+    "SimpleKpiCard",
+    "BsToolbar",
+    "TbLink"
    ],
    "judul": [],
    "tab": [
+    "Trial Balance",
     "Profit & Loss",
     "Balance Sheet",
     "Cash Flow",
@@ -8753,14 +8920,6 @@
      "dinamis": false
     },
     {
-     "label": "[label dari data: body]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
      "label": "[label dari data: r.label]",
      "tipe": "button",
      "tujuan": "",
@@ -8791,6 +8950,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": true
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -8798,6 +8965,10 @@
     {
      "label": "FY ⟨last.fiscal_year⟩ closed · locked through",
      "href": "/year-end-closing"
+    },
+    {
+     "label": "Open Ledger Check",
+     "href": "/financial-statements/ledger"
     }
    ],
    "field": [
@@ -8818,15 +8989,206 @@
    "catatan": ""
   },
   {
+   "rute": "/financial-statements/trial-balance",
+   "menu": null,
+   "grup_menu": null,
+   "file": "app/financial-statements/trial-balance/page.tsx",
+   "jumlah_file_komponen": 10,
+   "komponen": [
+    "TrialBalanceClient",
+    "SimpleKpiCard",
+    "FsShell",
+    "DownloadMenu",
+    "BsMono",
+    "BsPeriodFilter",
+    "PeriodFilter",
+    "kit",
+    "TbLink",
+    "BsToolbar"
+   ],
+   "judul": [
+    "Check before using the statements",
+    "summary / Accounts / monthly / Balance at the end of each month / Balances before and after adjustme"
+   ],
+   "tab": [
+    "Trial Balance",
+    "Profit & Loss",
+    "Balance Sheet",
+    "Cash Flow",
+    "Changes in Equity",
+    "Notes (CALK)",
+    "Mapping",
+    "Branch Tagging",
+    "Closed Years",
+    "Ledger Check",
+    "General Ledger"
+   ],
+   "label_lain": [
+    "With a balance",
+    "With transactions",
+    "All accounts",
+    "Posted only",
+    "Include not posted",
+    "Year to Date",
+    "This Month",
+    "Last Month",
+    "This Quarter",
+    "Last Quarter",
+    "This Year",
+    "Last Year",
+    "Custom"
+   ],
+   "tombol": [
+    {
+     "label": "Print",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "Print",
+     "dinamis": false
+    },
+    {
+     "label": "Expand all / Collapse all",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Clear search",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "Download",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: it.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: current?.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: o.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "Apply",
+     "tipe": "submit",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Reset to year to date",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "Reset to year to date",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: r.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "Show in the statement",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    }
+   ],
+   "tombol_tanpa_label": 0,
+   "link": [
+    {
+     "label": "⟨g.statement⟩ ⟨g.line⟩",
+     "href": "Balance Sheet"
+    },
+    {
+     "label": "See the journals",
+     "href": "/reports/adjustment…"
+    },
+    {
+     "label": "create a journal",
+     "href": "/transactions/journal-entry"
+    },
+    {
+     "label": "FY ⟨last.fiscal_year⟩ closed · locked through",
+     "href": "/year-end-closing"
+    },
+    {
+     "label": "Open Ledger Check",
+     "href": "/financial-statements/ledger"
+    }
+   ],
+   "field": [
+    "input:Find an account",
+    "label:Find an account",
+    "date",
+    "label:Start date",
+    "label:End date"
+   ],
+   "navigasi": [],
+   "hak_akses": [],
+   "catatan": ""
+  },
+  {
    "rute": "/fx-revaluation",
    "menu": null,
    "grup_menu": null,
    "file": "app/fx-revaluation/page.tsx",
-   "jumlah_file_komponen": 4,
+   "jumlah_file_komponen": 5,
    "komponen": [
     "FxRevaluationClient",
     "arapSalesUi",
     "PageHeading",
+    "SimpleKpiCard",
     "ZafebSelect"
    ],
    "judul": [
@@ -8925,6 +9287,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 1,
@@ -9142,7 +9512,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/inventory/page.tsx",
-   "jumlah_file_komponen": 31,
+   "jumlah_file_komponen": 33,
    "komponen": [
     "InventoryWorkspace",
     "arapUi",
@@ -9161,6 +9531,7 @@
     "DocumentDrawer",
     "ZafebSelect",
     "FilterSelect",
+    "SimpleKpiCard",
     "FaTrendChart",
     "FaDonut",
     "InvKpi",
@@ -9174,7 +9545,8 @@
     "FaTable",
     "DownloadMenu",
     "kit",
-    "BsToolbar"
+    "BsToolbar",
+    "TbLink"
    ],
    "judul": [
     "Inventory"
@@ -9653,7 +10025,7 @@
      "dinamis": true
     },
     {
-     "label": "[label dari data: body]",
+     "label": "[label dari data: isi]",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
@@ -9738,6 +10110,10 @@
     {
      "label": "Open in Cash & Bank",
      "href": "/transactions/bank-cash/posted"
+    },
+    {
+     "label": "Open Ledger Check",
+     "href": "/financial-statements/ledger"
     }
    ],
    "field": [
@@ -9777,7 +10153,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/liabilities/page.tsx",
-   "jumlah_file_komponen": 16,
+   "jumlah_file_komponen": 17,
    "komponen": [
     "LiabilitiesContent",
     "PageHeader",
@@ -9790,6 +10166,7 @@
     "LiabilityDueSchedule",
     "LiabilityTransactions",
     "LiabilitiesAllInsights",
+    "SimpleKpiCard",
     "FinancialKPICard",
     "InteractiveDonutChart",
     "FinancialStatusBadge",
@@ -9920,6 +10297,14 @@
      "dinamis": false
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "[label dari data: action.label]",
      "tipe": "",
      "tujuan": "",
@@ -9991,7 +10376,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/payroll/page.tsx",
-   "jumlah_file_komponen": 14,
+   "jumlah_file_komponen": 15,
    "komponen": [
     "PayrollContent",
     "TabNav",
@@ -10006,6 +10391,7 @@
     "PayrollCharts",
     "ZafebSelect",
     "StatusBadge",
+    "SimpleKpiCard",
     "AppIcon"
    ],
    "judul": [
@@ -10238,6 +10624,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 1,
@@ -10268,14 +10662,15 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/reports/page.tsx",
-   "jumlah_file_komponen": 6,
+   "jumlah_file_komponen": 7,
    "komponen": [
     "ReportsCatalog",
     "arapSalesUi",
     "PageHeading",
     "GeneralLedgerClient",
     "ZafebSelect",
-    "PurchaseKpiTile"
+    "PurchaseKpiTile",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Reports",
@@ -10472,6 +10867,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 1,
@@ -10519,11 +10922,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/reports/adjustment/page.tsx",
-   "jumlah_file_komponen": 3,
+   "jumlah_file_komponen": 4,
    "komponen": [
     "AdjustmentClient",
     "ZafebSelect",
-    "PurchaseKpiTile"
+    "PurchaseKpiTile",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Adjustment"
@@ -10565,6 +10969,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -10595,11 +11007,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/reports/general-ledger/page.tsx",
-   "jumlah_file_komponen": 3,
+   "jumlah_file_komponen": 4,
    "komponen": [
     "GeneralLedgerClient",
     "ZafebSelect",
-    "PurchaseKpiTile"
+    "PurchaseKpiTile",
+    "SimpleKpiCard"
    ],
    "judul": [
     "General Ledger"
@@ -10698,6 +11111,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -10727,11 +11148,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/reports/journal-report/page.tsx",
-   "jumlah_file_komponen": 4,
+   "jumlah_file_komponen": 5,
    "komponen": [
     "JournalReportClient",
     "PurchaseKpiTile",
     "GeneralLedgerClient",
+    "SimpleKpiCard",
     "ZafebSelect"
    ],
    "judul": [
@@ -10841,6 +11263,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -10871,96 +11301,15 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/reports/trial-balance/page.tsx",
-   "jumlah_file_komponen": 2,
-   "komponen": [
-    "TrialBalanceClient",
-    "PurchaseKpiTile"
-   ],
-   "judul": [
-    "Trial Balance"
-   ],
+   "jumlah_file_komponen": 0,
+   "komponen": [],
+   "judul": [],
    "tab": [],
-   "label_lain": [
-    "Accounts with balance or transactions",
-    "Accounts with transactions",
-    "All accounts",
-    "All journals (incl. not yet posted)",
-    "Posted only",
-    "Year to Date (latest data)",
-    "This Month",
-    "Last Month",
-    "This Quarter",
-    "Last Quarter",
-    "This Year",
-    "Last Year",
-    "Custom"
-   ],
-   "tombol": [
-    {
-     "label": "[ikon Chevron Down]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "[label dari data: o.label]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
-     "label": "Download",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": true,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "[label dari data: label]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
-     "label": "Reset",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "Apply Filter",
-     "tipe": "submit",
-     "tujuan": "",
-     "nonaktif": true,
-     "tooltip": "",
-     "dinamis": false
-    }
-   ],
+   "label_lain": [],
+   "tombol": [],
    "tombol_tanpa_label": 0,
-   "link": [
-    {
-     "label": "Reports",
-     "href": "/reports"
-    }
-   ],
-   "field": [
-    "date",
-    "input:Find account",
-    "label:Period",
-    "label:Start Date",
-    "label:End Date",
-    "label:Include Account",
-    "label:Journal Status"
-   ],
+   "link": [],
+   "field": [],
    "navigasi": [],
    "hak_akses": [],
    "catatan": ""
@@ -11345,10 +11694,11 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/settings/users/page.tsx",
-   "jumlah_file_komponen": 2,
+   "jumlah_file_komponen": 3,
    "komponen": [
     "UserManagement",
-    "ZafebSelect"
+    "ZafebSelect",
+    "SimpleKpiCard"
    ],
    "judul": [],
    "tab": [],
@@ -11385,6 +11735,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -11403,7 +11761,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/tax-compliance/page.tsx",
-   "jumlah_file_komponen": 15,
+   "jumlah_file_komponen": 16,
    "komponen": [
     "TaxWorkspace",
     "arapUi",
@@ -11419,6 +11777,7 @@
     "ReportsTab",
     "TaxSettingsDrawer",
     "ZafebSelect",
+    "SimpleKpiCard",
     "taxUi"
    ],
    "judul": [
@@ -11748,6 +12107,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 1,
@@ -11830,9 +12197,10 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/page.tsx",
-   "jumlah_file_komponen": 1,
+   "jumlah_file_komponen": 2,
    "komponen": [
-    "TransactionNavigation"
+    "TransactionNavigation",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Transaction Center"
@@ -11857,6 +12225,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -12063,10 +12439,11 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/analytics/page.tsx",
-   "jumlah_file_komponen": 2,
+   "jumlah_file_komponen": 3,
    "komponen": [
     "ZafebSelect",
-    "OperationsUI"
+    "OperationsUI",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Transaction Analytics",
@@ -12085,14 +12462,6 @@
    "tab": [],
    "label_lain": [],
    "tombol": [
-    {
-     "label": "[label dari data: body]",
-     "tipe": "",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
     {
      "label": "Refresh data",
      "tipe": "",
@@ -12244,6 +12613,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 2,
@@ -12332,7 +12709,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/bank-cash/cash-payment/page.tsx",
-   "jumlah_file_komponen": 14,
+   "jumlah_file_komponen": 15,
    "komponen": [
     "ZafebSelect",
     "CashBankTabs",
@@ -12344,6 +12721,7 @@
     "SalesChartCrosshair",
     "SalesCandleLayer",
     "InteractiveDonutChart",
+    "SimpleKpiCard",
     "StatementReviewModal",
     "BankFeedContext",
     "ConfidenceBadge",
@@ -12491,6 +12869,14 @@
      "dinamis": false
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "Cancel",
      "tipe": "",
      "tujuan": "",
@@ -12576,7 +12962,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/bank-cash/cash-receipt/page.tsx",
-   "jumlah_file_komponen": 14,
+   "jumlah_file_komponen": 15,
    "komponen": [
     "ZafebSelect",
     "CashBankTabs",
@@ -12588,6 +12974,7 @@
     "SalesChartCrosshair",
     "SalesCandleLayer",
     "InteractiveDonutChart",
+    "SimpleKpiCard",
     "StatementReviewModal",
     "BankFeedContext",
     "ConfidenceBadge",
@@ -12734,6 +13121,14 @@
      "dinamis": false
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "Cancel",
      "tipe": "",
      "tujuan": "",
@@ -12819,7 +13214,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/bank-cash/exceptions/page.tsx",
-   "jumlah_file_komponen": 9,
+   "jumlah_file_komponen": 10,
    "komponen": [
     "CashBankTabs",
     "CashBankExceptions",
@@ -12829,6 +13224,7 @@
     "sourceUi",
     "StatementReviewModal",
     "BankFeedContext",
+    "SimpleKpiCard",
     "ConfidenceBadge"
    ],
    "judul": [
@@ -13099,6 +13495,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -13133,9 +13537,10 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/bank-cash/journal-preview/page.tsx",
-   "jumlah_file_komponen": 15,
+   "jumlah_file_komponen": 16,
    "komponen": [
     "CashBankJournalPreview",
+    "SimpleKpiCard",
     "SalesLoading",
     "PreviewLayout",
     "CashBankTabs",
@@ -13281,6 +13686,14 @@
      "nonaktif": true,
      "tooltip": "Journal is not balanced / Posting requires Manager (level 4) or above",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     },
     {
      "label": "[label dari data: header]",
@@ -13776,10 +14189,11 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/bank-cash/overview/page.tsx",
-   "jumlah_file_komponen": 7,
+   "jumlah_file_komponen": 8,
    "komponen": [
     "ZafebSelect",
     "CashBankTabs",
+    "SimpleKpiCard",
     "useStatementUpload",
     "StatementReviewModal",
     "BankFeedContext",
@@ -13836,6 +14250,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     },
     {
      "label": "Skip / Cancel",
@@ -13949,22 +14371,6 @@
      "href": "/transactions/bank-cash/reconciliation"
     },
     {
-     "label": "Unmatched ⟨unmatched⟩ Source Data lines",
-     "href": "/transactions/bank-cash/reconciliation"
-    },
-    {
-     "label": "Draft (awaiting Approve)",
-     "href": "/transactions/bank-cash/journal-preview"
-    },
-    {
-     "label": "Approved (awaiting Post)",
-     "href": "/transactions/bank-cash/journal-preview"
-    },
-    {
-     "label": "Posted",
-     "href": "/transactions/bank-cash/posted"
-    },
-    {
      "label": "Add Cash/Bank Transaction",
      "href": "/transactions/bank-cash/new?from=…"
     }
@@ -13986,11 +14392,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/bank-cash/posted/page.tsx",
-   "jumlah_file_komponen": 7,
+   "jumlah_file_komponen": 8,
    "komponen": [
     "CashBankTabs",
     "sourceUi",
     "useStatementUpload",
+    "SimpleKpiCard",
     "ZafebSelect",
     "StatementReviewModal",
     "BankFeedContext",
@@ -14174,6 +14581,14 @@
      "dinamis": false
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "import / Importing…",
      "tipe": "",
      "tujuan": "",
@@ -14230,7 +14645,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/bank-cash/reconciliation/page.tsx",
-   "jumlah_file_komponen": 13,
+   "jumlah_file_komponen": 14,
    "komponen": [
     "ZafebSelect",
     "CashBankTabs",
@@ -14240,6 +14655,7 @@
     "sourceUi",
     "salesStyleKit",
     "BankFeedContext",
+    "SimpleKpiCard",
     "useStatementUpload",
     "DimensionFields",
     "InteractiveDonutChart",
@@ -14628,6 +15044,14 @@
      "dinamis": false
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "Skip / Cancel",
      "tipe": "button",
      "tujuan": "",
@@ -14738,7 +15162,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/bank-cash/source-data/page.tsx",
-   "jumlah_file_komponen": 10,
+   "jumlah_file_komponen": 11,
    "komponen": [
     "BankMappings",
     "CashBankTabs",
@@ -14748,6 +15172,7 @@
     "sourceUi",
     "BankFeedContext",
     "useStatementUpload",
+    "SimpleKpiCard",
     "ZafebSelect",
     "StatementReviewModal"
    ],
@@ -15025,6 +15450,14 @@
      "dinamis": false
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "import / Importing…",
      "tipe": "",
      "tujuan": "",
@@ -15104,13 +15537,14 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/bank-cash/transactions/page.tsx",
-   "jumlah_file_komponen": 14,
+   "jumlah_file_komponen": 15,
    "komponen": [
     "JournalVoucherValue",
     "ZafebSelect",
     "PreviewLayout",
     "CashBankTabs",
     "CashBankTransactionModal",
+    "SimpleKpiCard",
     "useStatementUpload",
     "JournalVoucherField",
     "DimensionFields",
@@ -15147,14 +15581,6 @@
     "Money out"
    ],
    "tombol": [
-    {
-     "label": "posted / Finalized / reversed / Reversal recorded / approved / Ready to post / Awaiting ap",
-     "tipe": "",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": false
-    },
     {
      "label": "Refresh",
      "tipe": "",
@@ -15348,6 +15774,14 @@
      "dinamis": false
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "Skip / Cancel",
      "tipe": "button",
      "tujuan": "",
@@ -15517,9 +15951,10 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/evidence/page.tsx",
-   "jumlah_file_komponen": 1,
+   "jumlah_file_komponen": 2,
    "komponen": [
-    "ZafebSelect"
+    "ZafebSelect",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Evidence & Audit Center",
@@ -15707,9 +16142,17 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
-   "tombol_tanpa_label": 2,
+   "tombol_tanpa_label": 1,
    "link": [
     {
      "label": "Workbench",
@@ -15751,114 +16194,98 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/import-center/page.tsx",
-   "jumlah_file_komponen": 1,
+   "jumlah_file_komponen": 10,
    "komponen": [
-    "ZafebSelect"
+    "JeTablePagination",
+    "moduleUi",
+    "importUi",
+    "UploadStep",
+    "CheckStep",
+    "ZafebSelect",
+    "arapUi",
+    "SimpleKpiCard",
+    "FilterSelect",
+    "arapSalesUi"
    ],
    "judul": [
     "Import Center",
-    "Select transaction type",
-    "Upload data",
-    "Map columns",
-    "Draft creation receipt",
-    "Validation & journal preview",
-    "Missing reference",
-    "Create native drafts",
-    "Import history"
+    "Files the app can read"
    ],
-   "tab": [],
-   "label_lain": [],
+   "tab": [
+    "New Import",
+    "Import History"
+   ],
+   "label_lain": [
+    "All Pages",
+    "All Statuses"
+   ],
    "tombol": [
     {
-     "label": "[label dari data: modules[m], descriptions[m]]",
-     "tipe": "",
+     "label": "Refresh",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: h.filename]",
+     "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
      "tooltip": "",
      "dinamis": true
     },
     {
-     "label": "Excel template & reference accounts",
-     "tipe": "",
+     "label": "staged / Continue / Open",
+     "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
     },
     {
-     "label": "CSV template",
-     "tipe": "",
+     "label": "Excel Template",
+     "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
     },
     {
-     "label": "Working… / Read columns",
-     "tipe": "",
+     "label": "Upload File",
+     "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
     },
     {
-     "label": "Reset suggestions",
-     "tipe": "",
+     "label": "[label dari data: t.label]",
+     "tipe": "button",
      "tujuan": "",
-     "nonaktif": true,
+     "nonaktif": false,
      "tooltip": "",
-     "dinamis": false
+     "dinamis": true
     },
     {
-     "label": "Validate & save batch",
-     "tipe": "",
-     "tujuan": "",
-     "nonaktif": true,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "New import",
-     "tipe": "",
-     "tujuan": "",
-     "nonaktif": true,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "Original source",
-     "tipe": "",
-     "tujuan": "",
-     "nonaktif": true,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "Validation CSV",
-     "tipe": "",
-     "tujuan": "",
-     "nonaktif": true,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "Revalidate against live records",
-     "tipe": "",
-     "tujuan": "",
-     "nonaktif": true,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "(missing reference) Rows · IDR",
-     "tipe": "",
+     "label": "Close message",
+     "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
     },
     {
-     "label": "Working… / Create drafts",
+     "label": "Check Again",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "Reads the file again with the latest accounts, customers and settings",
+     "dinamis": false
+    },
+    {
+     "label": "Previous page",
      "tipe": "",
      "tujuan": "",
      "nonaktif": true,
@@ -15866,7 +16293,15 @@
      "dinamis": false
     },
     {
-     "label": "Cancel batch",
+     "label": "[label dari data: p]",
+     "tipe": "",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "Next page",
      "tipe": "",
      "tujuan": "",
      "nonaktif": true,
@@ -15874,76 +16309,263 @@
      "dinamis": false
     },
     {
-     "label": "Refresh",
-     "tipe": "",
+     "label": "Cancel",
+     "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
     },
     {
-     "label": "Open",
-     "tipe": "",
+     "label": "[label dari data: confirmLabel]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "Choose file",
+     "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
     },
     {
-     "label": "[ikon Chevron Left]",
-     "tipe": "",
+     "label": "Columns / Preview",
+     "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
     },
     {
-     "label": "[ikon Chevron Right]",
-     "tipe": "",
+     "label": "Hide unused columns / Add another column (…)",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Choose another file",
+     "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "Hide matches / Review matches",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Check again",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "Use after adding accounts to the Chart of Accounts",
+     "dinamis": false
+    },
+    {
+     "label": "Show",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Show fewer / Show all … problems",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Show all / Show documents",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Rows and sheets that were skipped",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Reset",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "No number",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Close",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Cancel import",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Create … / Create drafts",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Back",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Show them first",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Keep it",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: children]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "Reverse",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[ikon Chevron Down]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: o.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
-   "tombol_tanpa_label": 0,
+   "tombol_tanpa_label": 6,
    "link": [
     {
-     "label": "Open Workbench",
-     "href": "/transactions/workbench"
+     "label": "Assign Review",
+     "href": "bank-feed / review"
     },
     {
-     "label": "Allocate review tasks from this batch",
-     "href": "/transactions/tasks? / review"
+     "label": "Chart of Accounts",
+     "href": "/coa"
     },
     {
-     "label": "⟨r.number⟩",
-     "href": "/transactions/workbench?"
+     "label": "bank-feed / Open Source Data / Open draft",
+     "href": "bank-feed"
     },
     {
-     "label": "Register supporting evidence",
-     "href": "/transactions/evidence?"
+     "label": "⟨cfg.party⟩ Statement",
+     "href": "…?tab=statements&party=…"
     },
     {
-     "label": "Assign draft review",
-     "href": "/transactions/tasks? / review"
+     "label": "Record ⟨cfg.settle⟩",
+     "href": "…?party=…&invoice=…"
     },
     {
-     "label": "Review account suggestions",
-     "href": "/transactions/smart-automation?"
+     "label": "Open in Cash & Bank",
+     "href": "/transactions/bank-cash/posted"
     }
    ],
    "field": [
-    "file",
-    "input:Worksheet name (optional)",
+    "file:Financial file",
+    "label:Rows per page",
+    "date",
+    "textarea",
+    "label:⟨label⟩ ⟨children⟩",
+    "text",
+    "date / text:Type the value",
+    "date:From date",
+    "date:To date",
     "checkbox",
-    "input:Reason for cancelling batch",
-    "label:Delimiter Comma Semicolon Tab",
-    "label:Worksheet",
-    "label:Not mapped",
-    "label:I reviewed and acknowledge all warnings.",
+    "label:Not in this file Same value for every row",
+    "checkbox:Include all listed documents",
+    "checkbox:Include …",
+    "input:For example: wrong month",
+    "label:Reason",
     "select",
-    "input:Search..."
+    "input:Search...",
+    "textarea:e.g. Recorded against the wrong customer",
+    "label:Rows per page:",
+    "label:Reversal date",
+    "input"
    ],
    "navigasi": [],
    "hak_akses": [],
@@ -15954,9 +16576,10 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/integrity/page.tsx",
-   "jumlah_file_komponen": 1,
+   "jumlah_file_komponen": 2,
    "komponen": [
-    "ZafebSelect"
+    "ZafebSelect",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Accounting integrity",
@@ -16032,6 +16655,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 1,
@@ -16042,7 +16673,7 @@
     },
     {
      "label": "Trial Balance",
-     "href": "/reports/trial-balance"
+     "href": "/financial-statements/trial-balance"
     },
     {
      "label": "Open Workbench",
@@ -16078,9 +16709,10 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/intelligence/page.tsx",
-   "jumlah_file_komponen": 1,
+   "jumlah_file_komponen": 2,
    "komponen": [
-    "ZafebSelect"
+    "ZafebSelect",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Smart Review & Closing",
@@ -16124,14 +16756,6 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
-    },
-    {
-     "label": "[label dari data: c.label, c.n]",
-     "tipe": "",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
     },
     {
      "label": "[label dari data: t.label]",
@@ -16236,6 +16860,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -16341,10 +16973,11 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/intercompany/page.tsx",
-   "jumlah_file_komponen": 2,
+   "jumlah_file_komponen": 3,
    "komponen": [
     "ZafebSelect",
-    "OperationsUI"
+    "OperationsUI",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Intercompany Reconciliation",
@@ -16444,6 +17077,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -16484,7 +17125,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/journal-entry/page.tsx",
-   "jumlah_file_komponen": 9,
+   "jumlah_file_komponen": 10,
    "komponen": [
     "JournalEntryTabs",
     "JournalEntryOverview",
@@ -16494,7 +17135,8 @@
     "JeTrendCard",
     "jeOverviewUi",
     "SalesChartCrosshair",
-    "SalesCandleLayer"
+    "SalesCandleLayer",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Journal Entry",
@@ -16579,6 +17221,14 @@
     },
     {
      "label": "[label dari data: o.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: isi]",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
@@ -16713,7 +17363,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/journal-entry/exceptions/page.tsx",
-   "jumlah_file_komponen": 14,
+   "jumlah_file_komponen": 15,
    "komponen": [
     "JournalVoucherValue",
     "ZafebSelect",
@@ -16723,6 +17373,7 @@
     "JeNotice",
     "JeAdjBadge",
     "SalesLoading",
+    "SimpleKpiCard",
     "NewJournalEntryModal",
     "JournalVoucherField",
     "DimensionFields",
@@ -16907,6 +17558,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     },
     {
      "label": "Restore unsaved draft",
@@ -17368,7 +18027,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/journal-entry/posted/page.tsx",
-   "jumlah_file_komponen": 9,
+   "jumlah_file_komponen": 10,
    "komponen": [
     "ZafebSelect",
     "JeEvidence",
@@ -17378,7 +18037,8 @@
     "JeLinesTable",
     "JePostedKpiTile",
     "JeAdjBadge",
-    "JePostedPanel"
+    "JePostedPanel",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Posted Journal Entries",
@@ -17634,6 +18294,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -17668,7 +18336,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/journal-entry/preview/page.tsx",
-   "jumlah_file_komponen": 17,
+   "jumlah_file_komponen": 18,
    "komponen": [
     "JeEvidence",
     "JeRiskReview",
@@ -17680,6 +18348,7 @@
     "SalesLoading",
     "JeNotice",
     "JeAdjBadge",
+    "SimpleKpiCard",
     "NewJournalEntryModal",
     "ZafebSelect",
     "JournalVoucherField",
@@ -17895,6 +18564,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     },
     {
      "label": "Restore unsaved draft",
@@ -18123,7 +18800,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/journal-entry/source-data/page.tsx",
-   "jumlah_file_komponen": 7,
+   "jumlah_file_komponen": 8,
    "komponen": [
     "ZafebSelect",
     "JournalEntryTabs",
@@ -18131,7 +18808,8 @@
     "AssetMatchModal",
     "ImportJournalModal",
     "MappingRulesModal",
-    "JeNotice"
+    "JeNotice",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Journal Source File List",
@@ -18419,6 +19097,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 2,
@@ -18453,7 +19139,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/journal-entry/transactions/page.tsx",
-   "jumlah_file_komponen": 17,
+   "jumlah_file_komponen": 18,
    "komponen": [
     "JournalVoucherValue",
     "JeEvidence",
@@ -18466,6 +19152,7 @@
     "JeAdjBadge",
     "NewJournalEntryModal",
     "PrintMenu",
+    "SimpleKpiCard",
     "ZafebSelect",
     "JournalVoucherField",
     "DimensionFields",
@@ -18867,6 +19554,14 @@
      "dinamis": true
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "[label dari data: back]",
      "tipe": "button",
      "tujuan": "",
@@ -18975,7 +19670,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/other/page.tsx",
-   "jumlah_file_komponen": 7,
+   "jumlah_file_komponen": 8,
    "komponen": [
     "OtherWorkspace",
     "ZafebSelect",
@@ -18983,7 +19678,8 @@
     "moduleUi",
     "otherUi",
     "TemplatesModal",
-    "OtherImportModal"
+    "OtherImportModal",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Other Transactions",
@@ -19078,14 +19774,6 @@
     },
     {
      "label": "[label dari data: o.label]",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
-     "label": "[label dari data: body]",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
@@ -19275,6 +19963,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 1,
@@ -19330,7 +20026,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/other/create/page.tsx",
-   "jumlah_file_komponen": 7,
+   "jumlah_file_komponen": 8,
    "komponen": [
     "OtherTransactionForm",
     "JournalVoucherField",
@@ -19338,7 +20034,8 @@
     "TransactionFormLayout",
     "arapUi",
     "moduleUi",
-    "otherUi"
+    "otherUi",
+    "SimpleKpiCard"
    ],
    "judul": [],
    "tab": [],
@@ -19491,6 +20188,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 1,
@@ -19546,11 +20251,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/other/exceptions/page.tsx",
-   "jumlah_file_komponen": 10,
+   "jumlah_file_komponen": 11,
    "komponen": [
     "TransactionDrawer",
     "OtherTabs",
     "OtherJournalWorkspace",
+    "SimpleKpiCard",
     "StatusBadge",
     "TransactionsContext",
     "TransactionEditModal",
@@ -19641,14 +20347,6 @@
      "dinamis": false
     },
     {
-     "label": "[label dari data: t, n]",
-     "tipe": "",
-     "tujuan": "",
-     "nonaktif": true,
-     "tooltip": "",
-     "dinamis": true
-    },
-    {
      "label": "Ringkas / Tampilkan … lainnya",
      "tipe": "",
      "tujuan": "",
@@ -19711,6 +20409,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     },
     {
      "label": "[ikon X]",
@@ -19817,7 +20523,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/other/legacy-overview/page.tsx",
-   "jumlah_file_komponen": 15,
+   "jumlah_file_komponen": 16,
    "komponen": [
     "KpiCard",
     "TransactionDrawer",
@@ -19825,6 +20531,7 @@
     "OtherJournalTable",
     "OtherJournalWorkspace",
     "AppIcon",
+    "SimpleKpiCard",
     "StatusBadge",
     "TransactionsContext",
     "TransactionEditModal",
@@ -19970,6 +20677,14 @@
      "dinamis": false
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "[ikon X]",
      "tipe": "",
      "tujuan": "",
@@ -20083,12 +20798,13 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/other/posted/page.tsx",
-   "jumlah_file_komponen": 10,
+   "jumlah_file_komponen": 11,
    "komponen": [
     "StatusBadge",
     "TransactionDrawer",
     "OtherTabs",
     "OtherJournalWorkspace",
+    "SimpleKpiCard",
     "TransactionsContext",
     "TransactionEditModal",
     "otherStore",
@@ -20216,6 +20932,14 @@
      "dinamis": false
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "[ikon X]",
      "tipe": "",
      "tujuan": "",
@@ -20321,11 +21045,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/other/preview/page.tsx",
-   "jumlah_file_komponen": 6,
+   "jumlah_file_komponen": 7,
    "komponen": [
     "StatusBadge",
     "OtherTabs",
     "OtherJournalWorkspace",
+    "SimpleKpiCard",
     "otherStore",
     "OtherJournalModal",
     "AccountNameAutocomplete"
@@ -20355,14 +21080,6 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
-    },
-    {
-     "label": "[label dari data: s.hint, s.label, items.length]",
-     "tipe": "",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
     },
     {
      "label": "Jurnal Baru",
@@ -20419,6 +21136,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     },
     {
      "label": "Tutup",
@@ -21015,7 +21740,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/purchase/page.tsx",
-   "jumlah_file_komponen": 12,
+   "jumlah_file_komponen": 13,
    "komponen": [
     "PurchaseTabs",
     "PurchaseKpiTile",
@@ -21024,6 +21749,7 @@
     "PurchaseExceptionSummary",
     "PurchaseOverviewCharts",
     "moduleUi",
+    "SimpleKpiCard",
     "ZafebSelect",
     "InteractiveDonutChart",
     "SalesChartCrosshair",
@@ -21096,6 +21822,14 @@
      "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
      "tooltip": "",
      "dinamis": true
     },
@@ -21612,11 +22346,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/purchase/exceptions/page.tsx",
-   "jumlah_file_komponen": 5,
+   "jumlah_file_komponen": 6,
    "komponen": [
     "ZafebSelect",
     "PurchaseTabs",
     "FilterSelect",
+    "SimpleKpiCard",
     "moduleUi",
     "arapUi"
    ],
@@ -21724,6 +22459,14 @@
      "dinamis": true
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "Cancel",
      "tipe": "button",
      "tujuan": "",
@@ -21807,11 +22550,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/purchase/posted/page.tsx",
-   "jumlah_file_komponen": 5,
+   "jumlah_file_komponen": 6,
    "komponen": [
     "ZafebSelect",
     "PurchaseTabs",
     "FilterSelect",
+    "SimpleKpiCard",
     "moduleUi",
     "arapUi"
    ],
@@ -21944,6 +22688,14 @@
      "dinamis": true
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "Cancel",
      "tipe": "button",
      "tujuan": "",
@@ -22036,11 +22788,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/purchase/preview/page.tsx",
-   "jumlah_file_komponen": 6,
+   "jumlah_file_komponen": 7,
    "komponen": [
     "PurchaseTabs",
     "SalesLoading",
     "PreviewLayout",
+    "SimpleKpiCard",
     "moduleUi",
     "ZafebSelect",
     "arapUi"
@@ -22190,6 +22943,14 @@
      "dinamis": false
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "Cancel",
      "tipe": "button",
      "tujuan": "",
@@ -22283,11 +23044,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/purchase/source-data/page.tsx",
-   "jumlah_file_komponen": 5,
+   "jumlah_file_komponen": 6,
    "komponen": [
     "ZafebSelect",
     "PurchaseTabs",
     "MappingRulesModal",
+    "SimpleKpiCard",
     "moduleUi",
     "arapUi"
    ],
@@ -22407,6 +23169,14 @@
      "dinamis": false
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "Cancel",
      "tipe": "button",
      "tujuan": "",
@@ -22488,12 +23258,13 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/purchase/transaction/page.tsx",
-   "jumlah_file_komponen": 6,
+   "jumlah_file_komponen": 7,
    "komponen": [
     "ZafebSelect",
     "PurchaseTabs",
     "FilterSelect",
     "PrintMenu",
+    "SimpleKpiCard",
     "moduleUi",
     "arapUi"
    ],
@@ -22715,6 +23486,14 @@
      "dinamis": true
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "Cancel",
      "tipe": "button",
      "tujuan": "",
@@ -22806,7 +23585,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/sales/page.tsx",
-   "jumlah_file_komponen": 14,
+   "jumlah_file_komponen": 15,
    "komponen": [
     "SalesClient",
     "SalesOverview",
@@ -22820,6 +23599,7 @@
     "SalesChartCrosshair",
     "SalesLoading",
     "SalesCandleLayer",
+    "SimpleKpiCard",
     "PrintMenu",
     "PreviewLayout"
    ],
@@ -23378,6 +24158,14 @@
      "dinamis": false
     },
     {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
      "label": "Preparing…",
      "tipe": "button",
      "tujuan": "",
@@ -23915,9 +24703,10 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/settlement/page.tsx",
-   "jumlah_file_komponen": 1,
+   "jumlah_file_komponen": 2,
    "komponen": [
-    "ZafebSelect"
+    "ZafebSelect",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Advanced settlements",
@@ -23932,14 +24721,6 @@
    "tombol": [
     {
      "label": "Refresh",
-     "tipe": "",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "<s> (loaded)",
      "tipe": "",
      "tujuan": "",
      "nonaktif": false,
@@ -24017,6 +24798,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 1,
@@ -24253,9 +25042,10 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/tasks/page.tsx",
-   "jumlah_file_komponen": 1,
+   "jumlah_file_komponen": 2,
    "komponen": [
-    "ZafebSelect"
+    "ZafebSelect",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Transaction Task & Review Hub",
@@ -24330,14 +25120,6 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
-    },
-    {
-     "label": "[label dari data: k.label]",
-     "tipe": "",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
     },
     {
      "label": "Unassigned <w.active> active · <w.ready_for_review> review <w.overdue> overdue",
@@ -24506,6 +25288,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,
@@ -24566,9 +25356,10 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/tax-tracking/page.tsx",
-   "jumlah_file_komponen": 1,
+   "jumlah_file_komponen": 2,
    "komponen": [
-    "OperationsUI"
+    "OperationsUI",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Unified Tax Tracking",
@@ -24576,13 +25367,7 @@
     "Period review checkpoint"
    ],
    "tab": [],
-   "label_lain": [
-    "Tax entries",
-    "Ledger flags",
-    "Payment flags",
-    "Filing flags",
-    "Invoice tax gaps"
-   ],
+   "label_lain": [],
    "tombol": [
     {
      "label": "Refresh",
@@ -24591,14 +25376,6 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
-    },
-    {
-     "label": "[label dari data: k.label]",
-     "tipe": "",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": true
     },
     {
      "label": "Export full section CSV",
@@ -24631,6 +25408,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 1,
@@ -24961,10 +25746,11 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/year-end-closing/page.tsx",
-   "jumlah_file_komponen": 2,
+   "jumlah_file_komponen": 3,
    "komponen": [
     "YearEndClosingClient",
-    "ZafebSelect"
+    "ZafebSelect",
+    "SimpleKpiCard"
    ],
    "judul": [
     "Year-End Closing",
@@ -25105,6 +25891,14 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
    "tombol_tanpa_label": 0,

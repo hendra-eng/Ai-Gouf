@@ -1,11 +1,11 @@
-// Data layer report "Trial Balance" (src/app/reports/trial-balance),
+// Data layer Trial Balance (src/app/financial-statements/trial-balance),
 // terhubung ke backend/modules/financial_statements/trial_balance_v1.py:
 //   GET /api/v1/reports/trial-balance            TB per akun per bulan + YTD
+//   GET /api/v1/reports/trial-balance/check      cocokkan laporan keuangan dengan TB
 //   GET /api/v1/reports/trial-balance/periods    tahun yang punya transaksi
 //
-// Sumber backend = sama dengan General Ledger: semua transaksi yang sudah masuk
-// Journal Preview (draft / pending / approved / posted) langsung masuk TB tanpa
-// menunggu Post. `status_filter=posted` = hanya yang sudah posted (angka resmi).
+// `status_filter=posted` = angka resmi, dibaca dari saldo per akun yang sama dengan Financial Statements.
+// `status_filter=all` = Working: draft / pending / approved ikut, dari modul transaksi.
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
 const TB_URL = `${API_BASE_URL}/api/v1/reports/trial-balance`;
@@ -15,7 +15,18 @@ export type TbStatusFilter = 'all' | 'posted';
 
 export interface TbMonth { debit: number; kredit: number; balance: number }
 
+/** Kolom tampilan ringkas untuk periode terpilih. Saldo di sisi normal akun. */
+export interface TbRange { opening: number; debit: number; kredit: number; ending: number; adj_debit: number; adj_kredit: number; before_adjustment: number }
+
+/** Tempat akun di laporan keuangan. */
+export interface TbGoesTo {
+  statement: 'Balance Sheet' | 'Profit & Loss'; section: string; section_label: string; line: string;
+  cash_flow: string | null; is_cash: boolean; coa_id: string | null; warnings: { code: string; message: string }[];
+}
+
 export interface TbAccount {
+  range: TbRange;
+  goes_to: TbGoesTo | null;
   account_code: string;
   account_name: string;
   account_head: string | null;
@@ -46,6 +57,7 @@ export interface TbGroup {
     ytd: number;
     unposted_debit: number;
     unposted_kredit: number;
+    range: TbRange;
   };
 }
 
@@ -59,7 +71,13 @@ export interface TbStatusSummary {
 }
 
 export interface TrialBalance {
-  periode: { year: number; end_month: number; start_date: string; end_date: string; months: string[]; include: TbInclude };
+  periode: { year: number; end_month: number; start_date: string; end_date: string; months: string[]; include: TbInclude; range_start: string };
+  range: {
+    debit: number; kredit: number; adj_debit: number; adj_kredit: number; profit_opening: number; profit_ending: number; profit_before_adjustment: number;
+    total_asset: number; total_liabilities_equity: number; difference: number;
+  };
+  /** ledger = saldo per akun yang sama dengan Financial Statements; modules = langsung dari modul transaksi. */
+  source: 'ledger' | 'modules';
   groups: TbGroup[];
   carry_forward: { prior_year_profit: number };
   current_year_profit: { months: number[]; cumulative: number[]; ytd: number };
@@ -90,6 +108,25 @@ export interface TbQuery {
   endMonth?: number;
   include: TbInclude;
   statusFilter: TbStatusFilter;
+  /** Periode persis (yyyy-mm-dd); menggantikan year & endMonth. */
+  startDate?: string;
+  endDate?: string;
+}
+
+export type TbStatementKey = 'balance_sheet' | 'profit_loss' | 'cash_flow' | 'changes_in_equity';
+export interface TbStatementCheck {
+  key: TbStatementKey; label: string; matched: boolean; difference: number; needs_mapping?: boolean;
+  figures: { label: string; trial_balance: number; statement: number; difference: number }[];
+}
+interface TbIssueAccount { code: string; name: string; balance: number; message?: string }
+export interface TbCheck {
+  start: string; end: string; source: 'ledger' | 'modules'; has_data: boolean; matched: boolean; statements: TbStatementCheck[];
+  ledger?: { active: boolean; matched: boolean | null; different: number };
+  issues?: {
+    unposted: { module: string; label: string; count: number; oldest: string | null }[];
+    not_in_coa: TbIssueAccount[]; mapping: TbIssueAccount[]; negative_cash: TbIssueAccount[];
+    unbalanced_journals: { number: string; date: string; source: string; debit: number; credit: number; difference: number }[];
+  };
 }
 
 interface ApiEnvelope<T> {
@@ -115,7 +152,14 @@ export function fetchTrialBalance(q: TbQuery, signal?: AbortSignal): Promise<Tri
     status_filter: q.statusFilter,
   });
   if (q.endMonth) params.set('end_month', String(q.endMonth));
+  if (q.startDate) params.set('start_date', q.startDate);
+  if (q.endDate) params.set('end_date', q.endDate);
   return getJson<TrialBalance>(`${TB_URL}?${params}`, signal);
+}
+
+export function fetchTbCheck(managementClientId: string, start: string, end: string, full: boolean, signal?: AbortSignal): Promise<TbCheck> {
+  const params = new URLSearchParams({ management_client_id: managementClientId, start_date: start, end_date: end, full: String(full) });
+  return getJson<TbCheck>(`${TB_URL}/check?${params}`, signal);
 }
 
 export function fetchTrialBalancePeriods(managementClientId: string, statusFilter: TbStatusFilter, signal?: AbortSignal): Promise<TbPeriods> {

@@ -68,7 +68,7 @@ def get_record(s,cid,module,ident):
 
 @router.get("/search")
 def search(management_client_id:UUID, q:str=Query("",max_length=150), module:Optional[MODULE]=None,
-           bucket:Literal["all","review","ready","issues","posted","unmatched"]="all",
+           bucket:Literal["all","unposted","review","ready","issues","posted","unmatched"]="all",
            start:Optional[date]=None,end:Optional[date]=None, page:int=Query(1,ge=1,le=100000),
            page_size:int=Query(30,ge=10,le=100),user=Depends(get_current_user_v1)):
     cid=str(management_client_id);company_access(user,cid)
@@ -78,7 +78,9 @@ def search(management_client_id:UUID, q:str=Query("",max_length=150), module:Opt
     if start: cond.append(r.c.day>=start)
     if end: cond.append(r.c.day<=end)
     groups={"review":REVIEW,"ready":READY,"issues":ISSUES,"posted":POSTED,"unmatched":{"unmatched"}}
-    if bucket!="all": cond.append(r.c.status.in_(groups[bucket]))
+    if bucket=="unposted":  # dihitung sama dengan daftar "not posted" di Trial Balance (tb_cocok)
+        cond+=[r.c.module!="bank-feed",r.c.status.not_in(POSTED|set(db._STATUS_DIKECUALIKAN_GL)|{"reversed"})]
+    elif bucket!="all": cond.append(r.c.status.in_(groups[bucket]))
     if q.strip():
         needle="%"+escape_like(q.strip())+"%"
         cond.append(or_(*(col.ilike(needle,escape="\\") for col in (r.c.number,r.c.reference,r.c.party,r.c.description,r.c.journal_voucher_no,r.c.reversal_voucher_no))))

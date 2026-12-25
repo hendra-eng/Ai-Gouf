@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Scale, TrendingUp, RefreshCcw, Activity, NotebookText, SlidersHorizontal, BookOpen, Lock, ShieldCheck, GitBranch, Archive } from 'lucide-react';
+import { ListChecks, Scale, TrendingUp, RefreshCcw, Activity, NotebookText, SlidersHorizontal, BookOpen, Lock, ShieldCheck, GitBranch, Archive } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import { formatDate, useLockStatus } from '@/lib/yearEndClosingStore';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
@@ -19,6 +19,7 @@ const tabCls = (active: boolean) =>
 // antar laporan + slot aksi (download, dsb).
 
 export const FS_TABS = [
+  { href: '/financial-statements/trial-balance', label: 'Trial Balance', icon: ListChecks },
   { href: '/financial-statements/profit-loss', label: 'Profit & Loss', icon: TrendingUp },
   { href: '/financial-statements/balance-sheet', label: 'Balance Sheet', icon: Scale },
   { href: '/financial-statements/cash-flow', label: 'Cash Flow', icon: Activity },
