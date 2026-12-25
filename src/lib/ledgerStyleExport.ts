@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import JSZip from 'jszip'; // bagian dari exceljs
 import jsPDF from 'jspdf';
 import autoTable, { type CellInput, type Styles } from 'jspdf-autotable';
 import type { PrintColumn, PrintReport, PrintRow } from './printExport';
@@ -41,6 +42,19 @@ const amount = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximu
 const solid = (argb: string): ExcelJS.Fill => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
 const isNumeric = (c: Column) => c.type === 'money' || c.type === 'percent';
 const strong = (k: Kind) => k === 'total' || k === 'grand';
+
+/**
+ * exceljs menulis <pageSetUpPr> sebelum <outlinePr>, padahal format Excel mewajibkan kebalikannya. Excel lalu menolak seluruh
+ * sheet ("Repaired", isinya kosong), walau aplikasi lain tetap membukanya. Urutannya dibetulkan di sini.
+ */
+async function fixSheetPr(buffer: ExcelJS.Buffer): Promise<ArrayBuffer> {
+  const zip = await JSZip.loadAsync(buffer as ArrayBuffer);
+  await Promise.all(Object.keys(zip.files).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).map(async n => {
+    const xml = await zip.file(n)!.async('string');
+    zip.file(n, xml.replace(/(<pageSetUpPr[^>]*\/>)(<outlinePr[^>]*\/>)/, '$2$1'));
+  }));
+  return zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+}
 
 async function buildExcel(m: Model, r: PrintReport, printedAt: string): Promise<Blob> {
   const wb = new ExcelJS.Workbook();
@@ -116,10 +130,13 @@ async function buildExcel(m: Model, r: PrintReport, printedAt: string): Promise<
   ws.autoFilter = { from: { row: HEADER_ROW, column: 1 }, to: { row: HEADER_ROW + last, column: n } };
   ws.views = [{ state: 'frozen', ySplit: HEADER_ROW, ...(m.freezeColumns ? { xSplit: m.freezeColumns } : {}), showGridLines: false, zoomScale: 100 }];
   ws.properties.defaultRowHeight = 15;
-  ws.properties.outlineProperties = { summaryBelow: false, summaryRight: false };
+  if (m.rows.some(x => x.detail)) {
+    ws.properties.outlineLevelRow = 1;
+    ws.properties.outlineProperties = { summaryBelow: false, summaryRight: false }; // tombol lipat di baris laporannya
+  }
   ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: m.pagesWide ?? 1, fitToHeight: 0, printTitlesRow: `${HEADER_ROW}:${HEADER_ROW}`,
     ...(m.pagesWide && m.pagesWide > 1 ? { printTitlesColumn: 'A:B' } : {}) };
-  const buffer = await wb.xlsx.writeBuffer();
+  const buffer = await fixSheetPr(await wb.xlsx.writeBuffer());
   return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
