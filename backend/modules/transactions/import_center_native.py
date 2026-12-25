@@ -1,4 +1,5 @@
 """Translate normalized V8 rows to native draft structures; never approve/post."""
+import re
 from decimal import Decimal
 from datetime import date
 from sqlalchemy import func,or_
@@ -30,7 +31,11 @@ def clas(a):return (a.account_classification or "").upper()
 def standard(a):return (a.standard_account_code or "").lower()
 
 class NativeContext:
-    def __init__(self,s,cid,user):
+    def __init__(self,s,cid,user,flexible=False):
+        # flexible: impor paket (nama akun & nama customer boleh dipakai). Impor per modul tetap ketat.
+        self.flexible=flexible
+        # Kode akun file -> akun COA yang pernah dicocokkan pengguna (daftar yang sama dengan Match Accounts di Journal Entry).
+        self.alias={a:x["acc_no"].casefold() for a,x in db.peta_alias_coa(cid).items()} if flexible else {}
         self.s=s;self.cid=cid;self.user=user
         self.accounts=s.query(db.ManagementClientCoa).filter_by(client_id=cid,deleted_at=None).all()
         self.byid={str(a.id):a for a in self.accounts}
@@ -41,6 +46,11 @@ class NativeContext:
         if not code:fail("Account code is required.")
         exact=[a for a in self.accounts if (a.acc_no or "").casefold()==code.casefold()]
         hits=exact or [a for a in self.accounts if (getattr(a,"source_acc_no",None) or "").casefold()==code.casefold()]
+        if self.flexible and code.casefold() in self.alias and not any(a.is_active for a in hits):
+            hits=[a for a in self.accounts if (a.acc_no or "").casefold()==self.alias[code.casefold()]] or hits
+        if not hits and self.flexible:
+            head=re.split(r"\s+-\s+|\s*·\s*|\s*\|\s*",code)[0].strip().casefold()
+            hits=[a for a in self.accounts if head in ((a.acc_no or "").casefold(),(getattr(a,"source_acc_no",None) or "").casefold())] or [a for a in self.accounts if norm(a.account_name)==norm(code)]
         if len(hits)!=1:fail(f"Account {code} is missing or ambiguous in the selected company.")
         a=hits[0]
         if not a.is_active:fail(f"Account {code} is inactive.")
@@ -61,6 +71,17 @@ class NativeContext:
         hits=[a for a in self.customers if norm(a.code)==norm(code)]
         if len(hits)!=1:fail(f"Customer code {code} is missing or ambiguous. Create/verify the customer master first.")
         return hits[0]
+    def customer_or_new(self,code,name,warnings):
+        """(id, nama, kode). Nama yang belum ada di master dibuatkan saat draft disimpan, sama seperti Create Invoice."""
+        if code:
+            hits=[a for a in self.customers if norm(a.code)==norm(code)]
+            if len(hits)==1:return hits[0].id,hits[0].name,hits[0].code
+            if not name:fail(f"Customer code {code} is not in the customer list. Add a customer name column or create the customer first.")
+        hits=[a for a in self.customers if norm(a.name)==norm(name)]
+        if len(hits)==1:return hits[0].id,hits[0].name,hits[0].code
+        if hits:fail(f"More than one customer is named {name}. Use the customer code.")
+        warnings.append("New customer: will be added to the customer list.")
+        return None," ".join(name.split()),None
     def prepare(self,module,g):
         s,cid,user=self.s,self.cid,self.user
         rows=[x["values"] for x in g["rows"]];v=rows[0];ref=v["reference"];day=p.parse_date(v["date"]);self.period(day)
@@ -70,20 +91,23 @@ class NativeContext:
             if duplicate(s,Q,Q.management_client_id,cid,Q.invoice_no,ref):fail("Sales invoice number already exists (including removed documents).")
             # Native sales helper also checks legacy per-user uniqueness. Avoid exposing another company's records.
             if s.query(Q.id).filter(Q.client_id==user["id"],Q.invoice_no==ref).first():fail("Invoice number is already reserved by native numbering; choose another number.")
-            customer=self.customer(v["customer_code"]);ar_account=self.control(v["ar_account"],"ar",warnings)
+            if self.flexible:cust_id,cust_name,cust_code=self.customer_or_new(v["customer_code"],v.get("customer_name") or "",warnings)
+            else:
+                customer=self.customer(v["customer_code"]);cust_id,cust_name,cust_code=customer.id,customer.name,customer.code
+            ar_account=self.control(v["ar_account"],"ar",warnings)
             revenue=self.account(v["revenue_account"],INCOME)
             if ar_account.id==revenue.id:fail("Receivable and revenue accounts must differ.")
             tax=self.account(v["tax_account"],{"LIABILITY"}) if v["tax_account"] else None
             if tax and (tax.id in {ar_account.id,revenue.id} or bc._jenis_kas(tax)):fail("Use a distinct output tax liability account.")
             tax_types={r["tax_code"] for r in rows}
             if len(tax_types)!=1:fail("One tax code per invoice in V8; split mixed tax invoices or use native entry.")
-            payload=ar.InvoiceEntryRequest(client_id=cid,invoice_no=ref,invoice_date=day,due_date=p.parse_date(v["due_date"]) if v["due_date"] else None,payment_terms=v["payment_terms"],branch=v["branch"],customer_id=customer.id,customer_name=customer.name,currency="IDR",tax_type=v["tax_code"],tax_inclusive=p.parse_bool(v["tax_inclusive"]),notes=f"V8 batch import · {ref}",lines=[ar.BarisInvoiceIn(product_name=r["product"],description=r["description"] or None,quantity=1,unit_price=float(Decimal(r["amount"])),tax_code=r["tax_code"]) for r in rows],submit=False)
+            payload=ar.InvoiceEntryRequest(client_id=cid,invoice_no=ref,invoice_date=day,due_date=p.parse_date(v["due_date"]) if v["due_date"] else None,payment_terms=v["payment_terms"],branch=v["branch"],customer_id=cust_id,customer_name=cust_name,currency="IDR",tax_type=v["tax_code"],tax_inclusive=p.parse_bool(v["tax_inclusive"]),notes=f"V8 batch import · {ref}",lines=[ar.BarisInvoiceIn(product_name=r["product"],description=r["description"] or None,quantity=1,unit_price=float(Decimal(r["amount"])),tax_code=r["tax_code"]) for r in rows],submit=False)
             values=[ar.hitung_baris(x,payload.tax_inclusive) for x in payload.lines]
             dpp=sum((x["dpp"] for x in values),ZERO);vat=sum((x["tax"] for x in values),ZERO);total=dpp+vat
             if vat and not tax:fail("Output tax account required.")
             lines=[preview_line(ar_account,total),preview_line(revenue,c=dpp)]
             if vat:lines.append(preview_line(tax,c=vat))
-            extra=dict(customer=customer.name,customer_id=str(customer.id),customer_code=customer.code,branch=v["branch"],due_date=ar._jatuh_tempo(day,payload.due_date,v["payment_terms"]),tax_code=v["tax_code"],tax_inclusive=payload.tax_inclusive,dpp=str(dpp),tax=str(vat))
+            extra=dict(customer=cust_name,customer_id=str(cust_id) if cust_id else None,customer_code=cust_code,branch=v["branch"],due_date=ar._jatuh_tempo(day,payload.due_date,v["payment_terms"]),tax_code=v["tax_code"],tax_inclusive=payload.tax_inclusive,dpp=str(dpp),tax=str(vat))
             plan=dict(payload=payload,ar=ar_account,revenue=revenue,tax=tax,total=total)
         elif module=="purchase":
             Q=db.PurchaseTransaction
@@ -91,7 +115,9 @@ class NativeContext:
             if purchase._duplikat_invoice(s,cid,v["vendor"],v["invoice_number"],None):fail("Vendor invoice number already exists.")
             ap=self.control(v["ap_account"],"ap",warnings);tax=self.account(v["tax_account"],{"ASSET"}) if v["tax_account"] else None
             if tax and (tax.id==ap.id or bc._jenis_kas(tax)):fail("Use a distinct input tax asset account.")
-            expenses=[self.account(r["expense_account"],EXPENSE) for r in rows]
+            # Impor paket mengikuti halaman Purchase: persediaan, aset tetap, dan uang muka juga boleh dibeli.
+            expenses=[self.account(r["expense_account"],EXPENSE|{"ASSET"} if self.flexible else EXPENSE) for r in rows]
+            if any(bc._jenis_kas(a) or a.id in {ap.id,tax.id if tax else None} for a in expenses):fail("The purchase item account cannot be a cash, payable or VAT account.")
             tax_types={r["tax_code"] for r in rows}
             if len(tax_types)!=1:fail("One tax code per bill in V8; split mixed tax bills or use native entry.")
             payload=purchase.BillIn(management_client_id=cid,purchase_no=ref,purchase_date=day,invoice_date=day,invoice_number=v["invoice_number"],vendor_name=v["vendor"],source_doc_type="Invoice",source_ref=ref,description=f"V8 batch import · {ref}",currency="IDR",due_date=p.parse_date(v["due_date"]) if v["due_date"] else None,tax_inclusive=p.parse_bool(v["tax_inclusive"]),ap_account_code=ap.acc_no,tax_account_code=tax.acc_no if tax else None,submit=False,lines=[purchase.BillLineIn(description=r["description"],account_code=a.acc_no,quantity=1,unit_price=float(Decimal(r["amount"])),tax_code=r["tax_code"]) for r,a in zip(rows,expenses)])
@@ -200,9 +226,10 @@ class NativeContext:
             number=obj.journal_no
         s.flush()
         return dict(module=module,id=str(obj.id),number=number,reference=ref,status="draft")
-def validate(s,cid,module,groups,user):
-    ctx=NativeContext(s,cid,user);results=[];plans=[]
-    seen_vendor={};seen_cash=set()
+def validate(s,cid,module,groups,user,ctx=None,seen=None):
+    """ctx & seen dipakai bersama oleh impor paket supaya dobel antar sheet juga ketahuan."""
+    ctx=ctx or NativeContext(s,cid,user);results=[];plans=[]
+    seen_vendor,seen_cash=seen if seen is not None else ({},set())
     for g in groups:
         errors=list(g["errors"]);warnings=list(g["warnings"])
         v=g["rows"][0]["values"]
@@ -215,6 +242,7 @@ def validate(s,cid,module,groups,user):
             continue
         try:
             result,plan=ctx.prepare(module,g)
+            result["warnings"]=list(dict.fromkeys(warnings+result["warnings"]))
             if module=="bank-cash":
                 signature=(str(plan["bank"].id),plan["day"],v["direction"],plan["amount"])
                 if signature in seen_cash:result["warnings"].append("Another row in this batch has the same bank, date, direction and amount; confirm distinct receipts/payments.")

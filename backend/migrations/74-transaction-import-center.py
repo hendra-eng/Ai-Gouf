@@ -5,10 +5,10 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parents[1]/".env")
 import db_client as db
-from modules.transactions.import_center_models import ImportBatch,ImportTarget
+from modules.transactions.import_center_models import ImportBatch,ImportPackage,ImportTarget
 def main():
     with db.engine.begin() as c:
-        db.Base.metadata.create_all(c,tables=[ImportBatch.__table__,ImportTarget.__table__])
+        db.Base.metadata.create_all(c,tables=[ImportPackage.__table__,ImportBatch.__table__,ImportTarget.__table__])
         c.exec_driver_sql("""
         CREATE OR REPLACE FUNCTION tx_v8_guard_batch() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN

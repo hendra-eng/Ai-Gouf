@@ -448,6 +448,8 @@ from modules.transactions import intelligence_v1
 app.include_router(intelligence_v1.router)
 from modules.transactions import import_center_v1
 app.include_router(import_center_v1.router)
+from modules.transactions import import_package_v1
+app.include_router(import_package_v1.router)
 from modules.transactions import evidence_v9
 app.include_router(evidence_v9.router)
 from modules.transactions import task_hub_v10

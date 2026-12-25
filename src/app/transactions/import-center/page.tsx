@@ -1,77 +1,176 @@
 'use client';
-import ZafebSelect from '@/components/shared/ZafebSelect';
-import {useEffect,useState} from 'react';
+
+// Import Center: satu file Excel/CSV berisi semua transaksi. Tiap sheet (atau tiap jurnal) diarahkan ke halamannya:
+// Sales, Purchase, Cash & Bank, Journal Entry, Other. Tidak ada approval / posting di sini.
+//   components/UploadStep : pilih file & tujuan sheet      components/CheckStep : cocokkan akun, masalah, dokumen, buat draft
+//   components/importUi   : gaya bersama (tema elegant)    lib/importPackages   : API
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import {Upload,FileSpreadsheet,CheckCircle2,AlertTriangle,ArrowRight,RefreshCw,Download,ChevronLeft,ChevronRight,Ban,Rows3} from 'lucide-react';
-import {useActiveClient} from '@/lib/activeClient';
-import {useAuth} from '@/lib/auth';
-import {jeRoleLevel} from '@/lib/journalEntryStore';
-import {advanced,companyQuery} from '@/lib/advancedTransactions';
-import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
+import { Clock, Download, ExternalLink, RefreshCw, Upload, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { salesFont } from '@/app/transactions/sales/components/salesFont';
+import JeTablePagination from '@/app/transactions/journal-entry/components/JeTablePagination';
+import { elegantTabBarCls, elegantTabCls, elegantTabNavCls } from '@/components/shared/moduleUi';
+import { useActiveClient } from '@/lib/activeClient';
+import { useAuth } from '@/lib/auth';
+import { jeRoleLevel } from '@/lib/journalEntryStore';
+import { fmtDateTime } from '@/lib/receivablesPayablesStore';
+import {
+  cancelImport, commitImport, downloadImportFile, getImport, inspectImport, listImports, matchAccounts, MODULE_LABEL, recheckImport, stageImport,
+  type ImportHead, type ImportPackage, type Inspection,
+} from '@/lib/importPackages';
+import { btn, docNo, EmptyLine, errorText, FILE_STATUS, headerBtn, headerBtnPrimary, ListHead, n, plural, StatusPill, Steps, table, TableSkeleton, textBtn, total } from './components/importUi';
+import { DropZone, SheetList, type Choice } from './components/UploadStep';
+import { ByPage, CreateBar, docKey, Documents, DownloadBtn, FILTER_AWAL, MatchAccounts, Problems, Summary, type Filter } from './components/CheckStep';
 
-const modules={'sales':'Sales','purchase':'Purchase','bank-cash':'Cash & Bank','journal-entry':'Journal Entry','other':'Other'} as const;
-type Module=keyof typeof modules;
-const descriptions:Record<Module,string>={sales:'Customer invoices with existing customer codes and explicit AR, revenue and tax accounts.',purchase:'Expense bills with vendor invoice numbers and explicit payable and tax accounts.','bank-cash':'Manual non-invoice receipts and payments. Not bank statement matching.','journal-entry':'Balanced manual journals, grouped by journal reference.','other':'Typed capital, loan and other special transactions using native account roles.'};
-type Schema={required:string[];optional:string[];limits:{bytes:number;rows:number;documents:number}};
-type Inspect={headers:string[];sheets:string[];sheet:string|null;row_count:number;sample:{row:number;cells:string[]}[];suggested_mapping:Record<string,string>;file_sha256:string};
-type Receipt={id:string;module:Module;number:string;reference:string;row_numbers:number[]};
-type Preview={key:string;reference:string;row_numbers:number[];errors:string[];warnings:string[];debit:string|null;credit:string|null;lines:{account:string;account_name:string;debit:string;credit:string;description:string}[];details:Record<string,unknown>};
-type Summary={id:string;module:Module;filename:string;sheet:string|null;status:'staged'|'committed'|'cancelled';revision:number;preview_digest:string;file_sha256:string;documents:number;rows:number;error_documents:number;warning_documents:number;created_at:string;created_by:string;created_by_name:string;manifest:Receipt[];cancel_reason:string|null};
-type Batch=Summary&{preview:Preview[];groups:{key:string;rows:{row:number;values:Record<string,string>}[]}[]};
-const panel='rounded-xl border border-neutral-200 bg-white p-4 lg:p-5 space-y-4';
-const btn='inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium hover:bg-neutral-50 disabled:opacity-40 disabled:cursor-not-allowed';
-const primary='inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 text-white px-4 py-2 text-sm font-semibold hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed';
-const input='rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm min-w-0';
-const base='/import-center';
-const url=(path:string)=>(process.env.NEXT_PUBLIC_API_BASE_URL||'')+'/api/v1/transactions/advanced'+base+path;
-const fmt=(v:string|null)=>v===null?'—':new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(Number(v));
-const label=(s:string)=>s.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
-const message=(e:unknown)=>e instanceof Error?e.message:'Request failed';
-async function upload<T>(path:string,data:FormData):Promise<T>{const res=await fetch(url(path),{method:'POST',body:data,credentials:'include',cache:'no-store'});const j=await res.json().catch(()=>null);if(!res.ok||j?.status!=='success')throw new Error(typeof j?.detail==='string'?j.detail:j?.message||'Import request failed');return j.data as T}
-async function download(path:string,name:string){const res=await fetch(url(path),{credentials:'include',cache:'no-store'});if(!res.ok)throw new Error('Download failed');const link=document.createElement('a');const object=URL.createObjectURL(await res.blob());link.href=object;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(object),1000)}
-function Badge({status}:{status:string}){return <span className={'inline-block rounded-md px-2 py-1 text-xs font-semibold '+(status==='committed'||status==='ready'?'bg-emerald-50 text-emerald-700':status==='blocked'?'bg-red-50 text-red-700':status==='cancelled'?'bg-neutral-100 text-neutral-600':'bg-amber-50 text-amber-800')}>{label(status)}</span>}
+const MAX_BYTES = 10 * 1024 * 1024;
+type Tab = 'new' | 'history';
+const TABS = [{ id: 'new' as Tab, label: 'New Import', icon: Upload }, { id: 'history' as Tab, label: 'Import History', icon: Clock }];
 
-export default function ImportCenter(){
- const {activeClientId,activeClientName}=useActiveClient();const {user}=useAuth();const level=jeRoleLevel(user?.role),cid=activeClientId||'';
- const [module,setModule]=useState<Module>('journal-entry'),[schema,setSchema]=useState<Schema|null>(null),[file,setFile]=useState<File|null>(null),[fileKey,setFileKey]=useState(0),[delimiter,setDelimiter]=useState(','),[sheetName,setSheetName]=useState(''),[inspection,setInspection]=useState<Inspect|null>(null),[mapping,setMapping]=useState<Record<string,string>>({});
- const [batch,setBatch]=useState<Batch|null>(null),[selected,setSelected]=useState(''),[filter,setFilter]=useState('all'),[confirm,setConfirm]=useState(false),[warnings,setWarnings]=useState(false),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
- const [history,setHistory]=useState<{rows:Summary[];total:number}|null>(null),[page,setPage]=useState(1),[reload,setReload]=useState(0);
- const query=companyQuery(cid);
- const run=async(fn:()=>Promise<void>)=>{setBusy(true);setError('');setNotice('');try{await fn()}catch(e){setError(message(e))}finally{setBusy(false)}};
- const show=(b:Batch)=>{setBatch(b);setSelected(b.preview[0]?.key||'');setConfirm(false);setWarnings(false);setReason('');setFilter('all');setReload(x=>x+1)};
- useEffect(()=>{if(!cid||level<3)return;const c=new AbortController();setSchema(null);advanced<Schema>(base+'/schema'+query+'&module='+module,'GET',undefined,c.signal).then(setSchema).catch(e=>{if(!c.signal.aborted)setError(message(e))});return()=>c.abort()},[cid,level,module,query]);
- useEffect(()=>{if(!cid||level<3)return;const c=new AbortController();advanced<{rows:Summary[];total:number}>(base+'/batches'+query+'&page='+page,'GET',undefined,c.signal).then(setHistory).catch(e=>{if(!c.signal.aborted)setError(message(e))});return()=>c.abort()},[cid,level,page,reload,query]);
- useEffect(()=>{if(!cid||level<3)return;const id=new URLSearchParams(window.location.search).get('batch');if(id&&/^[a-f0-9-]{36}$/i.test(id)){const c=new AbortController();advanced<Batch>(base+'/batches/'+id+query,'GET',undefined,c.signal).then(b=>{if(!c.signal.aborted)show(b)}).catch(e=>{if(!c.signal.aborted)setError(message(e))});return()=>c.abort()}},[cid,level,query]);
- const reset=()=>{setFile(null);setSheetName('');setFileKey(x=>x+1);setInspection(null);setMapping({});setBatch(null);setError('');setNotice('')};
- const form=(sheet?:string|null)=>{if(!file)throw new Error('Select a file first');const f=new FormData();f.append('file',file);f.append('management_client_id',cid);f.append('module',module);f.append('delimiter',delimiter);if(sheet)f.append('sheet',sheet);return f};
- const inspect=(sheet?:string)=>void run(async()=>{setInspection(null);setMapping({});const r=await upload<Inspect>('/inspect',form(sheet));setInspection(r);setMapping(r.suggested_mapping)});
- const ready=!!schema&&!!inspection&&schema.required.every(k=>mapping[k])&&new Set(Object.values(mapping)).size===Object.values(mapping).length;
- const stage=()=>void run(async()=>{const f=form(inspection?.sheet);f.append('mapping',JSON.stringify(mapping));f.append('expected_file_sha256',inspection?.file_sha256||'');const b=await upload<Batch>('/stage',f);show(b);setNotice('Batch saved. No native transactions have been created.')});
- const open=(id:string)=>void run(async()=>show(await advanced<Batch>(base+'/batches/'+id+query)));
- const change=(action:'commit'|'revalidate'|'cancel')=>void run(async()=>{if(!batch)return;const b=await advanced<Batch>(base+'/batches/'+batch.id+'/'+action,'POST',{management_client_id:cid,expected_revision:batch.revision,...(action==='commit'?{preview_digest:batch.preview_digest,confirm_drafts:confirm,acknowledge_warnings:warnings}:action==='cancel'?{reason}: {})});show(b);setNotice(action==='commit'?'Native drafts created. Review and approve in the original modules.':action==='cancel'?'Batch cancelled; source retained for audit.':'Validation refreshed. Review the latest preview.')});
- const current=batch?.preview.find(p=>p.key===selected);const raw=batch?.groups.find(g=>g.key===selected);
- const editable=!!batch&&(batch.created_by===user?.id||level>=4);
- const groupRows=batch?.preview.filter(p=>filter==='all'||filter==='blocked'&&p.errors.length||filter==='warning'&&!p.errors.length&&p.warnings.length||filter==='ready'&&!p.errors.length&&!p.warnings.length)||[];
- if(!cid||level<3)return <main className="p-6"><h1 data-zafeb-type="page-title" className="text-2xl font-semibold">Import Center</h1><p data-zafeb-type="page-description" className="mt-3 text-sm text-neutral-600">{!cid?'Select an active company.':'Import Center requires input access (level 3 or higher).'}</p></main>;
- return <main className="max-w-screen-2xl mx-auto p-4 lg:p-6 space-y-5 text-neutral-900">
- <header data-zafeb-header="true" className="flex flex-wrap items-center justify-between gap-3"><div><h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight">Import Center</h1><p data-zafeb-type="page-description" className="text-sm text-neutral-500">{activeClientName} · Excel / CSV to native transaction drafts</p></div><Link href="/transactions/workbench" className={btn}>Open Workbench <ArrowRight size={15}/></Link></header>
- <div className="flex flex-wrap gap-2 text-xs font-semibold">{['1 · Upload & mapping','2 · Validate & review','3 · Draft receipt'].map((s,i)=><span key={s} className={'rounded-md px-3 py-2 '+((!batch&&i===0||batch?.status==='staged'&&i===1||batch?.status==='committed'&&i===2)?'bg-neutral-900 text-white':'bg-neutral-100 text-neutral-500')}>{s}</span>)}</div>
- {error&&<div role="alert" className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800">{error}</div>}{notice&&<div role="status" className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">{notice}</div>}
- {!batch&&<>
- <section className={panel}><h2 data-zafeb-type="section-heading" className="font-semibold">Select transaction type</h2><div className="grid sm:grid-cols-2 xl:grid-cols-5 gap-2">{(Object.keys(modules) as Module[]).map(m=><button key={m} disabled={busy} onClick={()=>{reset();setModule(m)}} className={'rounded-lg border p-3 text-left space-y-1 '+(module===m?'border-blue-500 bg-blue-50':'hover:bg-neutral-50')}><strong className="text-sm">{modules[m]}</strong><p className="text-xs text-neutral-600">{descriptions[m]}</p></button>)}</div>
- <div className="flex flex-wrap gap-2"><button className={btn} disabled={busy} onClick={()=>void run(()=>download('/template'+query+'&module='+module+'&format=xlsx','v8-'+module+'-template.xlsx'))}><FileSpreadsheet size={16}/> Excel template & reference accounts</button><button className={btn} disabled={busy} onClick={()=>void run(()=>download('/template'+query+'&module='+module+'&format=csv','v8-'+module+'-template.csv'))}><Download size={16}/> CSV template</button></div><p className="text-xs text-neutral-500">IDR only · 3 MB · 1,000 rows · 300 documents. Dates YYYY-MM-DD, amounts without thousands separators. Paste values, not formulas. Use source evidence and correct tax codes.</p></section>
- <section className={panel}><h2 data-zafeb-type="section-heading" className="font-semibold flex items-center gap-2"><Upload size={18}/> Upload data</h2><div className="flex flex-wrap items-center gap-3"><input key={fileKey} type="file" accept=".csv,.xlsx" disabled={busy} className="text-sm max-w-full" onChange={e=>{setFile(e.target.files?.[0]||null);setSheetName('');setInspection(null);setMapping({})}}/>{file?.name.toLowerCase().endsWith('.csv')&&<label className="text-sm">Delimiter <ZafebSelect className={input} value={delimiter} disabled={busy} onChange={e=>{setDelimiter(e.target.value);setInspection(null);setMapping({})}}><option value=",">Comma</option><option value=";">Semicolon</option><option value={'\t'}>Tab</option></ZafebSelect></label>}{file?.name.toLowerCase().endsWith('.xlsx')&&<input className={input} disabled={busy} value={sheetName} onChange={e=>{setSheetName(e.target.value);setInspection(null);setMapping({})}} placeholder="Worksheet name (optional)" aria-label="Worksheet name"/>}<button className={primary} disabled={busy||!file||file.size>3*1024*1024} onClick={()=>inspect(sheetName||undefined)}>{busy?'Working…':'Read columns'}</button></div>{file&&file.size>3*1024*1024&&<p className="text-sm text-red-700">File exceeds 3 MB.</p>}{inspection&&<><div className="flex flex-wrap items-center gap-2 text-sm"><strong>{inspection.row_count} rows found</strong>{inspection.sheets.length>0&&<label>Worksheet <ZafebSelect disabled={busy} className={input} value={inspection.sheet||''} onChange={e=>inspect(e.target.value)}>{inspection.sheets.map(s=><option key={s}>{s}</option>)}</ZafebSelect></label>}</div><div className="overflow-auto max-h-60 border rounded-lg"><table className="text-xs whitespace-nowrap w-full"><thead className="bg-neutral-50"><tr><th className="p-2 text-left">Row</th>{inspection.headers.map(h=><th className="p-2 text-left" key={h}>{h}</th>)}</tr></thead><tbody>{inspection.sample.map(r=><tr key={r.row} className="border-t"><td className="p-2">{r.row}</td>{r.cells.map((c,i)=><td className="p-2 max-w-56 truncate" title={c} key={i}>{c}</td>)}</tr>)}</tbody></table></div></>}</section>
- {inspection&&schema&&<section className={panel}><div className="flex justify-between items-center gap-2"><div><h2 data-zafeb-type="section-heading" className="font-semibold">Map columns</h2><p data-zafeb-type="section-description" className="text-xs text-neutral-500">Suggestions are based on header names. Verify each mapping; a column can only be used once.</p></div><button className={btn} disabled={busy} onClick={()=>setMapping(inspection.suggested_mapping)}>Reset suggestions</button></div><div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">{[...schema.required,...schema.optional].map(k=><label key={k} className="flex flex-col gap-1 text-sm font-medium">{label(k)} {schema.required.includes(k)&&<span className="text-xs text-blue-700">Required</span>}<ZafebSelect className={input} disabled={busy} value={mapping[k]||''} onChange={e=>setMapping(old=>{const next={...old};if(e.target.value)next[k]=e.target.value;else delete next[k];return next})}><option value="">Not mapped</option>{inspection.headers.map(h=><option key={h} disabled={Object.entries(mapping).some(([field,col])=>field!==k&&col===h)}>{h}</option>)}</ZafebSelect></label>)}</div><button className={primary} disabled={busy||!ready} onClick={stage}>Validate & save batch <ArrowRight size={15}/></button></section>}
- </>}
- {batch&&<>
- <section className={panel}><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex gap-2 items-center"><h2 data-zafeb-type="section-heading" className="font-semibold">{modules[batch.module]} · {batch.filename}</h2><Badge status={batch.status}/></div><p className="text-xs text-neutral-500 mt-1">Revision {batch.revision} · {batch.sheet||'CSV'} · {batch.created_by_name||'User'} · {new Date(batch.created_at).toLocaleString()}</p><p className="text-xs text-neutral-500 mt-1 break-all">Source SHA-256: {batch.file_sha256}</p></div><button className={btn} disabled={busy} onClick={reset}>New import</button></div>
- <div className={kpiGridClass(4)}>{([['Documents',batch.documents,FileSpreadsheet,false],['Source rows',batch.rows,Rows3,false],['Blocked',batch.error_documents,Ban,true],['With warnings',batch.warning_documents,AlertTriangle,true]] as const).map(([k,v,icon,bad])=><SimpleKpiCard key={k} label={k} value={v} icon={icon} danger={bad&&Number(v)>0}/>)}</div><div className="flex flex-wrap gap-2"><button className={btn} disabled={busy} onClick={()=>void run(()=>download('/batches/'+batch.id+'/source'+query,batch.filename))}><Download size={15}/> Original source</button><button className={btn} disabled={busy} onClick={()=>void run(()=>download('/batches/'+batch.id+'/validation.csv'+query,'v8-validation-'+batch.id+'.csv'))}><Download size={15}/> Validation CSV</button>{batch.status==='staged'&&editable&&<button className={btn} disabled={busy} onClick={()=>change('revalidate')}><RefreshCw size={15}/> Revalidate against live records</button>}</div></section>
- {batch.status==='committed'&&<section className={panel}><h2 data-zafeb-type="section-heading" className="font-semibold flex gap-2 items-center text-emerald-700"><CheckCircle2 size={19}/> Draft creation receipt</h2><p data-zafeb-type="section-description" className="text-sm text-neutral-600">These are native drafts, not posted records. Their current status is available in Workbench.</p><Link className={btn+" inline-block"} href={"/transactions/tasks?"+new URLSearchParams({batch:batch.id,kind:"review"})}>Allocate review tasks from this batch</Link><div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-2 max-h-96 overflow-auto">{batch.manifest.map(r=><div key={r.id} className="rounded-lg border p-3 text-sm space-y-1"><Link className="font-semibold text-blue-700 hover:underline" href={'/transactions/workbench?'+new URLSearchParams({module:r.module,id:r.id,q:r.number})}>{r.number} <ArrowRight size={13} className="inline"/></Link><p className="text-xs text-neutral-500">Source {r.reference} · rows {r.row_numbers.join(', ')}</p><Link className="text-xs font-medium text-blue-700 hover:underline" href={'/transactions/evidence?'+new URLSearchParams({module:r.module,id:r.id})}>Register supporting evidence</Link><Link className="block text-xs font-medium text-blue-700 hover:underline" href={"/transactions/tasks?"+new URLSearchParams({module:r.module,id:r.id,kind:"review"})}>Assign draft review</Link><Link className="block text-xs font-medium text-blue-700 hover:underline" href={"/transactions/smart-automation?"+new URLSearchParams({module:r.module,id:r.id})}>Review account suggestions</Link></div>)}</div></section>}
- {batch.cancel_reason&&<p className="text-sm text-neutral-600">Cancelled: {batch.cancel_reason}</p>}
- <section className={panel}><div className="flex flex-wrap justify-between gap-2"><div><h2 data-zafeb-type="section-heading" className="font-semibold">Validation & journal preview</h2><p data-zafeb-type="section-description" className="text-xs text-neutral-500">Click a document to inspect its proposed journal and source values.</p></div><ZafebSelect className={input} value={filter} onChange={e=>setFilter(e.target.value)}>{['all','blocked','warning','ready'].map(k=><option key={k} value={k}>{label(k)}</option>)}</ZafebSelect></div><div className="grid xl:grid-cols-[minmax(300px,1fr)_minmax(0,1.6fr)] gap-4"><div className="border rounded-lg max-h-[500px] overflow-auto divide-y">{groupRows.map(p=><button key={p.key} onClick={()=>setSelected(p.key)} className={'w-full text-left p-3 space-y-1 '+(selected===p.key?'bg-blue-50':'hover:bg-neutral-50')}><div className="flex justify-between gap-2 items-center"><strong className="text-sm break-all">{p.reference||'(missing reference)'}</strong><Badge status={p.errors.length?'blocked':p.warnings.length?'warning':'ready'}/></div><p className="text-xs text-neutral-500">Rows {p.row_numbers.join(', ')} · IDR {fmt(p.debit)}</p></button>)}{!groupRows.length&&<p className="p-3 text-sm text-neutral-500">No documents match this filter.</p>}</div>
- {current&&<div className="space-y-3 min-w-0"><h3 data-zafeb-type="card-title" className="font-semibold break-all">{current.reference||'Missing reference'}</h3>{current.errors.map((s,i)=><p key={i} className="text-sm bg-red-50 text-red-800 p-2 rounded">{s}</p>)}{current.warnings.map((s,i)=><p key={i} className="text-sm bg-amber-50 text-amber-800 p-2 rounded flex gap-2"><AlertTriangle size={16} className="shrink-0"/>{s}</p>)}{current.lines.length>0&&<div className="overflow-auto"><table className="w-full text-xs"><thead><tr className="bg-neutral-50"><th className="p-2 text-left">Account</th><th className="p-2 text-right">Debit</th><th className="p-2 text-right">Credit</th></tr></thead><tbody>{current.lines.map((l,i)=><tr key={i} className="border-b"><td className="p-2">{l.account} · {l.account_name}<p className="text-neutral-500">{l.description}</p></td><td className="p-2 text-right tabular-nums">{fmt(l.debit)}</td><td className="p-2 text-right tabular-nums">{fmt(l.credit)}</td></tr>)}</tbody><tfoot><tr className="font-semibold"><td className="p-2">Total IDR</td><td className="p-2 text-right">{fmt(current.debit)}</td><td className="p-2 text-right">{fmt(current.credit)}</td></tr></tfoot></table></div>}<div className="grid sm:grid-cols-2 gap-1 text-xs">{Object.entries(current.details).map(([k,v])=><div key={k} className="break-words"><span className="text-neutral-500">{label(k)}: </span>{String(v??'—')}</div>)}</div><details className="border rounded-lg p-3"><summary className="text-sm font-medium cursor-pointer">Mapped source rows</summary><div className="mt-2 max-h-64 overflow-auto space-y-2">{raw?.rows.map(r=><div key={r.row} className="border-b pb-2"><p className="text-xs font-semibold">Row {r.row}</p><dl className="grid grid-cols-2 gap-1 text-xs">{Object.entries(r.values).map(([k,v])=><div key={k} className="break-words"><dt className="text-neutral-500">{label(k)}</dt><dd>{v||'—'}</dd></div>)}</dl></div>)}</div></details></div>}</div></section>
- {batch.status==='staged'&&<section className={panel}><h2 data-zafeb-type="section-heading" className="font-semibold">Create native drafts</h2>{batch.error_documents>0?<p className="text-sm text-red-700">Resolve all blocking errors. Correct the source and start a new batch, or revalidate after fixing account/master data.</p>:<p data-zafeb-type="section-description" className="text-sm text-neutral-600">All documents will be created together; if one fails, none are saved. No approval or posting is performed.</p>}{editable?<><label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/> I reviewed the mapped source and confirm creation of {batch.documents} native drafts.</label>{batch.warning_documents>0&&<label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={warnings} onChange={e=>setWarnings(e.target.checked)}/> I reviewed and acknowledge all warnings.</label>}<button className={primary} disabled={busy||batch.error_documents>0||!confirm||!!batch.warning_documents&&!warnings} onClick={()=>change('commit')}>{busy?'Working…':'Create drafts'}</button><div className="border-t pt-3 flex flex-wrap gap-2 items-center"><input className={input+' flex-1'} placeholder="Reason for cancelling batch" value={reason} maxLength={1000} onChange={e=>setReason(e.target.value)}/><button className={btn} disabled={busy||reason.trim().length<5} onClick={()=>change('cancel')}>Cancel batch</button></div></>:<p className="text-sm text-neutral-600">Only the batch creator or manager can change this batch.</p>}</section>}
- </>}
- <section className={panel}><div className="flex justify-between items-center gap-2"><h2 data-zafeb-type="section-heading" className="font-semibold">Import history</h2><button className={btn} onClick={()=>setReload(x=>x+1)}><RefreshCw size={15}/> Refresh</button></div><div className="overflow-auto"><table className="w-full text-sm whitespace-nowrap"><thead className="bg-neutral-50 text-xs text-neutral-600"><tr>{['File / company batch','Module','Documents','Blocked','Status','Created',''].map((s,i)=><th key={i} className="p-2 text-left">{s}</th>)}</tr></thead><tbody>{history?.rows.map(b=><tr key={b.id} className="border-t"><td className="p-2 max-w-64 truncate" title={b.filename}>{b.filename}</td><td className="p-2">{modules[b.module]}</td><td className="p-2">{b.documents}</td><td className="p-2">{b.error_documents}</td><td className="p-2"><Badge status={b.status}/></td><td className="p-2 text-xs">{new Date(b.created_at).toLocaleString()}</td><td className="p-2"><button className={btn} disabled={busy} onClick={()=>open(b.id)}>Open</button></td></tr>)}</tbody></table>{history?.total===0&&<p className="text-sm p-3 text-neutral-500">No imports yet.</p>}</div><div className="flex justify-end items-center gap-2"><button className={btn} disabled={page===1} onClick={()=>setPage(x=>x-1)}><ChevronLeft size={15}/></button><span className="text-xs">Page {page} of {Math.max(1,Math.ceil((history?.total||0)/20))}</span><button className={btn} disabled={page*20>=(history?.total||0)} onClick={()=>setPage(x=>x+1)}><ChevronRight size={15}/></button></div></section>
- </main>
+function History({ cid, busy, onOpen }: { cid: string; busy: boolean; onOpen: (id: string) => void }) {
+  const [data, setData] = useState<{ rows: ImportHead[]; total: number } | null>(null);
+  const [error, setError] = useState('');
+  const [page, setPage] = useState(1);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    const c = new AbortController();
+    setData(null); setError('');
+    listImports(cid, page, c.signal).then(setData).catch(e => { if (!c.signal.aborted) { setError(errorText(e)); setData({ rows: [], total: 0 }); } });
+    return () => c.abort();
+  }, [cid, page, reload]);
+  return (
+    <section>
+      <ListHead title="Imported Files" note={data ? `${plural(data.total, 'file')} uploaded for this company` : 'Loading files…'}><button type="button" className={btn} onClick={() => setReload(x => x + 1)}><RefreshCw size={13} /> Refresh</button></ListHead>
+      <div className="relative overflow-x-auto"><table className={table}><thead><tr><th>Uploaded</th><th>File</th><th>Pages</th><th>Documents</th><th>Drafts Created</th><th>Uploaded By</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+          {!data && <TableSkeleton cols={8} />}
+          {data?.rows.map(h => <tr key={h.id}><td className="whitespace-nowrap text-neutral-600">{fmtDateTime(h.created_at)}</td>
+            <td className="max-w-72"><button type="button" className={`${docNo} block max-w-full truncate text-left hover:underline`} title={h.filename} disabled={busy} onClick={() => onOpen(h.id)}>{h.filename}</button></td>
+            <td className="min-w-40 text-neutral-600">{h.modules.map(m => MODULE_LABEL[m.module]).join(', ')}</td><td className="text-right tabular-nums">{n(total(h, 'documents'))}</td><td className="text-right font-semibold tabular-nums">{n(total(h, 'created'))}</td>
+            <td className="whitespace-nowrap">{h.created_by_name || '—'}</td><td className="text-center"><StatusPill s={FILE_STATUS[h.status]} /></td>
+            <td className="text-right"><button type="button" className={textBtn} disabled={busy} onClick={() => onOpen(h.id)}>{h.status === 'staged' ? 'Continue' : 'Open'}</button></td></tr>)}
+          {data && !data.rows.length && <EmptyLine cols={8} text={error || 'No files imported yet.'} />}
+        </tbody></table></div>
+      <JeTablePagination page={page} pageSize={10} total={data?.total ?? 0} onPageChange={setPage} onPageSizeChange={() => {}} pageSizeOptions={[10]} itemLabel="files" />
+    </section>
+  );
+}
+
+export default function ImportCenterPage() {
+  const { activeClientId, activeClientName } = useActiveClient();
+  const { user } = useAuth();
+  const cid = activeClientId || '', level = jeRoleLevel(user?.role), boleh = !!cid && level >= 3;
+
+  const [tab, setTab] = useState<Tab>('new');
+  const [file, setFile] = useState<File | null>(null);
+  const [info, setInfo] = useState<Inspection | null>(null);
+  const [pilih, setPilih] = useState<Record<string, Choice>>({});
+  const [sortir, setSortir] = useState(true);
+  const [pkg, setPkg] = useState<ImportPackage | null>(null);
+  const [filter, setFilter] = useState<Filter>(FILTER_AWAL);
+  const [buang, setBuang] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const cidRef = useRef(cid); cidRef.current = cid;
+  const atas = useRef<HTMLDivElement>(null), dokumen = useRef<HTMLElement>(null), input = useRef<HTMLInputElement>(null), terakhir = useRef('');
+
+  const alamat = (t: Tab, id: string | null) => {
+    const u = new URL(window.location.href);
+    if (t === 'history') u.searchParams.set('tab', t); else u.searchParams.delete('tab');
+    if (id) u.searchParams.set('batch', id); else u.searchParams.delete('batch');
+    window.history.replaceState(null, '', u);
+  };
+  const pasang = useCallback((p: ImportPackage | null) => { setPkg(p); setFilter(FILTER_AWAL); setBuang(new Set()); }, []);
+  const kosongkan = useCallback(() => { pasang(null); setFile(null); setInfo(null); setPilih({}); setError(''); }, [pasang]);
+  const tampil = (p: ImportPackage) => { pasang(p); setTab('new'); alamat('new', p.id); atas.current?.scrollIntoView({ block: 'end' }); };
+  /** Hasil untuk perusahaan yang sudah tidak dibuka diabaikan. */
+  const jalankan = async <T,>(nama: string, f: () => Promise<T>, lalu: (x: T) => void) => {
+    const untuk = cid;
+    setBusy(nama); setError('');
+    try { const x = await f(); if (cidRef.current === untuk) lalu(x); } catch (e) { if (cidRef.current === untuk) { setError(errorText(e)); atas.current?.scrollIntoView({ block: 'end' }); } } finally { setBusy(''); }
+  };
+  const unduh = (path: string, nama: string) => void jalankan('unduh', () => downloadImportFile(cid, path, nama), () => {});
+
+  useEffect(() => {
+    if (!boleh) return;
+    const pertama = !terakhir.current;
+    if (!pertama && terakhir.current !== cid) { kosongkan(); alamat(tab, null); }
+    terakhir.current = cid;
+    if (!pertama) return;
+    const q = new URLSearchParams(window.location.search), id = q.get('batch');
+    if (q.get('tab') === 'history') setTab('history');
+    if (!id || !/^[a-f0-9-]{36}$/i.test(id)) return;
+    const c = new AbortController();
+    getImport(cid, id, c.signal).then(p => { pasang(p); setTab('new'); }).catch(e => { if (!c.signal.aborted) setError(errorText(e)); });
+    return () => { c.abort(); terakhir.current = ''; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boleh, cid]);
+
+  const baca = (f: File) => {
+    kosongkan(); setTab('new'); alamat('new', null);
+    if (!/\.(xlsx|xlsm|xls|csv)$/i.test(f.name)) { setError('Use an Excel (.xlsx, .xls) or CSV file.'); return; }
+    if (f.size > MAX_BYTES) { setError('This file is larger than 10 MB. Split it by month.'); return; }
+    setFile(f);
+    void jalankan('inspect', () => inspectImport(cid, f), x => { setInfo(x); setPilih(Object.fromEntries(x.sections.map(s => [s.id, { module: s.module, mapping: { ...(s.module ? s.mappings[s.module] : {}) } }]))); });
+  };
+  const periksa = () => {
+    if (!file || !info) return;
+    const sections = info.sections.filter(s => pilih[s.id].module).map(s => ({ id: s.id, module: pilih[s.id].module!, mapping: pilih[s.id].mapping }));
+    void jalankan('stage', () => stageImport(cid, file, info.file_sha256, sections, sortir), tampil);
+  };
+  const lihatDokumen = (f: Partial<Filter>) => { setFilter({ ...FILTER_AWAL, ...f }); dokumen.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+
+  if (!boleh) {
+    return <div className="mx-auto max-w-screen-2xl px-6 py-5 lg:px-8 xl:px-10"><h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Import Center</h1><p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">{!cid ? 'Select a company first.' : 'You need input access (level 3 or higher) to import transactions.'}</p></div>;
+  }
+
+  const step = !pkg ? 0 : pkg.status === 'staged' ? 1 : 2;
+  const editable = !!pkg && (pkg.created_by === user?.id || level >= 4);
+  const bekerja = !!pkg && pkg.status === 'staged' && editable;
+  const adaMasalah = !!pkg && total(pkg, 'blocked') + total(pkg, 'warning') > 0;
+
+  return (
+    <div className={`${salesFont.className} mx-auto max-w-screen-2xl px-6 py-5 lg:px-8 xl:px-10`}>
+      <div ref={atas} data-zafeb-header="true" className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div><h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Import Center</h1>
+          <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">{tab === 'history' ? `Files uploaded for ${activeClientName} and the drafts they created.` : 'One file for all transactions. Each one goes to its own page as a draft.'}</p></div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={headerBtn} disabled={!!busy} onClick={() => unduh('/template', 'import-all-transactions.xlsx')}><Download size={14} /> Excel Template</button>
+          <button type="button" className={headerBtnPrimary} disabled={!!busy} onClick={() => input.current?.click()}><Upload size={14} /> Upload File</button>
+          <input ref={input} type="file" accept=".xlsx,.xlsm,.xls,.csv" className="hidden" aria-label="Financial file" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) baca(f); }} />
+        </div>
+      </div>
+      <div className={`${elegantTabBarCls} border-b border-neutral-300`}><nav className={elegantTabNavCls} aria-label="Import Center">
+        {TABS.map(t => <button key={t.id} type="button" className={elegantTabCls(tab === t.id)} aria-current={tab === t.id ? 'page' : undefined} onClick={() => { setTab(t.id); setError(''); alamat(t.id, t.id === 'new' ? pkg?.id ?? null : null); }}><t.icon size={16} strokeWidth={tab === t.id ? 2 : 1.5} /> {t.label}</button>)}
+      </nav></div>
+
+      <div className="space-y-7 pt-5">
+        {error && <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800"><span>{error}</span><button type="button" aria-label="Close message" onClick={() => setError('')}><X size={15} /></button></div>}
+        {tab === 'history' ? <History cid={cid} busy={!!busy} onOpen={id => void jalankan('open', () => getImport(cid, id), tampil)} /> : <>
+          <Steps now={step} />
+          {!pkg && !info && <DropZone onFile={baca} onPick={() => input.current?.click()} busy={busy === 'inspect'} />}
+          {!pkg && info && <SheetList info={info} pilih={pilih} sortir={sortir} busy={busy} onSortir={setSortir} onChoice={(id, c) => setPilih(o => ({ ...o, [id]: c }))} onCheck={periksa} onReplace={() => input.current?.click()} />}
+          {pkg && <>
+            <Summary pkg={pkg} />
+            {pkg.status === 'staged' && !editable && <p className="rounded-lg border border-neutral-300 bg-neutral-50 px-4 py-2.5 text-xs text-neutral-700">Only {pkg.created_by_name || 'the person who uploaded this file'} or a manager can continue this import.</p>}
+            <MatchAccounts cid={cid} pkg={pkg} busy={busy} editable={editable}
+              onSave={a => void jalankan('match', () => matchAccounts(cid, pkg, a), tampil)}
+              onRecheck={() => void jalankan('recheck', () => recheckImport(cid, pkg), tampil)} />
+            <ByPage pkg={pkg} aktif={filter.module} onPick={m => (m === 'all' ? setFilter(FILTER_AWAL) : lihatDokumen({ module: m }))}>
+              {adaMasalah && <DownloadBtn onClick={() => unduh(`/${pkg.id}/problems.csv`, 'import-problems.csv')}>Problem List</DownloadBtn>}
+              <DownloadBtn onClick={() => unduh(`/${pkg.id}/source`, pkg.filename)}>Original File</DownloadBtn>
+              {bekerja && !pkg.unmatched.length && <button type="button" className={btn} disabled={!!busy} title="Reads the file again with the latest accounts, customers and settings" onClick={() => void jalankan('recheck', () => recheckImport(cid, pkg), p => { tampil(p); toast.success('Checked again with the latest accounts and settings'); })}><RefreshCw size={13} className={busy === 'recheck' ? 'animate-spin' : ''} /> Check Again</button>}
+              {pkg.status === 'committed' && total(pkg, 'created') > 0 && <Link className={btn} href={`/transactions/tasks?${new URLSearchParams({ batch: pkg.documents.find(d => d.id)?.batch_id ?? pkg.id, kind: 'review' })}`}><ExternalLink size={13} /> Assign Review</Link>}
+            </ByPage>
+            <Problems pkg={pkg} onPick={q => lihatDokumen({ q, state: 'blocked' })} />
+            <Documents ref={dokumen} cid={cid} pkg={pkg} filter={filter} onFilter={setFilter} buang={buang} onBuang={setBuang} pilihBoleh={bekerja} />
+            {bekerja && <CreateBar pkg={pkg} buang={buang} busy={busy} error={error} onShowNotes={() => lihatDokumen({ state: 'warning' })}
+              onCreate={() => void jalankan('commit', () => commitImport(cid, pkg, pkg.documents.filter(d => buang.has(docKey(d))).map(docKey)), p => { tampil(p); toast.success(`${plural(total(p, 'created'), 'draft')} created`, { description: 'Open each page to review and post them.' }); })}
+              onCancel={a => void jalankan('cancel', () => cancelImport(cid, pkg, a), p => { tampil(p); toast.success('Import cancelled'); })} />}
+          </>}
+        </>}
+      </div>
+    </div>
+  );
 }

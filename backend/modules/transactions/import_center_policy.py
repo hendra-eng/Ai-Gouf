@@ -135,7 +135,7 @@ def parse_bool(v):
     if val in ("yes","true","1","ya"):return True
     if val in ("no","false","0","tidak"):return False
     raise ValueError("Use yes or no explicitly.")
-def mapped_groups(module,parsed,mapping):
+def mapped_groups(module,parsed,mapping,max_docs=MAX_DOCS):
     required,optional=SCHEMAS[module];allowed=set(required+optional)
     if not isinstance(mapping,dict) or set(mapping)-allowed:raise ValueError("Invalid mapping fields.")
     if any(not isinstance(v,str) or v not in parsed["headers"] for v in mapping.values()):raise ValueError("Mapping references a missing source header.")
@@ -148,7 +148,7 @@ def mapped_groups(module,parsed,mapping):
         vals={k:r["cells"][indices[mapping[k]]].strip() if k in mapping else "" for k in required+optional}
         key=vals["reference"].casefold() or "@missing:"+str(r["row"])
         groups[key].append({"row":r["row"],"values":vals})
-    if len(groups)>MAX_DOCS:raise ValueError("Maximum 300 documents per batch. Split the file.")
+    if len(groups)>max_docs:raise ValueError(f"Maximum {max_docs:,} documents per import. Split the file.")
     output=[]
     for key,rows in groups.items():
         errs=[];warnings=[];first=rows[0]["values"]

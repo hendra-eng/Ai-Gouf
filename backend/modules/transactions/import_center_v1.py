@@ -27,7 +27,7 @@ from .je_controls import company_access
 from . import bank_cash_willi as bc
 from . import import_center_policy as p
 from . import import_center_native as native
-from .import_center_models import ImportBatch as B, ImportTarget as Target
+from .import_center_models import ImportBatch as B, ImportPackage as Package, ImportTarget as Target
 router=APIRouter(prefix="/api/v1/transactions/advanced/import-center",tags=["transaction-import-v8"])
 Module=Literal["sales","purchase","bank-cash","journal-entry","other"]
 logger=logging.getLogger(__name__)
@@ -47,6 +47,18 @@ def edit_access(b,user):
 def summary(b):
     preview=b.preview or []
     return dict(id=b.id,module=b.module,filename=b.filename,sheet=b.sheet,file_sha256=b.file_sha256,canonical_digest=b.canonical_digest,preview_digest=b.preview_digest,status=b.status,revision=b.revision,created_by=b.created_by,created_by_name=b.created_by_name,created_at=b.created_at,updated_at=b.updated_at,committed_at=b.committed_at,committed_by=b.committed_by,cancel_reason=b.cancel_reason,documents=len(preview),rows=sum(len(x["row_numbers"]) for x in preview),error_documents=sum(bool(x["errors"]) for x in preview),warning_documents=sum(bool(x["warnings"]) for x in preview),manifest=b.manifest or [])
+def create_drafts(s,cid,b,ctx,rows,plans,user):
+    """Draft di modul aslinya + jejak asal file. Dipakai impor per modul dan impor paket."""
+    manifest=[]
+    for result,plan in zip(rows,plans):
+        try:receipt=ctx.create(plan,b.id)
+        except Exception:
+            logger.error("Import draft failed for %s %s",b.module,result["reference"]);raise
+        receipt["row_numbers"]=result["row_numbers"]
+        manifest.append(receipt)
+        s.add(Target(client_id=cid,batch_id=b.id,module=b.module,resource_id=receipt["id"],reference=receipt["reference"],number=receipt["number"],row_numbers=receipt["row_numbers"]))
+        s.add(TransactionAudit(client_id=cid,module=b.module,resource_id=receipt["id"],event="IMPORT_V8_DRAFT",after={"batch_id":str(b.id),"file_sha256":b.file_sha256,"source_rows":receipt["row_numbers"],"reference":receipt["reference"],"draft_number":receipt["number"]},actor_id=user["id"]))
+    return manifest
 def details(b):
     return dict(**summary(b),mapping=b.mapping,preview=b.preview,groups=b.groups)
 def safe_filename(filename):return Path((filename or "import.csv").replace("\\","/")).name[:255]
@@ -146,7 +158,8 @@ def source(ident:UUID,management_client_id:UUID,user=Depends(_require_level_v1(3
     cid=scope(user,management_client_id,3)
     with db.SessionLocal() as s:
         b=batch(s,cid,ident)
-        return Response(b.source_file,media_type="application/octet-stream",headers={"Content-Disposition":"attachment; filename*=UTF-8''"+quote(b.filename),"X-Content-Type-Options":"nosniff"})
+        raw=b.source_file or (s.query(Package.source_file).filter_by(id=b.package_id,client_id=cid).scalar() if b.package_id else b"")
+        return Response(raw,media_type="application/octet-stream",headers={"Content-Disposition":"attachment; filename*=UTF-8''"+quote(b.filename),"X-Content-Type-Options":"nosniff"})
 
 class RevisionIn(BaseModel):
     management_client_id:UUID
@@ -158,6 +171,7 @@ class CommitIn(RevisionIn):
 class CancelIn(RevisionIn):
     reason:str=Field(min_length=5,max_length=1000)
 def require_staged(b,payload,user):
+    if b.package_id:err("This batch belongs to a file with several modules. Open the file in Import Center to continue.",409)
     edit_access(b,user)
     if b.status!="staged":err("Only staged batches can be changed.",409)
     if b.revision!=payload.expected_revision:err("Batch was updated. Refresh before continuing.",409)
@@ -205,13 +219,7 @@ def commit(ident:UUID,q:CommitIn,user=Depends(_require_level_v1(3))):
             if p.preview_digest(b.canonical_digest,rows)!=b.preview_digest:err("Native accounts, source records or period changed. Revalidate the batch.",409)
             if not p.all_ready(rows):err("Resolve every blocking error before creating drafts.",409)
             if any(x["warnings"] for x in rows) and not q.acknowledge_warnings:err("Review and explicitly acknowledge the warnings before draft creation.")
-            manifest=[]
-            for result,plan in zip(rows,plans):
-                receipt=ctx.create(plan,b.id)
-                receipt["row_numbers"]=result["row_numbers"]
-                manifest.append(receipt)
-                s.add(Target(client_id=cid,batch_id=b.id,module=b.module,resource_id=receipt["id"],reference=receipt["reference"],number=receipt["number"],row_numbers=receipt["row_numbers"]))
-                s.add(TransactionAudit(client_id=cid,module=b.module,resource_id=receipt["id"],event="IMPORT_V8_DRAFT",after={"batch_id":str(b.id),"file_sha256":b.file_sha256,"source_rows":receipt["row_numbers"],"reference":receipt["reference"],"draft_number":receipt["number"]},actor_id=user["id"]))
+            manifest=create_drafts(s,cid,b,ctx,rows,plans,user)
             if len(manifest)!=len(rows):err("Import plan count mismatch. No drafts saved.",409)
             b.manifest=manifest;b.status="committed";b.committed_by=user["id"];b.committed_at=utcnow();b.updated_at=utcnow();b.revision+=1
             s.flush();ans=details(b);s.commit();return sukses(data=ans)

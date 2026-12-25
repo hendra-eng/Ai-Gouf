@@ -1,0 +1,685 @@
+"""Paket impor: satu file (banyak sheet) berisi semua transaksi -> dokumen per modul.
+
+Hanya logika murni (tanpa database), supaya mudah diuji:
+  1. baca_file()      : semua sheet dibaca apa adanya, termasuk file laporan yang punya kop di atas judul kolom.
+  2. kenali()         : tiap sheet ditentukan modulnya dari nama sheet + judul kolom. Sheet campuran (punya kolom
+                        "module") dipecah per modul. Sheet laporan / daftar rujukan dilewati dengan alasan.
+  3. susun_dokumen()  : tanggal & nominal dirapikan, sel kosong pada baris lanjutan diisi dari baris di atasnya, lalu
+                        divalidasi aturan yang sama dengan impor per modul (import_center_policy.mapped_groups).
+
+Tidak ada akun, pajak, atau nominal yang ditebak di sini. Isian bawaan (akun dari Settings > Account Mapping) dikirim
+oleh pemanggil dan selalu ditulis di catatan dokumen.
+"""
+from __future__ import annotations
+
+import csv
+import re
+import zipfile
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from hashlib import sha256
+from io import BytesIO, StringIO
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from openpyxl import load_workbook
+
+try:
+    from . import import_center_policy as p
+except ImportError:  # dipanggil langsung oleh test tanpa paket
+    import import_center_policy as p  # type: ignore
+
+MAX_BYTES = 10 * 1024 * 1024
+MAX_ROWS = 6000        # baris berisi, seluruh sheet yang diimpor
+MAX_DOCS = 2000
+MAX_SCAN = 50000       # baris fisik per sheet
+MAX_COLS = 80
+HEADER_SCAN = 25       # judul kolom dicari di baris-baris pertama ini
+
+MODULES = ("sales", "purchase", "bank-cash", "journal-entry", "other")
+MODULE_LABEL = {"sales": "Sales", "purchase": "Purchase", "bank-cash": "Cash & Bank", "journal-entry": "Journal Entry", "other": "Other"}
+
+# Kolom yang wajib ada di file, lalu kolom tambahan. Lebih longgar daripada impor per modul: yang tidak ada diisi dari
+# master customer / Settings > Account Mapping.
+FIELDS: Dict[str, Tuple[Tuple[str, ...], Tuple[str, ...]]] = {
+    "sales": (("reference", "date", "customer_name", "amount"),
+              ("customer_code", "product", "description", "tax_code", "tax_inclusive", "due_date", "payment_terms", "branch",
+               "ar_account", "revenue_account", "tax_account")),
+    "purchase": (("reference", "date", "vendor", "amount"),
+                 ("invoice_number", "description", "expense_account", "tax_code", "tax_inclusive", "due_date", "ap_account", "tax_account") + p.DIMENSIONS),
+    "bank-cash": (("date", "bank_account", "offset_account"),
+                  ("reference", "direction", "amount", "amount_in", "amount_out", "description", "counterparty") + p.DIMENSIONS),
+    "journal-entry": (("date", "account", "debit", "credit"),
+                      ("reference", "description", "account_name", "party", "invoice_number") + p.DIMENSIONS),
+    "other": (("reference", "date", "type_key", "subtype", "amount"),
+              ("description", "counterparty", "extra_amount", "main_account", "bank_account", "offset_account", "extra_account")),
+}
+_TAMBAHAN = {
+    "reference": ("reference_no", "document", "no_dokumen", "nomor_dokumen", "no_voucher", "voucher", "voucher_no", "nomor_voucher", "no_jurnal",
+                  "nomor_jurnal", "journal_number", "no_bukti", "nomor_bukti", "no_faktur", "nomor_faktur", "no_invoice", "nomor_invoice",
+                  "invoice_no", "invoice_number", "bill_no", "no_ref", "no_referensi", "referensi", "transaction_no", "transaction_id", "kode_transaksi", "no"),
+    "date": ("tanggal_transaksi", "tgl", "tgl_transaksi", "tanggal_invoice", "tanggal_faktur", "bill_date", "posting_date"),
+    "customer_name": ("customer", "nama_customer", "pelanggan", "nama_pelanggan", "client", "buyer", "pembeli"),
+    "customer_code": ("code_customer", "customer_no", "customer_id"),
+    "product": ("produk", "nama_barang", "barang", "jasa", "nama_produk", "service"),
+    "amount": ("amount_idr", "total", "total_amount", "nominal_idr", "dpp", "subtotal"),
+    "tax_code": ("tax", "pajak", "ppn", "jenis_pajak", "vat"),
+    "tax_inclusive": ("harga_termasuk_pajak", "tax_included"),
+    "ar_account": ("receivable_account",), "revenue_account": ("sales_account", "income_account", "akun_penjualan"),
+    "tax_account": ("akun_ppn", "vat_account_code"),
+    "due_date": ("tanggal_jatuh_tempo", "tgl_jatuh_tempo"), "payment_terms": ("terms", "tempo"),
+    "description": ("deskripsi", "keterangan_jurnal", "keterangan_transaksi", "narration", "notes", "catatan", "remark", "remarks"),
+    "invoice_number": ("invoice_no", "no_invoice", "nomor_invoice", "no_faktur", "nomor_faktur", "vendor_invoice_number", "bill_number"),
+    "vendor": ("nama_supplier", "pemasok", "nama_pemasok"),
+    "ap_account": ("akun_hutang",), "expense_account": ("cost_account", "akun_biaya", "account_code", "kode_akun", "account"),
+    "direction": ("in_out", "masuk_keluar", "tipe", "jenis", "type"),
+    "amount_in": ("receipt", "money_in", "cash_in", "masuk", "uang_masuk", "penerimaan", "debit", "debet"),
+    "amount_out": ("payment", "money_out", "cash_out", "keluar", "uang_keluar", "pengeluaran", "kredit", "credit"),
+    "bank_account": ("bank", "cash_account", "akun_kas", "kas_bank", "cash_bank_account", "rekening"),
+    "offset_account": ("contra_account", "account", "account_code", "kode_akun", "no_akun", "akun"),
+    "counterparty": ("nama", "name", "customer_vendor", "paid_to", "received_from", "dibayar_kepada", "diterima_dari"),
+    "account": ("no_akun", "nomor_akun", "kode_akun", "kode_rekening", "account_no", "account_number", "kode_coa", "akun", "nama_akun", "nama_perkiraan", "account_name"),
+    "account_name": ("nama_akun", "nama_perkiraan", "keterangan_coa", "akun_deskripsi", "akun_deksripsi", "nama_rekening", "akun"),
+    "party": ("supplier_customer", "nama_supplier_customer", "nama_supplier_custome", "customer_vendor", "counterparty", "pihak", "customer",
+              "vendor", "supplier", "customer_name", "vendor_name", "nama_customer", "nama_vendor", "nama_supplier"),
+    "debit": ("dr", "debet_idr", "debit_idr", "debit_amount"), "credit": ("cr", "kredit_idr", "credit_idr", "credit_amount"),
+    "department": ("department_name", "departement"),
+    "type_key": ("transaction_type", "jenis_transaksi"),
+}
+_NAMA_SHEET = {
+    "sales": ("sales", "penjualan", "sales_invoice", "invoice", "invoice_penjualan", "revenue", "sales_transaction"),
+    "purchase": ("purchase", "pembelian", "purchases", "bill", "bills", "purchase_transaction", "expense", "expenses"),
+    "bank-cash": ("bank_cash", "cash_bank", "kas_bank", "kas_dan_bank", "cash_and_bank", "bank", "cash", "kas", "petty_cash", "cash_bank_transaction"),
+    "journal-entry": ("journal_entry", "journal", "journal_entries", "jurnal", "jurnal_umum", "general_journal", "je", "jurnal_entry", "general_ledger", "adjustment", "adjustment_journal", "jurnal_penyesuaian"),
+    "other": ("other", "others", "lainnya", "lain_lain", "other_transaction", "other_transactions", "transaksi_lain"),
+}
+_KOLOM_MODUL = ("module", "modul", "menu", "transaction_module", "jenis_transaksi", "transaction_type", "tipe_transaksi", "type")
+_RUJUKAN = ("read_me", "readme", "instructions", "accounts", "customers", "other_types", "petunjuk")
+_LAPORAN = re.compile(r"laba_?rugi|profit|loss|neraca|balance_?sheet|arus_?kas|cash_?flow|equity|ekuitas|calk|notes?_to|trial_?balance|income_statement|^pl$|^bs$|^tb$|^cf$")
+_JUMLAH = re.compile(r"^(grand\s+|sub\s*)?(total|jumlah|subtotal)\b", re.I)
+_BULAN = {k: i for i, ks in enumerate((("jan", "januari", "january"), ("feb", "februari", "february"), ("mar", "maret", "march"), ("apr", "april"),
+          ("mei", "may"), ("jun", "juni", "june"), ("jul", "juli", "july"), ("agu", "agt", "ags", "aug", "agustus", "august"), ("sep", "sept", "september"),
+          ("okt", "oct", "oktober", "october"), ("nov", "nop", "november"), ("des", "dec", "desember", "december")), 1) for k in ks}
+
+
+TANGGAL = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+class Angka(str):
+    """Sel yang di Excel memang angka: titiknya pasti desimal, bukan pemisah ribuan."""
+
+
+def _aliases(field: str) -> Tuple[str, ...]:
+    # "no" paling akhir: file jurnal sering punya kolom No (urutan) dan No Voucher sekaligus.
+    return (field,) + tuple(p.ALIASES.get(field, ())) + _TAMBAHAN.get(field, ())
+
+
+# ------------------------------------------------------------------ baca file
+def _sel(v: Any) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    if isinstance(v, datetime):
+        return v.date().isoformat()
+    if isinstance(v, date):
+        return v.isoformat()
+    if isinstance(v, (int, float, Decimal)):
+        d = Decimal(str(v))
+        if not d.is_finite():
+            return ""
+        s = format(d, "f")
+        return Angka(s.rstrip("0").rstrip(".") if "." in s else s)
+    return str(v).replace("\x00", "").strip()[:p.MAX_CELL]
+
+
+def _baris(rows) -> List[Tuple[int, List[str]]]:
+    hasil = []
+    for n, r in enumerate(rows, 1):
+        if n > MAX_SCAN:
+            raise ValueError(f"A sheet has more than {MAX_SCAN:,} rows. Split the file by month.")
+        nilai = [_sel(v) for v in list(r)[:MAX_COLS]]
+        while nilai and not nilai[-1]:
+            nilai.pop()
+        if nilai:
+            hasil.append((n, nilai))
+            if len(hasil) > MAX_ROWS + HEADER_SCAN + 1000:
+                raise ValueError(f"A sheet has more than {MAX_ROWS:,} filled rows. Split the file by month.")
+    return hasil
+
+
+def baca_file(raw: bytes, filename: str) -> List[Dict[str, Any]]:
+    """[{name, hidden, rows: [(nomor baris, sel)], error}]"""
+    if not raw or len(raw) > MAX_BYTES:
+        raise ValueError("Choose an Excel or CSV file up to 10 MB.")
+    ext = Path(filename).suffix.lower()
+    if ext == ".csv":
+        try:
+            teks = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            teks = raw.decode("cp1252", errors="replace")
+        awal = teks[:20000]
+        pemisah = max((";", ",", "\t"), key=lambda d: sum(b.count(d) for b in awal.splitlines()[:20]))
+        try:
+            return [dict(name=Path(filename).stem, hidden=False, rows=_baris(csv.reader(StringIO(teks, newline=""), delimiter=pemisah)), error=None, csv=True)]
+        except csv.Error as e:
+            raise ValueError("This CSV file could not be read. Save it again as CSV (UTF-8) or Excel.") from e
+    if ext not in (".xlsx", ".xlsm"):
+        raise ValueError("Use an Excel (.xlsx, .xls) or CSV file.")
+    try:
+        with zipfile.ZipFile(BytesIO(raw)) as z:
+            if len(z.infolist()) > 2000 or sum(x.file_size for x in z.infolist()) > 150 * 1024 * 1024:
+                raise ValueError("This workbook is too large to open safely. Split it by month.")
+        nilai = load_workbook(BytesIO(raw), read_only=True, data_only=True, keep_links=False)
+        rumus = load_workbook(BytesIO(raw), read_only=True, data_only=False, keep_links=False)
+    except ValueError:
+        raise
+    except Exception as e:
+        raise ValueError("This Excel file could not be opened. Open it in Excel, save it again as .xlsx, then retry.") from e
+    hasil = []
+    try:
+        for ws in nilai.worksheets:
+            item = dict(name=ws.title, hidden=ws.sheet_state != "visible", rows=[], error=None, csv=False)
+            hasil.append(item)
+            if p.norm(ws.title) in _RUJUKAN:
+                continue
+            ws.reset_dimensions()
+            item["rows"] = _baris(ws.iter_rows(values_only=True))
+            # File yang dibuat program lain bisa menyimpan rumus tanpa hasilnya; nilainya akan terbaca kosong.
+            ada = {n: r for n, r in item["rows"]}
+            wr = rumus[ws.title]
+            wr.reset_dimensions()
+            jml = kosong = 0
+            for n, r in enumerate(wr.iter_rows(), 1):
+                for i, c in enumerate(r[:MAX_COLS]):
+                    if c.data_type == "f":
+                        jml += 1
+                        isi = ada.get(n, [])
+                        kosong += not (i < len(isi) and isi[i])
+            if jml and jml == kosong:
+                item["error"] = "Formulas on this sheet have no saved results. Open the file in Excel, save it, then upload again."
+    except ValueError:
+        raise
+    except Exception as e:
+        raise ValueError("A sheet in this file could not be read. Open it in Excel, save it again as .xlsx, then retry.") from e
+    finally:
+        nilai.close()
+        rumus.close()
+    return hasil
+
+
+# ------------------------------------------------------------------ kenali sheet
+def cocokkan(module: str, headers: List[str], kosong: frozenset = frozenset()) -> Dict[str, str]:
+    """{field: judul kolom}. Setiap kolom dipakai sekali; field wajib memilih lebih dulu. `kosong` = kolom tanpa isi."""
+    headers = [h for h in headers if h not in kosong]
+    wajib, tambahan = FIELDS[module]
+    normal = {}
+    for h in headers:
+        normal.setdefault(p.norm(h), h)
+    hasil, dipakai = {}, set()
+    urutan = wajib + tambahan
+    for f in urutan:  # nama persis lebih dulu, supaya alias tidak merebut kolom field lain
+        h = normal.get(f)
+        if h:
+            hasil[f] = h
+            dipakai.add(h)
+    for f in urutan:
+        if f in hasil:
+            continue
+        for a in _aliases(f):
+            h = normal.get(a)
+            if h and h not in dipakai:
+                hasil[f] = h
+                dipakai.add(h)
+                break
+    if module == "journal-entry" and "account" not in hasil and "account_name" in hasil:
+        hasil["account"] = hasil.pop("account_name")  # file hanya punya nama akun
+    return hasil
+
+
+def _kolom_kosong(headers: List[str], isi: List[Dict[str, Any]]) -> frozenset:
+    return frozenset(h for i, h in enumerate(headers) if not any(r["cells"][i] for r in isi))
+
+
+def _geser(headers: List[str], isi: List[Dict[str, Any]]) -> List[str]:
+    """Judul tertulis satu kolom di kiri datanya (kolom pertama data kosong / nomor): geser supaya sejajar lagi."""
+    def tanggal(i: int) -> float:
+        nilai = [r["cells"][i] for r in isi if any(r["cells"])][:200] if i < len(headers) else []
+        return sum(bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", rapikan_tanggal(v))) for v in nilai) / max(1, sum(bool(v) for v in nilai))
+    i = next((headers.index(h) for m in MODULES for f, h in cocokkan(m, headers).items() if f == "date"), None)
+    if i is None or i + 1 >= len(headers) or tanggal(i) > 0.2 or tanggal(i + 1) < 0.6:
+        return headers
+    return _judul(["", *headers[:-1]])
+
+
+def sidik(headers: List[str]) -> str:
+    """Tanda susunan kolom, untuk mengingat pilihan kolom pada file berikutnya."""
+    return p.digest([p.norm(h) for h in headers])[:24]
+
+
+def _judul(cells: List[str]) -> List[str]:
+    hasil, ada = [], set()
+    for i, c in enumerate(cells):
+        nama = " ".join(str(c).split()) or f"Column {i + 1}"
+        dasar, k = nama, 2
+        while p.norm(nama) in ada or not p.norm(nama):
+            nama = f"{dasar} ({k})" if p.norm(dasar) else f"Column {i + 1}"
+            k += 1
+        ada.add(p.norm(nama))
+        hasil.append(nama)
+    return hasil
+
+
+def _modul_dari_nama(nama: str) -> Optional[str]:
+    n = p.norm(nama)
+    for m, daftar in _NAMA_SHEET.items():
+        if n in daftar:
+            return m
+    for m, daftar in _NAMA_SHEET.items():  # "Sales Jan 2026", "01 Pembelian"
+        if set(n.split("_")) & {a for a in daftar if "_" not in a and len(a) > 3}:
+            return m
+    return None
+
+
+def _jurnal(headers: List[str]) -> bool:
+    m = cocokkan("journal-entry", headers)
+    return all(k in m for k in ("account", "debit", "credit"))
+
+
+def _modul_dari_kolom(headers: List[str]) -> Optional[str]:
+    n = {p.norm(h) for h in headers}
+    ada = lambda f: bool(n & set(_aliases(f)))
+    if "type_key" in n and "subtype" in n:
+        return "other"
+    if ada("bank_account") and (n & {"offset_account", "akun_lawan", "contra_account"} or "direction" in n):
+        return "bank-cash"
+    if _jurnal(headers):
+        return "journal-entry"
+    if ada("vendor"):
+        return "purchase"
+    if ada("customer_name") or ada("customer_code"):
+        return "sales"
+    return None
+
+
+def _cari_judul(rows: List[Tuple[int, List[str]]], module: Optional[str]) -> Optional[int]:
+    """Indeks baris judul kolom: baris teks yang paling banyak dikenali, minimal 3 kolom."""
+    terbaik, skor = None, 2
+    for i, (_, sel) in enumerate(rows[:HEADER_SCAN]):
+        if sum(isinstance(c, Angka) for c in sel) > 1:
+            continue
+        judul = _judul(sel)
+        s = max(len(cocokkan(m, judul)) for m in ((module,) if module else MODULES))
+        if s > skor:
+            terbaik, skor = i, s
+    return terbaik
+
+
+def kenali(sheets: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Bagian-bagian yang bisa diimpor. Bagian dengan module None dilewati (alasannya di `reason`)."""
+    hasil = []
+    for i, sh in enumerate(sheets):
+        nama = p.norm(sh["name"])
+        dasar = dict(id=str(i), sheet=sh["name"], module=None, split=None, reason=None, kosong=frozenset(), sig="", headers=[], rows=[], header_row=None, mapping={}, csv=sh.get("csv", False))
+        if nama in _RUJUKAN:
+            hasil.append({**dasar, "reason": "Reference list, nothing to import."})
+            continue
+        if not sh["rows"]:
+            hasil.append({**dasar, "reason": "Empty sheet."})
+            continue
+        if sh["error"]:
+            hasil.append({**dasar, "reason": sh["error"]})
+            continue
+        dari_nama = _modul_dari_nama(sh["name"])
+        j = _cari_judul(sh["rows"], None)
+        if j is None:
+            hasil.append({**dasar, "reason": "Summary report: it shows totals, not transactions." if _LAPORAN.search(nama)
+                          else "No transaction columns found (for example Date, Reference, Amount)."})
+            continue
+        lebar = max(len(r) for _, r in sh["rows"][j:])
+        headers = _judul((sh["rows"][j][1] + [""] * lebar)[:lebar])
+        isi = [dict(row=n, cells=(r + [""] * lebar)[:lebar]) for n, r in sh["rows"][j + 1:]]
+        headers = _geser(headers, isi)
+        kosong = _kolom_kosong(headers, isi)
+        dasar.update(headers=headers, kosong=kosong, sig=sidik(headers), header_row=sh["rows"][j][0], rows=isi)
+        if not isi:
+            hasil.append({**dasar, "reason": "No rows below the column titles."})
+            continue
+        # Sheet campuran: kolom "module" menentukan tujuan tiap baris. Daftar jurnal tidak dipecah dengan cara ini.
+        kolom = None
+        if not dari_nama:
+            for k, h in enumerate(headers):
+                if p.norm(h) in _KOLOM_MODUL and (p.norm(h) in _KOLOM_MODUL[:4] or not _jurnal(headers)):
+                    dikenal = {_modul_dari_nama(r["cells"][k]) for r in isi if r["cells"][k]}
+                    if dikenal - {None}:
+                        kolom = k
+                        break
+        if kolom is not None:
+            pecah: Dict[Any, List[Dict[str, Any]]] = {}
+            akhir = None
+            for r in isi:
+                v = r["cells"][kolom]
+                kunci = (_modul_dari_nama(v) or v) if v else akhir
+                akhir = kunci
+                if kunci is not None:
+                    pecah.setdefault(kunci, []).append(r)
+            for kunci, baris in pecah.items():
+                m = kunci if kunci in MODULES else None
+                hasil.append({**dasar, "id": f"{i}:{kunci}", "split": MODULE_LABEL.get(kunci, kunci), "module": m, "rows": baris,
+                              "mapping": cocokkan(m, headers, kosong) if m else {},
+                              "reason": None if m else f'"{kunci}" is not one of Sales, Purchase, Cash & Bank, Journal Entry or Other.'})
+            continue
+        # Judul kolom lebih kuat daripada nama sheet bila isinya jelas daftar jurnal (mis. sheet "Kas" berisi debit/kredit per akun).
+        dari_kolom = _modul_dari_kolom(headers)
+        m = dari_nama or dari_kolom
+        if dari_kolom == "journal-entry" and dari_nama and any(k not in cocokkan(dari_nama, headers) for k in FIELDS[dari_nama][0]):
+            m = "journal-entry"
+        if m is None and _LAPORAN.search(nama):
+            dasar["reason"] = "Summary report: it shows totals, not transactions."
+        elif m is None:
+            dasar["reason"] = "Choose where this sheet goes, or leave it out."
+        elif sh["hidden"]:
+            m, dasar["reason"] = None, "Hidden sheet, left out."
+        hasil.append({**dasar, "module": m, "mapping": cocokkan(m, headers, kosong) if m else {}})
+    return hasil
+
+
+# ------------------------------------------------------------------ rapikan isi
+def rapikan_uang(v: str) -> str:
+    """'Rp 1.500.000,50' / '1,500,000.50' / 1500000.5 -> '1500000.50'. Yang tidak jelas dikembalikan apa adanya (ditolak validasi)."""
+    s = str(v).strip()
+    if not s or s in ("-", "–"):
+        return ""
+    if isinstance(v, Angka):
+        try:
+            return format(Decimal(s).quantize(Decimal(".01"), rounding=ROUND_HALF_UP), "f")
+        except InvalidOperation:
+            return s
+    t = re.sub(r"^(rp\.?|idr)\s*|\s*(idr)$", "", s, flags=re.I).replace(" ", "").replace("\u00a0", "")
+    if t in ("-", ""):
+        return ""
+    if re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d{1,2})?", t):
+        return t.replace(".", "").replace(",", ".")
+    if re.fullmatch(r"\d{1,3}(,\d{3})+(\.\d{1,2})?", t):
+        return t.replace(",", "")
+    if re.fullmatch(r"\d+,\d{1,2}", t):
+        return t.replace(",", ".")
+    return t
+
+
+def rapikan_tanggal(v: str) -> str:
+    """Tanggal teks dibaca hari-bulan-tahun (kebiasaan Indonesia)."""
+    s = str(v).strip()
+    if isinstance(v, Angka) and re.fullmatch(r"\d{5}", s) and 30000 <= int(s) <= 80000:
+        return (date(1899, 12, 30) + timedelta(days=int(s))).isoformat()
+    m = re.fullmatch(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T].*)?", s)
+    if m:
+        y, b, h = map(int, m.groups())
+    else:
+        m = re.fullmatch(r"(\d{1,2})[-/. ]+([A-Za-z]+|\d{1,2})[-/., ]+(\d{4}|\d{2})", s)
+        if not m:
+            return s
+        h, y = int(m[1]), int(m[3]) + (2000 if len(m[3]) == 2 else 0)
+        b = int(m[2]) if m[2].isdigit() else _BULAN.get(m[2].lower(), 0)
+    try:
+        return date(y, b, h).isoformat()
+    except ValueError:
+        return s
+
+
+def _pajak(v: str) -> str:
+    n = p.norm(v)
+    if n in p.TAX_CODES or not n:
+        return n
+    if n in ("non", "none", "no", "tidak", "non_vat", "no_vat", "tanpa_ppn", "0", "bebas"):
+        return "non_ppn"
+    if n in ("11", "ppn11", "11_", "vat_11", "0_11"):
+        return "ppn_11"
+    if n in ("12", "ppn12", "12_", "vat_12", "0_12"):
+        return "ppn_12"
+    return str(v)
+
+
+_ARAH = {"receipt": ("receipt", "in", "masuk", "terima", "penerimaan", "uang_masuk", "money_in", "cash_in", "received"),
+         "payment": ("payment", "out", "keluar", "bayar", "pembayaran", "pengeluaran", "uang_keluar", "money_out", "cash_out", "paid")}
+
+
+def _arah(v: str) -> str:
+    n = p.norm(v)
+    return next((k for k, ks in _ARAH.items() if n in ks), str(v))
+
+
+def _lengkapi(module: str, v: Dict[str, str], bawaan: Dict[str, Any], catatan: List[str], peringatan: List[str]) -> None:
+    """Isi kolom kosong dari pengaturan perusahaan / master customer. Setiap isian ditulis di catatan."""
+    akun = bawaan.get("accounts", {})
+
+    def isi(field: str, nilai: Optional[str], ket: str) -> None:
+        if not v.get(field) and nilai:
+            v[field] = nilai
+            catatan.append(ket)
+
+    def isi_akun(field: str, kunci: str, nama: str) -> None:
+        isi(field, akun.get(kunci), f"{nama} account {akun.get(kunci)} was filled in by the app.")
+
+    if module in ("sales", "purchase"):
+        if not v.get("tax_code"):
+            v["tax_code"] = "non_ppn"
+            peringatan.append("No tax code in the file: recorded without VAT.")
+        v["tax_inclusive"] = v.get("tax_inclusive") or "no"
+        kena = v["tax_code"] in ("ppn_11", "ppn_12")
+    if module == "sales":
+        cu = bawaan.get("customers", {}).get(" ".join((v.get("customer_code") or v.get("customer_name") or "").casefold().split()), {})
+        if not v.get("product"):
+            v["product"] = v.get("description") or "Sales"
+        isi("payment_terms", cu.get("terms") or "30 days", "Payment terms from the customer record." if cu.get("terms") else "Payment terms set to 30 days.")
+        isi("branch", bawaan.get("branch") or "Head Office", f"Branch set to {bawaan.get('branch') or 'Head Office'}.")
+        isi_akun("ar_account", "account_receivable", "Receivable")
+        isi_akun("revenue_account", "sales_revenue", "Revenue")
+        if kena:
+            isi_akun("tax_account", "sales_tax_payable", "Output VAT")
+    elif module == "purchase":
+        if not v.get("description"):
+            v["description"] = f"Purchase {v.get('reference', '')}".strip()
+        isi("invoice_number", v.get("reference"), "Vendor invoice number set to the document number.")
+        isi_akun("ap_account", "account_payable", "Payable")
+        isi_akun("expense_account", "purchase_cogs", "Expense")
+        if kena:
+            isi_akun("tax_account", "purchase_tax_receivable", "Input VAT")
+    elif not v.get("description"):
+        v["description"] = v.get("party") or v.get("counterparty") or v.get("reference") or ""
+
+
+_PESAN = (
+    (re.compile(r"Header field (\w+) must be repeated consistently on every line\."), lambda m: f"Lines with this document number have different values for {m[1].replace('_', ' ')}."),
+    (re.compile(r"Journal must contain at least two rows and balance exactly\."), lambda m: "Debit and credit are not equal."),
+    (re.compile(r"(Row \d+) (\w+): Use YYYY-MM-DD\."), lambda m: f"{m[1]}: {m[2].replace('_', ' ')} is not a valid date (use 2026-01-31 or 31/01/2026)."),
+    (re.compile(r"(Row \d+) (\w+): Use plain non-negative decimal.*"), lambda m: f"{m[1]}: {m[2].replace('_', ' ')} is not a valid amount."),
+    (re.compile(r"(Row \d+): (\w+) is required\."), lambda m: f"{m[1]}: {m[2].replace('_', ' ')} is empty."),
+    (re.compile(r"(Row \d+): explicitly use non_ppn, ppn_11 or ppn_12\."), lambda m: f"{m[1]}: tax code must be non_ppn, ppn_11 or ppn_12."),
+    (re.compile(r"(Row \d+): tax account required for taxable line\."), lambda m: f"{m[1]}: no VAT account. Add a tax account column or set it in Settings > Account Mapping."),
+    (re.compile(r"Account (.+) is missing or ambiguous in the selected company\."), lambda m: f"Account {m[1]} is not in the Chart of Accounts."),
+    (re.compile(r"Future accounting dates are not allowed in this import\."), lambda m: "The date is in the future."),
+    (re.compile(r"Tax amounts calculated using existing native invoice rules\..*"), lambda m: "VAT was calculated by the app. Compare it with the tax invoice."),
+    (re.compile(r"Journal uses trade control (.+); it does not allocate.*"), lambda m: f"Uses receivable/payable account {m[1]} without an invoice, so it will not show in Accounts Receivable / Payable."),
+    (re.compile(r"Another (cash transaction|row in this batch) has (?:the )?same bank, date, direction and amount; .*"), lambda m: f"{'Another transaction in the app' if m[1].startswith('cash') else 'Another row in this file'} has the same account, date and amount. Make sure it is not a duplicate."),
+    (re.compile(r"Account (.+) has unexpected classification (.+)\."), lambda m: f"Account {m[1]} is {m[2].lower()}, which does not fit this column."),
+    (re.compile(r"One row per reference for this module\."), lambda m: "This document number is used on more than one row."),
+)
+_AKUN_BAWAAN = {"ar_account": "receivable", "revenue_account": "revenue", "ap_account": "payable", "expense_account": "expense"}
+
+
+def pesan(s: str) -> str:
+    m = re.fullmatch(r"(Row \d+): (\w+) is required\.", s)
+    if m and m[2] in _AKUN_BAWAAN:
+        return f"{m[1]}: no {_AKUN_BAWAAN[m[2]]} account. Add an account column or set it in Settings > Account Mapping."
+    if m and m[2] == "customer_code":
+        return f"{m[1]}: customer is empty."
+    for pola, ganti in _PESAN:
+        m = pola.fullmatch(s)
+        if m:
+            return ganti(m)
+    return s
+
+
+def _nomor_jurnal(ref: str, tgl: str) -> str:
+    """Jurnal bernomor urut saja (1, 2, 3...) akan bentrok antar bulan, jadi diberi periode."""
+    return f"JV-{tgl[:4]}{tgl[5:7]}-{int(ref):04d}" if re.fullmatch(r"\d{1,6}", ref) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", tgl) else ref
+
+
+def _nomor_isi(awalan: str, tgl: str, isi: List[Any], ada: Dict[str, int]) -> str:
+    """Nomor untuk dokumen tanpa nomor. Dibentuk dari isinya, jadi file yang diunggah ulang menghasilkan nomor yang sama."""
+    bulan = tgl[:4] + tgl[5:7] if re.fullmatch(r"\d{4}-\d{2}-\d{2}", tgl) else "000000"
+    ref = f"{awalan}-{bulan}-{sha256(repr([str(x) for x in isi]).encode()).hexdigest()[:6].upper()}"
+    ada[ref] = ada.get(ref, 0) + 1
+    return ref if ada[ref] == 1 else f"{ref}-{ada[ref]}"
+
+
+def _jurnal_tanpa_nomor(rows: List[Dict[str, Any]], idx: Dict[str, int]) -> Dict[int, str]:
+    """{baris: nomor}. Baris kosong / judul / total memisahkan blok. Bila tiap tanggal di dalam blok seimbang sendiri, blok dibagi
+    per tanggal (tanggalnya sering berselang-seling). Setelah itu jurnal ditutup setiap kali debit = kredit."""
+    hasil: Dict[int, str] = {}
+    ada: Dict[str, int] = {}
+
+    def pecah(baris: List[Dict[str, Any]]) -> None:
+        kumpul: List[Dict[str, Any]] = []
+        for x in baris:
+            kumpul.append(x)
+            if len(kumpul) > 1 and sum(y["d"] - y["c"] for y in kumpul) == 0:
+                beri(kumpul)
+                kumpul = []
+        if kumpul:
+            beri(kumpul)
+
+    def beri(kumpul: List[Dict[str, Any]]) -> None:
+        tgl = kumpul[0]["t"]
+        ref = _nomor_isi("JV", tgl, [tgl, *[(x["a"], format(x["d"], "f"), format(x["c"], "f"), x["k"]) for x in kumpul]], ada)
+        hasil.update({x["n"]: ref for x in kumpul})
+
+    def tutup(blok: List[Dict[str, Any]]) -> None:
+        per: Dict[str, List[Dict[str, Any]]] = {}
+        for x in blok:
+            per.setdefault(x["t"], []).append(x)
+        if all(sum(x["d"] - x["c"] for x in xs) == 0 for xs in per.values()):
+            for xs in per.values():
+                pecah(xs)
+        elif blok:
+            pecah(blok)
+
+    blok: List[Dict[str, Any]] = []
+    for r in rows:
+        ambil = lambda k: str(r["cells"][idx[k]]) if k in idx else ""
+        try:
+            d, c = (Decimal(rapikan_uang(r["cells"][idx[k]]) or 0) for k in ("debit", "credit"))
+        except InvalidOperation:
+            d = c = Decimal(0)
+        if not ambil("account") or not (d or c) or _JUMLAH.match(next((x for x in r["cells"] if x), "")):
+            tutup(blok)
+            blok = []
+            continue
+        if blok and r["row"] != blok[-1]["n"] + 1:
+            tutup(blok)
+            blok = []
+        t = rapikan_tanggal(r["cells"][idx["date"]]) or (blok[-1]["t"] if blok else "")
+        blok.append(dict(n=r["row"], t=t, a=ambil("account"), k=ambil("description"), d=d, c=c))
+    tutup(blok)
+    return hasil
+
+
+def susun_dokumen(module: str, bagian: Dict[str, Any], mapping: Dict[str, str], bawaan: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[int]]:
+    """(dokumen siap validasi modul, nomor baris yang dilewati karena bukan transaksi)."""
+    wajib, tambahan = FIELDS[module]
+    if not isinstance(mapping, dict) or set(mapping) - set(wajib + tambahan):
+        raise ValueError("Unknown column mapping.")
+    if any(h not in bagian["headers"] for h in mapping.values()):
+        raise ValueError("A mapped column no longer exists in the file.")
+    if len(set(mapping.values())) != len(mapping):
+        raise ValueError("One column cannot be used for two fields.")
+    kurang = kolom_kurang(module, mapping)
+    if kurang:
+        raise ValueError(f"{bagian['sheet']}: choose a column for " + ", ".join(k.replace("_", " ") for k in kurang) + ".")
+    idx = {f: bagian["headers"].index(h) for f, h in mapping.items()}
+    semua = p.SCHEMAS[module][0] + p.SCHEMAS[module][1]
+    kepala = [k for k in ("reference", "date") + tuple(p.GROUP_HEADER.get(module, ())) + ("customer_name", "party", "invoice_number") if k in idx]
+    # Akun bank & akun lawan ada di tiap baris Cash & Bank, jadi tidak pernah diwarisi.
+    isi_baris = {"sales": ("product", "description", "amount"), "purchase": ("description", "expense_account", "amount"), "journal-entry": ("account",)}
+    baris, lewat, asal, sebelum = [], [], {}, None
+    nomor = _jurnal_tanpa_nomor(bagian["rows"], idx) if module == "journal-entry" and "reference" not in idx else None
+    nomor_kas: Dict[str, int] = {}
+    for r in bagian["rows"]:
+        v = {f: r["cells"][i] for f, i in idx.items()}
+        if nomor is not None:
+            v["reference"] = nomor.get(r["row"], "")
+        pertama = next((c for c in r["cells"] if c), "")
+        kosong = not v.get("reference") and not v.get("date")
+        uang = [k for k in ("amount", "debit", "credit", "amount_in", "amount_out") if k in v]
+        bersih = {k: rapikan_uang(v[k]) for k in uang}
+        tanpa_nilai = all(re.fullmatch(r"0*(\.0*)?", bersih[k]) for k in uang)
+        if (_JUMLAH.match(pertama) and not v.get("date")) or (kosong and (sebelum is None or not any(v.get(k) for k in isi_baris.get(module, ())) or tanpa_nilai)) \
+                or (module == "journal-entry" and tanpa_nilai):
+            lewat.append(r["row"])
+            continue
+        if module in isi_baris and sebelum is not None and (not v.get("reference") or v["reference"] == sebelum.get("reference")):
+            for k in kepala + (["tax_code"] if "tax_code" in idx else []):
+                v[k] = v.get(k) or sebelum.get(k, "")
+        sebelum = dict(v)
+        v.update(bersih)
+        for k in ("date", "due_date"):
+            if v.get(k):
+                v[k] = rapikan_tanggal(v[k])
+        for k in v:
+            v[k] = str(v[k])
+        catatan, peringatan = [], []
+        if nomor is not None:
+            catatan.append("The file has no voucher number: lines were grouped until debit equals credit, and the app created the number.")
+        if module == "journal-entry":
+            v["reference"] = _nomor_jurnal(v.get("reference", ""), v.get("date", ""))
+        if module == "bank-cash":
+            masuk, keluar = Decimal(0), Decimal(0)
+            try:
+                masuk, keluar = Decimal(v.get("amount_in") or 0), Decimal(v.get("amount_out") or 0)
+            except InvalidOperation:
+                pass
+            if not v.get("amount") and (masuk > 0) != (keluar > 0):
+                v["amount"], v["direction"] = (v["amount_in"], "receipt") if masuk > 0 else (v["amount_out"], "payment")
+            v["direction"] = _arah(v.get("direction", ""))
+            if not v.get("reference"):
+                v["reference"] = _nomor_isi("CB", v.get("date", ""), [v.get(x, "") for x in ("date", "bank_account", "offset_account", "direction", "amount", "description")], nomor_kas)
+                catatan.append("The file has no document number, so the app created one.")
+        if "tax_code" in v:
+            v["tax_code"] = _pajak(v["tax_code"])
+        _lengkapi(module, v, bawaan, catatan, peringatan)
+        asal[r["row"]] = dict(name=v.get("customer_name", ""), code=v.get("customer_code", ""), party=v.get("party", ""), akun=v.get("account_name", ""), inv=v.get("invoice_number", ""),
+                              catatan=catatan, peringatan=peringatan)
+        if module == "sales" and not v.get("customer_code"):
+            v["customer_code"] = "-" if v.get("customer_name") else ""
+        baris.append(dict(row=r["row"], cells=[v.get(k, "") for k in semua]))
+    if not baris:
+        return [], lewat
+    dokumen = p.mapped_groups(module, dict(headers=list(semua), rows=baris), {k: k for k in semua}, MAX_DOCS)
+    for g in dokumen:
+        cat, per = [], []
+        for r in g["rows"]:
+            a = asal[r["row"]]
+            cat += a["catatan"]
+            per += a["peringatan"]
+            if module == "sales":
+                r["values"]["customer_code"], r["values"]["customer_name"] = a["code"], a["name"]
+            if module == "journal-entry":
+                r["values"].update(party=a["party"], invoice_number=a["inv"], account_name=a["akun"])
+        if module == "sales" and len({(r["values"]["customer_code"], r["values"]["customer_name"]) for r in g["rows"]}) > 1:
+            g["errors"].append("Lines with this document number have different customers.")
+        kosong = {m.groups() for m in (re.fullmatch(r"(Row \d+): (\w+) is required\.", e) for e in g["errors"]) if m}
+        g["errors"] = [e for e in g["errors"] if not ((m := re.match(r"(Row \d+) (\w+): Use ", e)) and m.groups() in kosong)]
+        g["errors"] = list(dict.fromkeys(pesan(e) for e in g["errors"]))
+        g["warnings"] = list(dict.fromkeys(g["warnings"] + per))
+        g["notes"] = list(dict.fromkeys(cat))
+    return dokumen, lewat
+
+
+def kolom_kurang(module: str, mapping: Dict[str, str]) -> List[str]:
+    kurang = [k for k in FIELDS[module][0] if k not in mapping]
+    if module == "sales" and "customer_code" in mapping:
+        kurang = [k for k in kurang if k != "customer_name"]
+    if module == "bank-cash" and not ({"amount", "direction"} <= set(mapping) or {"amount_in", "amount_out"} & set(mapping)):
+        kurang.append("amount" if "amount" not in mapping else "direction")
+    return kurang
