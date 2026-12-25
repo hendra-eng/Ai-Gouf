@@ -175,6 +175,21 @@ def _rentang(a: Dict[str, Any], tanda: float, adj: Optional[Tuple[float, float]]
             "adj_debit": _r(ad), "adj_kredit": _r(ak), "before_adjustment": _r(tanda * (akhir - ad + ak))}
 
 
+# Akun yang memang wajar bersaldo di sisi berlawanan (akun kontra), kalau COA tidak menandainya lewat normal_balance.
+_KONTRA = re.compile(r"akum|accum|penyusutan|amorti|allowance|penyisihan|cadangan|contra|kontra|retur|return|diskon|discount|potongan", re.I)
+
+
+def saldo_tidak_wajar(a: Dict[str, Any], coa: Optional[Dict[str, Any]], tujuan: Optional[Dict[str, Any]]) -> bool:
+    """Saldo akhir di sisi yang berlawanan dengan sifat akunnya, mis. utang bersaldo debit. Hanya kelompok yang sisinya jelas:
+    ekuitas (rugi ditahan, prive) dan pendapatan / beban lain-lain bisa dua arah. Kas minus dilaporkan sendiri."""
+    if a["group"] not in ("ASSET", "LIABILITY", "REVENUE", "COST OF SALES", "EXPENSE") or (tujuan or {}).get("is_cash"):
+        return False
+    if _KONTRA.search(f"{a['account_name']} {(coa or {}).get('standard_account_code') or ''}"):
+        return False
+    akhir = (a["_awal"] if a["tipe"] == "neraca" else 0.0) + a["_sebelum"] + a["_rd"] - a["_rk"]
+    return (akhir if a["normal_balance"] == "DEBIT" else -akhir) <= -1.0
+
+
 def _belum_posted(status: Optional[str]) -> bool:
     return (status or "").strip().lower() not in STATUS_POSTED
 
@@ -345,6 +360,7 @@ def susun_trial_balance(
             "unposted_lines": a["_bp_baris"],
             "range": _rentang(a, tanda, penyesuaian.get(kode)),
             "goes_to": tujuan.get(kode),
+            "unusual": saldo_tidak_wajar(a, coa_per_kode.get(kode), tujuan.get(kode)),
         })
 
     # ---- kelompok + total ----

@@ -20,24 +20,20 @@ import { useActivePeriod } from '@/lib/activePeriod';
 import { useAuth } from '@/lib/auth';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import { reportPeriodRange } from '@/lib/reportPeriodQuery';
-import type { PrintColumn, PrintReport, PrintRow, PrintRowStyle } from '@/lib/printExport';
-import { fetchTrialBalance, type TbAccount, type TbCheck, type TbGoesTo, type TbGroup, type TbInclude, type TbStatusFilter, type TrialBalance } from '@/lib/trialBalanceStore';
+import { PRIOR_LABEL, PROFIT_LABEL, accountValue, buildTrialBalanceReport, goesTo, groupLabel, groupTotal, hasAdj, tbColumns, type TbCol, type TbView } from '@/lib/trialBalanceExport';
+import { fetchTrialBalance, type TbAccount, type TbCheck, type TbGoesTo, type TbInclude, type TbStatusFilter, type TrialBalance } from '@/lib/trialBalanceStore';
 
 // Trial Balance: semua saldo akun yang menjadi sumber laporan keuangan, sekaligus tempat memeriksa sebelum laporan dibuka.
 //   Transaksi -> Post -> General Ledger -> Trial Balance -> Balance Sheet, P&L, Cash Flow, Changes in Equity
 // Angka "Posted only" dibaca dari saldo per akun yang sama dengan laporan (backend tb_sumber.py).
 // Tiga tampilan: Summary (periode terpilih), Monthly (per bulan), Adjustments (sebelum dan sesudah penyesuaian).
 
-type View = 'summary' | 'monthly' | 'adjustments';
+type View = TbView;
 const VIEWS = [['summary', 'Summary'], ['monthly', 'Monthly'], ['adjustments', 'Adjustments']] as const;
 const INCLUDE: { value: TbInclude; label: string }[] = [
   { value: 'non_zero', label: 'With a balance' }, { value: 'with_activity', label: 'With transactions' }, { value: 'all', label: 'All accounts' },
 ];
 const STATUS: { value: TbStatusFilter; label: string }[] = [{ value: 'posted', label: 'Posted only' }, { value: 'all', label: 'Include not posted' }];
-const GROUP_LABEL: Record<string, string> = {
-  ASSET: 'Assets', LIABILITY: 'Liabilities', EQUITY: 'Equity', REVENUE: 'Revenue', 'COST OF SALES': 'Cost of sales', EXPENSE: 'Operating expenses',
-  'OTHER INCOME': 'Other income', 'OTHER EXPENSE': 'Other expenses', 'INCOME TAX': 'Income tax',
-};
 const STATEMENT_HREF: Record<string, string> = {
   balance_sheet: '/financial-statements/balance-sheet', profit_loss: '/financial-statements/profit-loss',
   cash_flow: '/financial-statements/cash-flow', changes_in_equity: '/financial-statements/changes-in-equity',
@@ -46,7 +42,6 @@ const NO_CODE = '(no code)';
 const n = (v: number) => v.toLocaleString('id-ID');
 const plural = (v: number, s: string) => `${n(v)} ${s}${v === 1 ? '' : 's'}`;
 const code = (c: string) => (c === NO_CODE ? c : kodeAkun(c));
-const hasAdj = (a: TbAccount) => Math.abs(a.range.adj_debit) >= 0.005 || Math.abs(a.range.adj_kredit) >= 0.005;
 
 export default function TrialBalanceClient() {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
@@ -85,14 +80,7 @@ export default function TrialBalanceClient() {
   const tb = tbQuery.data ?? null;
   const loading = tbQuery.isFetching;
   const company = activeClientName ?? '';
-  const build = () => buildReport(tb!, view, company, user?.nama || user?.username);
-  // Excel per bulan memakai sheet TB yang sama dengan workbook di halaman Reports.
-  const monthlyExcel = async () => {
-    const { downloadReportsSheet } = await import('@/lib/reportsWorkbook');
-    const { year, end_month: end, range_start } = tb!.periode;
-    await downloadReportsSheet({ companyName: company, periodLabel: rangeLabel(tb!), year, endMonth: end, startMonth: Number(range_start.slice(5, 7)), managementClientId: activeClientId, statusFilter: status }, 'TB');
-  };
-  const wholeMonths = !!tb && Number(tb.periode.end_date.slice(8)) === new Date(tb.periode.year, tb.periode.end_month, 0).getDate();
+  const build = () => buildTrialBalanceReport(tb!, view, company, user?.nama || user?.username, code);
 
   return (
     <FsShell title="Trial Balance" subtitle="Every account balance behind the financial statements." actions={<Segmented value={view} onChange={setView} options={VIEWS} />}>
@@ -104,7 +92,7 @@ export default function TrialBalanceClient() {
           </PeriodFilter>
           <FsActions>
             <button type="button" onClick={() => window.print()} className={btnIcon} title="Print" aria-label="Print"><Printer size={15} /></button>
-            <DownloadMenu variant="mono" disabled={!tb?.has_data || loading} build={build} excelOverride={view === 'monthly' && wholeMonths ? monthlyExcel : undefined} />
+            <DownloadMenu variant="mono" disabled={!tb?.has_data || loading} build={build} />
           </FsActions>
           {!period.valid && <ErrorBlock message="The start date must be on or before the end date." />}
           {tbQuery.error && <ErrorBlock message={(tbQuery.error as Error).message} />}
@@ -113,7 +101,7 @@ export default function TrialBalanceClient() {
             <div className={`space-y-4 motion-safe:transition-opacity ${loading ? 'opacity-60' : ''}`}>
               <Summary tb={tb} check={check.data} checking={check.isFetching} failed={check.isError} />
               <Kpis tb={tb} check={check.data} to={to} />
-              <Issues check={check.data} from={tb.periode.range_start} to={to} />
+              <Issues tb={tb} check={check.data} from={tb.periode.range_start} to={to} />
               <Accounts key={activeClientId} tb={tb} view={view} search={search} setSearch={setSearch} />
             </div>
           )}
@@ -179,21 +167,24 @@ function Checks({ check, checking, failed }: { check?: TbCheck; checking: boolea
 
 const unpostedHref = (to: string, module?: string) => `/transactions/workbench?${new URLSearchParams({ bucket: 'unposted', end: to, ...(module ? { module } : {}) })}`;
 
+/** Saldo di sisi yang berlawanan dengan sifat akunnya (kas minus sudah punya baris sendiri). */
+const unusual = (tb: TrialBalance) => tb.groups.flatMap(g => g.accounts.filter(a => a.unusual).map(a => ({ code: a.account_code, name: a.account_name, balance: a.range.ending })));
+
 function Kpis({ tb, check, to }: { tb: TrialBalance; check?: TbCheck; to: string }) {
   const i = check?.issues;
   const unposted = i?.unposted.reduce((s, x) => s + x.count, 0) ?? 0;
-  const accounts = new Set([...(i?.not_in_coa ?? []), ...(i?.mapping ?? []), ...(i?.negative_cash ?? [])].map(a => a.code)).size;
+  const accounts = new Set([...(i?.not_in_coa ?? []), ...(i?.mapping ?? []), ...(i?.negative_cash ?? []), ...unusual(tb)].map(a => a.code)).size;
   return (
     <div className={kpiGridClass(4)}>
       <SimpleKpiCard label="Total assets" value={fmtRp(tb.range.total_asset)} icon={Database} note={`At ${fmtDate(tb.periode.end_date)}`} href="/financial-statements/balance-sheet" />
       <SimpleKpiCard label={tb.current_year_profit.ytd < 0 ? 'Loss this year' : 'Profit this year'} value={fmtRp(tb.current_year_profit.ytd)} icon={TrendingUp} note={`1 Jan to ${fmtDate(tb.periode.end_date)}`} href="/financial-statements/profit-loss" />
       <SimpleKpiCard label="Not posted yet" value={i ? unposted : '–'} icon={Clock} note={!i ? 'Checking' : unposted ? 'Not in the statements' : 'Everything is posted'} href={unposted ? unpostedHref(to) : undefined} />
-      <SimpleKpiCard label="Accounts to fix" value={i ? accounts : '–'} icon={Wrench} danger={accounts > 0} note={!i ? 'Checking' : accounts ? 'Listed below' : 'Every account in use is set up'} />
+      <SimpleKpiCard label="Accounts to check" value={i ? accounts : '–'} icon={Wrench} danger={accounts > 0} note={!i ? 'Checking' : accounts ? 'Listed below' : 'Every account in use is set up'} />
     </div>
   );
 }
 
-function Issues({ check, from, to }: { check?: TbCheck; from: string; to: string }) {
+function Issues({ tb, check, from, to }: { tb: TrialBalance; check?: TbCheck; from: string; to: string }) {
   const i = check?.issues;
   if (!i) return null;
   const unposted = i.unposted.reduce((s, x) => s + x.count, 0);
@@ -207,6 +198,8 @@ function Issues({ check, from, to }: { check?: TbCheck; from: string; to: string
     body: i.unbalanced_journals.slice(0, 5).map(j => `${j.number || 'No number'} (${fmtDate(j.date)}, ${fmtRp(j.difference)})`).join(', ') });
   if (check.ledger?.active && !check.ledger.matched) rows.push({ key: 'l', red: true, title: 'Balances differ from the General Ledger', body: 'Run Check now, then Sync, to rebuild them from the ledger.', href: '/financial-statements/ledger', action: 'Open Ledger Check' });
   if (i.negative_cash.length) rows.push({ key: 'c', red: true, title: `${plural(i.negative_cash.length, 'cash or bank account')} below zero`, body: <>{acc(i.negative_cash, gl)}. A receipt or an opening balance may be missing.</>, href: gl(i.negative_cash[0].code), action: 'Open General Ledger' });
+  const odd = unusual(tb);
+  if (odd.length) rows.push({ key: 'o', title: `${plural(odd.length, 'account')} with a balance on the opposite side`, body: <>{odd.slice(0, 6).map((a, x) => <React.Fragment key={a.code}>{x > 0 && ', '}<Link href={gl(a.code)} className="font-medium text-neutral-900 underline-offset-2 hover:underline">{code(a.code)} {a.name}</Link> {fmtRp(a.balance)}</React.Fragment>)}{odd.length > 6 && ` and ${n(odd.length - 6)} more`}. A bill, an expense or an opening balance may be missing.</>, href: gl(odd[0].code), action: 'Open General Ledger' });
   if (unposted) rows.push({ key: 'p', title: `${plural(unposted, 'transaction')} not posted yet`, href: unpostedHref(to), action: 'Review and post',
     body: <>{i.unposted.map((x, k) => <React.Fragment key={x.module}>{k > 0 && ', '}<Link href={unpostedHref(to, x.module)} className="font-medium text-neutral-900 underline-offset-2 hover:underline">{x.label} {n(x.count)}</Link></React.Fragment>)}. They are not in the statements{oldest ? `; the oldest is from ${fmtDate(oldest)}` : ''}.</> });
   if (i.not_in_coa.length) rows.push({ key: 'n', title: `${plural(i.not_in_coa.length, 'account')} not in the Chart of Accounts`, body: <>{acc(i.not_in_coa, gl)}. They are placed by the first digit of the code.</>, href: '/coa', action: 'Open Chart of Accounts' });
@@ -239,52 +232,23 @@ function Money({ v, bold, muted, className = '' }: { v: number | null | undefine
   return <td className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums ${bold ? 'font-semibold' : ''} ${muted && (v ?? 0) >= 0 ? 'text-neutral-500' : num(v ?? 0)} ${className}`}>{fmtAmount(v)}</td>;
 }
 
-/** Satu kolom angka di ketiga tampilan. */
-interface Col {
-  key: string; head: string; group?: string; muted?: boolean; bold?: boolean; line?: boolean;
-  account: (a: TbAccount) => number; total: (g: TbGroup) => number;
-  /** Laba berjalan & laba tahun lalu (baris hitungan di Equity); null = kosong. */
-  profit?: (tb: TrialBalance) => number; prior?: boolean;
-  href?: (a: TbAccount, tb: TrialBalance) => string;
-}
+/** Kolom data (trialBalanceExport.ts) ditambah gaya layar dan tautannya. */
+interface Col extends TbCol { muted?: boolean; bold?: boolean; line?: boolean; href?: (a: TbAccount) => string }
 
 function columns(tb: TrialBalance, view: View, detail: boolean): Col[] {
-  const gl = (s: string, e: string) => (a: TbAccount) => glHref(a.account_code, s, e).replace('status_filter=posted', `status_filter=${tb.filter.status_filter}`);
-  const { range_start: s, end_date: e, year } = tb.periode;
-  if (view === 'summary') return [
-    { key: 'opening', head: 'Opening', muted: true, account: a => a.range.opening, total: g => g.total.range.opening, profit: t => t.range.profit_opening, prior: true },
-    { key: 'debit', head: 'Debit', account: a => a.range.debit, total: g => g.total.range.debit },
-    { key: 'credit', head: 'Credit', account: a => a.range.kredit, total: g => g.total.range.kredit },
-    { key: 'ending', head: 'Ending', bold: true, account: a => a.range.ending, total: g => g.total.range.ending, profit: t => t.range.profit_ending, prior: true, href: gl(s, e) },
-  ];
-  if (view === 'adjustments') return [
-    { key: 'before', head: 'Before adjustments', account: a => a.range.before_adjustment, total: g => g.total.range.before_adjustment },
-    { key: 'adj_debit', head: 'Adjustment debit', account: a => a.range.adj_debit, total: g => g.total.range.adj_debit },
-    { key: 'adj_credit', head: 'Adjustment credit', account: a => a.range.adj_kredit, total: g => g.total.range.adj_kredit },
-    { key: 'after', head: 'After adjustments', bold: true, account: a => a.range.ending, total: g => g.total.range.ending, href: gl(s, e) },
-  ];
-  const first = Number(s.slice(5, 7));
-  const cols: Col[] = [{ key: 'opening', head: first > 1 ? 'Opening (1 Jan)' : 'Opening', muted: true, account: a => a.opening_balance, total: g => g.total.opening_balance, prior: true }];
-  tb.periode.months.forEach((m, i) => {
-    if (i + 1 < first) return;
-    const a1 = `${year}-${String(i + 1).padStart(2, '0')}-01`, last = new Date(year, i + 1, 0).getDate();
-    const a2 = i === tb.periode.months.length - 1 ? e : `${a1.slice(0, 8)}${last}`;
-    if (detail) {
-      cols.push({ key: `d${i}`, head: 'Debit', group: m, muted: true, line: true, account: a => a.months[i].debit, total: g => g.total.months[i].debit });
-      cols.push({ key: `k${i}`, head: 'Credit', group: m, muted: true, account: a => a.months[i].kredit, total: g => g.total.months[i].kredit });
+  const { range_start: s, end_date: e, year, months } = tb.periode;
+  const gl = (from: string, to: string) => (a: TbAccount) => glHref(a.account_code, from, to).replace('status_filter=posted', `status_filter=${tb.filter.status_filter}`);
+  return tbColumns(tb, view, detail).map(c => {
+    if (c.month !== undefined) {
+      const start = `${year}-${String(c.month + 1).padStart(2, '0')}-01`;
+      const end = c.month === months.length - 1 ? e : `${start.slice(0, 8)}${new Date(year, c.month + 1, 0).getDate()}`;
+      return { ...c, muted: !c.balance, line: c.key.startsWith('d'), href: c.balance ? gl(start, end) : undefined };
     }
-    cols.push({ key: `b${i}`, head: detail ? 'Balance' : m, group: detail ? m : undefined, account: a => a.months[i].balance, total: g => g.total.months[i].balance,
-      profit: t => t.current_year_profit.cumulative[i], prior: true, href: gl(a1, a2) });
+    const last = ['closing', 'after', 'ytd'].includes(c.key);
+    return { ...c, muted: c.key === 'opening', bold: last, line: c.key === 'ytd', href: last && c.key !== 'ytd' ? gl(s, e) : undefined };
   });
-  cols.push({ key: 'ytd', head: 'Year to date', bold: true, line: true, account: a => a.ytd, total: g => g.total.ytd, profit: t => t.current_year_profit.ytd, prior: true });
-  return cols;
 }
 
-/** Total kelompok seperti di laporan: ekuitas termasuk laba yang belum ditutup lewat jurnal. */
-const groupTotal = (tb: TrialBalance, g: TbGroup, c: Col) =>
-  c.total(g) + (g.key === 'EQUITY' ? (c.prior ? tb.carry_forward.prior_year_profit : 0) + (c.profit?.(tb) ?? 0) : 0);
-
-const goesTo = (g: TbGoesTo) => `${g.statement}, ${g.line}`;
 function GoesTo({ g }: { g: TbGoesTo | null }) {
   if (!g) return <span className="text-neutral-400">–</span>;
   return (
@@ -372,7 +336,7 @@ function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: Vie
             <tbody>
               {groups.map(({ g, accounts }) => {
                 const isClosed = closed.has(g.key) && !q;
-                const label = GROUP_LABEL[g.key] ?? g.label;
+                const label = groupLabel(g);
                 return (
                   <React.Fragment key={g.key}>
                     <tr className="cursor-pointer text-xs font-semibold text-neutral-900" onClick={() => toggle(g.key)}>
@@ -389,23 +353,24 @@ function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: Vie
                             <span className="shrink-0 text-neutral-500">{code(a.account_code)}</span>
                             <span className="truncate text-neutral-900" title={a.account_name}>{a.account_name}</span>
                             {!a.in_coa && <span className="shrink-0 rounded bg-amber-100 px-1.5 text-[10px] font-semibold text-amber-900">Not in COA</span>}
+                            {a.unusual && <span className="shrink-0 rounded bg-amber-100 px-1.5 text-[10px] font-semibold text-amber-900" title="The balance is on the opposite side of what this kind of account normally has.">Check balance</span>}
                             {a.unposted_lines > 0 && <span className="shrink-0 rounded bg-amber-100 px-1.5 text-[10px] font-semibold text-amber-900" title={`Not posted: debit ${fmtAmount(a.unposted_debit)}, credit ${fmtAmount(a.unposted_kredit)}`}>Not posted</span>}
                           </span>
                           {withPlace && a.goes_to && <span className="block truncate text-[11px] text-neutral-500 lg:hidden">{goesTo(a.goes_to)}</span>}
                         </td>
                         {withPlace && <td className="hidden px-3 py-1.5 lg:table-cell"><GoesTo g={a.goes_to} /></td>}
                         {cols.map(c => {
-                          const v = c.account(a);
+                          const v = accountValue(c, a, g);
                           return c.href && a.account_code !== NO_CODE && Math.abs(v) >= 0.005
-                            ? <td key={c.key} className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums ${c.bold ? 'font-semibold' : ''} ${num(v)}`}><Link href={c.href(a, tb)} title="Open in General Ledger" className="underline-offset-2 hover:underline">{fmtAmount(v)}</Link></td>
+                            ? <td key={c.key} className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums ${c.bold ? 'font-semibold' : ''} ${num(v)}`}><Link href={c.href(a)} title="Open in General Ledger" className="underline-offset-2 hover:underline">{fmtAmount(v)}</Link></td>
                             : <Money key={c.key} v={v} bold={c.bold} muted={c.muted} />;
                         })}
                       </tr>
                     ))}
                     {!isClosed && g.key === 'EQUITY' && !filtered && view !== 'adjustments' && (
                       <>
-                        {Math.abs(prior) >= 0.005 && calcRow('prior', 'Profit from earlier years, not closed', 'Profit or loss of earlier years without a Year-End Closing journal.', c => (c.prior ? prior : null))}
-                        {calcRow('cur', 'Profit or loss this year', 'Calculated from the revenue and expense accounts below.', c => (c.profit ? c.profit(tb) : null))}
+                        {Math.abs(prior) >= 0.005 && calcRow('prior', PRIOR_LABEL, 'Profit or loss of earlier years without a Year-End Closing journal.', c => (c.prior ? prior : null))}
+                        {calcRow('cur', PROFIT_LABEL, 'Calculated from the revenue and expense accounts below.', c => (c.profit ? c.profit(tb) : null))}
                       </>
                     )}
                   </React.Fragment>
@@ -428,46 +393,4 @@ function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: Vie
       )}
     </section>
   );
-}
-
-// ── Download ─────────────────────────────────────────────────────────
-
-/** PDF, CSV, dan Excel mengikuti tampilan yang sedang dibuka. */
-function buildReport(tb: TrialBalance, view: View, company: string, printedBy?: string): PrintReport {
-  const cols = columns(tb, view, view === 'monthly');
-  const adjOnly = view === 'adjustments';
-  const columnsOut: PrintColumn[] = [
-    { key: 'code', header: 'Account No.', width: 14 }, { key: 'name', header: 'Account', width: 40 },
-    ...(view === 'summary' ? [{ key: 'place', header: 'Goes to', width: 38 } as PrintColumn] : []),
-    ...cols.map(c => ({ key: c.key, header: c.group ? `${c.group} ${c.head}` : c.head, type: 'money' as const, width: 18, excelOnly: view === 'monthly' && /^[dk]\d/.test(c.key) })),
-  ];
-  const rows: PrintRow[] = [], rowStyles: (PrintRowStyle | undefined)[] = [];
-  const push = (r: PrintRow, s?: PrintRowStyle) => { rows.push(r); rowStyles.push(s); };
-  const cells = (f: (c: Col) => number | null) => Object.fromEntries(cols.map(c => [c.key, f(c)]));
-  const prior = tb.carry_forward.prior_year_profit;
-  tb.groups.forEach(g => {
-    const list = adjOnly ? g.accounts.filter(hasAdj) : g.accounts;
-    if (!list.length && (adjOnly || g.key !== 'EQUITY')) return;
-    const label = GROUP_LABEL[g.key] ?? g.label;
-    push({ code: label }, 'section');
-    list.forEach(a => push({ code: code(a.account_code), name: a.account_name + (a.in_coa ? '' : ' (not in COA)'), place: a.goes_to ? goesTo(a.goes_to) : '', ...cells(c => c.account(a)) }));
-    if (adjOnly) return;
-    if (g.key === 'EQUITY') {
-      if (Math.abs(prior) >= 0.005) push({ name: 'Profit from earlier years, not closed', ...cells(c => (c.prior ? prior : null)) });
-      push({ name: 'Profit or loss this year', ...cells(c => c.profit?.(tb) ?? null) });
-    }
-    push({ name: `Total ${label.toLowerCase()}`, ...cells(c => groupTotal(tb, g, c)) }, 'total');
-  });
-  const sum = (key: string, c: Col) => { const g = tb.groups.find(x => x.key === key); return g ? groupTotal(tb, g, c) : 0; };
-  if (view === 'summary') push({ name: 'Total debit and credit', debit: tb.range.debit, credit: tb.range.kredit }, 'total');
-  if (adjOnly) push({ name: 'Total adjustments', adj_debit: tb.range.adj_debit, adj_credit: tb.range.adj_kredit }, 'total');
-  else {
-    push({ name: 'Total assets', ...cells(c => (c.prior ? sum('ASSET', c) : null)) }, 'total');
-    push({ name: 'Total liabilities and equity', ...cells(c => (c.prior ? sum('LIABILITY', c) + sum('EQUITY', c) : null)) }, 'total');
-  }
-  return {
-    title: adjOnly ? 'Trial Balance, Before and After Adjustments' : 'Trial Balance', fileBase: `Trial-Balance-${tb.periode.range_start}_to_${tb.periode.end_date}`, companyName: company,
-    subtitle: `${rangeLabel(tb)} · ${tb.filter.status_filter === 'posted' ? 'Posted transactions only' : 'Includes transactions that are not posted'}`,
-    orientation: 'landscape', printedBy, table: { columns: columnsOut, rows, rowStyles },
-  };
 }

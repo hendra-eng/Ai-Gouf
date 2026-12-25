@@ -27,6 +27,8 @@ export interface TbGoesTo {
 export interface TbAccount {
   range: TbRange;
   goes_to: TbGoesTo | null;
+  /** Saldo akhir ada di sisi yang berlawanan dengan sifat akunnya, mis. utang bersaldo debit. */
+  unusual: boolean;
   account_code: string;
   account_name: string;
   account_head: string | null;

@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ListChecks, Scale, TrendingUp, RefreshCcw, Activity, NotebookText, SlidersHorizontal, BookOpen, Lock, ShieldCheck, GitBranch, Archive } from 'lucide-react';
+import { ListChecks, Scale, TrendingUp, RefreshCcw, Activity, NotebookText, SlidersHorizontal, Lock, ShieldCheck, GitBranch, Archive } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import { formatDate, useLockStatus } from '@/lib/yearEndClosingStore';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
@@ -40,10 +40,6 @@ export default function FsShell({ title, subtitle, actions, children }: {
   const pathname = usePathname();
   // Print / Download dari halaman dirender ke sini lewat <FsActions>.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const tabs = [
-    ...FS_TABS,
-    { href: '/reports/general-ledger', label: 'General Ledger', icon: BookOpen },
-  ];
   return (
     // Spasi disamakan dengan halaman Sales: padding luar px-6 py-5 (lg:px-8 xl:px-10),
     // header mb-4, bar tab (py-3), lalu isi dimulai pt-5.
@@ -63,7 +59,7 @@ export default function FsShell({ title, subtitle, actions, children }: {
 
       <div className={`${tabBarCls} border-b border-neutral-200 print:hidden`}>
         <nav className={`${salesFont.className} ${tabListCls}`}>
-          {tabs.map(t => {
+          {FS_TABS.map(t => {
             const active = t.href === pathname;
             return (
               <Link key={t.href} href={t.href} className={tabCls(active)} aria-current={active ? 'page' : undefined}>

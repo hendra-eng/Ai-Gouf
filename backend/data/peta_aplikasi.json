@@ -1,6 +1,6 @@
 {
  "ringkas": {
-  "dibuat": "2026-12-25T13:16:13",
+  "dibuat": "2026-12-25T13:51:30",
   "jumlah_halaman": 105,
   "jumlah_menu": 0,
   "jumlah_grup_menu": 0,
@@ -10,7 +10,7 @@
    "tombol": 2206,
    "tanpa_label": 127,
    "link": 347,
-   "tab": 405,
+   "tab": 395,
    "field": 1754
   }
  },
@@ -7054,8 +7054,7 @@
     "Mapping",
     "Branch Tagging",
     "Closed Years",
-    "Ledger Check",
-    "General Ledger"
+    "Ledger Check"
    ],
    "label_lain": [
     "Total assets",
@@ -7286,8 +7285,7 @@
     "Mapping",
     "Branch Tagging",
     "Closed Years",
-    "Ledger Check",
-    "General Ledger"
+    "Ledger Check"
    ],
    "label_lain": [
     "Monthly",
@@ -7504,8 +7502,7 @@
     "Mapping",
     "Branch Tagging",
     "Closed Years",
-    "Ledger Check",
-    "General Ledger"
+    "Ledger Check"
    ],
    "label_lain": [
     "Opening equity",
@@ -7712,8 +7709,7 @@
     "Mapping",
     "Branch Tagging",
     "Closed Years",
-    "Ledger Check",
-    "General Ledger"
+    "Ledger Check"
    ],
    "label_lain": [
     "Net profit",
@@ -7856,8 +7852,7 @@
     "Mapping",
     "Branch Tagging",
     "Closed Years",
-    "Ledger Check",
-    "General Ledger"
+    "Ledger Check"
    ],
    "label_lain": [
     "Modules",
@@ -8037,8 +8032,7 @@
     "Mapping",
     "Branch Tagging",
     "Closed Years",
-    "Ledger Check",
-    "General Ledger"
+    "Ledger Check"
    ],
    "label_lain": [
     "All accounts",
@@ -8231,8 +8225,7 @@
     "Mapping",
     "Branch Tagging",
     "Closed Years",
-    "Ledger Check",
-    "General Ledger"
+    "Ledger Check"
    ],
    "label_lain": [
     "Last year",
@@ -8580,8 +8573,7 @@
     "Mapping",
     "Branch Tagging",
     "Closed Years",
-    "Ledger Check",
-    "General Ledger"
+    "Ledger Check"
    ],
    "label_lain": [
     "Revenue",
@@ -8802,8 +8794,7 @@
     "Mapping",
     "Branch Tagging",
     "Closed Years",
-    "Ledger Check",
-    "General Ledger"
+    "Ledger Check"
    ],
    "label_lain": [],
    "tombol": [
@@ -9020,8 +9011,7 @@
     "Mapping",
     "Branch Tagging",
     "Closed Years",
-    "Ledger Check",
-    "General Ledger"
+    "Ledger Check"
    ],
    "label_lain": [
     "With a balance",

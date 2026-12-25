@@ -21,6 +21,10 @@ const money = (v: number) => Math.abs(v) < 0.005 ? '-'
   : v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const date = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split('-').reverse().join('/') : v;
 
+/** Shared with the Trial Balance PDF (trialBalanceExport.ts). */
+export const GL_PDF = { HEADER, WHITE, STRIPE, SECTION, TOTAL, BORDER, TEXT, MUTED, MARGIN };
+export { money as glPdfMoney };
+
 export function buildGlByAccountPdf(report: PrintReport, printedAt: string): jsPDF {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();

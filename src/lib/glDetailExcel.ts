@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import type { PrintColumn, PrintReport, PrintRow } from './printExport';
 
 // Compact Excel style shared ONLY by GL Detail and GL by Account.
+// Trial Balance (trialBalanceExport.ts) reuses the same font, colors and number formats.
 // PDF, CSV, Financial Statements and transaction exports keep their own layout.
 const FONT = 'Calibri';
 const COLORS = { header: 'FF203648', white: 'FFFFFFFF', stripe: 'FFF3F6F8',
@@ -24,6 +25,8 @@ function cellValue(column: PrintColumn, row: PrintRow, structural = false): stri
   // Preserve long descriptions, identifier leading zeros and original audit timestamps.
   return value;
 }
+
+export { FONT as GL_FONT, COLORS as GL_COLORS, MONEY_FORMAT as GL_MONEY_FORMAT, GRAND_TOTAL_MONEY_FORMAT as GL_GRAND_TOTAL_MONEY_FORMAT };
 
 export async function buildGlDetailExcel(report: PrintReport, printedAt: string): Promise<Blob> {
   const wb = new ExcelJS.Workbook();

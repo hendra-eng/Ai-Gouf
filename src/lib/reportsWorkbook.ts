@@ -53,8 +53,6 @@ export interface ReportsWorkbookContext {
   endDate?: string;
   /** Opsional (1-12): bulan pertama yang ditampilkan di sheet TB. Kolom bulan sebelumnya disembunyikan (saldo tetap dihitung sejak 1 Januari). Kosong = 1. */
   startMonth?: number;
-  /** Sheet TB dari halaman Trial Balance mengikuti pilihan di layar; kosong = semua status. */
-  statusFilter?: 'all' | 'posted';
   /**
    * Opsional (YYYY-MM-DD), khusus sheet BS dan PNL CF: rentang persis dari filter halaman Balance Sheet / Profit & Loss, HANYA untuk teks periode di judul.
    * Sengaja bukan startDate/endDate: dua field itu ikut mempersempit pengambilan GL, padahal BS dan PNL CF dihitung dari TB sejak 1 Januari.
@@ -404,7 +402,6 @@ const SHEET_STYLE: Record<string, Omit<ReportStyleOptions, 'headerRows' | 'title
 
 // Catatan di blok judul tiap sheet: sumber data & arti kolom Status Transaksi.
 const STATUS_NOTE = ' Data diambil dari Journal Preview (semua status, tidak hanya Posted); kolom Status Transaksi menunjukkan status transaksinya di aplikasi.';
-const STATUS_NOTE_POSTED = ' Hanya transaksi yang sudah Posted, sama dengan Financial Statements.';
 const STATUS_NOTE_EN = ' Data is taken from Journal Preview (all statuses, not only Posted); the Transaction Status column shows the status of each transaction in the app.';
 
 function namaFileAman(s: string): string {
@@ -524,7 +521,7 @@ export async function buildReportsWorkbook(ctx: ReportsWorkbookContext, onlyShee
     const titleCtx = bsRange || wbRange
       ? { ...ctx, startDate: ctx.titleStartDate, endDate: ctx.titleEndDate }
       : tbFrom > 1 ? { ...ctx, startDate: `${ctx.year}-${String(tbFrom).padStart(2, '0')}-01` } : ctx;
-    writeTitleBlock(ws, titleCtx, { ...def.title, ...(bsRange ? { period: 'range' as const } : {}), description: def.name === 'GL' ? def.title.description : def.title.description + (def.name === 'TB' && ctx.statusFilter === 'posted' ? STATUS_NOTE_POSTED : def.title.lang === 'en' ? STATUS_NOTE_EN : STATUS_NOTE) }); // nama PT, judul, periode, dan deskripsi (bahasa Indonesia) di atas sheet
+    writeTitleBlock(ws, titleCtx, { ...def.title, ...(bsRange ? { period: 'range' as const } : {}), description: def.name === 'GL' ? def.title.description : def.title.description + (def.title.lang === 'en' ? STATUS_NOTE_EN : STATUS_NOTE) }); // nama PT, judul, periode, dan deskripsi (bahasa Indonesia) di atas sheet
     normalizeFonts(ws, TITLE_BLOCK_ROWS); // satu jenis & ukuran font di semua sheet (blok judul tetap pakai ukurannya sendiri)
     // Sheet GL: tampilan mengikuti warna brand aplikasi (hanya gaya; isi & rumus tidak berubah). Harus setelah normalizeFonts.
     const style = SHEET_STYLE[def.name];

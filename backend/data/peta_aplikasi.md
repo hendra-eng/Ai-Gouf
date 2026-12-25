@@ -1,5 +1,5 @@
 # PETA APLIKASI DASHBOARDORI (dibuat otomatis dari kode)
-Dibuat: 2026-12-25T13:16:13. Jangan diedit manual; jalankan `python scripts/buat_peta_aplikasi.py`.
+Dibuat: 2026-12-25T13:51:30. Jangan diedit manual; jalankan `python scripts/buat_peta_aplikasi.py`.
 
 ## Ringkasan angka (dihitung dari kode)
 - Total halaman (URL): 105, terdiri dari 0 halaman yang ada di menu sidebar dan 105 halaman tambahan (form baru, pratinjau, exceptions, posted, dst.) yang dibuka dari tombol/tab di halaman lain.
@@ -856,7 +856,7 @@ Isian/filter: input:Search customers...
 
 ### `/financial-statements/balance-sheet` — /financial-statements/balance-sheet
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check; General Ledger
+Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Total assets; Total liabilities; Total equity; Working capital; Assets; Liabilities & Equity; Liabilities; Equity; Lenders and suppliers; Owners; Total Assets; Total Liabilities; Total Equity; vs Previous Quarter; vs Same Quarter Last Year; vs Previous Year End; Same date last year; Previous year end; Previous month end; Year to Date; This Month; Last Month; This Quarter; Last Quarter; This Year; Last Year; Custom
 Komponen (17): BalanceSheetClient, FsShell, BsDefaultView, BsTrendView, BsComparisonView, BsAssetsLiabView, BsMono, kit, CheckBanner, BsPeriodFilter, BalanceColumns, PeriodFilter, TbLink, charts, DownloadMenu, SimpleKpiCard, BsToolbar
 Tombol/aksi (16):
@@ -881,7 +881,7 @@ Isian/filter: range:Month shown in the balance below; checkbox; label:Show both 
 
 ### `/financial-statements/cash-flow` — /financial-statements/cash-flow
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check; General Ledger
+Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Monthly; Quarterly; Annual; Operating activities; Investing activities; Financing activities; Net change in cash; At the start; At the end; Year to Date; This Month; Last Month; This Quarter; Last Quarter; This Year; Last Year; Custom
 Komponen (14): CashFlowClient, BsMono, FsShell, CashFlowView, DownloadMenu, kit, SimpleKpiCard, BsToolbar, CheckBanner, BsPeriodFilter, PeriodFilter, TbLink, charts, InteractiveDonutChart
 Tombol/aksi (15):
@@ -905,7 +905,7 @@ Isian/filter: checkbox; label:Show comparison; date; label:Start date; label:End
 
 ### `/financial-statements/changes-in-equity` — /financial-statements/changes-in-equity
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check; General Ledger
+Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Opening equity; Added; Taken out; Closing equity; At the start; At the end; Opening; Closing; Year to Date; This Month; Last Month; This Quarter; Last Quarter; This Year; Last Year; Custom
 Komponen (13): EquityClient, FsShell, DownloadMenu, CheckBanner, BsMono, BsPeriodFilter, PlUi, PeriodFilter, TbLink, kit, charts, SimpleKpiCard, BsToolbar
 Tombol/aksi (16):
@@ -930,7 +930,7 @@ Isian/filter: label:Segment All segments; label:Value Choose…; date; label:Sta
 
 ### `/financial-statements/closed-years` — /financial-statements/closed-years
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check; General Ledger
+Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Net profit; Revenue; Total assets; Total liabilities; Total equity; Cash at year end
 Komponen (8): ClosedYearsClient, FsShell, BsMono, kit, DownloadMenu, SimpleKpiCard, BsToolbar, TbLink
 Tombol/aksi (10):
@@ -948,7 +948,7 @@ Link ke halaman lain: Open Year-End Closing → /year-end-closing; Open ⟨l⟩ 
 
 ### `/financial-statements/ledger` — /financial-statements/ledger
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check; General Ledger
+Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Modules; Ledger
 Komponen (8): LedgerClient, FsShell, BsMono, kit, DownloadMenu, SimpleKpiCard, BsToolbar, TbLink
 Tombol/aksi (16):
@@ -972,7 +972,7 @@ Link ke halaman lain: FY ⟨last.fiscal_year⟩ closed · locked through → /ye
 
 ### `/financial-statements/mapping` — /financial-statements/mapping
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check; General Ledger
+Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): All accounts; Saved for this client; With warnings; No cash flow mapping; No equity component; Ready; Needs attention
 Komponen (9): MappingClient, FsShell, PeriodPicker, BsMono, kit, SimpleKpiCard, DownloadMenu, BsToolbar, TbLink
 Tombol/aksi (16):
@@ -997,7 +997,7 @@ Isian/filter: input:Default: …; input:Default: … / e.g. (Increase)/decrease 
 
 ### `/financial-statements/notes` — /financial-statements/notes
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check; General Ledger
+Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Last year; Previous period; Custom dates; No comparison; Final; Draft; Year to Date; This Month; Last Month; This Quarter; Last Quarter; This Year; Last Year; Custom
 Komponen (12): NotesClient, CheckBanner, FsShell, PeriodPicker, BsMono, BsPeriodFilter, PeriodFilter, kit, DownloadMenu, SimpleKpiCard, BsToolbar, TbLink
 Tombol/aksi (31):
@@ -1038,7 +1038,7 @@ Isian/filter: input; input:e.g. Audit adjustment not yet journaled; textarea; in
 ### `/financial-statements/profit-loss` — Full statement
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Full statement
-Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check; General Ledger
+Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Revenue; Gross profit; Operating profit; Net profit; Cost of sales; Operating expenses; Other, net; Income tax; Tax & other; This period; vs Previous Quarter; vs Same Quarter Last Year; Year to Date; This Month; Last Month; This Quarter; Last Quarter; This Year; Last Year; Custom; Other income, net
 Komponen (18): ProfitLossClient, FsShell, PlDefaultView, PlTrendView, PlComparisonView, PlGrossNetView, PlUi, BsMono, kit, CheckBanner, BsPeriodFilter, PeriodFilter, TbLink, charts, ProfitFlow, DownloadMenu, SimpleKpiCard, BsToolbar
 Tombol/aksi (16):
@@ -1063,7 +1063,7 @@ Isian/filter: checkbox; label:Show both comparisons; label:Year; label:Show amou
 
 ### `/financial-statements/tagging` — /financial-statements/tagging
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check; General Ledger
+Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check
 Komponen (10): TaggingClient, DimensionFields, FsShell, PeriodPicker, BsMono, kit, DownloadMenu, SimpleKpiCard, BsToolbar, TbLink
 Tombol/aksi (19):
 - Clear filters
@@ -1091,7 +1091,7 @@ Isian/filter: date; input:Number, party, description; checkbox:Select every line
 ### `/financial-statements/trial-balance` — Check before using the statements
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Check before using the statements; summary / Accounts / monthly / Balance at the end of each month / Balances before and after adjustme
-Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check; General Ledger
+Tab di halaman (termasuk tab di panel detail): Trial Balance; Profit & Loss; Balance Sheet; Cash Flow; Changes in Equity; Notes (CALK); Mapping; Branch Tagging; Closed Years; Ledger Check
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): With a balance; With transactions; All accounts; Posted only; Include not posted; Year to Date; This Month; Last Month; This Quarter; Last Quarter; This Year; Last Year; Custom
 Komponen (10): TrialBalanceClient, SimpleKpiCard, FsShell, DownloadMenu, BsMono, BsPeriodFilter, PeriodFilter, kit, TbLink, BsToolbar
 Tombol/aksi (13):

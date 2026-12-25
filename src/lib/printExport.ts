@@ -81,6 +81,8 @@ export interface PrintReport {
   letterhead?: PrintLetterhead;
   /** Info kecil di kanan judul (Report Date / Currency / Period). */
   meta?: [string, string][];
+  /** Penyusun Excel / PDF milik laporan itu sendiri (Trial Balance); CSV tetap dari `table`. */
+  render?: { excel: () => Promise<Blob>; pdf: () => jsPDF };
   /** Template statement: awalan angka, mis. "Rp ". Negatif selalu dalam kurung. */
   moneyPrefix?: string;
 }
@@ -621,10 +623,10 @@ export async function printReport(report: PrintReport, format: PrintFormat): Pro
     const blob = new Blob(['﻿' + buildCsv(report)], { type: 'text/csv;charset=utf-8;' });
     downloadBlob(blob, `${name}.csv`);
   } else if (format === 'excel') {
-    downloadBlob(await (report.template === 'statement' ? buildStatementExcel(report) : buildExcel(report)), `${name}.xlsx`);
+    downloadBlob(await (report.render ? report.render.excel() : report.template === 'statement' ? buildStatementExcel(report) : buildExcel(report)), `${name}.xlsx`);
   } else {
     const pdfReport: PrintReport = { ...report, table: { ...report.table, columns: report.table.columns.filter(c => !c.excelOnly) } };
-    const doc = report.excelGlByAccount ? buildGlByAccountPdf(pdfReport, printedAt())
+    const doc = report.render ? report.render.pdf() : report.excelGlByAccount ? buildGlByAccountPdf(pdfReport, printedAt())
       : report.template === 'statement' ? await buildStatementPdf(pdfReport) : buildPdf(pdfReport);
     doc.save(`${name}.pdf`);
   }

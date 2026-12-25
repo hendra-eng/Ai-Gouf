@@ -148,3 +148,12 @@ def test_daftar_yang_perlu_dibereskan(skema):
     i = tb_cocok.periksa(k.id, date(2026, 1, 1), date(2026, 12, 31), True)["issues"]
     assert [(x["module"], x["count"]) for x in i["unposted"]] == [("journal-entry", 1)]
     assert [x["code"] for x in i["not_in_coa"]] == ["9999"] and [x["code"] for x in i["negative_cash"]] == ["1102"] and i["unbalanced_journals"] == []
+
+
+def test_saldo_di_sisi_berlawanan():
+    coa = COA + [{"id": n, "acc_no": n, "account_name": nama, "account_classification": k, "normal_balance": s} for n, nama, k, s in (
+        ("2101", "Utang Biaya", "LIABILITY", "CREDIT"), ("1502", "Akumulasi Penyusutan", "ASSET", "DEBIT"), ("3201", "Rugi Ditahan", "EQUITY", "CREDIT"), ("1201", "Piutang", "ASSET", "DEBIT"))]
+    t = date(2026, 1, 5)
+    baris = [b(t, "2101", 100), b(t, "1502", 0, 40), b(t, "3201", 30), b(t, "1201", 0, 0.4), b(t, "1101", 0, 89.6)]
+    r = tbc.susun_trial_balance(baris, coa, 2026, 1, tujuan={"1101": {"is_cash": True}})
+    assert [a["account_code"] for g in r["groups"] for a in g["accounts"] if a["unusual"]] == ["2101"]
