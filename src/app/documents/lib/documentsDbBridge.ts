@@ -203,10 +203,17 @@ export function useDocumentsDbData(): DocumentsBridgeData {
   const uploadDocuments = useCallback(
     async (files: File[], category?: DocumentType) => {
       if (!activeClientId) throw new Error('Belum ada client yang dipilih.');
+      // Satu file yang ditolak (mis. sudah ada di aplikasi) tidak menghentikan file lainnya.
+      const gagal: string[] = [];
       for (const file of files) {
-        await unggahDokumen(activeClientId, file, category);
+        try {
+          await unggahDokumen(activeClientId, file, category);
+        } catch (err) {
+          gagal.push(`${file.name}: ${err instanceof Error ? err.message : 'Upload failed.'}`);
+        }
       }
       refetch();
+      if (gagal.length) throw new Error(gagal.join('\n'));
     },
     [activeClientId, refetch]
   );

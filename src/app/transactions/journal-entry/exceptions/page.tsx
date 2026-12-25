@@ -7,6 +7,8 @@ import {jeRoleLevel} from "@/lib/journalEntryStore";
 import JeRiskReview from '../components/JeRiskReview';
 import JeFixActions from '@/app/transactions/journal-entry/components/JeFixActions';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { formatAccountingDate } from '@/lib/transactionTime';
+import JeDetailPanel from '@/app/transactions/journal-entry/components/JeDetailPanel';
 import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import {
@@ -14,7 +16,7 @@ import {
   FileText, AlertTriangle, Ban, Scale,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
-import { useJeDrafts, useJeDraftLines, mapJeDraftToUi, mapJeDraftLineToUi, type JeUiEntry } from '@/lib/journalEntryStore';
+import { useJeDrafts, mapJeDraftToUi, type JeUiEntry } from '@/lib/journalEntryStore';
 import { JeErrorBanner } from '@/app/transactions/journal-entry/components/JeNotice';
 import JeAdjBadge from '@/app/transactions/journal-entry/components/JeAdjBadge';
 import SalesLoading from '@/app/transactions/sales/components/SalesLoading';
@@ -150,7 +152,7 @@ export default function JournalEntryExceptionsPage() {
   const [scanCount,setScanCount]=useState(0);
   const candidates=journalEntries.filter(j=>['draft','pending','approved','exception'].includes(j.status));
   const scan=async()=>{setRiskBusy(true);setRiskError('');setRiskRows([]);setScanCount(0);try{
-    const ids=candidates.slice(0,100).map(j=>j.id);if(!ids.length)return;
+    const ids=candidates.slice(0,5000).map(j=>j.id);if(!ids.length)return;
     const rows=await jeControl<{id:string;je_number:string;warnings:string[]}[]>('/check','POST',{draft_ids:ids});
     setRiskRows(rows);setScanCount(ids.length);
   }catch(e){setRiskError(e instanceof Error?e.message:'Risk scan failed')}finally{setRiskBusy(false)}};
@@ -162,8 +164,6 @@ export default function JournalEntryExceptionsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
-  const { lines: selectedBackendLines } = useJeDraftLines(selectedId);
-  const selectedLines = useMemo(() => selectedBackendLines.map(mapJeDraftLineToUi), [selectedBackendLines]);
 
   const flaggedEntries = useMemo(() => detectExceptions(journalEntries), [journalEntries]);
   const sourceTypes = useMemo(() => Array.from(new Set(flaggedEntries.map(f => f.entry.sourceType))), [flaggedEntries]);
@@ -181,7 +181,8 @@ export default function JournalEntryExceptionsPage() {
   const pageSafe = Math.min(currentPage, totalPages);
   const paginated = filtered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
   const goToPage = (p: number) => setCurrentPage(Math.min(Math.max(1, p), totalPages));
-  const selected = flaggedEntries.find(f => f.entry.id === selectedId) ?? null;
+  const selected = journalEntries.find(e => e.id === selectedId) ?? null;
+  const selectedFlag = flaggedEntries.find(f => f.entry.id === selectedId) ?? null;
 
   const resetFilters = () => { setSearch(''); setKindFilter('all'); setSourceFilter('all'); setCurrentPage(1); };
 
@@ -208,12 +209,6 @@ export default function JournalEntryExceptionsPage() {
   return (
     <div>
       <JournalEntryTabs activeTab="exceptions" />
-      {jeRoleLevel(user?.role)>=3 && <section className="border rounded-lg bg-white p-4 my-4 space-y-2 text-sm">
-        <div className="flex justify-between gap-2 items-center"><div><h3 data-zafeb-type="card-title" className="font-semibold">Pre-post anomaly scan</h3><p className="text-xs text-neutral-500">Scan first {Math.min(candidates.length,100)} of {candidates.length} unposted entries in date scope. Warnings require review; they are not proof of error.</p></div><button disabled={riskBusy||!candidates.length} className="rounded border px-3 py-2 text-xs font-semibold disabled:opacity-50" onClick={scan}>{riskBusy?'Scanning…':'Scan journals'}</button></div>
-        {riskError&&<p className="text-red-700">{riskError}</p>}
-        {scanCount>0&&<p className="text-xs">{riskRows.length} of {scanCount} scanned journals have warnings.</p>}
-        {riskRows.map(r=><div key={r.id} className="bg-amber-50 border rounded p-2 text-xs"><strong>{r.je_number}</strong>{r.warnings.map(w=><p key={w}>{w}</p>)}</div>)}
-      </section>}
 
       <div className={`${salesFont.className} space-y-4`}>
         {error && <JeErrorBanner message={error} onRetry={refresh} />}
@@ -233,6 +228,20 @@ export default function JournalEntryExceptionsPage() {
             />
           ))}
         </div>
+
+        {jeRoleLevel(user?.role)>=3 && <section className="rounded-[10px] border border-neutral-300 bg-white p-4 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Check before posting</h3>
+              <p className="mt-0.5 text-xs text-neutral-600">Looks for possible duplicates, unusual amounts and unusual accounts in {candidates.length.toLocaleString('id-ID')} journals that are not posted yet. A warning does not mean the journal is wrong.</p>
+            </div>
+            <button type="button" disabled={riskBusy||!candidates.length} className="rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm hover:border-neutral-700 disabled:opacity-50" onClick={scan}>{riskBusy?'Checking…':'Check now'}</button>
+          </div>
+          {riskError&&<p className="mt-3 text-xs text-red-700">{riskError}</p>}
+          {scanCount>0&&<p className="mt-3 text-xs font-semibold text-neutral-900">{riskRows.length ? `${riskRows.length.toLocaleString('id-ID')} of ${scanCount.toLocaleString('id-ID')} journals have a warning` : `No warnings in ${scanCount.toLocaleString('id-ID')} journals`}</p>}
+          {riskRows.length>0&&<ul className="mt-2 max-h-72 divide-y divide-neutral-200 overflow-y-auto border-y border-neutral-200 text-xs">{riskRows.slice(0,200).map(r=><li key={r.id}><button type="button" onClick={()=>setSelectedId(r.id)} className="block w-full py-2 text-left hover:bg-neutral-50"><span className="font-semibold text-neutral-900">{r.je_number}</span>{r.warnings.map(w=><span key={w} className="block text-neutral-600">{w}</span>)}</button></li>)}</ul>}
+          {riskRows.length>200&&<p className="mt-2 text-xs text-neutral-500">Showing the first 200.</p>}
+        </section>}
 
         {/* Table + Drawer */}
         <div className="flex gap-4">
@@ -302,7 +311,7 @@ export default function JournalEntryExceptionsPage() {
                   {!loading && paginated.length === 0 && (
                     <tr>
                       <td colSpan={headers.length} className="py-2 px-2 text-center text-xs text-neutral-500">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-transparent px-2 py-0.5 text-xs">No exceptions match your filters.</span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-transparent px-2 py-0.5 text-xs">{flaggedEntries.length ? 'No exceptions match your filters.' : 'No exceptions. Every journal is balanced.'}</span>
                       </td>
                     </tr>
                   )}
@@ -312,7 +321,7 @@ export default function JournalEntryExceptionsPage() {
                       onClick={() => setSelectedId(entry.id)}
                       className={`cursor-pointer [&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200 text-xs ${selectedId === entry.id ? '[&>td]:bg-neutral-100' : ''}`}
                     >
-                      <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{entry.date}</td>
+                      <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{formatAccountingDate(entry.date)}</td>
                       <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700"><JournalVoucherValue value={entry.journalVoucherNo} status={entry.status} /></td>
                       <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{entry.jeNumber}<JeAdjBadge show={entry.isAdjustment} category={entry.adjustmentCategory} reversalOf={entry.reversalOf} className="ml-1.5 align-middle" /></td>
                       <td className="py-2 px-2 max-w-[240px] truncate font-medium text-neutral-900" title={entry.description}>{entry.description}</td>
@@ -389,87 +398,19 @@ export default function JournalEntryExceptionsPage() {
           </div>
           )}
 
-          {/* Detail Drawer */}
-          {selected && (
-            <div className="w-80 flex-shrink-0 self-start sticky top-4 space-y-3 overflow-hidden rounded-xl border border-neutral-300 bg-white p-4 pt-5 shadow-sm">
-              <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
-              <div className="flex items-center justify-between">
-                <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Exception Detail</h3>
-                <button onClick={() => setSelectedId(null)} className="p-1 hover:bg-neutral-100 rounded" aria-label="Close"><X size={14} /></button>
-              </div>
-              <div className="flex items-center justify-between">
-                <Pill style={KIND_STYLE[selected.kind]} label={selected.kind} />
-                <span className="text-xs text-neutral-500">{selected.entry.jeNumber} <JeAdjBadge show={selected.entry.isAdjustment} category={selected.entry.adjustmentCategory} reversalOf={selected.entry.reversalOf} className="ml-1 align-middle" /></span>
-              </div>
-              <div>
-                <h4 data-zafeb-type="subsection-title" className="text-sm font-semibold text-neutral-900">{selected.entry.description}</h4>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {selected.reasons.map(r => (
-                    <span key={r} className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700">
-                      <AlertTriangle size={10} />{r}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1.5 text-xs">
-                {([
-                  ['Date', selected.entry.date],
-                  ['Source Type', selected.entry.sourceType],
-                  ['Source Ref', selected.entry.sourceReference || '—'],
-                  ['Debit', fmt(selected.entry.totalDebit)],
-                  ['Credit', fmt(selected.entry.totalCredit)],
-                  ['Created By', selected.entry.createdBy || '—'],
-                ] as [string, string][]).map(([k, v]) => (
-                  <div key={k} className="flex items-center justify-between gap-3">
-                    <span className="text-neutral-500">{k}</span>
-                    <span className="text-right font-medium tabular-nums text-neutral-900">{v}</span>
-                  </div>
-                ))}
-              </div>
-
-              <JeRiskReview key={selected.entry.id} id={selected.entry.id} />
-              <JeFixActions key={selected.entry.id} entry={selected.entry} />
-
-              <div className="border-t border-neutral-200 pt-3">
-                <p className="mb-2 text-xs font-semibold text-neutral-900">Journal Lines</p>
-                <div className="overflow-x-auto scrollbar-thin">
-                  <table className="w-full select-text border-separate border-spacing-0 text-[11px]">
-                    <thead>
-                      <tr className="bg-neutral-300">
-                        <th className="border-b border-t border-neutral-800 px-2 py-1.5 text-left font-bold text-black">Account</th>
-                        <th className="border-b border-t border-neutral-800 px-2 py-1.5 text-right font-bold text-black">Debit</th>
-                        <th className="border-b border-t border-neutral-800 px-2 py-1.5 text-right font-bold text-black">Credit</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {selectedLines.length === 0 && (
-                        <tr><td colSpan={3} className="px-2 py-3 text-center text-neutral-500">No journal lines.</td></tr>
-                      )}
-                      {selectedLines.map(line => (
-                        <tr key={line.id} className="[&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200">
-                          <td className="px-2 py-1.5 text-neutral-900">
-                            <span className="font-medium">{kodeAkun(line.accountCode)}</span>
-                            <span className="block text-neutral-500">{line.accountName}</span>
-                          </td>
-                          <td className="px-2 py-1.5 text-right tabular-nums">{line.debit > 0 ? line.debit.toLocaleString('id-ID') : '—'}</td>
-                          <td className="px-2 py-1.5 text-right tabular-nums">{line.credit > 0 ? line.credit.toLocaleString('id-ID') : '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {selected.entry.notes && (
-                <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-xs leading-relaxed text-neutral-900">
-                  {selected.entry.notes}
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </div>
+      {selected && (
+        <JeDetailPanel
+          entry={selected}
+          status={selectedFlag ? <Pill style={KIND_STYLE[selectedFlag.kind]} label={selectedFlag.kind} /> : undefined}
+          onClose={() => setSelectedId(null)}
+          actions={() => <JeFixActions key={selected.id} entry={selected} />}
+        >
+          {selectedFlag && <ul className="space-y-1 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">{selectedFlag.reasons.map(r => <li key={r} className="flex items-center gap-1.5"><AlertTriangle size={12} />{r}</li>)}</ul>}
+          <JeRiskReview key={selected.id} id={selected.id} />
+        </JeDetailPanel>
+      )}
     </div>
   );
 }

@@ -10,18 +10,21 @@ import { formatAuditTime } from '@/lib/transactionTime';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertTriangle, BookOpen, CheckCircle, ChevronLeft, ChevronRight, Clock, FileEdit, Info, Layers, PieChart,
-  Scale, Search, ShieldAlert, TrendingDown, TrendingUp, Trophy, XCircle,
+  AlertTriangle, BookOpen, ChevronLeft, ChevronRight, Info, Layers, PieChart,
+  Scale, Search, ShieldAlert, Trophy, XCircle,
 } from 'lucide-react';
 import { formatIDR } from '@/app/transactions/lib/groupAnalytics';
 import InteractiveDonutChart, { type DonutLivePreview } from '@/components/shared/InteractiveDonutChart';
 import { useAuth } from '@/lib/auth';
-import { useJeDrafts, useJeActivityLogs, ADJ_CATEGORIES } from '@/lib/journalEntryStore';
+import { jeFlagReasons, mapJeDraftToUi, useJeDrafts, useJeActivityLogs } from '@/lib/journalEntryStore';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import SalesLoading from '@/app/transactions/sales/components/SalesLoading';
+import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
+import JeProgress from '../components/JeProgress';
+import { JeEmptyState } from '../components/JeUploadContext';
 import JeTrendCard from './JeTrendCard';
 import {
-  OverviewKpiTile, SectionLabel, CardHeader, FilterSelect, NAV_BTN, buildPageItems, STATUS_STYLE, STATUS_STYLE_FALLBACK,
+  CardHeader, FilterSelect, NAV_BTN, buildPageItems, STATUS_STYLE, STATUS_STYLE_FALLBACK,
   pctOf, fmtPct, allocatePcts, pctLabel, initialsOf,
 } from './jeOverviewUi';
 
@@ -46,15 +49,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 const STATUS_DONUT_LABEL: Record<string, string> = { ...STATUS_LABEL, pending: 'Pending Review' };
 
-const fmtInt = (n: number) => Math.round(n).toLocaleString('en-US');
-
-const dateTimeFmt = new Intl.DateTimeFormat('en-GB', {
-  day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
-function formatWaktu(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : dateTimeFmt.format(d);
-}
+const fmtInt = (n: number) => Math.round(n).toLocaleString('id-ID');
 
 // ── Kartu "Entry Status Distribution" (donut) -- sama dengan BranchDonutCard di Sales ──
 function StatusDonutCard({ items, total }: { items: { name: string; value: number }[]; total: number }) {
@@ -243,6 +238,8 @@ export default function JournalEntryOverview() {
   const { drafts, loading: draftsLoading, error: draftsError } = useJeDrafts(clientId);
   const { logs, loading: logsLoading } = useJeActivityLogs(clientId);
 
+  const entries = useMemo(() => drafts.map(mapJeDraftToUi), [drafts]);
+
   // ── Angka KPI (rumus sama dengan versi lama) ──
   const stats = useMemo(() => {
     const total = drafts.length;
@@ -256,6 +253,7 @@ export default function JournalEntryOverview() {
     const totalCredit = drafts.reduce((s, d) => s + d.total_credit, 0);
     return { total, posted, pending, draft, unbalanced, exceptions, rejected, totalDebit, totalCredit, imbalance: totalDebit - totalCredit };
   }, [drafts]);
+  const perluDicek = useMemo(() => entries.filter(e => jeFlagReasons(e).length > 0).length, [entries]);
   const notPosted = stats.total - stats.posted;
 
   // ── Ringkasan adjustment (cek sebelum closing): jurnal bertanda is_adjustment ──
@@ -266,14 +264,7 @@ export default function JournalEntryOverview() {
     const totalDebit = aktif.reduce((sum, d) => sum + d.total_debit, 0);
     const reversals = aktif.filter((d) => !!d.reversal_of);
     const reversalsOpen = reversals.filter((d) => d.status !== 'posted').length;
-    const perKategori = new Map<string, number>();
-    aktif.forEach((d) => {
-      const k = d.adjustment_category || 'Uncategorized';
-      perKategori.set(k, (perKategori.get(k) ?? 0) + 1);
-    });
-    const urutan = [...ADJ_CATEGORIES, 'Uncategorized'];
-    const kategori = urutan.filter((k) => perKategori.has(k)).map((k) => ({ name: k, count: perKategori.get(k) as number }));
-    return { count: aktif.length, posted, notPosted: aktif.length - posted, totalDebit, reversals: reversals.length, reversalsOpen, kategori };
+    return { count: aktif.length, posted, notPosted: aktif.length - posted, totalDebit, reversals: reversals.length, reversalsOpen };
   }, [drafts]);
 
   // ── Distribusi status (donut) ──
@@ -352,93 +343,27 @@ export default function JournalEntryOverview() {
         </div>
       )}
 
+      {draftsLoading && drafts.length === 0 ? <SalesLoading loading message="Loading..." /> : drafts.length === 0 ? <JeEmptyState /> : (<>
+      <JeProgress entries={entries} />
+
       {/* KPI Cards */}
-      <div>
-        <SectionLabel>Journal Status</SectionLabel>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <OverviewKpiTile
-            label="Total Journal Entries" value={fmtInt(stats.total)} icon={BookOpen}
-            sub={stats.total > 0 ? `${fmtInt(stats.posted)} posted` : undefined}
-            pct={pctOf(stats.posted, stats.total)} pctLabel="of entries posted"
-          />
-          <OverviewKpiTile
-            label="Posted" value={fmtInt(stats.posted)} icon={CheckCircle}
-            sub={stats.total > 0 ? `${fmtInt(notPosted)} not posted yet` : undefined}
-            pct={pctOf(stats.posted, stats.total)} pctLabel="of total entries"
-          />
-          <OverviewKpiTile
-            label="Pending Review" value={fmtInt(stats.pending)} icon={Clock}
-            sub={stats.pending > 0 ? 'Awaiting action' : undefined}
-            pct={pctOf(stats.pending, stats.total)} pctLabel="of total entries"
-          />
-          <OverviewKpiTile
-            label="Draft" value={fmtInt(stats.draft)} icon={FileEdit}
-            sub={stats.draft > 0 ? 'In progress' : undefined}
-            pct={pctOf(stats.draft, stats.total)} pctLabel="of total entries"
-          />
-        </div>
-      </div>
-
-      <div>
-        <SectionLabel>Balance & Exceptions</SectionLabel>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <OverviewKpiTile
-            label="Unbalanced Entries" value={fmtInt(stats.unbalanced)} icon={Scale}
-            sub={stats.unbalanced > 0 ? 'Require correction' : undefined}
-            pct={pctOf(stats.unbalanced, stats.total)} pctLabel="of total entries"
-          />
-          <OverviewKpiTile
-            label="Exceptions" value={fmtInt(stats.exceptions)} icon={AlertTriangle}
-            sub={stats.exceptions > 0 ? 'Open issues' : undefined}
-            pct={pctOf(stats.exceptions, stats.total)} pctLabel="of total entries"
-          />
-          <OverviewKpiTile
-            label="Total Debits" value={formatIDR(stats.totalDebit)} icon={TrendingUp}
-            sub="All periods"
-            pct={pctOf(stats.totalDebit, Math.max(stats.totalDebit, stats.totalCredit))} pctLabel="of the larger side"
-          />
-          <OverviewKpiTile
-            label="Total Credits" value={formatIDR(stats.totalCredit)} icon={TrendingDown}
-            sub={Math.abs(stats.imbalance) > 0.01 ? `${formatIDR(Math.abs(stats.imbalance))} imbalance` : 'Balanced'}
-            pct={pctOf(stats.totalCredit, Math.max(stats.totalDebit, stats.totalCredit))} pctLabel="of the larger side"
-          />
-        </div>
-      </div>
-
-      <div>
-        <SectionLabel>Adjustments</SectionLabel>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <OverviewKpiTile
-            label="Adjusting Entries" value={fmtInt(adj.count)} icon={Layers}
-            sub={adj.count > 0 ? `${fmtInt(adj.posted)} posted` : undefined}
-            pct={pctOf(adj.count, stats.total)} pctLabel="of total entries"
-          />
-          <OverviewKpiTile
-            label="Adjustments Not Posted" value={fmtInt(adj.notPosted)} icon={Clock}
-            sub={adj.notPosted > 0 ? 'Post before closing' : adj.count > 0 ? 'All posted' : undefined}
-            pct={pctOf(adj.notPosted, adj.count)} pctLabel="of adjustments"
-          />
-          <OverviewKpiTile
-            label="Adjustment Total (Debit)" value={formatIDR(adj.totalDebit)} icon={Scale}
-            sub="Excludes rejected"
-            pct={pctOf(adj.totalDebit, stats.totalDebit)} pctLabel="of all debits"
-          />
-          <OverviewKpiTile
-            label="Reversals" value={fmtInt(adj.reversals)} icon={TrendingDown}
-            sub={adj.reversalsOpen > 0 ? `${fmtInt(adj.reversalsOpen)} not posted yet` : adj.reversals > 0 ? 'All posted' : undefined}
-            pct={pctOf(adj.reversals, adj.count)} pctLabel="of adjustments"
-          />
-        </div>
-        {adj.kategori.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-neutral-600">By category</span>
-            {adj.kategori.map((k) => (
-              <span key={k.name} className="inline-flex items-center gap-1.5 rounded-md border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-900">
-                {k.name} <span className="text-violet-600">{fmtInt(k.count)}</span>
-              </span>
-            ))}
-          </div>
-        )}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <SimpleKpiCard
+          label="Total Journal Entries" value={fmtInt(stats.total)} icon={BookOpen}
+          note={`${fmtInt(notPosted)} not posted yet`}
+        />
+        <SimpleKpiCard
+          label="Total Value" value={formatIDR(stats.totalDebit)} icon={Scale}
+          note={Math.abs(stats.imbalance) > 0.01 ? `Debit and credit differ by ${formatIDR(Math.abs(stats.imbalance))}` : 'Debit equals credit'}
+        />
+        <SimpleKpiCard
+          label="Exceptions" value={fmtInt(perluDicek)} icon={AlertTriangle} href="/transactions/journal-entry/exceptions"
+          note={perluDicek > 0 ? 'Unbalanced, flagged or rejected' : 'No problems found'}
+        />
+        <SimpleKpiCard
+          label="Adjusting Entries" value={fmtInt(adj.count)} icon={Layers}
+          note={[adj.notPosted > 0 ? `${fmtInt(adj.notPosted)} not posted yet` : adj.count > 0 ? 'All posted' : '', adj.reversals > 0 ? `${fmtInt(adj.reversals)} reversals` : ''].filter(Boolean).join(', ')}
+        />
       </div>
 
       {/* Charts */}
@@ -448,10 +373,10 @@ export default function JournalEntryOverview() {
       </div>
 
       {/* Source distribution -- leaderboard lebar penuh */}
-      <SourceDistributionCard sources={sources} total={sourcesTotal} />
+      {sources.length > 1 && <SourceDistributionCard sources={sources} total={sourcesTotal} />}
 
       {/* Exception breakdown */}
-      <ExceptionBreakdownCard items={exceptionItems} totalEntries={stats.total} />
+      {exceptionItems.length > 0 && <ExceptionBreakdownCard items={exceptionItems} totalEntries={stats.total} />}
 
       {/* Tabel Recent Activity */}
       {logs.length === 0 ? (
@@ -572,6 +497,7 @@ export default function JournalEntryOverview() {
           </div>
         </div>
       )}
+      </>)}
     </div>
   );
 }

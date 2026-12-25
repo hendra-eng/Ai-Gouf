@@ -146,12 +146,14 @@ async def upload_dokumen(
     except Exception as e:  # noqa: BLE001
         logger.exception("upload_dokumen error")
         return gagal(message=f"Kesalahan server: {e}", status_code=500)
+    if not hasil["created"]:
+        return gagal(message=f"This data is already in the app, so it was not processed. Same file as {hasil['name']}.",
+                     errors={"code": "DUPLICATE_DATA"}, status_code=409)
     dbc.log_audit(
         client_id=client_id, user=current_user.get("username", "unknown"),
         aksi="upload_dokumen", detail={"name": file.filename, "category": category},
     )
-    pesan = "Dokumen berhasil disimpan." if hasil["created"] else "File yang sama sudah ada di Documents."
-    return sukses(data=hasil, message=pesan, status_code=201)
+    return sukses(data=hasil, message="Dokumen berhasil disimpan.", status_code=201)
 
 
 @router.get(

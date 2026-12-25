@@ -52,6 +52,7 @@ from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
 from ..management.clients_v1 import _require_level_v1
 from ..transactions import bank_cash_helpers as bc
+from ..transactions import duplicate_guard as ganda
 from ..transactions.bank_cash_willi import _kurs_master   # kurs master 'middle' terakhir (maks 10 hari) -- Fase 2 valas
 from . import receivables_payables_v1 as rp
 
@@ -820,6 +821,7 @@ def buat_entry(payload: InvoiceEntryRequest, current_user: Dict[str, Any] = Depe
         bc._wajib_klien(kid)
         bc._kunci_klien(session, kid)
         inv = _simpan_invoice(session, kid, payload, current_user)
+        ganda.periksa_tersimpan(session, kid, "sales", inv.id)
         return _entry_dict(session, inv), _pesan_invoice(inv)
     try:
         data, pesan = bc._jalankan(aksi)

@@ -901,6 +901,8 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
             bc._wajib_klien(kid)
             bc._kunci_klien(session, kid)
             tx, hasil = _isi(session, kid, payload, current_user)
+            from ..transactions import duplicate_guard as ganda
+            ganda.periksa_tersimpan(session, kid, "bank-cash", tx.id)
             return {"settlement": _settle_dict(session, tx, sisi=sisi), "result": hasil}
         try:
             data = bc._jalankan(aksi)

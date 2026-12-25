@@ -268,8 +268,27 @@ def validate(s,cid,module,groups,user,ctx=None,seen=None):
                 signature=(str(plan["bank"].id),plan["day"],v["direction"],plan["amount"])
                 if signature in seen_cash:result["warnings"].append("Another row in this batch has the same bank, date, direction and amount; confirm distinct receipts/payments.")
                 seen_cash.add(signature)
-            results.append(result);plans.append(plan)
+            results.append(result);plans.append((len(results)-1,plan))
         except (ValidationError,ValueError,bc._Gagal) as e:
             msg=getattr(e,"pesan",None) or str(e)
             results.append(dict(key=g["key"],reference=g["reference"],row_numbers=[x["row"] for x in g["rows"]],errors=[str(msg)],warnings=[],lines=[],debit=None,credit=None,details={}))
+    plans=_already(s,cid,module,groups,results,plans,ctx)
     return ctx,results,plans
+def _already(s,cid,module,groups,results,plans,ctx):
+    """Dokumen yang isinya sudah ada di halaman mana pun ditandai, lalu dilewati (status "Already in app")."""
+    from . import duplicate_guard as ganda
+    if module not in ganda.LABEL or not plans:return [x for _,x in plans]
+    if not hasattr(ctx,"kelas"):ctx.kelas=ganda.kelas_akun(s,cid)
+    dok=[]
+    for i,_ in plans:
+        v,r=groups[i]["rows"][0]["values"],results[i];day=p.parse_date(v["date"])
+        lines=[dict(account_code=l["account"],debit=l["debit"],credit=l["credit"],description=l.get("description")) for l in r["lines"]]
+        if module=="sales":
+            net=sum((Decimal(l["credit"]) for l in lines if ctx.kelas.get(str(l["account_code"]).casefold(),("",))[0] in INCOME),ZERO)
+            dok.append(ganda.dok_penjualan(r["reference"],day,r["details"].get("customer"),net,Decimal(r["debit"])-net))
+        elif module=="purchase":dok.append(ganda.dok_pembelian(r["reference"],day,v["vendor"],r["debit"],r["details"].get("tax"),v["invoice_number"],v.get("description")))
+        else:dok.append(ganda.dok_jurnal(r["reference"],day,v.get("description"),lines,ctx.kelas,r["reference"],module,party=v.get("counterparty") or v.get("party") or ""))
+    ada=ganda.sudah_ada(s,cid,dok,ctx.kelas)
+    for n,d in ada.items():
+        r=results[plans[n][0]];r.update(errors=[ganda.kalimat([d]).partition(" If this is")[0]],warnings=[],lines=[],debit=None,credit=None)
+    return [x for n,(_,x) in enumerate(plans) if n not in ada]

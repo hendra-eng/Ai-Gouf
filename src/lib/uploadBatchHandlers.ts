@@ -13,6 +13,19 @@ function peringatanTerputus(r: RingkasanBatch, pesan: (nama: string) => string) 
   if (r.terputus.length) toast.warning(r.terputus.map(pesan).join('\n'));
 }
 
+/** Data yang di-upload sudah ada di aplikasi: bukan kerusakan, jadi tampil sebagai catatan, bukan error. */
+function tampilkanGagal(file: File, err: unknown, cadangan: string): HasilFile {
+  const pesan = err instanceof Error ? err.message : cadangan;
+  if (pesan.startsWith('This data is already in the app')) {
+    toast.warning(`${file.name} was not processed`, { description: pesan, duration: 20000 });
+    return { ok: false, stats: { sudahAda: 1 } };
+  }
+  toast.error(`${file.name}: ${pesan}`);
+  return { ok: false, stats: { gagal: 1 } };
+}
+
+const infoSudahAda = (n?: number) => (n ? ` ${n.toLocaleString('id-ID')} already in the app and not processed.` : '');
+
 export function buatHandlerSales(clientId: string, t: (text: string) => string): BatchHandler {
   return {
     // Upload Sales belum tentu ditolak backend kalau dikirim 2x -> file yang terputus tidak diulang otomatis.
@@ -22,7 +35,7 @@ export function buatHandlerSales(clientId: string, t: (text: string) => string):
         const hasil = await uploadSalesSourceFile(file, clientId);
         if (hasil.template_matched) {
           toast.success(t('File berhasil diekstrak'), {
-            description: `${file.name}: ${hasil.rows_extracted} ${t('baris ditemukan.')}`,
+            description: `${file.name}: ${hasil.rows_extracted} ${t('baris ditemukan.')}${infoSudahAda(hasil.already_in_app)}`,
           });
           return { ok: true, stats: { berhasil: 1 } };
         }
@@ -31,8 +44,7 @@ export function buatHandlerSales(clientId: string, t: (text: string) => string):
         });
         return { ok: false, stats: { butuhReview: 1 } };
       } catch (err) {
-        toast.error(`${file.name}: ${err instanceof Error ? err.message : t('Gagal mengunggah file')}`);
-        return { ok: false, stats: { gagal: 1 } };
+        return tampilkanGagal(file, err, t('Gagal mengunggah file'));
       }
     },
     selesai: (r) => {
@@ -61,9 +73,11 @@ export function buatHandlerJournal(clientId: string): BatchHandler {
         }
         if (hasil.template_matched) {
           const dilewati = hasil.skipped_by_period ?? 0;
+          const sudahAda = hasil.already_uploaded ?? 0;
+          const perluCek = (hasil.rows_invalid ?? 0) > 0 ? ` ${hasil.rows_invalid} need review.` : '';
           const infoPeriode = dilewati > 0 ? ` ${dilewati} entries outside ${hasil.file_name_period ?? 'the file-name period'} were skipped.` : '';
           toast.success('File extracted', {
-            description: `${file.name}: ${hasil.groups_detected} journal entries detected and added to Source Data.${infoPeriode}`,
+            description: `${file.name}: ${hasil.groups_detected} journal entries detected and added to Source Data.${perluCek}${infoSudahAda(sudahAda)}${infoPeriode}`,
           });
           return { ok: true, stats: { berhasil: 1, totalDetected: hasil.groups_detected } };
         }
@@ -72,8 +86,7 @@ export function buatHandlerJournal(clientId: string): BatchHandler {
         });
         return { ok: false, stats: { butuhReview: 1 } };
       } catch (err) {
-        toast.error(`${file.name}: ${err instanceof Error ? err.message : 'Failed to upload file'}`);
-        return { ok: false, stats: { gagal: 1 } };
+        return tampilkanGagal(file, err, 'Failed to upload file');
       }
     },
     selesai: (r) => {
@@ -102,12 +115,11 @@ export function buatHandlerPurchase(clientId: string): BatchHandler {
         const tersimpan = hasil.staged ?? hasil.created;
         const dilewati = hasil.transactions.filter((r) => !r.ok).length;
         toast.success('File imported', {
-          description: `${file.name}: ${tersimpan} of ${hasil.transactions_detected} purchase transactions saved to Source Data${dilewati ? ` (${dilewati} skipped)` : ''}.`,
+          description: `${file.name}: ${tersimpan} of ${hasil.transactions_detected} purchase transactions saved to Source Data${dilewati ? ` (${dilewati} skipped)` : ''}.${infoSudahAda(hasil.already_in_app)}`,
         });
         return { ok: true, stats: { berhasil: 1, totalCreated: tersimpan, totalDetected: hasil.transactions_detected } };
       } catch (err) {
-        toast.error(`${file.name}: ${err instanceof Error ? err.message : 'Failed to upload file'}`);
-        return { ok: false, stats: { gagal: 1 } };
+        return tampilkanGagal(file, err, 'Failed to upload file');
       }
     },
     selesai: (r) => {

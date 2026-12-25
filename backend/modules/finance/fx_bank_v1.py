@@ -533,8 +533,11 @@ def buat_transfer(payload: TransferRequest, user: Dict[str, Any] = Depends(get_c
         bc._wajib_klien(kid)
         bc._kunci_klien(session, kid)
         r = _rencana(session, kid, payload)
-        no = _nomor_transfer(session, kid, payload.transfer_date)
         asal, tujuan = r["asal"], r["tujuan"]
+        from ..transactions import duplicate_guard as ganda
+        ganda.kembar(session, FT, "currency transfer", "transfer_no", client_id=kid, transfer_date=payload.transfer_date, from_coa_id=asal.id, to_coa_id=tujuan.id,
+                     from_amount=r["dari"], to_amount=r["ke"], reference=payload.reference, notes=payload.notes)
+        no = _nomor_transfer(session, kid, payload.transfer_date)
         je = tulis_jurnal(
             session, kid, user, source_type=SOURCE_TYPE_TRANSFER, je_number=no, tgl=payload.transfer_date, reference=no,
             description=(f"Currency transfer {no}: {bc._f(r['dari']):,.2f} {r['mu_a']} from {asal.acc_no} to "

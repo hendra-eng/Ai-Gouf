@@ -608,7 +608,7 @@ def import_item(payload: ImportItemRequest, current_user: Dict[str, Any] = Depen
         _kunci_klien(session, kid)
         kat = {c.name.upper(): c for c in session.query(CAT).filter(CAT.client_id == kid, CAT.deleted_at.is_(None)).all()}
         ada = {i.code: i for i in session.query(IT).filter(IT.client_id == kid, IT.deleted_at.is_(None)).all()}
-        baru = ubah = lewat = 0
+        baru = ubah = lewat = sama = 0
         kat_baru = []
         for r in payload.rows:
             c = None
@@ -635,8 +635,6 @@ def import_item(payload: ImportItemRequest, current_user: Dict[str, Any] = Depen
                 it.name = r.name.strip()
                 if _teks(r.unit):
                     it.unit = r.unit.strip()
-                it.edited_at, it.edited_by = _sekarang(), current_user.get("id")
-                ubah += 1
             if c is not None:
                 it.category_id = c.id
             if _teks(r.barcode):
@@ -647,13 +645,22 @@ def import_item(payload: ImportItemRequest, current_user: Dict[str, Any] = Depen
                 it.purchase_price = Decimal(str(r.purchase_price))
             if r.sale_price is not None:
                 it.sale_price = Decimal(str(r.sale_price))
+            if it in session and it.id and it not in session.new:
+                if session.is_modified(it):
+                    it.edited_at, it.edited_by = _sekarang(), current_user.get("id")
+                    ubah += 1
+                else:
+                    sama += 1
             session.flush()
-        return {"created": baru, "updated": ubah, "skipped": lewat, "categories_created": kat_baru}
+        if not baru and not ubah:
+            from ..transactions import duplicate_guard as ganda
+            raise ganda.DataGanda(f"{ganda.PESAN} Every item in this file already exists ({len(payload.rows):,}).")
+        return {"created": baru, "updated": ubah, "skipped": lewat + sama, "categories_created": kat_baru}
     try:
         data = bc._jalankan(aksi)
     except _Gagal as e:
         return bc._respon_gagal(e)
-    return sukses(data=data, message=f"{data['created']} item(s) created, {data['updated']} updated, {data['skipped']} skipped.")
+    return sukses(data=data, message=f"{data['created']} item(s) created, {data['updated']} updated, {data['skipped']} already in the app and not processed.")
 
 
 # ============================================================
@@ -915,6 +922,19 @@ def _nomor_dok(session, kid: str, jenis: str, tanggal: date) -> str:
     return f"{awalan}{urut + 1:04d}"
 
 
+def _tolak_dok_ganda(session, kid: str, p: DokumenRequest) -> None:
+    """Dokumen stok dengan jenis, tanggal, gudang, referensi, catatan, dan isi barang yang sama persis tidak dicatat dua kali."""
+    from ..transactions import duplicate_guard as ganda
+    isi = sorted((str(b.item_id), _q(b.quantity), _q(b.counted_qty or 0), _q(b.unit_cost or 0)) for b in p.lines)
+    for d in session.query(DOC).filter(DOC.client_id == kid, DOC.deleted_at.is_(None), DOC.status != "void", DOC.doc_type == p.doc_type, DOC.doc_date == p.doc_date,
+                                       DOC.warehouse_id == str(p.warehouse_id)).all():
+        if (_teks(d.source_ref), _teks(d.notes)) != (_teks(p.source_ref), _teks(p.notes)) or str(d.to_warehouse_id or "") != str(p.to_warehouse_id or ""):
+            continue
+        lama = sorted((str(l.item_id), _q(l.quantity), _q(l.counted_qty or 0), _q(l.unit_cost or 0)) for l in session.query(DL).filter(DL.document_id == d.id).all())
+        if lama == isi:
+            raise ganda.DataGanda(f"{ganda.PESAN} Same as stock document {d.doc_no}. If this is a different document, change its reference or notes.")
+
+
 def _simpan_dok(session, kid: str, p: DokumenRequest, user: Dict[str, Any], d: Any = None) -> Any:
     wh = _ambil(session, WH, kid, p.warehouse_id, "Warehouse")
     if not wh.is_active:
@@ -1121,6 +1141,7 @@ def buat_dokumen(payload: DokumenRequest, current_user: Dict[str, Any] = Depends
     def aksi(session):
         bc._wajib_klien(kid)
         _kunci_klien(session, kid)
+        _tolak_dok_ganda(session, kid, payload)
         d = _simpan_dok(session, kid, payload, current_user)
         if payload.post_now:
             if auth.role_level(current_user.get("role")) < LEVEL_POST:

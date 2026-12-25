@@ -457,7 +457,11 @@ def buat_transaction(
             errors={"code": "DUPLICATE_PURCHASE_NO", "field": "purchase_no"},
             status_code=409,
         )
-    dibuat = dbc.create_purchase_transaction(payload.model_dump(), created_by=current_user.get("id"))
+    from . import duplicate_guard as ganda
+    with ganda.kunci(payload.management_client_id):
+        ganda.tolak_bila_ganda(payload.management_client_id, ganda.dok_pembelian(
+            payload.purchase_no, payload.purchase_date, payload.vendor_name, payload.total, payload.tax_amount, payload.invoice_number, payload.description))
+        dibuat = dbc.create_purchase_transaction(payload.model_dump(), created_by=current_user.get("id"))
     if dibuat is None:
         return gagal(message="Failed to create transaction (database error).", status_code=500)
     return sukses(data=dibuat, message="Transaction created successfully.", status_code=201)
@@ -495,7 +499,12 @@ def buat_transaction_dengan_baris(
         )
     transaction_data = payload.model_dump(exclude={"lines"})
     lines_data = [l.model_dump() for l in payload.lines]
-    dibuat = dbc.create_purchase_transaction_with_lines(transaction_data, lines_data, created_by=current_user.get("id"))
+    from . import duplicate_guard as ganda
+    with ganda.kunci(payload.management_client_id):
+        ganda.tolak_bila_ganda(payload.management_client_id, ganda.dok_pembelian(
+            payload.purchase_no, payload.purchase_date, payload.vendor_name, sum(float(l.get("total") or 0) for l in lines_data),
+            sum(float(l.get("tax_amount") or 0) for l in lines_data), payload.invoice_number, payload.description))
+        dibuat = dbc.create_purchase_transaction_with_lines(transaction_data, lines_data, created_by=current_user.get("id"))
     if dibuat is None:
         return gagal(message="Failed to create transaction (database error).", status_code=500)
     return sukses(data=dibuat, message="Transaction created successfully.", status_code=201)

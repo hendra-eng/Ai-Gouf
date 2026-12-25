@@ -4,24 +4,26 @@ import JournalVoucherField from '@/components/arap/JournalVoucherField';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import { DimensionInput } from '@/components/shared/DimensionFields';
 import { DIMENSION_LABEL, type DimensionKey } from '@/lib/dimensionsStore';
-import { FormDocumentsHint, FORM_LINE_EDITOR, FORM_GRID, FORM_MAIN, FORM_ASIDE, FormHeader, FormPanel, FormActions, JournalRows, TransactionEditor, FORM_BUTTON, FORM_PRIMARY } from '@/app/transactions/components/TransactionFormLayout';
+import { FormHeader, FormPanel, FormActions, TransactionEditor, FORM_BUTTON, FORM_PRIMARY } from '@/app/transactions/components/TransactionFormLayout';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { toast } from 'sonner';
 import { inputCls } from '@/components/arap/arapUi';
-import { PlusIcon, TrashIcon, PrinterIcon } from '@heroicons/react/24/outline';
+import { TrashIcon, PrinterIcon } from '@heroicons/react/24/outline';
 import { ADJ_CATEGORIES, createJeDraftWithLines, updateJeDraftFull, type JeDraftLineInput, type JeUiEntry, type JeUiLine } from '@/lib/journalEntryStore';
 import { ADJ_TEMPLATES, firstDayNextMonth } from '@/lib/jeAdjustment';
 import { useActiveClient } from '@/lib/activeClient';
 import { useClientCoa, type CoaAccount } from '@/lib/coaStore';
 import { exportJournalEntryPdf } from './exportJournalEntryPdf';
 import AccountNameAutocomplete from './AccountNameAutocomplete';
+import JeAmountInput from './JeAmountInput';
+import { bacaNominal, tulisNominal } from '@/lib/jeAmount';
 import { advanced, companyQuery, type Preference, type SharedLayout } from '@/lib/advancedTransactions';
 import { accNoDariKode, kodeAkun, useKodeAkun } from '@/lib/accountCode';
 
 // Jumlah baris jurnal yang langsung tersedia saat form dibuka. Tetap bisa
-// ditambah (Add Line) atau dikurangi sampai minimal 2 (syarat 1 debit + 1 kredit).
-const DEFAULT_LINE_COUNT = 5;
+// dikurangi sampai minimal 2 (syarat 1 debit + 1 kredit); baris kosong baru muncul sendiri saat baris terakhir diisi.
+const DEFAULT_LINE_COUNT = 3;
 const MIN_LINE_COUNT = 2;
 
 const SOURCE_TYPES = ['Manual', 'Sales', 'Purchase', 'Expense', 'Cash', 'Bank', 'Payroll', 'Inventory', 'Fixed Assets', 'Tax'];
@@ -53,6 +55,7 @@ function periodeDariTanggal(iso: string): string {
   }
 }
 
+const sel = 'h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300';
 const fmt = (n: number) => 'Rp ' + n.toLocaleString('id-ID');
 
 export default function NewJournalEntryModal({
@@ -101,9 +104,9 @@ export default function NewJournalEntryModal({
         project: l.project ?? '',
       }))
     : Array.from({ length: DEFAULT_LINE_COUNT }, (_, i) => baris_kosong(i + 1)));
-  // Kolom departemen & proyek hanya muncul kalau dipakai, supaya tabelnya tetap ringkas.
+  // Kolom cabang, departemen, proyek dan cost center hanya muncul kalau dipakai, supaya tabelnya tetap ringkas.
   const [showDims, setShowDims] = useState(false);
-  const hasMoreDims = lines.some(l => l.department || l.project);
+  const hasMoreDims = lines.some(l => l.branch || l.cost_center || l.department || l.project);
   const moreDims = showDims || hasMoreDims;
   const [nextKey, setNextKey] = useState(((editing || duplicate)?.lines.length ?? DEFAULT_LINE_COUNT) + 1);
   const [submitting, setSubmitting] = useState(false);
@@ -122,12 +125,6 @@ export default function NewJournalEntryModal({
     setLines(prev => prev.map(l => (l.key === key ? { ...l, account_code: akun.acc_no, account_name: akun.account_name } : l)));
   };
 
-  // Account Code diketik manual (kode tampilan / kode ZAFEB) & ada di COA -> nama akun ikut terisi.
-  const lengkapiDariKode = (key: number, kode: string) => {
-    const akun = coaByAccNo.get(accNoDariKode(kode));
-    if (akun) pilihAkun(key, akun);
-  };
-
   const totals = useMemo(() => {
     const debit = lines.reduce((s, l) => s + (Number(l.debit) || 0), 0);
     const credit = lines.reduce((s, l) => s + (Number(l.credit) || 0), 0);
@@ -136,6 +133,10 @@ export default function NewJournalEntryModal({
 
   const updateLine = (key: number, field: keyof LineDraft, value: string) => {
     setLines(prev => prev.map(l => (l.key === key ? { ...l, [field]: value } : l)));
+  };
+  // Satu baris hanya punya satu sisi: mengisi debit mengosongkan kredit, dan sebaliknya.
+  const updateAmount = (key: number, sisi: 'debit' | 'credit', value: string) => {
+    setLines(prev => prev.map(l => (l.key !== key ? l : { ...l, [sisi]: value, ...(value ? { [sisi === 'debit' ? 'credit' : 'debit']: '' } : {}) })));
   };
 
   // Terapkan template adjustment: tandai sebagai adjustment, isi kategori, deskripsi, auto-reverse, dan 2 baris (akun dipilih manual).
@@ -206,13 +207,20 @@ export default function NewJournalEntryModal({
     if (Math.abs(d*100-Math.round(d*100)) > 0.0001 || Math.abs(c*100-Math.round(c*100)) > 0.0001) return 'Maximum 2 decimals';
     return '';
   };
+  // Baris yang baru setengah diisi belum ditandai salah, kecuali hanya itu yang menahan penyimpanan.
+  const tampilError = (l: LineDraft) => ((!l.debit && !l.credit) || !l.account_code) && !totals.balanced ? '' : lineError(l);
+  // Selalu ada satu baris kosong di bawah, jadi tidak perlu menekan Add Line.
+  useEffect(() => {
+    if (lines.length === 0 || lines.length >= 500 || blank(lines[lines.length - 1])) return;
+    setLines(prev => [...prev, baris_kosong(nextKey)]);
+    setNextKey(k => k + 1);
+  }, [lines, nextKey]);
   const [paste, setPaste] = useState('');
-  const [balanceKey, setBalanceKey] = useState('');
+  const [showPaste, setShowPaste] = useState(false);
   const [templateName, setTemplateName] = useState('');
   const storageKey = 'je-workspace-v3:' + clientId + ':' + companyAtOpen;
   const [savedTemplates,setSavedTemplates] = useState<Record<string,LineDraft[]>>({});
   const [recovery,setRecovery] = useState<string|null>(null);
-  const [allowAutosave,setAllowAutosave] = useState(false);
   useEffect(() => {
     try {
       setSavedTemplates(JSON.parse(localStorage.getItem(storageKey+':templates') || '{}'));
@@ -220,9 +228,11 @@ export default function NewJournalEntryModal({
     } catch { /* storage unavailable */ }
   }, [storageKey, editing, duplicate]);
   useEffect(() => {
-    if (!allowAutosave || editing || duplicate || activeClientId !== companyAtOpen) return;
+    // Isian yang belum disimpan diingat di tab browser ini saja. Tidak menimpa isian lama yang masih ditawarkan untuk dipulihkan.
+    if (recovery || editing || duplicate || activeClientId !== companyAtOpen) return;
+    if (!description.trim() && lines.every(blank)) return;
     try { sessionStorage.setItem(storageKey+':draft', JSON.stringify({entryDate,description,sourceType,isAdjustment,adjCategory,autoReverse,sourceReference,notes,lines})); } catch {}
-  }, [allowAutosave,entryDate,description,sourceType,isAdjustment,adjCategory,autoReverse,sourceReference,notes,lines,storageKey,editing,duplicate,activeClientId,companyAtOpen]);
+  }, [recovery,entryDate,description,sourceType,isAdjustment,adjCategory,autoReverse,sourceReference,notes,lines,storageKey,editing,duplicate,activeClientId,companyAtOpen]);
   const [shared,setShared]=useState<SharedLayout[]>([]);
   const [favorites,setFavorites]=useState<string[]>([]);
   const [recent,setRecent]=useState<{code:string;day:string}[]>([]);
@@ -272,26 +282,43 @@ export default function NewJournalEntryModal({
       setEntryDate(d.entryDate); setPeriodLabel(periodeDariTanggal(d.entryDate)); setDescription(d.description);
       setSourceType(d.sourceType); setIsAdjustment(d.isAdjustment); setAdjCategory(d.adjCategory); setAutoReverse(d.autoReverse);
       setSourceReference(d.sourceReference); setNotes(d.notes); setLines(d.lines.map((l:LineDraft)=>({...baris_kosong(l.key),...l}))); setNextKey(Math.max(0,...d.lines.map((l:LineDraft)=>l.key))+1);
-      if(fromServer){setServerAutosave(true);setServerRecovery(null);}else{setAllowAutosave(true); setRecovery(null);}
+      if(fromServer){setServerAutosave(true);setServerRecovery(null);}else setRecovery(null);
     } catch { toast.error('Saved draft could not be restored'); }
   };
-  const importPaste = () => {
-    const rows = paste.trim().split(/\r?\n/).filter(r=>r.trim());
-    if (!rows.length || rows.length > 500) { toast.error('Paste 1–500 rows'); return; }
-    const parsed = rows.map((row,i) => {
-      const [code, desc='', debit='', credit='', center='', branch='', department='', project=''] = row.split('\t');
-      const account = coaByAccNo.get(accNoDariKode(code.trim()));
-      return {...baris_kosong(nextKey+i), account_code:account?.acc_no || code.trim(), account_name:account?.account_name || '',description:desc,debit:debit.trim(),credit:credit.trim(),cost_center:center.trim(),branch:branch.trim(),department:department.trim(),project:project.trim()};
+  /** Baris dari Excel: Kode | Uraian | Debit | Kredit | ..., atau Kode | Nama akun | Uraian | Debit | Kredit. Baris judul dilewati. */
+  const importPaste = (teks: string): boolean => {
+    const angka = (v?: string) => { const n = bacaNominal(v ?? ''); return n === '' || /^\d+(\.\d+)?$/.test(n); };
+    let rows = teks.replace(/\s+$/, '').split(/\r?\n/).filter(r=>r.trim()).map(r=>r.split('\t').map(c=>c.trim()));
+    if (rows.length > 1 && !coaByAccNo.has(accNoDariKode(rows[0][0])) && (!angka(rows[0][2]) || !angka(rows[0][3]))) rows = rows.slice(1);
+    if (!rows.length || rows.length > 500) { toast.error('Paste 1 to 500 rows'); return false; }
+    const parsed = rows.map((c,i) => {
+      if (!angka(c[2])) c = [c[0], c[2], ...c.slice(3)];
+      const [code, desc='', debit='', credit='', center='', branch='', department='', project=''] = c;
+      const account = coaByAccNo.get(accNoDariKode(code));
+      const nol = (v: string) => { const n = bacaNominal(v); return Number(n) === 0 ? '' : n; };
+      return {...baris_kosong(nextKey+i), account_code:account?.acc_no || code, account_name:account?.account_name || code, description:desc,debit:nol(debit),credit:nol(credit),cost_center:center,branch,department,project};
     });
-    if (parsed.some(l=>lineError(l))) { toast.error('Check account codes and amounts; use plain numbers with decimal point, no thousands separator.'); return; }
-    setLines(prev => [...prev.filter(l=>!blank(l)),...parsed]); setNextKey(k=>k+parsed.length); setPaste('');
+    setLines(prev => [...prev.filter(l=>!blank(l)),...parsed]); setNextKey(k=>k+parsed.length); setPaste(''); setShowPaste(false);
+    const salah = parsed.filter(l=>lineError(l)).length;
+    if (salah) toast.warning(`${parsed.length} rows added, ${salah} need checking`, { description: 'They are marked in the table with the reason.' });
+    else toast.success(`${parsed.length} rows added`);
+    return true;
   };
+  // Menempel beberapa sel dari Excel di kolom mana pun pada tabel langsung menjadi baris jurnal.
+  const pasteTable = (e: React.ClipboardEvent) => {
+    const teks = e.clipboardData.getData('text/plain');
+    if (!teks.includes('\t') || coaLoading) return;
+    e.preventDefault();
+    importPaste(teks);
+  };
+  const selisih = Math.round((totals.debit-totals.credit)*100)/100;
+  /** Selisih diisikan ke baris terakhir yang nominalnya masih kosong (akun yang sudah dipilih didahulukan). */
   const fillDifference = () => {
-    const target=lines.find(l=>l.key===Number(balanceKey));
-    if (!target || !target.account_code || target.debit || target.credit) { toast.error('Select an account row with empty debit and credit'); return; }
-    const diff=Math.round((totals.debit-totals.credit)*100)/100;
-    if (!diff) return;
-    setLines(prev=>prev.map(l=>l.key===target.key ? {...l,debit:diff<0?String(-diff):'',credit:diff>0?String(diff):''}:l));
+    if (!selisih) return;
+    const kosong = lines.filter(l=>!l.debit && !l.credit);
+    const target = kosong.find(l=>l.account_code) ?? kosong[0];
+    if (!target) return;
+    updateAmount(target.key, selisih<0?'debit':'credit', String(Math.abs(selisih)));
   };
   const saveTemplate = () => {
     const name=templateName.trim(); const rows=lines.filter(l=>!blank(l));
@@ -300,7 +327,14 @@ export default function NewJournalEntryModal({
     const next={...savedTemplates,[name]:rows.map(l=>({...l,debit:'',credit:'',description:'',cost_center:'',branch:'',department:'',project:''}))};
     try {localStorage.setItem(storageKey+':templates',JSON.stringify(next)); setSavedTemplates(next); setTemplateName(''); toast.success('Account layout saved on this browser');} catch {toast.error('Browser storage unavailable');}
   };
-  const submit = async () => {
+  const kosongkan = () => {
+    // Tanggal dan sumber dipertahankan: jurnal berikutnya biasanya di hari yang sama.
+    setJeNumber('AUTO'); setDescription(''); setSourceReference(''); setNotes(''); setIsAdjustment(false); setAdjCategory(''); setAutoReverse(false);
+    setTemplateId(''); setTemplateAmount(''); setTplSides({});
+    setLines(Array.from({ length: DEFAULT_LINE_COUNT }, (_, i) => baris_kosong(nextKey + i))); setNextKey(k => k + DEFAULT_LINE_COUNT);
+    setTimeout(() => document.getElementById('je-description')?.focus(), 0);
+  };
+  const submit = async (lagi = false) => {
     if (!activeClientId || activeClientId !== companyAtOpen) {toast.error('Company changed. Close and reopen the form.'); return;}
     if (coaLoading) {toast.error('Wait for chart of accounts to load'); return;}
     if (!description.trim()) {toast.error('Enter a journal description');return;}
@@ -384,8 +418,8 @@ export default function NewJournalEntryModal({
       });
       try { sessionStorage.removeItem(storageKey+':draft'); } catch {}
       if(serverAutosave){await saveChain.current;try{await advanced('/recovery'+companyQuery(companyAtOpen),'DELETE');}catch{toast.warning('Journal saved; server recovery was not cleared.');}}
-      toast.success('Journal entry created successfully', { description: dibuat.je_number });
-      onClose();
+      toast.success('Journal saved as draft', { description: dibuat.je_number });
+      if (lagi) kosongkan(); else onClose();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : isEdit ? 'Failed to update journal entry' : 'Failed to create journal entry');
     } finally {
@@ -396,48 +430,40 @@ export default function NewJournalEntryModal({
   return (
     <TransactionEditor inline={inline} label="Journal Entry" onKeyDown={e=>{if(e.altKey&&e.key==='Enter'&&!submitting){e.preventDefault();addLine();}}}>
         <FormHeader title={isEdit ? `Edit Journal Entry · ${editing!.entry.jeNumber}` : 'Add Journal Entry'} onBack={onClose} status={isEdit ? <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{editing!.entry.status}</span> : undefined} />
-        <div className={FORM_GRID}><div className={FORM_MAIN}>
-        {!editing && !duplicate && <div className="rounded-lg border p-3 text-xs flex flex-wrap gap-3 items-center">
-          <label><input type="checkbox" checked={allowAutosave} onChange={e=>{setAllowAutosave(e.target.checked);if(!e.target.checked)try{sessionStorage.removeItem(storageKey+':draft')}catch{}}} /> Recover unsaved draft in this tab</label>
-          {recovery && <><button className="underline text-blue-700" onClick={()=>restore()}>Restore unsaved draft</button><button className="underline" onClick={()=>{try{sessionStorage.removeItem(storageKey+':draft')}catch{}setRecovery(null)}}>Discard</button></>}
-          {serverReady&&<><label><input type="checkbox" checked={serverAutosave} disabled={!!serverRecovery} onChange={e=>setServerAutosave(e.target.checked)}/> Recover on another device (one unsaved draft per user/company)</label>
-          {serverRecovery&&<><button className="underline text-blue-700" onClick={()=>{if(window.confirm('Replace current form with server recovery?'))restore(true);}}>Restore server draft</button><button className="underline" onClick={async()=>{if(!window.confirm('Discard saved server draft?'))return;try{await advanced('/recovery'+companyQuery(companyAtOpen),'DELETE');setServerRecovery(null);}catch{toast.error('Could not discard server draft');}}}>Discard server draft</button></>}</>}
-        </div>}
-        <FormPanel title="Transaction Information"><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="text-sm font-medium text-foreground">JE Number</label>
-            <input value={jeNumber} placeholder="AUTO = server assigned" onChange={e => setJeNumber(e.target.value)} className={`${inputCls} mt-0.5`} />
+        <div className="space-y-4">
+        {recovery && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <span className="flex-1">You have an unsaved journal from earlier.</span>
+            <button type="button" className="font-semibold underline" onClick={()=>restore()}>Continue it</button>
+            <button type="button" className="underline" onClick={()=>{try{sessionStorage.removeItem(storageKey+':draft')}catch{}setRecovery(null)}}>Discard</button>
           </div>
-          <div>
-            <label className="text-sm font-medium text-foreground">Entry Date</label>
-            <input type="date" value={entryDate} onChange={e => { setEntryDate(e.target.value); setPeriodLabel(periodeDariTanggal(e.target.value)); }} className={`${inputCls} mt-0.5`} />
+        )}
+        {serverRecovery && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <span className="flex-1">You have an unsaved journal from another device.</span>
+            <button type="button" className="font-semibold underline" onClick={()=>{if(window.confirm('Replace what is in this form?'))restore(true);}}>Continue it</button>
+            <button type="button" className="underline" onClick={async()=>{if(!window.confirm('Discard the unsaved journal from another device?'))return;try{await advanced('/recovery'+companyQuery(companyAtOpen),'DELETE');setServerRecovery(null);}catch{toast.error('Could not discard it. Try again.');}}}>Discard</button>
           </div>
-          <JournalVoucherField value={editing?.entry.journalVoucherNo} />
-          <div>
-            <label className="text-sm font-medium text-foreground">Period</label>
-            <input value={periodLabel} onChange={e => setPeriodLabel(e.target.value)} className={`${inputCls} mt-0.5`} />
+        )}
+        <FormPanel title="Transaction">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[170px_minmax(0,1fr)] lg:grid-cols-[170px_minmax(0,1fr)_260px]">
+            <label className="text-sm font-medium text-foreground">Date
+              <input type="date" value={entryDate} onChange={e => { setEntryDate(e.target.value); setPeriodLabel(periodeDariTanggal(e.target.value)); }} className={`${inputCls} mt-1`} />
+            </label>
+            <label className="text-sm font-medium text-foreground">Description
+              <input id="je-description" value={description} onChange={e => setDescription(e.target.value)} placeholder="What is this journal for?" className={`${inputCls} mt-1`} />
+            </label>
+            <label className="text-sm font-medium text-foreground sm:col-span-2 lg:col-span-1">Reference <span className="font-normal text-muted-foreground">(optional)</span>
+              <input value={sourceReference} onChange={e => setSourceReference(e.target.value)} placeholder="Example: INV-2026-1847" className={`${inputCls} mt-1`} />
+            </label>
           </div>
-          <div>
-            <label className="text-sm font-medium text-foreground">Source Type</label>
-            <ZafebSelect value={sourceType} onChange={e => setSourceType(e.target.value)} disabled={isEdit} title={isEdit ? 'Source type cannot be changed after the journal is created' : undefined} className={`${inputCls} mt-0.5 disabled:opacity-60`}>
-              {isEdit && !SOURCE_TYPES.includes(sourceType) && <option value={sourceType}>{sourceType}</option>}
-              {SOURCE_TYPES.map(s => <option key={s} value={s}>{s}</option>)}
-            </ZafebSelect>
-          </div>
-          <div className="sm:col-span-2">
-            <label className="text-sm font-medium text-foreground">Description</label>
-            <input value={description} onChange={e => setDescription(e.target.value)} placeholder="Journal entry description" className={`${inputCls} mt-0.5`} />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="text-sm font-medium text-foreground">Source Reference (optional)</label>
-            <input value={sourceReference} onChange={e => setSourceReference(e.target.value)} placeholder="mis. INV-2026-1847" className={`${inputCls} mt-0.5`} />
-          </div>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2 space-y-2">
             <label className="flex items-start gap-2 text-xs text-foreground cursor-pointer">
               <input type="checkbox" checked={isAdjustment} onChange={e => { setIsAdjustment(e.target.checked); if (!e.target.checked) { setAutoReverse(false); setAdjCategory(''); setTemplateId(''); } }} className="mt-0.5" />
               <span>
                 <span className="font-semibold">Adjusting entry</span>
-                <span className="block text-[11px] text-muted-foreground">Period-end adjustment (accruals, depreciation, reclass, etc.). It is posted like any journal and flows into the GL, Trial Balance and financial statements.</span>
+                <span className="block text-[11px] text-muted-foreground">For period-end corrections such as accruals, depreciation or reclassification.</span>
               </span>
             </label>
             {isAdjustment && (
@@ -478,125 +504,149 @@ export default function NewJournalEntryModal({
               </div>
             )}
           </div>
-        </div></FormPanel>
-
-        <FormPanel title="Transaction Details">
-          <div className="flex items-center justify-end mb-2">
-            <button onClick={addLine} type="button" className="text-xs text-neutral-800 font-medium hover:underline flex items-center gap-1">
-              <PlusIcon className="w-3.5 h-3.5" /> Add Line
-            </button>
-            {!hasMoreDims && <button onClick={() => setShowDims(v => !v)} type="button" aria-pressed={moreDims} className="text-xs text-neutral-800 font-medium hover:underline">{moreDims ? 'Hide' : 'Show'} department &amp; project</button>}
           </div>
-          <details className="rounded-lg border border-border p-3 mb-2 space-y-2 text-xs"><summary className="cursor-pointer font-medium">Journal tools · layouts, favorites, paste from Excel</summary>
-            <div className="flex flex-wrap gap-2 items-center">
-              <ZafebSelect className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>{const tpl=savedTemplates[e.target.value];if(tpl && window.confirm('Replace journal lines with saved account layout?')){setLines(tpl.map((l,i)=>({...l,key:nextKey+i})));setNextKey(k=>k+tpl.length);}}}><option value="">Saved account layouts</option>{Object.keys(savedTemplates).map(n=><option key={n}>{n}</option>)}</ZafebSelect>
-              <input className={`${inputCls} sm:w-auto`} placeholder="Template name" value={templateName} onChange={e=>setTemplateName(e.target.value)}/><button className={FORM_BUTTON} onClick={saveTemplate}>Save layout</button>
-              {serverReady&&<><button className={FORM_BUTTON} onClick={()=>void shareLayout()}>Share with company</button><ZafebSelect className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>{const l=shared.find(x=>x.id===e.target.value);if(!l)return;if(l.accounts.some(c=>!coaByAccNo.has(c))){toast.error('Layout contains inactive accounts');return;}if(window.confirm('Replace current lines?')){setLines(l.accounts.map((c,i)=>({...baris_kosong(nextKey+i),account_code:c,account_name:coaByAccNo.get(c)?.account_name||''})));setNextKey(k=>k+l.accounts.length);}}}><option value="">Shared company layouts</option>{shared.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</ZafebSelect></>}
-              <ZafebSelect className={`${inputCls} sm:w-auto max-w-full`} value={balanceKey} onChange={e=>setBalanceKey(e.target.value)}><option value="">Balance into account…</option>{lines.filter(l=>l.account_code && !l.debit && !l.credit).map(l=><option key={l.key} value={l.key}>{l.account_code} {l.account_name}</option>)}</ZafebSelect>
-              <button className={FORM_BUTTON} onClick={fillDifference} disabled={totals.balanced || !balanceKey}>Fill difference</button>
-              <span className="font-semibold">Difference: {fmt(Math.abs(totals.debit-totals.credit))}</span>
+        </FormPanel>
+
+        <FormPanel title="Journal lines">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <p className="flex-1 text-xs text-muted-foreground">Type an account name or code. You can also copy rows in Excel and paste them straight into the table.</p>
+            <button onClick={() => setShowPaste(v => !v)} type="button" aria-expanded={showPaste} className="rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm hover:border-neutral-700">Paste from Excel</button>
+            {!hasMoreDims && <button onClick={() => setShowDims(v => !v)} type="button" aria-pressed={moreDims} className="rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm hover:border-neutral-700">{moreDims ? 'Hide' : 'Show'} branch and project</button>}
+          </div>
+          {showPaste && (
+            <div className="mb-3 space-y-2 rounded-lg border border-neutral-300 bg-neutral-50 p-3 text-xs">
+              <p className="text-neutral-700">Column order: account code, description, debit, credit. Cost center, branch, department and project may follow.</p>
+              <textarea autoFocus aria-label="Rows copied from Excel" className={inputCls} rows={4} value={paste} onChange={e=>setPaste(e.target.value)} />
+              <button type="button" onClick={()=>importPaste(paste)} disabled={!paste.trim() || coaLoading} className="rounded-lg bg-[#0F7D4E] px-3 py-1.5 font-semibold text-white hover:bg-[#0B653E] disabled:opacity-50">Add these rows</button>
             </div>
-            {serverReady&&<div className="flex flex-wrap gap-2 items-center"><ZafebSelect className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>useAccount(e.target.value)}><option value="">Add favorite / recent account</option><optgroup label="Favorites">{favorites.filter(c=>coaByAccNo.has(c)).map(c=><option key={c} value={c}>{c} · {coaByAccNo.get(c)?.account_name}</option>)}</optgroup><optgroup label="Recently posted">{recent.filter(r=>coaByAccNo.has(r.code)).map(r=><option key={r.code} value={r.code}>{r.code} · {coaByAccNo.get(r.code)?.account_name}</option>)}</optgroup></ZafebSelect><ZafebSelect className={`${inputCls} sm:w-auto max-w-56`} value={favoriteCode} onChange={e=>setFavoriteCode(e.target.value)}><option value="">Manage favorite account</option>{coaAccounts.map(a=><option key={a.acc_no} value={a.acc_no}>{favorites.includes(a.acc_no)?'★ ':''}{a.acc_no} {a.account_name}</option>)}</ZafebSelect><button className={FORM_BUTTON} disabled={!favoriteCode} onClick={()=>void toggleFavorite()}>{favorites.includes(favoriteCode)?'Remove favorite':'Add favorite'}</button><span className="text-muted-foreground">Alt + Enter: add line</span></div>}
-            <details><summary className="cursor-pointer font-medium">Paste rows from Excel</summary><p className="text-muted-foreground my-1">Tab-separated: Account code | Description | Debit | Credit | Cost center | Branch | Department | Project (the last four are optional). No header; plain numbers.</p><textarea className={`${inputCls}`} rows={3} value={paste} onChange={e=>setPaste(e.target.value)} /><button onClick={importPaste} className={FORM_BUTTON}>Append rows</button></details>
-          </details>
-          <div className={FORM_LINE_EDITOR} data-journal-lines="true">
-<table className={`w-full text-xs ${moreDims ? 'min-w-[1160px]' : 'min-w-[900px]'}`}>
+          )}
+          <div className="overflow-x-auto" onPaste={pasteTable}>
+            <table className={`w-full border-separate border-spacing-0 text-sm ${moreDims ? 'min-w-[1240px]' : 'min-w-[720px]'}`}>
               <thead>
-                <tr className="bg-muted/40 border-b border-border">
-                  <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Account Code</th>
-                  <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Account Name</th>
-                  <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Description</th>
-                  <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Branch</th>
-                  {moreDims && <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Department</th>}
-                  {moreDims && <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Project</th>}
-                  <th className="px-2 py-2 text-left font-semibold text-muted-foreground">Cost Center</th>
-                  <th className="px-2 py-2 text-right font-semibold text-muted-foreground w-28">Debit</th>
-                  <th className="px-2 py-2 text-right font-semibold text-muted-foreground w-28">Credit</th>
-                  <th className="px-2 py-2 w-8" />
+                <tr className="bg-neutral-300">
+                  <th className="px-2 py-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800 w-8 text-center">No</th>
+                  <th className="px-2 py-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800 w-[30%] text-left">Account</th>
+                  <th className="px-2 py-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800 text-left">Description</th>
+                  {moreDims && (['branch','department','project','cost_center'] as DimensionKey[]).map(k => <th key={k} className="px-2 py-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800 text-left">{DIMENSION_LABEL[k]}</th>)}
+                  <th className="px-2 py-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800 w-40 text-right">Debit</th>
+                  <th className="px-2 py-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800 w-40 text-right">Credit</th>
+                  <th className="px-2 py-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800 w-9"><span className="sr-only">Remove</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
-                {lines.map((l, idx) => (
-                  <tr key={l.key} className={lineError(l) ? 'bg-amber-50/60' : ''} title={lineError(l)}>
-                    <td data-label="Account Code" className="px-2 py-1.5"><input value={kodeAkun(l.account_code)} onChange={e => updateLine(l.key, 'account_code', e.target.value)} onBlur={e => lengkapiDariKode(l.key, e.target.value)} placeholder="1100" className={`${inputCls} text-xs font-mono`} /></td>
-                    <td data-label="Account Name" className="px-2 py-1.5">
-                      <AccountNameAutocomplete
-                        value={l.account_name}
-                        accounts={coaAccounts}
-                        loading={coaLoading}
-                        noClient={!activeClientId}
-                        onChange={v => updateLine(l.key, 'account_name', v)}
-                        onSelect={akun => pilihAkun(l.key, akun)}
-                        placeholder="Type to search account…"
-                        className={`${inputCls} text-xs`}
-                      />
+              <tbody>
+                {lines.map((l, idx) => { const salah = tampilError(l); return (
+                  <tr key={l.key} className={salah ? 'bg-amber-50' : ''}>
+                    <td className="px-2 py-1.5 align-top text-xs text-neutral-500"><span className="flex h-9 items-center justify-center">{idx + 1}</span></td>
+                    <td className="px-1 py-1.5 align-top">
+                      <div className="relative">
+                        <AccountNameAutocomplete
+                          value={l.account_name}
+                          accounts={coaAccounts}
+                          loading={coaLoading}
+                          noClient={!activeClientId}
+                          onChange={v => setLines(prev => prev.map(x => (x.key === l.key ? { ...x, account_name: v, account_code: '' } : x)))}
+                          onSelect={akun => pilihAkun(l.key, akun)}
+                          placeholder="Account name or code"
+                          className={`${sel} ${l.account_code ? 'pr-16' : ''}`}
+                        />
+                        {l.account_code && <span className="pointer-events-none absolute right-2.5 top-1/2 max-w-14 -translate-y-1/2 truncate text-xs tabular-nums text-neutral-500">{kodeAkun(l.account_code)}</span>}
+                      </div>
+                      {salah && <p className="mt-1 text-xs text-amber-800">{salah}</p>}
                     </td>
-                    <td data-label="Description" data-wide="true" className="px-2 py-1.5"><input value={l.description} onChange={e => updateLine(l.key, 'description', e.target.value)} className={`${inputCls} text-xs`} /></td>
-                    {(['branch', ...(moreDims ? ['department', 'project'] : []), 'cost_center'] as DimensionKey[]).map(k => (
-                      <td key={k} data-label={DIMENSION_LABEL[k]} className="px-2 py-1.5"><DimensionInput clientId={activeClientId} dimension={k} value={l[k]} onChange={v => updateLine(l.key, k, v)} ariaLabel={`${DIMENSION_LABEL[k]}, line ${idx + 1}`} className={`${inputCls} text-xs`} /></td>
+                    <td className="px-1 py-1.5 align-top"><input aria-label={`Description, line ${idx + 1}`} value={l.description} onChange={e => updateLine(l.key, 'description', e.target.value)} placeholder={blank(l) ? '' : description} className={sel} /></td>
+                    {moreDims && (['branch','department','project','cost_center'] as DimensionKey[]).map(k => (
+                      <td key={k} className="px-1 py-1.5 align-top"><DimensionInput clientId={activeClientId} dimension={k} value={l[k]} onChange={v => updateLine(l.key, k, v)} ariaLabel={`${DIMENSION_LABEL[k]}, line ${idx + 1}`} className={sel} /></td>
                     ))}
-                    <td data-label="Debit" className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.debit} onChange={e => updateLine(l.key, 'debit', e.target.value)} placeholder="0.00" className={`${inputCls} text-xs text-right`} /></td>
-                    <td data-label="Credit" className="px-2 py-1.5"><input type="number" min="0" step="0.01" value={l.credit} onChange={e => updateLine(l.key, 'credit', e.target.value)} placeholder="0.00" className={`${inputCls} text-xs text-right`} /></td>
-                    <td data-label="Remove" data-action="true" className="px-2 py-1.5 text-center">
-                      <button onClick={() => removeLine(l.key)} type="button" disabled={lines.length <= MIN_LINE_COUNT} className="text-muted-foreground hover:text-red-600 disabled:opacity-30 disabled:cursor-not-allowed">
-                        <TrashIcon className="w-3.5 h-3.5" />
+                    <td className="px-1 py-1.5 align-top"><JeAmountInput ariaLabel={`Debit, line ${idx + 1}`} value={l.debit} onChange={v => updateAmount(l.key, 'debit', v)} className={`${sel} text-right tabular-nums`} /></td>
+                    <td className="px-1 py-1.5 align-top"><JeAmountInput ariaLabel={`Credit, line ${idx + 1}`} value={l.credit} onChange={v => updateAmount(l.key, 'credit', v)} className={`${sel} text-right tabular-nums`} /></td>
+                    <td className="px-1 py-1.5 align-top">
+                      <button onClick={() => removeLine(l.key)} type="button" aria-label={`Remove line ${idx + 1}`} disabled={lines.length <= MIN_LINE_COUNT} className="flex h-9 w-full items-center justify-center text-neutral-500 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30">
+                        <TrashIcon className="h-4 w-4" />
                       </button>
                     </td>
                   </tr>
-                ))}
+                ); })}
               </tbody>
               <tfoot>
-                <tr className={`border-t ${totals.balanced ? 'bg-neutral-100 border-neutral-300' : 'bg-red-50 border-red-200'}`}>
-                  <td colSpan={moreDims ? 7 : 5} className={`px-2 py-2 text-right font-semibold ${totals.balanced ? 'text-neutral-900' : 'text-red-700'}`}>
-                    {totals.balanced ? 'Balanced' : 'Not balanced'}
-                  </td>
-                  <td className={`px-2 py-2 text-right font-bold tabular-nums ${totals.balanced ? 'text-neutral-900' : 'text-red-700'}`}>{fmt(totals.debit)}</td>
-                  <td className={`px-2 py-2 text-right font-bold tabular-nums ${totals.balanced ? 'text-neutral-900' : 'text-red-700'}`}>{fmt(totals.credit)}</td>
-                  <td />
+                <tr className="font-semibold text-neutral-900">
+                  <td colSpan={moreDims ? 7 : 3} className="border-t border-neutral-800 px-2 py-3">Total</td>
+                  <td className="border-t border-neutral-800 px-3.5 py-3 text-right tabular-nums">{tulisNominal(String(Math.round(totals.debit*100)/100))}</td>
+                  <td className="border-t border-neutral-800 px-3.5 py-3 text-right tabular-nums">{tulisNominal(String(Math.round(totals.credit*100)/100))}</td>
+                  <td className="border-t border-neutral-800" />
                 </tr>
               </tfoot>
             </table>
           </div>
+          <details className="mt-3 text-xs"><summary className="cursor-pointer font-semibold text-neutral-700">Saved layouts and favorite accounts</summary>
+            <div className="mt-3 space-y-2 rounded-lg border border-border p-3">
+            <div className="flex flex-wrap gap-2 items-center">
+              <ZafebSelect className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>{const tpl=savedTemplates[e.target.value];if(tpl && window.confirm('Replace journal lines with saved account layout?')){setLines(tpl.map((l,i)=>({...l,key:nextKey+i})));setNextKey(k=>k+tpl.length);}}}><option value="">Saved account layouts</option>{Object.keys(savedTemplates).map(n=><option key={n}>{n}</option>)}</ZafebSelect>
+              <input className={`${inputCls} sm:w-auto`} placeholder="Template name" value={templateName} onChange={e=>setTemplateName(e.target.value)}/><button className={FORM_BUTTON} onClick={saveTemplate}>Save layout</button>
+              {serverReady&&<><button className={FORM_BUTTON} onClick={()=>void shareLayout()}>Share with company</button><ZafebSelect className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>{const l=shared.find(x=>x.id===e.target.value);if(!l)return;if(l.accounts.some(c=>!coaByAccNo.has(c))){toast.error('Layout contains inactive accounts');return;}if(window.confirm('Replace current lines?')){setLines(l.accounts.map((c,i)=>({...baris_kosong(nextKey+i),account_code:c,account_name:coaByAccNo.get(c)?.account_name||''})));setNextKey(k=>k+l.accounts.length);}}}><option value="">Shared company layouts</option>{shared.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</ZafebSelect></>}
+            </div>
+            {serverReady&&<div className="flex flex-wrap gap-2 items-center"><ZafebSelect className={`${inputCls} sm:w-auto max-w-full`} value="" onChange={e=>useAccount(e.target.value)}><option value="">Add favorite / recent account</option><optgroup label="Favorites">{favorites.filter(c=>coaByAccNo.has(c)).map(c=><option key={c} value={c}>{c} · {coaByAccNo.get(c)?.account_name}</option>)}</optgroup><optgroup label="Recently posted">{recent.filter(r=>coaByAccNo.has(r.code)).map(r=><option key={r.code} value={r.code}>{r.code} · {coaByAccNo.get(r.code)?.account_name}</option>)}</optgroup></ZafebSelect><ZafebSelect className={`${inputCls} sm:w-auto max-w-56`} value={favoriteCode} onChange={e=>setFavoriteCode(e.target.value)}><option value="">Manage favorite account</option>{coaAccounts.map(a=><option key={a.acc_no} value={a.acc_no}>{favorites.includes(a.acc_no)?'★ ':''}{a.acc_no} {a.account_name}</option>)}</ZafebSelect><button className={FORM_BUTTON} disabled={!favoriteCode} onClick={()=>void toggleFavorite()}>{favorites.includes(favoriteCode)?'Remove favorite':'Add favorite'}</button></div>}
+            </div>
+          </details>
         </FormPanel>
 
-        {lines.some(l=>lineError(l)) && <ul className="text-xs text-amber-800 space-y-1" aria-live="polite">{lines.map((l,i)=>lineError(l)?<li key={l.key}>Line {i+1}: {lineError(l)}</li>:null)}</ul>}
-        <FormDocumentsHint nativeJournal />
-        <FormPanel title="Notes">
-          <label className="sr-only">Notes (optional)</label>
-          <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className={`${inputCls} mt-0.5`} />
-        </FormPanel>
-        </div><aside className={FORM_ASIDE}>
-          <FormPanel title="Summary">
-            <div className="space-y-2 text-sm tabular-nums">
-              <p className="flex justify-between gap-2"><span>Total debit</span><strong>{fmt(totals.debit)}</strong></p>
-              <p className="flex justify-between gap-2"><span>Total credit</span><strong>{fmt(totals.credit)}</strong></p>
-              <p className="flex justify-between gap-2 border-t border-border pt-2"><span>Difference</span><strong className={totals.balanced ? 'text-[#0F7D4E]' : 'text-rose-600'}>{fmt(Math.abs(totals.debit-totals.credit))}</strong></p>
-            </div>
-          </FormPanel>
-          <FormPanel title="Journal Preview">
-            <p className={`mb-2 text-xs font-semibold ${totals.balanced && !lines.some(l=>lineError(l)) ? 'text-[#0F7D4E]' : 'text-amber-700'}`}>{totals.balanced ? (lines.some(l=>lineError(l)) ? 'Needs review' : 'Balanced') : 'Not balanced'}</p>
-            <JournalRows rows={lines.filter(l=>l.account_code || Number(l.debit) || Number(l.credit)).map(l=>({label:l.account_code ? `${kodeAkun(l.account_code)} · ${l.account_name}` : 'Account not selected', description:l.description, debit:Number(l.debit) ? fmt(Number(l.debit)) : undefined, credit:Number(l.credit) ? fmt(Number(l.credit)) : undefined}))} />
-          </FormPanel>
-        </aside></div>
+        <details className="rounded-xl border border-border bg-card p-4 sm:p-5" open={isEdit && !!notes ? true : undefined}>
+          <summary className="cursor-pointer text-sm font-semibold text-neutral-900">More details <span className="font-normal text-muted-foreground">(numbers and period are filled in automatically)</span></summary>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="text-sm font-medium text-foreground">JE Number
+              <input value={jeNumber} placeholder="AUTO" onChange={e => setJeNumber(e.target.value)} className={`${inputCls} mt-1`} />
+            </label>
+            <JournalVoucherField value={editing?.entry.journalVoucherNo} />
+            <label className="text-sm font-medium text-foreground">Period
+              <input value={periodLabel} onChange={e => setPeriodLabel(e.target.value)} className={`${inputCls} mt-1`} />
+            </label>
+            <label className="text-sm font-medium text-foreground">Source Type
+              <ZafebSelect value={sourceType} onChange={e => setSourceType(e.target.value)} disabled={isEdit} title={isEdit ? 'Source type cannot be changed after the journal is created' : undefined} className={`${inputCls} mt-1 disabled:opacity-60`}>
+                {!SOURCE_TYPES.includes(sourceType) && <option value={sourceType}>{sourceType}</option>}
+                {SOURCE_TYPES.map(s => <option key={s} value={s}>{s}</option>)}
+              </ZafebSelect>
+            </label>
+            <label className="text-sm font-medium text-foreground sm:col-span-2 lg:col-span-4">Notes
+              <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className={`${inputCls} mt-1`} />
+            </label>
+            {!isEdit && !duplicate && serverReady && (
+              <label className="flex items-center gap-2 text-xs text-foreground sm:col-span-2 lg:col-span-4"><input type="checkbox" checked={serverAutosave} disabled={!!serverRecovery} onChange={e=>setServerAutosave(e.target.checked)} className="accent-neutral-800" /> Let me continue this unsaved journal on another device</label>
+            )}
+          </div>
+        </details>
+        <p className="text-xs text-muted-foreground">Invoices and other documents can be attached after saving: open the journal in JE Transaction.</p>
+        </div>
         <FormActions>
-          <button onClick={onClose} type="button" className={FORM_BUTTON}>Cancel</button>
+          <div aria-live="polite" className="mr-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            {totals.balanced
+              ? <span className="font-semibold text-emerald-800">Balanced, {fmt(Math.round(totals.debit*100)/100)}</span>
+              : selisih !== 0
+                ? <><span className="font-semibold text-rose-700">{selisih > 0 ? 'Credit' : 'Debit'} is short {fmt(Math.abs(selisih))}</span>
+                    {lines.some(l=>!l.debit && !l.credit) && <button type="button" onClick={fillDifference} className="font-semibold text-neutral-900 underline underline-offset-2 hover:text-neutral-600">Fill it in</button>}</>
+                : <span className="text-muted-foreground">Enter the debit and credit amounts</span>}
+          </div>
+          <button onClick={onClose} type="button" className={`${FORM_BUTTON} max-sm:hidden`}>Cancel</button>
           <button
             onClick={printPdf}
             type="button"
             disabled={printing}
             title={activeClient?.logo ? undefined : 'No logo uploaded for this company yet (add one in Clients > Edit Client)'}
-            className={FORM_BUTTON}
+            className={`${FORM_BUTTON} max-sm:hidden`}
           >
             <PrinterIcon className="w-3.5 h-3.5" /> {printing ? 'Generating…' : 'Print PDF'}
           </button>
+          {!isEdit && !duplicate && (
+            <button onClick={() => submit(true)} type="button" disabled={submitting || !totals.balanced || lines.some(l=>!!lineError(l)) || activeClientId !== companyAtOpen || coaLoading} className={`${FORM_BUTTON} max-sm:hidden`}>Save and add another</button>
+          )}
           <button
-            onClick={submit}
+            onClick={() => submit()}
             type="button"
             disabled={submitting || !totals.balanced || lines.some(l=>!!lineError(l)) || activeClientId !== companyAtOpen || coaLoading}
             className={FORM_PRIMARY}
           >
             {submitting ? 'Saving…' : isEdit ? 'Save Changes' : 'Save Draft'}
           </button>
+          {/* Ruang untuk tombol chat mengambang, supaya tombol simpan tidak tertutup. */}
+          <span aria-hidden className="w-14 shrink-0" />
         </FormActions>
     </TransactionEditor>
   );

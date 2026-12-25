@@ -676,6 +676,10 @@ def tambah_ledger(payload: LedgerRequest, current_user: Dict[str, Any] = Depends
         if payload.tax_amount == 0:
             raise _Gagal("Tax amount cannot be zero.")
         akun = bc._akun(session, kid, str(payload.gl_coa_id)) if payload.gl_coa_id else None
+        from ..transactions import duplicate_guard as ganda
+        ganda.kembar(session, LG, "tax entry", "source_document", client_id=kid, is_manual=True, entry_date=payload.entry_date, tax_type=payload.tax_type,
+                     tax_amount=_bulat(Decimal(str(payload.tax_amount))), party_name=_teks(payload.party_name), tax_document_no=_teks(payload.tax_document_no),
+                     notes=_teks(payload.notes), **({"source_document": _teks(payload.source_document)} if _teks(payload.source_document) else {}))
         nomor = session.query(func.count(LG.id)).filter(LG.client_id == kid, LG.is_manual.is_(True)).scalar() or 0
         r = LG(client_id=kid, entry_date=payload.entry_date, tax_period=_awal(payload.entry_date), tax_type=payload.tax_type,
                tax_code=_teks(payload.tax_code), tax_object=_teks(payload.tax_object), source_module="manual",
@@ -971,6 +975,9 @@ def buat_setoran(payload: SetoranRequest, current_user: Dict[str, Any] = Depends
         bc._kunci_klien(session, kid)
         masa = _awal(payload.tax_period)
         jumlah = _bulat(Decimal(str(payload.amount)))
+        from ..transactions import duplicate_guard as ganda
+        ganda.kembar(session, PAY, "tax payment", "payment_no", client_id=kid, payment_date=payload.payment_date, tax_type=payload.tax_type, tax_period=masa,
+                     amount=jumlah, billing_code=_teks(payload.billing_code), ntpn=_teks(payload.ntpn), notes=_teks(payload.notes))
         p = PAY(client_id=kid, payment_no=_nomor_setoran(session, kid, payload.payment_date), payment_date=payload.payment_date,
                 tax_type=payload.tax_type, tax_period=masa, related_liability=_teks(payload.related_liability) or JENIS_BAYAR[payload.tax_type],
                 dpp=Decimal(str(payload.dpp)) if payload.dpp is not None else None, amount=jumlah, billing_code=_teks(payload.billing_code),

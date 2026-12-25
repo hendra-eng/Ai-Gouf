@@ -80,6 +80,8 @@ from .bank_cash_helpers import (  # helper bersama: SATU sumber, tidak lagi disa
     _jalankan, _jenis_kas, _kunci_klien, _nama, _nomor_baru, _respon, _respon_gagal, _sekarang, _tulis_baris,
     _wajib_klien,
 )
+from . import duplicate_guard as ganda
+from .duplicate_policy import PESAN as PESAN_GANDA
 from .pihak_uraian import pihak_dari_uraian
 
 logger = get_module_logger("transactions_bank_cash_v1")
@@ -1534,7 +1536,7 @@ async def upload_statement(
         sama = session.query(ST).filter(ST.client_id == kid, ST.bank_coa_id == bank_id, ST.file_hash == file_hash,
                                         ST.deleted_at.is_(None)).first()
         if sama is not None:
-            raise _Gagal(f"This file was already uploaded for this account on {sama.created_at:%d %b %Y}.", kode="DUPLICATE_FILE", status_code=409)
+            raise _Gagal(f"{PESAN_GANDA} This file was uploaded for this account on {sama.created_at:%d %b %Y}.", kode="DUPLICATE_FILE", status_code=409)
 
         sudah = {h for (h,) in session.query(MU.row_hash).filter(
             MU.client_id == kid, MU.bank_coa_id == bank_id, MU.deleted_at.is_(None),
@@ -1542,7 +1544,7 @@ async def upload_statement(
         ).all()}
         baru = [r for r in baris if r["hash"] not in sudah]
         if not baru:
-            raise _Gagal("All rows in this file are already in the Bank Feed for this account.", kode="DUPLICATE_FILE", status_code=409)
+            raise _Gagal(f"{PESAN_GANDA} All {len(baris):,} rows already exist in the Bank Feed for this account.", kode="DUPLICATE_FILE", status_code=409)
 
         # Saldo berjalan: dari saldo awal resmi kalau ada; kalau tidak, pakai saldo rekening koran per baris.
         saldo = _dec(awal) if awal is not None else None
@@ -2115,6 +2117,10 @@ def _buat_tx_dari_mutasi(session, kid: str, m: Any, baris_in: List[BarisIn], use
     session.add(tx)
     session.flush()
     _tulis_baris(session, tx, baris)
+    try:
+        ganda.periksa_tersimpan(session, kid, "bank-cash", tx.id)
+    except ganda.DataGanda as e:
+        raise ganda.DataGanda(e.pesan.partition(" If this is")[0] + " Link this bank line to that transaction, or ignore it.") from e
     m.status, m.transaction_id = "matched", tx.id
     m.edited_at, m.edited_by = _sekarang(), user.get("id")
     session.flush()
@@ -3328,6 +3334,7 @@ def buat_transaksi(payload: TransaksiRequest, current_user: Dict[str, Any] = Dep
         session.add(tx)
         session.flush()
         _tulis_baris(session, tx, baris)
+        ganda.periksa_tersimpan(session, kid, "bank-cash", tx.id)
         return _tx_dict(session, tx)
 
     try:

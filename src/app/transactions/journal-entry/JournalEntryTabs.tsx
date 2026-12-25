@@ -1,9 +1,9 @@
 'use client';
 
 import { DateRangeButton, DateScope } from '@/lib/txDateRange';
-import React, { createContext, useContext, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { BadgeCheck, CalendarClock, Layers, LayoutDashboard, Plus, ReceiptText, ScanSearch, ShieldAlert, Upload } from 'lucide-react';
 import { toast } from 'sonner';
@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth';
 import { useActiveClient } from '@/lib/activeClient';
 import { mulaiBatch, useProgresBatch } from '@/lib/uploadBatch';
 import { buatHandlerJournal } from '@/lib/uploadBatchHandlers';
+import { JeUploadContext } from './components/JeUploadContext';
 import { jeFlagReasons, mapJeDraftToUi, useJeDrafts } from '@/lib/journalEntryStore';
 
 type TabKey = 'overview' | 'source' | 'transaction' | 'preview' | 'exceptions' | 'posted' | 'controls';
@@ -64,6 +65,7 @@ export default function JournalEntryTabs({ tabActions }: { activeTab: TabKey; ta
 
 export function JournalEntryShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const activeTab: TabKey = TABS.find(tab => tab.href === pathname?.replace(/\/$/, ''))?.key ?? 'overview';
   const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null);
   const { t } = useLanguage();
@@ -87,9 +89,9 @@ export function JournalEntryShell({ children }: { children: React.ReactNode }) {
     fileInputRef.current?.click();
   };
 
-  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    e.target.value = '';
+  const kirimFile = (semua: File[]) => {
+    const files = semua.filter(f => /\.(xlsx|xls|csv|pdf|txt)$/i.test(f.name));
+    if (semua.length > 0 && files.length === 0) toast.error('This file type cannot be read. Use Excel, CSV, PDF or TXT.');
     if (files.length === 0) return;
     if (!userId) {
       toast.error('Login session not found, please log in again.');
@@ -101,6 +103,38 @@ export function JournalEntryShell({ children }: { children: React.ReactNode }) {
     }
     // Loop upload jalan di engine global -> tetap berjalan walau pindah tab / halaman.
     mulaiBatch('journal', activeClientId, files, buatHandlerJournal(activeClientId));
+    // Hasil bacaan file dan tombol membuat jurnal ada di Source Data, jadi pengguna langsung dibawa ke sana.
+    if (activeTab !== 'source') router.push('/transactions/journal-entry/source-data');
+  };
+
+  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    kirimFile(files);
+  };
+
+  // Layar sempit: tab yang aktif digeser ke tempat yang terlihat.
+  const navRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && tab) nav.scrollLeft = tab.offsetLeft - nav.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
+  }, [activeTab]);
+
+  // File bisa dilepas (drop) di mana saja pada halaman Journal Entry.
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
+  const adaFile = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes('Files');
+  const drop = {
+    onDragEnter: (e: React.DragEvent) => { if (!adaFile(e)) return; e.preventDefault(); dragDepth.current += 1; setDragging(true); },
+    onDragOver: (e: React.DragEvent) => { if (adaFile(e)) e.preventDefault(); },
+    onDragLeave: (e: React.DragEvent) => { if (!adaFile(e)) return; dragDepth.current = Math.max(0, dragDepth.current - 1); if (dragDepth.current === 0) setDragging(false); },
+    onDrop: (e: React.DragEvent) => {
+      if (!adaFile(e)) return;
+      e.preventDefault(); dragDepth.current = 0; setDragging(false);
+      if (isUploading) { toast.info('Wait until the current upload finishes.'); return; }
+      kirimFile(Array.from(e.dataTransfer.files));
+    },
   };
 
   // Badge di tab "Exceptions" -- jumlah JE bermasalah dari data asli (aturan sama dengan halaman
@@ -112,7 +146,12 @@ export function JournalEntryShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div>
+    <div {...drop} className="relative min-h-[70vh]">
+      {dragging && (
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-start justify-center rounded-[10px] border-2 border-dashed border-[#0F7D4E] bg-white/90 pt-40">
+          <p className="flex items-center gap-2 text-lg font-semibold text-neutral-900"><Upload size={20} /> Drop to upload</p>
+        </div>
+      )}
       {/* Header -- sama dengan halaman Sales */}
       <div data-zafeb-header="true" className={`${salesFont.className} flex items-start justify-between mb-4`}>
         <div>
@@ -145,11 +184,11 @@ export function JournalEntryShell({ children }: { children: React.ReactNode }) {
 
       {/* Tabs -- sama dengan halaman Sales */}
       <div className={tabBarCls}>
-        <nav className={`${salesFont.className} ${tabListCls}`}>
+        <nav ref={navRef} className={`${salesFont.className} ${tabListCls}`}>
           {TABS.map(tab => {
             const isActive = tab.key === activeTab;
             return (
-              <Link key={tab.key} href={tab.href} className={tabCls(isActive)}>
+              <Link key={tab.key} href={tab.href} aria-current={isActive ? 'page' : undefined} className={tabCls(isActive)}>
                 <tab.icon size={16} strokeWidth={isActive ? 2 : 1.5} /> {t(tab.label)}
                 {tab.key === 'exceptions' && exceptionCount > 0 && (
                   <span className={tabBadgeCls}>{exceptionCount}</span>
@@ -162,7 +201,9 @@ export function JournalEntryShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <TabActionSlot.Provider value={actionSlot}>
-        <DateScope module="journal"><div className="pt-5">{children}</div></DateScope>
+        <JeUploadContext.Provider value={{ open: handleUploadClick, busy: isUploading }}>
+          <DateScope module="journal"><div className="pt-5">{children}</div></DateScope>
+        </JeUploadContext.Provider>
       </TabActionSlot.Provider>
     </div>
   );

@@ -497,12 +497,14 @@ export default function DocumentsPageClient() {
     try {
       const category = (folderTypeMap[activeFolder] || undefined) as FinancialDocument['type'] | undefined;
       await uploadDocuments(Array.from(files), category);
-      toast.success(`${files.length} dokumen berhasil disimpan`, {
-        description: 'File asli tersimpan di server dan bisa di-download.',
+      toast.success(`${files.length} ${files.length === 1 ? 'document' : 'documents'} saved`, {
+        description: 'The original files are stored and can be downloaded.',
       });
       setShowUploadZone(false);
     } catch (err) {
-      toast.error('Gagal mengunggah dokumen', { description: err instanceof Error ? err.message : String(err) });
+      const pesan = err instanceof Error ? err.message : String(err);
+      if (pesan.includes('already in the app')) toast.warning('Some files were not processed', { description: pesan });
+      else toast.error('Upload failed', { description: pesan });
     } finally {
       setUploading(false);
     }

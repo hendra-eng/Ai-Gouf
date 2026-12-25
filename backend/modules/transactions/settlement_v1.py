@@ -209,6 +209,8 @@ def create(p:Create,user=Depends(_require_level_v1(3))):
         if e.correction_id and s.query(E).filter_by(correction_id=e.correction_id).first():fail("Request already linked to a settlement.")
         try:validate(s,cid,e)
         except ValueError as exc:fail(str(exc))
+        from . import duplicate_guard as ganda
+        ganda.kembar(s,E,"settlement","event_date",client_id=cid,module=e.module,kind=e.kind,event_date=e.event_date,amount=e.amount,invoice_id=e.invoice_id,target_invoice_id=e.target_invoice_id,source_line_id=e.source_line_id,reason=e.reason)
         s.add(e);s.flush();audit(s,e,user,"DRAFT");s.commit();return sukses(data=event_dict(e,event_vouchers(s,cid,[e])))
 @router.post("/events/{ident}/evidence")
 async def upload(ident:UUID,management_client_id:UUID,file:UploadFile=File(...),user=Depends(_require_level_v1(3))):

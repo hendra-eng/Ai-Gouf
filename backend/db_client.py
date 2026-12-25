@@ -7289,7 +7289,7 @@ def _je_evaluasi_baris_staging(je_number: Optional[str], tanggal: Any, payload: 
     seimbang = abs(d - c) < 0.01 and d > 0
     tgl = payload.get("entry_date") or tanggal
     masalah = je_akun_bermasalah(lines, peta)
-    valid = seimbang and bool((je_number or "").strip()) and tgl is not None and not masalah
+    valid = seimbang and bool((je_number or "").strip()) and tgl is not None and not masalah and not payload.get("blocked")
     catatan = [x for x in (notes_lama or "").split("; ") if x and not x.startswith(JE_COA_NOTE_PREFIX)]
     if masalah:
         catatan.append(f"{JE_COA_NOTE_PREFIX}: " + ", ".join(sorted(masalah)) + ".")
@@ -8156,7 +8156,7 @@ def je_aset_batalkan(source_file_id: str, items: List[Dict[str, Any]], updated_b
     return hasil
 
 
-def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], created_by_name: Optional[str] = None) -> Dict[str, int]:
+def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], created_by_name: Optional[str] = None, limit: Optional[int] = None) -> Dict[str, int]:
     """Tombol "Create Journal" tab Source Data: naikkan baris VALID satu file jadi draft Journal Entry
     (+ seluruh baris debit/kredit dari payload staging). client_id = akun yang login (pemilik draft,
     sama seperti alur import lama). Idempoten: baris yang sudah punya draft_id dilewati; je_number
@@ -8164,7 +8164,9 @@ def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], cre
     atomik (create_je_draft_with_lines) lalu baris ditandai draft_id -- bukan satu transaksi besar,
     jadi kalau gagal di tengah, jalankan ulang aman (yang sudah jadi tidak dobel).
     Entry yang masih punya baris akun aset tetap yang belum dicocokkan (Match Assets) dilewati -> skipped_asset_unmatched
-    (kecuali JE_ASSET_MATCH_REQUIRED=false). Entry lain di file yang sama tetap dibuat."""
+    (kecuali JE_ASSET_MATCH_REQUIRED=false). Entry lain di file yang sama tetap dibuat.
+    limit = maksimal jurnal baru per panggilan (file besar dikerjakan bertahap); `remaining` = yang belum sempat dibuat.
+    Jurnal bernomor otomatis (payload.auto_number) yang nomornya keburu dipakai jurnal lain mendapat nomor berikutnya."""
     file_row = get_je_source_file_by_id(source_file_id) or {}
     file_name = file_row.get("file_name")
     je_coa_terapkan_pemetaan(source_file_id, [], updated_by=client_id)  # cek ulang akun ke COA terbaru sebelum membuat jurnal
@@ -8177,7 +8179,7 @@ def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], cre
         peta_coa_p, _ = peta_coa_untuk_import(file_row.get("management_client_id"))
         peta_aset_p = peta_akun_aset_tetap(file_row.get("management_client_id"))
 
-    dibuat = tidak_valid = sudah_pernah = bentrok = aset_belum = 0
+    dibuat = tidak_valid = sudah_pernah = bentrok = aset_belum = sisa = 0
     for r in rows:
         if r.get("draft_id"):
             sudah_pernah += 1
@@ -8197,9 +8199,14 @@ def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], cre
         if peta_aset_p and _je_baris_aset(lines, peta_coa_p, peta_aset_p):
             aset_belum += 1
             continue
-        if get_je_draft_by_client_and_number(client_id, no, file_row.get("management_client_id")):
-            bentrok += 1
+        if limit and dibuat >= limit:
+            sisa += 1
             continue
+        if get_je_draft_by_client_and_number(client_id, no, file_row.get("management_client_id")):
+            if not payload.get("auto_number"):
+                bentrok += 1
+                continue
+            no = "AUTO"
         draft_data = {
             "client_id": client_id,
             "management_client_id": file_row.get("management_client_id"),
@@ -8208,7 +8215,10 @@ def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], cre
             "period_label": payload.get("period_label") or f"{tgl.month:02d}/{tgl.year}",
             "description": payload.get("description") or r.get("description"),
             "source_type": payload.get("source_type") or r.get("source_type") or "Import",
-            "source_reference": file_name,
+            "source_reference": (payload.get("reference") or file_name or "")[:100] or None,
+            "import_file_name": file_name,
+            "is_adjustment": bool(payload.get("is_adjustment")),
+            "adjustment_category": payload.get("adjustment_category") if payload.get("is_adjustment") else None,
             "currency": payload.get("currency") or "IDR",
             "status": "draft",
             "created_by_name": created_by_name,
@@ -8228,6 +8238,7 @@ def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], cre
         "skipped_already_promoted": sudah_pernah,
         "skipped_number_conflict": bentrok,
         "skipped_asset_unmatched": aset_belum,
+        "remaining": sisa,
     }
 
 
@@ -8281,6 +8292,7 @@ def create_je_draft_with_lines(
         session.flush()  # isi draft.id sebelum dipakai FK baris di bawah
         if source_row is not None:
             source_row.draft_id=draft.id
+            source_row.je_number=draft.je_number
             source_row.edited_by=created_by
             source_row.edited_at=datetime.now(timezone.utc)
 
@@ -8299,7 +8311,7 @@ def create_je_draft_with_lines(
             je_number=draft.je_number,
             event_type="Created",
             description=(
-                f"Journal entry {draft.je_number} dibuat dari file import ({draft.source_reference})."
+                f"Journal entry {draft.je_number} dibuat dari file import ({draft_data.get('import_file_name') or draft.source_reference})."
                 if draft.source_type == "Import" and draft.source_reference
                 else f"Journal entry {draft.je_number} dibuat manual."
             ),
@@ -8347,8 +8359,9 @@ JE_STATUS_BISA_HAPUS = ("draft", "pending", "exception", "rejected")
 _TOLERANSI_BALANCE_JE = Decimal("0.01")
 
 
-def _validasi_posting_je_draft(session, draft: "JournalEntryDraft", lines: List["JournalEntryDraftLine"]) -> List[str]:
-    """Alasan draft JE TIDAK boleh diposting (list kosong = boleh)."""
+def _validasi_posting_je_draft(session, draft: "JournalEntryDraft", lines: List["JournalEntryDraftLine"], coa_per: Optional[Dict[str, Any]] = None) -> List[str]:
+    """Alasan draft JE TIDAK boleh diposting (list kosong = boleh). coa_per = simpanan COA per klien selama satu aksi massal."""
+    coa_per = {} if coa_per is None else coa_per
     alasan: List[str] = []
     if len(lines) < 2:
         return ["Journal needs at least 2 lines."]
@@ -8371,17 +8384,18 @@ def _validasi_posting_je_draft(session, draft: "JournalEntryDraft", lines: List[
         alasan.append("Negative debit or credit is not allowed.")
     # Kalau klien punya master COA, semua akun jurnal WAJIB ada di COA-nya.
     if draft.management_client_id:
-        coa = {
-            r[0] for r in session.query(ManagementClientCoa.acc_no).filter(
-                ManagementClientCoa.client_id == draft.management_client_id,
-                ManagementClientCoa.deleted_at.is_(None), ManagementClientCoa.is_active.is_(True),
-            ).all()
-        }
+        if draft.management_client_id not in coa_per:
+            coa_per[draft.management_client_id] = ({
+                r[0] for r in session.query(ManagementClientCoa.acc_no).filter(
+                    ManagementClientCoa.client_id == draft.management_client_id,
+                    ManagementClientCoa.deleted_at.is_(None), ManagementClientCoa.is_active.is_(True),
+                ).all()
+            }, peta_kode_ke_acc_no(draft.management_client_id, session=session))
+        coa, peta_coa = coa_per[draft.management_client_id]
         if not coa:
             alasan.append("Configure an active chart of accounts before posting.")
         if coa:
             # Baris yang masih memakai kode lama klien (source_acc_no) diubah ke acc_no dulu.
-            peta_coa = peta_kode_ke_acc_no(draft.management_client_id, session=session)
             for l in lines:
                 normalisasi_kode_objek(l, "account_code", "account_name", peta_coa)
             tidak_ada = sorted({l.account_code for l in lines if l.account_code and l.account_code not in coa})
@@ -8448,6 +8462,7 @@ def ubah_status_je_drafts(
     posting_date: Optional[date] = None,
     alasan: Optional[str] = None,
     warnings_acknowledged: bool = False,
+    batch_ids: Optional[List[str]] = None,
 ) -> Dict[str, List[Dict[str, Any]]]:
     """Ubah status banyak draft JE sekaligus (1 transaksi DB). Draft yang tidak
     memenuhi syarat dilewati (`skipped` + alasan), sisanya tetap diproses.
@@ -8478,6 +8493,9 @@ def ubah_status_je_drafts(
                 lines_per.setdefault(l.draft_id, []).append(l)
 
         sekarang = datetime.now(timezone.utc)
+        # Riwayat pembanding dibaca sekali untuk semua jurnal, sebelum ada yang berubah status.
+        peringatan = ctl.warnings_for_many(session, list(drafts.values()), lines_per, batch_ids or draft_ids) if drafts and aksi == "post" else {}
+        coa_per: Dict[str, Tuple[set, Dict[str, Tuple[str, str]]]] = {}
         for draft_id in dict.fromkeys(draft_ids):
             d = drafts.get(draft_id)
             if d is None:
@@ -8522,13 +8540,13 @@ def ubah_status_je_drafts(
                 if evidence_required and not d.reversal_of and not session.query(JeAttachment.id).filter(JeAttachment.draft_id==d.id).first():
                     hasil["skipped"].append({"id":draft_id,"je_number":d.je_number,"reason":"Supporting attachment required by company policy."})
                     continue
-                masalah = _validasi_posting_je_draft(session, d, lines_per.get(draft_id, []))
+                masalah = _validasi_posting_je_draft(session, d, lines_per.get(draft_id, []), coa_per)
                 if masalah:
                     hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": " ".join(masalah)})
                     continue
                 d.total_debit = sum((l.debit for l in lines_per.get(draft_id, [])), Decimal(0))
                 d.total_credit = sum((l.credit for l in lines_per.get(draft_id, [])), Decimal(0))
-                flags = ctl.warnings_for(session, d, lines_per.get(draft_id, []))
+                flags = peringatan.get(draft_id, [])
                 if flags and not warnings_acknowledged:
                     hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": "Pre-post review required: " + " ".join(flags)})
                     continue

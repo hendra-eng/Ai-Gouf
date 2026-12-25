@@ -14,7 +14,8 @@ import db_client as db
 from ..auth.v1 import get_current_user_v1
 from ..management.clients_v1 import _require_level_v1
 from ..api_response import sukses
-from .je_policy import next_month, signature, amount_outlier, reversal_amounts, independent_approval
+from statistics import median
+from .je_policy import next_month, signature, reversal_amounts, independent_approval
 
 router = APIRouter(prefix="/api/v1/transactions/journal-entries/controls", tags=["journal-controls"])
 settings_router = APIRouter(prefix="/api/v1/management/settings", tags=["journal-controls"])
@@ -33,6 +34,16 @@ def draft_access(session, did, user, lock=False, minimum=1):
         raise HTTPException(404, "Journal not found.")
     require_company(user, d.management_client_id,minimum,session)
     return d
+
+def drafts_access(session, ids, user, minimum=1):
+    """draft_access for many journals: one query, access checked once per company."""
+    ids = list(dict.fromkeys(str(i) for i in ids))
+    found = {d.id: d for d in session.query(D).filter(D.id.in_(ids), D.deleted_at.is_(None)).all()}
+    if len(found) != len(ids):
+        raise HTTPException(404, "Journal not found.")
+    for company in {d.management_client_id for d in found.values()}:
+        require_company(user, company, minimum, session)
+    return [found[i] for i in ids]
 
 def allow_self(session, company):
     row = session.get(db.JeControlSetting, company) if company else None
@@ -58,35 +69,86 @@ def lines_for(session, did):
     return session.query(L).filter(L.draft_id == did, L.deleted_at.is_(None)).order_by(L.line_no).all()
 
 def warnings_for(session, d, lines):
-    """Explainable, deterministic anomaly detection, scoped to company/currency."""
-    if not d.management_client_id:
-        return []
-    history = session.query(D).filter(D.management_client_id == d.management_client_id,
-        D.currency == d.currency, D.deleted_at.is_(None), D.id != d.id,
-        D.entry_date >= d.entry_date - timedelta(days=365),
-        D.entry_date <= d.entry_date, D.status.in_(["posted", "approved", "draft", "pending"])).all()
-    amount = sum((Decimal(x.debit or 0) for x in lines), Decimal(0))
-    sig = signature(lines)
-    flags = []
-    candidates = [h for h in history if
-        (d.source_reference and h.source_reference == d.source_reference) or
-        (abs((d.entry_date-h.entry_date).days) <= 7 and Decimal(h.total_debit or 0) == amount)]
-    for h in candidates[:50]:
-        same_ref = bool(d.source_reference and h.source_reference == d.source_reference)
-        if same_ref or signature(lines_for(session, h.id)) == sig:
-            flags.append(f"Possible duplicate: {h.je_number} ({h.entry_date}); {'same reference' if same_ref else 'same accounts and amounts'}.")
-            if len(flags) >= 5: break
-    posted = [h for h in history if h.status == "posted" and h.source_type == d.source_type and h.adjustment_category == d.adjustment_category]
-    if len(posted) >= 5:
-        amounts = [Decimal(h.total_debit or 0) for h in posted if h.total_debit and h.total_debit > 0]
-        base=amount_outlier(amount,amounts)
-        if base is not None:
-            flags.append(f"Unusual amount: {amount:,.2f} exceeds 3× historical median {base:,.2f} ({len(amounts)} comparable journals).")
-        accounts = set(r[0] for r in session.query(L.account_code).filter(L.draft_id.in_([h.id for h in posted]), L.deleted_at.is_(None)).all())
-        unusual = sorted({l.account_code for l in lines} - accounts)
-        if unusual:
-            flags.append("Unusual accounts for this journal type: " + ", ".join(unusual))
-    return flags
+    return warnings_for_many(session, [d], {d.id: lines}).get(d.id, [])
+
+def warnings_for_many(session, drafts, lines_by_draft, batch=()):
+    """Explainable, deterministic anomaly detection, scoped to company/currency. {draft id: warnings}.
+
+    History is read once for the whole batch. Journals of one uploaded file are never duplicates of each other: the file
+    lists them as separate transactions. `batch` = every journal the user is posting together; the ones already posted by an
+    earlier part of the same batch are not "history" yet, so the result does not depend on how the batch is split."""
+    out = {}
+    batch = {str(x) for x in batch}
+    companies = {}
+    for d in drafts:
+        if d.management_client_id:
+            companies.setdefault(d.management_client_id, []).append(d)
+    for company, group in companies.items():
+        first, last = min(d.entry_date for d in group) - timedelta(days=365), max(d.entry_date for d in group)
+        history = session.query(D.id, D.je_number, D.entry_date, D.total_debit, D.currency, D.status, D.source_type, D.adjustment_category, D.source_reference).filter(
+            D.management_client_id == company, D.deleted_at.is_(None), D.entry_date >= first, D.entry_date <= last,
+            D.status.in_(["posted", "approved", "draft", "pending"])).order_by(D.entry_date, D.je_number).all()
+        by_amount, by_ref, comparable = {}, {}, {}
+        for h in history:
+            by_amount.setdefault((h.currency, Decimal(h.total_debit or 0)), []).append(h)
+            if h.source_reference:
+                by_ref.setdefault((h.currency, h.source_reference), []).append(h)
+            if h.status == "posted" and h.id not in batch:
+                comparable.setdefault((h.currency, h.source_type, h.adjustment_category), []).append(h)
+        F, R = db.JournalEntrySourceFile, db.JournalEntrySourceRow
+        files = session.query(F.id, F.file_name).filter(F.management_client_id == company).all()
+        file_names = {name[:100] for _, name in files}
+        file_of = dict(session.query(R.draft_id, R.source_file_id).filter(R.source_file_id.in_([i for i, _ in files]), R.draft_id.isnot(None)).all()) if files else {}
+        picked = {}
+        for d in group:
+            amount = sum((Decimal(x.debit or 0) for x in lines_by_draft.get(d.id, [])), Decimal(0))
+            # The name of an uploaded file is shared by all of its journals, so it says nothing about duplicates.
+            ref = d.source_reference if d.source_reference and d.source_reference not in file_names else None
+            found = {h.id: h for h in (by_ref.get((d.currency, ref), []) if ref else [])}
+            found.update({h.id: h for h in by_amount.get((d.currency, amount), []) if abs((d.entry_date - h.entry_date).days) <= 7})
+            own = file_of.get(d.id)
+            picked[d.id] = (amount, ref, [h for h in found.values() if h.id != d.id and d.entry_date - timedelta(days=365) <= h.entry_date <= d.entry_date and not (own and file_of.get(h.id) == own)][:50])
+        other = {h.id for _, ref, hs in picked.values() for h in hs if not (ref and h.source_reference == ref)}
+        signatures = {}
+        for n in range(0, len(other), 1000):
+            for l in session.query(L.draft_id, L.account_code, L.debit, L.credit).filter(L.draft_id.in_(sorted(other)[n:n+1000]), L.deleted_at.is_(None)).all():
+                signatures.setdefault(l.draft_id, []).append(l)
+        signatures = {i: signature(ls) for i, ls in signatures.items()}
+        accounts = {}
+        if any(len(v) >= 5 for v in comparable.values()):
+            for cur, kind, cat, code, day in session.query(D.currency, D.source_type, D.adjustment_category, L.account_code, D.entry_date).join(L, L.draft_id == D.id).filter(
+                    D.management_client_id == company, D.deleted_at.is_(None), D.status == "posted", D.entry_date >= first, D.entry_date <= last, L.deleted_at.is_(None),
+                    *([D.id.notin_(sorted(batch))] if batch else [])).distinct().all():
+                accounts.setdefault((cur, kind, cat), {}).setdefault(code, []).append(day)
+        bases = {}
+        for d in group:
+            lines = lines_by_draft.get(d.id, [])
+            amount, ref, hs = picked[d.id]
+            sig = signature(lines)
+            flags = []
+            for h in hs:
+                same_ref = bool(ref and h.source_reference == ref)
+                if same_ref or signatures.get(h.id) == sig:
+                    flags.append(f"Possible duplicate: {h.je_number} ({h.entry_date}); {'same reference' if same_ref else 'same accounts and amounts'}.")
+                    if len(flags) >= 5: break
+            kind = (d.currency, d.source_type, d.adjustment_category)
+            start = d.entry_date - timedelta(days=365)
+            key = (kind, d.entry_date)
+            if key not in bases:
+                posted = [h for h in comparable.get(kind, []) if start <= h.entry_date <= d.entry_date]
+                amounts = [Decimal(h.total_debit or 0) for h in posted if h.total_debit and h.total_debit > 0]
+                bases[key] = (len(posted), len(amounts), median(amounts) if len(amounts) >= 5 else None)
+            n_posted, n_amounts, base = bases[key]
+            if n_posted >= 5:
+                if base and amount > 3 * base:
+                    flags.append(f"Unusual amount: {amount:,.2f} exceeds 3× historical median {base:,.2f} ({n_amounts} comparable journals).")
+                seen = accounts.get(kind, {})
+                unusual = sorted({l.account_code for l in lines if not any(start <= day <= d.entry_date for day in seen.get(l.account_code, ()))})
+                if unusual:
+                    flags.append("Unusual accounts for this journal type: " + ", ".join(unusual))
+            if flags:
+                out[d.id] = flags
+    return out
 
 class SettingIn(BaseModel):
     allow_self_approval: bool
@@ -152,10 +214,12 @@ class CheckIn(BaseModel):
 def check(payload: CheckIn, user=Depends(_require_level_v1(3))):
     result = []
     with db.SessionLocal() as s:
-        for did in payload.draft_ids:
-            d = draft_access(s,did,user)
-            flags = warnings_for(s,d,lines_for(s,d.id))
-            if flags: result.append(dict(id=d.id, je_number=d.je_number, warnings=flags))
+        drafts = drafts_access(s,payload.draft_ids,user)
+        lines = {}
+        for l in s.query(L).filter(L.draft_id.in_([d.id for d in drafts]), L.deleted_at.is_(None)).order_by(L.line_no).all():
+            lines.setdefault(l.draft_id,[]).append(l)
+        flags = warnings_for_many(s,drafts,lines,payload.draft_ids)
+        result = [dict(id=d.id, je_number=d.je_number, warnings=flags[d.id]) for d in drafts if flags.get(d.id)]
     return sukses(data=result)
 
 @router.get("/attachments/{draft_id}")
@@ -177,6 +241,9 @@ async def upload_attachment(draft_id: UUID, file: UploadFile=File(...), user=Dep
         raise HTTPException(422,"Use a valid PDF, PNG, JPG, XLSX or DOCX up to 10 MB.")
     with db.SessionLocal() as s:
         d=draft_access(s,draft_id,user,True,minimum=3)
+        from .duplicate_guard import DataGanda, PESAN, lampiran_sama
+        if lampiran_sama(data, (x for (x,) in s.query(db.JeAttachment.content).filter_by(draft_id=d.id,size=len(data)).all())):
+            raise DataGanda(f"{PESAN} This file is already attached to {d.je_number}.")
         r=db.JeAttachment(draft_id=d.id,filename=filename,size=len(data),content=data,created_by=user["id"])
         s.add(r); s.flush()
         db._log_je(s,d,"Attachment",f"Evidence attached: {filename}",user.get("nama"),user["id"])

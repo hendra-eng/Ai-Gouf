@@ -44,6 +44,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, or_, text
 from sqlalchemy.exc import IntegrityError
 from fastapi import HTTPException
+from . import duplicate_guard as ganda
 from .final_access import require_company
 
 import db_client as dbc
@@ -258,7 +259,7 @@ def _validasi_dan_susun(session, payload: BillIn, exclude_id: Optional[str], own
     if not invoice_no:
         err("invoice_number", "Vendor invoice number is required.")
     elif _duplikat_invoice(session, mcid, vendor, invoice_no, exclude_id):
-        err("invoice_number", f"Invoice {invoice_no} from {vendor} already exists for this company.")
+        err("invoice_number", f"{ganda.PESAN} Invoice {invoice_no} from {vendor} already exists for this company.")
 
     PT = dbc.PurchaseTransaction
     # Nomor draft yang dihapus secara aman boleh dipakai ulang; histori tetap disimpan.
@@ -521,6 +522,7 @@ def buat_bill(payload: BillIn, current_user: Dict[str, Any] = Depends(_require_l
             session.add(dbc.PurchaseTransactionLine(
                 **b, transaction_id=tx.id, client_id=tx.client_id, line_no=idx, created_by=current_user.get("id"),
             ))
+        ganda.periksa_tersimpan(session, payload.management_client_id, "purchase", tx.id)
         session.commit()
         session.refresh(tx)
         return sukses(
@@ -528,7 +530,7 @@ def buat_bill(payload: BillIn, current_user: Dict[str, Any] = Depends(_require_l
             message="Bill submitted for approval." if payload.submit else "Bill saved as draft.",
             status_code=201,
         )
-    except HTTPException:
+    except (HTTPException, ganda.DataGanda):
         session.rollback()
         raise
     except IntegrityError as exc:

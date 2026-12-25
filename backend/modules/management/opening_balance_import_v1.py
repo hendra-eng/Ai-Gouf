@@ -128,6 +128,7 @@ import re
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
+import json
 from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional, Tuple
 from uuid import UUID
@@ -3577,6 +3578,15 @@ async def upload_import(
             raise _Gagal("The file has no data rows.", kode="NO_ROWS")
         if len(baris) > MAKS_BARIS:
             raise _Gagal(f"The file has {len(baris)} rows — the maximum is {MAKS_BARIS}.", kode="TOO_MANY_ROWS")
+
+        # File yang isinya sama persis dengan yang terakhir disetujui tidak perlu diproses lagi.
+        terakhir = session.query(IMP).filter(IMP.opening_balance_id == ob.id, IMP.module == m, IMP.status == "approved").order_by(IMP.created_at.desc()).first()
+        if terakhir is not None and terakhir.total_rows == len(baris):
+            isi_baris = lambda xs: sorted(json.dumps([str(g("coa_id") or ""), f"{Decimal(g('debit') or 0):.2f}", f"{Decimal(g('credit') or 0):.2f}", g("status"), g("data") or {}],
+                                                     sort_keys=True, default=str) for g in xs)
+            if isi_baris([x.get for x in baris]) == isi_baris([(lambda r: lambda k: getattr(r, k))(r) for r in session.query(ROW).filter(ROW.import_id == terakhir.id).all()]):
+                raise _Gagal(f"This data is already in the app, so it was not processed. It was approved from {terakhir.file_name} on {terakhir.created_at:%d %b %Y}.",
+                             kode="DUPLICATE_DATA", status_code=409)
 
         # Batch lama yang belum di-submit tidak relevan lagi -> dibatalkan otomatis.
         for lama in session.query(IMP).filter(

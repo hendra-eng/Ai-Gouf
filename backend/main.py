@@ -322,6 +322,15 @@ async def _validation_exception_handler_v1(request: Request, exc: RequestValidat
     return await request_validation_exception_handler(request, exc)
 
 
+from modules.transactions.duplicate_guard import DataGanda as _DataGanda, respon as _respon_data_ganda
+
+
+@app.exception_handler(_DataGanda)
+async def _data_ganda_handler(request: Request, exc: _DataGanda):
+    """Data yang di-upload / diketik sudah ada di aplikasi -> 409 dengan catatan yang jelas."""
+    return _respon_data_ganda(exc.pesan)
+
+
 @app.exception_handler(StarletteHTTPException)
 async def _http_exception_handler_v1(request: Request, exc: StarletteHTTPException):
     if request.url.path.startswith("/api/v1/"):

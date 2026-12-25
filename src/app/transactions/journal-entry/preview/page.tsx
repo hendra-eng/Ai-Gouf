@@ -2,16 +2,16 @@
 import JeEvidence from '../components/JeEvidence';
 import JeRiskReview from '../components/JeRiskReview';
 import JeFixActions from '../components/JeFixActions';
-import JeWorkflow from '../components/JeWorkflow';
+import JeProgress from '../components/JeProgress';
+import { JeEmptyState } from '../components/JeUploadContext';
 import { formatAuditTime, formatAccountingDate } from '@/lib/transactionTime';
 import { Trash2 } from 'lucide-react';
-import Link from 'next/link';
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
-  Search, Check, X, Eye, Info, FileText, Clock, ShieldCheck, BookOpen,
-  Hash, CalendarDays, Workflow, FileSpreadsheet, CheckCircle, Send,
+  Search, Check, X, BookOpen, ChevronLeft, ChevronRight,
+  Hash, FileSpreadsheet, CheckCircle, Send,
 } from 'lucide-react';
 import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs';
 import { useAuth } from '@/lib/auth';
@@ -24,7 +24,6 @@ import SalesLoading from '@/app/transactions/sales/components/SalesLoading';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { JeErrorBanner } from '@/app/transactions/journal-entry/components/JeNotice';
 import JeAdjBadge, { JeAdjToggle } from '@/app/transactions/journal-entry/components/JeAdjBadge';
-import SimpleKpiCard, { kpiNote } from '@/components/shared/SimpleKpiCard';
 
 type JEStatus = JeUiStatus;
 
@@ -99,16 +98,8 @@ function JPanel({ title, subtitle, leading, action, children, className = '', fl
   );
 }
 
-// Kartu KPI -- desain sama dengan JournalKpiTile di Sales Preview.
-function KpiTile({ label, value, pct, pctLabel, icon: Icon }: {
-  label: string; value: string; pct: number; pctLabel: string; icon: React.ElementType;
-}) {
-  return <SimpleKpiCard label={label} value={value} icon={Icon} note={kpiNote(undefined, pct, pctLabel)} />;
-}
-
-// Kartu langkah (1-4) -- gaya StepCard di Sales Preview.
-function StepCard({ step, icon: Icon, title, aside, flush, children }: {
-  step: number;
+// Kartu bagian -- gaya StepCard di Sales Preview.
+function StepCard({ icon: Icon, title, aside, flush, children }: {
   icon: React.ElementType;
   title: React.ReactNode;
   aside?: React.ReactNode;
@@ -119,9 +110,6 @@ function StepCard({ step, icon: Icon, title, aside, flush, children }: {
     <section className="flex h-full flex-col overflow-hidden rounded-[10px] border border-neutral-200 bg-white">
       <div className="flex items-center justify-between gap-3 border-b border-neutral-200 bg-white px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-xs font-semibold text-neutral-700">
-            {step}
-          </span>
           <h4 data-zafeb-type="subsection-title" className="flex min-w-0 items-center gap-2 truncate text-sm font-semibold text-neutral-900">
             <Icon size={15} className="shrink-0 text-neutral-700" />
             <span className="truncate">{title}</span>
@@ -152,11 +140,10 @@ function Rows({ rows }: { rows: RowSpec[] }) {
 
 type StatusFilter = 'all' | JEStatus;
 
-// Gaya tombol aksi di baris tab -- sama persis dengan ACTION_BTN_* di Sales Journal Preview
-// (outline = Approve All, primary = Post All).
 const ACTION_BTN_BASE = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
 const ACTION_BTN_SECONDARY = `${ACTION_BTN_BASE} border border-neutral-300 bg-white text-neutral-800 hover:border-neutral-700 hover:bg-neutral-50`;
-const ACTION_BTN_PRIMARY = `${ACTION_BTN_BASE} border border-[#0F7D4E] bg-[#0F7D4E] text-white hover:bg-[#0B653E]`;
+const NAV = 'rounded-lg border border-neutral-300 bg-white p-1.5 text-neutral-700 hover:border-neutral-700 disabled:opacity-30';
+const BAR_BTN = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
 
 export default function JournalPreviewPage() {
   const { t } = useLanguage();
@@ -164,8 +151,8 @@ export default function JournalPreviewPage() {
   const { user } = useAuth();
   const clientId = user?.id ?? null;
   const { drafts: backendDrafts, loading, error, refresh } = useJeDrafts(clientId);
-  const journalEntries = useMemo(() => backendDrafts.map(mapJeDraftToUi).filter(e=>e.status!=='posted'), [backendDrafts]);
-  const postedCount=backendDrafts.filter(e=>e.status==='posted').length;
+  const semuaJurnal = useMemo(() => backendDrafts.map(mapJeDraftToUi), [backendDrafts]);
+  const journalEntries = useMemo(() => semuaJurnal.filter(e=>e.status!=='posted'), [semuaJurnal]);
   const role=jeRoleLevel(user?.role);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -192,7 +179,7 @@ export default function JournalPreviewPage() {
   }, [journalEntries]);
 
   const statusTabs: { key: StatusFilter; label: string; count: number }[] = [
-    { key: 'all', label: 'Semua', count: stats.total },
+    { key: 'all', label: 'All', count: stats.total },
     { key: 'draft', label: 'Draft', count: stats.draft },
     { key: 'pending', label: 'Pending', count: stats.pending },
     { key: 'approved', label: 'Approved', count: stats.approved },
@@ -224,51 +211,23 @@ export default function JournalPreviewPage() {
   const totalCredit = lines.reduce((s, l) => s + l.credit, 0);
   const isBalanced = !linesLoading && !linesError && lines.length>=2 && totalDebit>0 && lines.every(l=>!!l.accountCode && ((l.debit>0&&l.credit===0)||(l.credit>0&&l.debit===0))) && Math.abs(totalDebit-totalCredit)<0.01;
 
-  const persen = (n: number, d: number) => (d > 0 ? (n / d) * 100 : 0);
+  const posisi = je ? filteredEntries.findIndex(e => e.id === je.id) : -1;
+  // Setelah disetujui / diposting, jurnal berikutnya langsung terbuka supaya pemeriksaan tidak terputus.
+  const buka = (i: number) => { const e = filteredEntries[i]; if (!e) return; setSelectedId(e.id); setSelectorPage(Math.floor(i / JE_PAGE_SIZE) + 1); };
 
-  // ---- Approve All / Post All (tombol di baris tab) -- cara kerja sama dengan Sales Journal Preview ----
-  // Berlaku untuk SEMUA journal entry di antrian (tidak terpengaruh pencarian/filter di panel kiri):
-  //   Approve All -> JE yang belum disetujui (draft / pending / exception);  Post All -> JE yang sudah Approved.
-  // Tiap tombol hanya dirender kalau masih ada JE yang bisa diproses; kalau sudah habis, tombolnya hilang.
-  // Syarat lengkap (role, jurnal seimbang, akun ada di COA, dst) tetap diputuskan backend; JE yang tidak lolos
-  // dikembalikan sebagai "skipped" lengkap dengan alasannya.
+  // Approve / Post SATU jurnal yang sedang dilihat. Approve dan Post massal ada di panel langkah (JeProgress).
   const [bulkBusy, setBulkBusy] = useState<'approve' | 'post' | null>(null);
-  const bisaDiapprove = useMemo(() => filteredEntries.filter(e => role>=JE_ACTION_LEVEL.approve && JE_ACTION_FROM.approve.includes(e.status)), [filteredEntries,role]);
-  const bisaDipost = useMemo(() => filteredEntries.filter(e => role>=JE_ACTION_LEVEL.post && JE_ACTION_FROM.post.includes(e.status)), [filteredEntries,role]);
-
-  // t() tidak punya parameter: kalimat utuh dengan placeholder {n} diterjemahkan dulu, baru diisi.
-  const isi = (kunci: string, nilai: Record<string, number>) =>
-    Object.entries(nilai).reduce((teks, [k, v]) => teks.split(`{${k}}`).join(String(v)), t(kunci));
-
-  const ringkasSkip = (skipped: { id: string; je_number: string | null; reason: string }[]) =>
-    skipped.slice(0, 3).map(f => `${f.je_number ?? f.id}: ${f.reason}`).join('\n') +
-    (skipped.length > 3 ? `\n${isi('…dan {n} lainnya', { n: skipped.length - 3 })}` : '');
-
-  const jalankanBulk = async (aksi: Extract<JeStatusAction, 'approve' | 'post'>, ids?: string[]) => {
-    const target = (aksi === 'approve' ? bisaDiapprove : bisaDipost).filter(e=>!ids||ids.includes(e.id));
-    if (target.length === 0 || bulkBusy) return;
-    const konfirmasi = aksi === 'approve'
-      ? isi('Setujui {n} journal entry sekaligus?', { n: target.length })
-      : isi('Posting {n} journal entry ke buku besar sekaligus?', { n: target.length });
-    if (!window.confirm(konfirmasi)) return;
+  const jalankan = async (aksi: Extract<JeStatusAction, 'approve' | 'post'>) => {
+    if (!je || bulkBusy) return;
+    if (aksi === 'post' && !window.confirm(`Post ${je.jeNumber} to the ledger?`)) return;
+    const berikutnya = filteredEntries[posisi + 1]?.id ?? filteredEntries[posisi - 1]?.id ?? null;
     setBulkBusy(aksi);
-    const toastId = toast.loading(t(aksi === 'approve' ? 'Menyetujui...' : 'Memposting...'));
     try {
-      const res = await runJeDraftAction(aksi, target.map(e => e.id));
-      toast.dismiss(toastId);
-      if (res.done.length) {
-        toast.success(isi(aksi === 'approve' ? '{n} journal entry disetujui' : '{n} journal entry diposting', { n: res.done.length }));
-      }
-      if (res.skipped.length) {
-        const judul = aksi === 'approve' ? '{n} journal entry tidak bisa disetujui' : '{n} journal entry tidak bisa diposting';
-        toast.error(isi(judul, { n: res.skipped.length }), { description: ringkasSkip(res.skipped), duration: 12000 });
-      }
-      if (!res.done.length && !res.skipped.length) {
-        toast.info(t(aksi === 'approve' ? 'Tidak ada journal entry yang perlu disetujui.' : 'Tidak ada journal entry yang perlu diposting.'));
-      }
+      const res = await runJeDraftAction(aksi, [je.id]);
+      if (res.done.length) { toast.success(`${je.jeNumber} ${aksi === 'approve' ? 'approved' : 'posted to the ledger'}`); setSelectedId(berikutnya); }
+      if (res.skipped.length) toast.error(`${je.jeNumber} was not ${aksi === 'approve' ? 'approved' : 'posted'}`, { description: res.skipped[0].reason, duration: 12000 });
     } catch (err) {
-      toast.dismiss(toastId);
-      toast.error(err instanceof Error ? err.message : t(aksi === 'approve' ? 'Gagal menyetujui' : 'Gagal memposting jurnal'));
+      toast.error(err instanceof Error ? err.message : 'The action could not be completed.');
     } finally {
       setBulkBusy(null);
     }
@@ -278,22 +237,8 @@ export default function JournalPreviewPage() {
     if(!je||!window.confirm('Delete this unposted journal draft?'))return;
     try{const res=await runJeDraftAction('bulk-delete',[je.id]);if(res.done.length)toast.success('Draft deleted');if(res.skipped.length)toast.error(res.skipped[0].reason);}catch(err){toast.error(err instanceof Error?err.message:'Delete failed');}
   };
-  const actionBar = bisaDiapprove.length === 0 && bisaDipost.length === 0 ? null : (
-    <div className={`${salesFont.className} flex flex-wrap items-center justify-end gap-2`}>
-      {bisaDiapprove.length > 0 && (
-        <button onClick={() => jalankanBulk('approve')} disabled={bulkBusy !== null} className={ACTION_BTN_SECONDARY}>
-          <CheckCircle size={14} /> {bulkBusy === 'approve' ? t('Menyetujui...') : t('Approve filtered')} ({bisaDiapprove.length})
-        </button>
-      )}
-      {bisaDipost.length > 0 && (
-        <button onClick={() => jalankanBulk('post')} disabled={bulkBusy !== null} className={ACTION_BTN_PRIMARY}>
-          <Send size={14} /> {bulkBusy === 'post' ? t('Memposting...') : t('Post filtered')} ({bisaDipost.length})
-        </button>
-      )}
-    </div>
-  );
-
-  if (loading) {
+  // Muat ulang di belakang layar tidak mengosongkan halaman (dialog dan pilihan tetap di tempatnya).
+  if (loading && semuaJurnal.length === 0) {
     return (
       <div className={`${salesFont.className} space-y-6`}>
         <JournalEntryTabs activeTab="preview" />
@@ -304,33 +249,35 @@ export default function JournalPreviewPage() {
   }
 
   if (!je) {
+    const disaring = journalEntries.length > 0;
     return (
-      <div className={`${salesFont.className} space-y-6`}>
+      <div className={`${salesFont.className} space-y-5`}>
         <JournalEntryTabs activeTab="preview" />
         {error && <JeErrorBanner message={error} onRetry={refresh} />}
-        <button className="text-sm underline" onClick={()=>{setSearch("");setStatusFilter("all");setOnlyAdj(false);}}>Clear search and filters</button><SalesLoading loading={false} message="No journal entries to preview yet." />
+        {semuaJurnal.length === 0 ? <JeEmptyState /> : (<>
+          <JeProgress entries={semuaJurnal} />
+          <div className="rounded-[10px] border border-neutral-300 bg-white px-6 py-14 text-center">
+            <p className="text-base font-semibold text-neutral-900">{disaring ? 'No journal matches' : 'Nothing left to review'}</p>
+            <p className="mt-1 text-sm text-neutral-600">{disaring ? 'Change the search or show every status.' : 'Every journal has been posted to the ledger.'}</p>
+            {disaring && <button className={`${ACTION_BTN_SECONDARY} mt-4`} onClick={()=>{setSearch('');setStatusFilter('all');setOnlyAdj(false);}}>Show all</button>}
+          </div>
+        </>)}
       </div>
     );
   }
 
   return (
     <div className={`${salesFont.className} space-y-5`}>
-      <JournalEntryTabs activeTab="preview" tabActions={actionBar} />
+      <JournalEntryTabs activeTab="preview" />
       {error && <JeErrorBanner message={error} onRetry={refresh} />}
 
-      {/* KPI -- desain sama dengan Sales Preview */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiTile label={t('Review Queue')} value={String(stats.total)} pct={100} pctLabel={t('dari seluruh jurnal')} icon={FileText} />
-        <KpiTile label={t('Menunggu Review')} value={String(stats.draft + stats.pending)} pct={persen(stats.draft + stats.pending, stats.total)} pctLabel={t('dari seluruh jurnal')} icon={Clock} />
-        <KpiTile label={t('Siap Posting')} value={String(stats.approved)} pct={persen(stats.approved, stats.total)} pctLabel={t('dari seluruh jurnal')} icon={ShieldCheck} />
-        <KpiTile label={t('Diposting')} value={String(postedCount)} pct={persen(postedCount, stats.total+postedCount)} pctLabel={t('dari seluruh jurnal')} icon={BookOpen} />
-      </div>
+      <JeProgress entries={semuaJurnal} />
 
       <div className="flex flex-col items-start gap-4 lg:flex-row">
         {/* Kiri: daftar journal entry */}
         <JPanel
           className="w-full flex-shrink-0 lg:sticky lg:top-4 lg:w-80"
-          title="Awaiting Approve / Post"
+          title="Journals to review"
           leading={iconBadge(<FileSpreadsheet size={17} />)}
           flush
         >
@@ -341,12 +288,12 @@ export default function JournalPreviewPage() {
                 type="text"
                 value={search}
                 onChange={e => { setSearch(e.target.value); setSelectorPage(1); }}
-                placeholder={t('Cari nomor JE atau deskripsi...')}
+                placeholder="Search number or description"
                 className="w-full rounded-lg border border-neutral-300 bg-card py-1.5 pl-9 pr-3 text-xs text-neutral-900 placeholder:text-neutral-500 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300"
               />
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {statusTabs.map(tab => {
+              {statusTabs.filter(tab => tab.count > 0 || tab.key === statusFilter || tab.key === 'all').map(tab => {
                 const on = statusFilter === tab.key;
                 return (
                   <button
@@ -355,7 +302,7 @@ export default function JournalPreviewPage() {
                     onClick={() => { setStatusFilter(tab.key); setSelectorPage(1); }}
                     className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${on ? 'border-neutral-300 bg-neutral-200 text-neutral-900' : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400 hover:bg-neutral-50'}`}
                   >
-                    {t(tab.label)} <span className="text-neutral-600">{tab.count}</span>
+                    {t(tab.label)} <span className="text-neutral-600">{tab.count.toLocaleString('id-ID')}</span>
                   </button>
                 );
               })}
@@ -372,7 +319,7 @@ export default function JournalPreviewPage() {
 
           <div className="scrollbar-thin max-h-[560px] space-y-2 overflow-y-auto p-3">
             {paginatedEntries.length === 0 && (
-              <div className="py-8 text-center text-xs text-neutral-600">{t('Tidak ada journal entry yang cocok.')}</div>
+              <div className="py-8 text-center text-xs text-neutral-600">No journal matches.</div>
             )}
             {paginatedEntries.map(e => {
               const aktif = je.id === e.id;
@@ -389,7 +336,7 @@ export default function JournalPreviewPage() {
                     <span className="block break-words text-xs font-semibold leading-snug text-[#0F7D4E]">{e.jeNumber}<JeAdjBadge show={e.isAdjustment} category={e.adjustmentCategory} reversalOf={e.reversalOf} className="ml-1.5 align-middle" /></span>
                     <span className="mt-0.5 block truncate text-[11px] font-semibold text-neutral-800">{e.description}</span>
                     <span className="mt-1.5 flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-medium text-neutral-700">{e.date || '—'}</span>
+                      <span className="text-[11px] font-medium text-neutral-700">{formatAccountingDate(e.date)}</span>
                       <StatusPill status={e.status} label={t(STATUS_LABEL[e.status])} />
                     </span>
                     <span className="mt-1 block text-sm font-semibold tabular-nums text-neutral-900">{fmt(e.totalDebit)}</span>
@@ -411,61 +358,25 @@ export default function JournalPreviewPage() {
 
         {/* Kanan: detail */}
         <div className="min-w-0 flex-1 space-y-4">
-          {/* Header: ringkasan journal entry */}
           <JPanel
-            title={t('Journal Preview Detail')}
-            subtitle={t('Tinjau journal entry sebelum diposting ke buku besar')}
-            leading={iconBadge(<Eye size={17} />)}
-            action={<StatusPill status={je.status} label={t(STATUS_LABEL[je.status])} />}
+            title={<>{je.jeNumber} <JeAdjBadge show={je.isAdjustment} category={je.adjustmentCategory} reversalOf={je.reversalOf} className="ml-1 align-middle" /></>}
+            subtitle={formatAccountingDate(je.date)}
+            action={<>
+              <StatusPill status={je.status} label={STATUS_LABEL[je.status]} />
+              <span className="ml-2 hidden whitespace-nowrap text-xs tabular-nums text-neutral-500 sm:inline">{(posisi + 1).toLocaleString('id-ID')} of {filteredEntries.length.toLocaleString('id-ID')}</span>
+              <button type="button" aria-label="Previous journal" disabled={posisi <= 0} onClick={() => buka(posisi - 1)} className={NAV}><ChevronLeft size={14} /></button>
+              <button type="button" aria-label="Next journal" disabled={posisi >= filteredEntries.length - 1} onClick={() => buka(posisi + 1)} className={NAV}><ChevronRight size={14} /></button>
+            </>}
           >
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[10px] border border-neutral-200 bg-neutral-50 p-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-[11px] font-semibold text-neutral-600 ring-1 ring-neutral-200">JE</span>
-                <div className="min-w-0">
-                  <p className="break-words text-sm font-semibold text-[#0F7D4E]">{je.jeNumber} <JeAdjBadge show={je.isAdjustment} category={je.adjustmentCategory} reversalOf={je.reversalOf} className="ml-1 align-middle" /></p>
-                  <p className="truncate text-xs font-semibold text-neutral-700">{je.description}</p>
-                </div>
-              </div>
-              <div className="ml-auto text-right">
-                <p className="text-[10px] font-semibold uppercase leading-tight tracking-wide text-neutral-600">{t('Total Debit')}</p>
-                <p className="mt-1 text-xl font-semibold leading-none tabular-nums tracking-tight text-neutral-900">{fmt(totalDebit || je.totalDebit)}</p>
-              </div>
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+              <p className="min-w-0 flex-1 text-sm font-medium text-neutral-800">{je.description || 'No description'}</p>
+              <p className="text-xl font-semibold leading-none tabular-nums tracking-tight text-neutral-900">{fmt(totalDebit || je.totalDebit)}</p>
             </div>
-            <JeWorkflow entry={je} balanced={isBalanced} />
+            {je.notes && <p className="mt-3 border-t border-neutral-200 pt-3 text-xs text-neutral-600">{je.notes}</p>}
           </JPanel>
 
-          {/* 1-3. Reference, Dates, Workflow */}
-          <div className="grid grid-cols-1 gap-4">
-            <StepCard step={1} icon={Hash} title="Transaction Information">
-              <Rows rows={[
-                { label: t('JE Number'), value: <span className="font-mono">{je.jeNumber}</span> },
-                { label: t('Source Type'), value: je.sourceType || '—' },
-                { label: t('Source Reference'), value: je.sourceReference || '—' },
-                { label: t('Type'), value: je.isAdjustment ? `${t('Adjusting entry')}${je.adjustmentCategory ? ` · ${je.adjustmentCategory}` : ''}` : t('Regular') },
-              ]} />
-              <div className="mt-3">{JE_ACTION_FROM.approve.includes(je.status)&&<JeAdjToggle entry={je} /> }</div>
-            </StepCard>
-            <StepCard step={2} icon={CalendarDays} title="Accounting Dates">
-              <Rows rows={[
-                { label: t('Entry Date'), value: formatAccountingDate(je.date) },
-                { label: t('Posting Date'), value: formatAccountingDate(je.postingDate) },
-                { label: t('Period'), value: je.period || '—' },
-              ]} />
-            </StepCard>
-            <StepCard step={3} icon={Workflow} title={t('Workflow')}>
-              <Rows rows={[
-                { label: t('Created by'), value: <>{je.createdBy || '—'} · {formatAuditTime(je.createdAt)}</> },
-                { label: t('Reviewed by'), value: je.reviewedBy || t('— Pending —') },
-                { label: t('Approved by'), value: je.approvedBy || t('— Pending —') },
-              ]} />
-            </StepCard>
-          </div>
-
-          <JeEvidence key={je.id} id={je.id} />
-          {je.status !== "posted" && <JeRiskReview key={je.id} id={je.id} />}
-          {/* 4. Journal Lines */}
+          {/* Baris debit/kredit tampil lebih dulu: itu yang diperiksa sebelum menyetujui. */}
           <StepCard
-            step={4}
             icon={BookOpen}
             title={t('Journal Lines')}
             flush
@@ -517,20 +428,33 @@ export default function JournalPreviewPage() {
             </div>}
           </StepCard>
 
-          <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-neutral-200 bg-white p-3 shadow-md">
-            <div className="flex-1 min-w-[170px] text-xs text-neutral-600">{je.status==='approved'?'Approved · ready to post.':'Review the journal before approval. Maker-checker and period policy are enforced by the server.'}</div>
-            <JeFixActions key={je.id} entry={je}/>
-            {role>=JE_ACTION_LEVEL['bulk-delete']&&JE_ACTION_FROM['bulk-delete'].includes(je.status)&&<button type="button" disabled={!!bulkBusy} onClick={deleteOne} className={ACTION_BTN_SECONDARY}><Trash2 size={14}/>Delete</button>}
-            {role>=JE_ACTION_LEVEL.approve&&JE_ACTION_FROM.approve.includes(je.status)&&<button type="button" disabled={!isBalanced||!!bulkBusy} onClick={()=>jalankanBulk('approve',[je.id])} className={ACTION_BTN_SECONDARY}><CheckCircle size={14}/>Approve</button>}
-            {role>=JE_ACTION_LEVEL.post&&je.status==='approved'&&<button type="button" disabled={!isBalanced||!!bulkBusy} onClick={()=>jalankanBulk('post',[je.id])} className={ACTION_BTN_PRIMARY}><Send size={14}/>Post to Ledger</button>}
-            <Link href="/transactions/journal-entry/posted" className={ACTION_BTN_SECONDARY}>Posted</Link>
-          </div>
-          {je.notes && (
-            <div className="flex items-start gap-2.5 rounded-[10px] border border-neutral-200 bg-neutral-50 p-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center text-neutral-600"><Info size={15} /></span>
-              <p className="text-xs font-medium text-neutral-700">{je.notes}</p>
+          <StepCard icon={Hash} title="Details">
+            <div className="grid gap-x-8 sm:grid-cols-2">
+              <Rows rows={[
+                { label: 'Source', value: je.sourceType || '—' },
+                { label: 'Reference', value: je.sourceReference || '—' },
+                { label: 'Type', value: je.isAdjustment ? `Adjusting entry${je.adjustmentCategory ? ` (${je.adjustmentCategory})` : ''}` : 'Regular' },
+              ]} />
+              <Rows rows={[
+                { label: 'Created by', value: `${je.createdBy || '—'}, ${formatAuditTime(je.createdAt)}` },
+                { label: 'Approved by', value: je.approvedBy || 'Not yet' },
+                { label: 'Period', value: je.period || '—' },
+              ]} />
             </div>
-          )}
+            {JE_ACTION_FROM.approve.includes(je.status) && <div className="mt-3 border-t border-neutral-200 pt-3"><JeAdjToggle entry={je} /></div>}
+          </StepCard>
+          <JeRiskReview key={`risk-${je.id}`} id={je.id} />
+          <JeEvidence key={`file-${je.id}`} id={je.id} />
+
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-[10px] border border-neutral-300 bg-white p-3 shadow-md">
+            <span className="mr-auto text-xs text-neutral-600">{linesLoading ? 'Loading the journal lines…' : !isBalanced ? 'Fix the journal lines before approving.' : je.status === 'approved' ? 'Approved and ready to post.' : je.status === 'rejected' ? 'Rejected. Edit it or reopen it.' : 'Check the lines, then approve.'}</span>
+            {role>=JE_ACTION_LEVEL['bulk-delete']&&JE_ACTION_FROM['bulk-delete'].includes(je.status)&&<button type="button" disabled={!!bulkBusy} onClick={deleteOne} className={`${BAR_BTN} border border-neutral-300 bg-white text-red-700 hover:border-red-400`}><Trash2 size={13}/> Delete</button>}
+            <JeFixActions key={je.id} entry={je}/>
+            {role>=JE_ACTION_LEVEL.approve&&JE_ACTION_FROM.approve.includes(je.status)&&<button type="button" disabled={!isBalanced||!!bulkBusy} onClick={()=>jalankan('approve')} className={`${BAR_BTN} bg-[#0F7D4E] text-white hover:bg-[#0B653E]`}><CheckCircle size={13}/> {bulkBusy==='approve'?'Approving…':'Approve'}</button>}
+            {role>=JE_ACTION_LEVEL.post&&je.status==='approved'&&<button type="button" disabled={!isBalanced||!!bulkBusy} onClick={()=>jalankan('post')} className={`${BAR_BTN} bg-[#0F7D4E] text-white hover:bg-[#0B653E]`}><Send size={13}/> {bulkBusy==='post'?'Posting…':'Post to ledger'}</button>}
+            {/* Ruang untuk tombol chat mengambang */}
+            <span aria-hidden className="w-12 shrink-0" />
+          </div>
         </div>
       </div>
     </div>

@@ -51,6 +51,7 @@ from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
 from ..management.clients_v1 import _require_level_v1
 from ..transactions import bank_cash_helpers as bc
+from ..transactions import duplicate_guard as ganda
 
 logger = get_module_logger("asset_other_transactions_v1")
 
@@ -1022,6 +1023,7 @@ def buat(payload: TransaksiRequest, current_user: Dict[str, Any] = Depends(_requ
         bc._wajib_klien(kid)
         _kunci(session, kid)
         t = _simpan(session, kid, payload, current_user)
+        ganda.periksa_tersimpan(session, kid, "other", t.id)
         g = _ajukan(session, kid, t, current_user) if payload.action == "submit" else None
         pesan["m"] = _pesan_simpan(t, g, payload.action)
         session.flush()
@@ -1235,6 +1237,11 @@ async def upload_lampiran(tx_id: UUID, client_id: str = Form(...), files: List[U
 
     def aksi(session):
         t = _ambil(session, kid, tx_id)
+        lama = [x for (x,) in session.query(ATT.content).filter(ATT.transaction_id == t.id, ATT.size_bytes.in_([len(d) for _, _, d in isi])).all()]
+        for nama, _, data in isi:
+            if ganda.lampiran_sama(data, lama):
+                raise ganda.DataGanda(f"{ganda.PESAN} {nama} is already attached to {t.journal_no}.")
+            lama.append(data)
         for nama, jenis, data in isi:
             session.add(ATT(client_id=kid, transaction_id=t.id, file_name=nama, content_type=jenis, size_bytes=len(data), content=data,
                             uploaded_by=current_user.get("id"), uploaded_by_name=_nama(current_user)))
@@ -1320,7 +1327,7 @@ def impor(payload: ImportRequest, current_user: Dict[str, Any] = Depends(_requir
         per_kode.update({dbc.kode_tampil_akun(a): a for a in list(per_kode.values())})
         tpl = {t.type_key: t for t in session.query(TPL).filter(TPL.client_id == kid, TPL.is_system.is_(True), TPL.deleted_at.is_(None)).all()}
         aturan = {(r.template_id, r.subtype): r for r in session.query(RUL).filter(RUL.client_id == kid).all()}
-        dibuat, gagal_ = [], []
+        dibuat, gagal_, sudah, ids = [], [], 0, []
         for b in payload.rows:
             try:
                 with session.begin_nested():
@@ -1353,20 +1360,27 @@ def impor(payload: ImportRequest, current_user: Dict[str, Any] = Depends(_requir
                     x = _simpan(session, kid, p, current_user)
                     x.source = "import"
                     session.flush()
+                    ganda.periksa_tersimpan(session, kid, "other", x.id, ids)
+                ids.append(str(x.id))
                 dibuat.append(x.journal_no)
+            except ganda.DataGanda as e:
+                sudah += 1
+                gagal_.append({"row": b.row, "reason": e.message})
             except _Gagal as e:
                 gagal_.append({"row": b.row, "reason": e.message})
             except ValueError as e:   # validasi pydantic TransaksiRequest
                 gagal_.append({"row": b.row, "reason": str(e).splitlines()[-1]})
-        return {"created": dibuat, "failed": gagal_}
+        return {"created": dibuat, "failed": gagal_, "already_in_app": sudah}
 
     try:
         data = bc._jalankan(aksi)
     except _Gagal as e:
         return bc._respon_gagal(e)
     pesan = f"{len(data['created'])} transaction(s) imported as draft."
-    if data["failed"]:
-        pesan += f" {len(data['failed'])} row(s) skipped."
+    if data["already_in_app"] and data["already_in_app"] == len(payload.rows):
+        return ganda.respon(f"{ganda.PESAN} Every transaction in this file already exists ({len(payload.rows):,}).")
+    lain = len(data["failed"]) - data["already_in_app"]
+    pesan += ganda.catatan_sebagian(data["already_in_app"]) + (f" {lain} row(s) skipped." if lain else "")
     if not data["created"]:
         return gagal(message=pesan, errors={"code": "NOTHING_DONE", "detail": data["failed"]}, status_code=422)
     return sukses(data=data, message=pesan)

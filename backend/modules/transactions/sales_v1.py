@@ -583,7 +583,12 @@ def buat_invoice(
             errors={"code": "DUPLICATE_INVOICE_NO", "field": "invoice_no"},
             status_code=409,
         )
-    dibuat = dbc.create_sales_invoice(payload.model_dump(), created_by=current_user.get("id"))
+    from . import duplicate_guard as ganda
+    with ganda.kunci(payload.management_client_id):
+        # refs dikosongkan: nomor invoice bawaan form selalu baru, jadi tidak membuktikan transaksinya berbeda.
+        ganda.tolak_bila_ganda(payload.management_client_id, ganda.dok_penjualan(
+            payload.invoice_no, payload.invoice_date, payload.customer_name, payload.dpp, payload.ppn, payload.description, refs=frozenset()))
+        dibuat = dbc.create_sales_invoice(payload.model_dump(), created_by=current_user.get("id"))
     if dibuat is None:
         return gagal(message="Gagal membuat invoice (kesalahan database).", status_code=500)
     return sukses(data=dibuat, message="Invoice berhasil dibuat.", status_code=201)

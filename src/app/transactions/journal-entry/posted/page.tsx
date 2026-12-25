@@ -1,28 +1,25 @@
 'use client';
 import ZafebSelect from '@/components/shared/ZafebSelect';
-import JeEvidence from '../components/JeEvidence';
-import JeWorkflow from '../components/JeWorkflow';
-import { JournalTable } from '../../components/PreviewLayout';
-import { formatAuditTime, formatAccountingDate } from '@/lib/transactionTime';
+import JeDetailPanel from '../components/JeDetailPanel';
+import { formatAuditTime } from '@/lib/transactionTime';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  Search, ArrowUpDown, MoreHorizontal, X, Eye, Copy, Download, Printer, ChevronLeft, ChevronRight, ChevronDown, Check,
+  Search, ArrowUpDown, MoreHorizontal, Eye, Copy, Download, Printer, ChevronLeft, ChevronRight, ChevronDown, Check,
   FileText, FileSpreadsheet, BookOpen, CalendarDays, Clock, ShieldCheck,
 } from 'lucide-react';
 import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
-import JeLinesTable from '@/app/transactions/journal-entry/components/JeLinesTable';
 import JePostedKpiTile from '@/app/transactions/journal-entry/components/JePostedKpiTile';
-import JeAdjBadge, { JeAdjToggle, JeReversalButton, JE_TYPE_OPTIONS, matchesJeType } from '@/app/transactions/journal-entry/components/JeAdjBadge';
+import JeAdjBadge, { JeReversalButton, JE_TYPE_OPTIONS, matchesJeType } from '@/app/transactions/journal-entry/components/JeAdjBadge';
 import JePostedPanel, { jeIconBadge } from '@/app/transactions/journal-entry/components/JePostedPanel';
 import { buildJeListReport, buildJeDetailReport, type JePrintRow } from '@/app/transactions/journal-entry/components/jePrintReports';
 import { printReport, type PrintFormat } from '@/lib/printExport';
 import { useAuth } from '@/lib/auth';
 import { useActiveClient } from '@/lib/activeClient';
-import { jeLineSegments,
-  useJeDrafts, useJeDraftLines, useJeActivityLogs, listJeDraftLines,
+import {
+  useJeDrafts, useJeActivityLogs, listJeDraftLines, listJeDraftsWithLines,
   mapJeDraftToUi, mapJeDraftLineToUi, type JeUiEntry,
 } from '@/lib/journalEntryStore';
 import { useKodeAkun } from '@/lib/accountCode';
@@ -36,15 +33,6 @@ function fmtDate(iso: string | null | undefined): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '-';
   return `${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-}
-/** "2 Jan 2024, 14:30" */
-function fmtDateTime(iso: string | null | undefined): string {
-  if (!iso) return '-';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '-';
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${hh}:${mm}`;
 }
 const todayLocal = () => {
   const d = new Date();
@@ -166,12 +154,9 @@ const TABLE_COLUMNS: { label: string; field: string; align?: 'right' }[] = [
   { label: 'Posting Date', field: 'postingDate' },
   { label: 'Journal No.', field: 'journalVoucherNo' },
   { label: 'JE Number', field: 'jeNumber' },
-  { label: 'Entry Date', field: 'date' },
   { label: 'Description', field: 'description' },
   { label: 'Source', field: 'sourceType' },
-  { label: 'Debit', field: 'totalDebit', align: 'right' },
-  { label: 'Credit', field: 'totalCredit', align: 'right' },
-  { label: 'Period', field: 'period' },
+  { label: 'Amount', field: 'totalDebit', align: 'right' },
   { label: 'Approved By', field: 'approvedBy' },
 ];
 
@@ -197,42 +182,28 @@ export default function JournalEntryPostedPage() {
   const [periodFilter, setPeriodFilter] = useState('all');
   const [sourceFilter, setSourceFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('All');
-  const [dateStart, setDateStart] = useState('');
-  const [dateEnd, setDateEnd] = useState('');
-  const [showDatePicker, setShowDatePicker] = useState(false);
   const [sortField, setSortField] = useState('postingDate');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
   // Selection / detail
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
-  useEffect(() => { // Esc menutup panel detail
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelectedId(null); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [showAllActivity, setShowAllActivity] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  const periods = useMemo(() => Array.from(new Set(postedEntries.map(t => t.period))), [postedEntries]);
+  const periods = useMemo(() => Array.from(new Set([...postedEntries].sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(t => t.period))), [postedEntries]);
   const sourceTypes = useMemo(() => Array.from(new Set(postedEntries.map(t => t.sourceType))), [postedEntries]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const start = dateStart ? new Date(dateStart) : null;
-    const end = dateEnd ? new Date(dateEnd + 'T23:59:59') : null;
     const data = postedEntries.filter(r => {
       if (q && !(r.jeNumber.toLowerCase().includes(q) || (r.journalVoucherNo ?? '').toLowerCase().includes(q) || r.description.toLowerCase().includes(q) || r.sourceReference.toLowerCase().includes(q))) return false;
       if (periodFilter !== 'all' && r.period !== periodFilter) return false;
       if (sourceFilter !== 'all' && r.sourceType !== sourceFilter) return false;
       if (!matchesJeType(r, typeFilter)) return false;
-      const raw = r.postingDate || r.date;
-      const d = raw ? new Date(raw) : null;
-      if (start && d && d < start) return false;
-      if (end && d && d > end) return false;
       return true;
     });
     data.sort((a, b) => {
@@ -243,14 +214,14 @@ export default function JournalEntryPostedPage() {
       return 0;
     });
     return data;
-  }, [postedEntries, search, periodFilter, sourceFilter, typeFilter, dateStart, dateEnd, sortField, sortDir]);
+  }, [postedEntries, search, periodFilter, sourceFilter, typeFilter, sortField, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageSafe = Math.min(currentPage, totalPages);
   const paginated = filtered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
   const selected = filtered.find(r => r.id === selectedId) || null;
-  const { lines: selectedBackendLines, loading: linesLoading, error: linesError, refresh: refreshLines } = useJeDraftLines(selected?.id);
-  const selectedLines = useMemo(() => selectedBackendLines.map(mapJeDraftLineToUi), [selectedBackendLines]);
+  const urutan = selected ? filtered.findIndex(r => r.id === selected.id) : -1;
+  const pindahKe = (i: number) => { setSelectedId(filtered[i].id); setCurrentPage(Math.floor(i / pageSize) + 1); };
 
   // KPI
   const totalPosted = postedEntries.length;
@@ -270,8 +241,7 @@ export default function JournalEntryPostedPage() {
 
   const resetFilters = () => {
     setSearch(''); setPeriodFilter('all'); setSourceFilter('all'); setTypeFilter('all');
-    setDateStart(''); setDateEnd('');
-    setCurrentPage(1); setShowDatePicker(false);
+    setCurrentPage(1);
   };
 
   const toggleRow = (id: string) => {
@@ -309,9 +279,13 @@ export default function JournalEntryPostedPage() {
       return;
     }
     try {
+      // Banyak jurnal: semua baris diambil sekali, bukan satu permintaan per jurnal.
+      const semua = entries.length > 20 && activeClientId
+        ? new Map((await listJeDraftsWithLines(null, undefined, 'posted', activeClientId)).map(d => [d.id, d.lines]))
+        : null;
       const rows: JePrintRow[] = await Promise.all(entries.map(async (je) => ({
         ...je,
-        lines: (await listJeDraftLines(je.id)).map(mapJeDraftLineToUi),
+        lines: (semua?.get(je.id) ?? await listJeDraftLines(je.id)).map(mapJeDraftLineToUi),
       })));
       await printReport(buildJeListReport(rows, companyName, printedBy), format);
       toast.success('Export successful', { description: `${label}: ${rows.length} entries` });
@@ -333,7 +307,6 @@ export default function JournalEntryPostedPage() {
 
   const recentActivity = showAllActivity ? activityLogs : activityLogs.slice(0, 5);
 
-  // Tombol aksi di baris tab -- gaya tombol sama dengan Sales > Posted.
   const actionBar = (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <button onClick={() => exportEntries(filtered, 'excel', 'All data (filtered)')} className={ACTION_BTN_SECONDARY}>
@@ -352,7 +325,7 @@ export default function JournalEntryPostedPage() {
 
   return (
     <div>
-      <JournalEntryTabs activeTab="posted" tabActions={actionBar} />
+      <JournalEntryTabs activeTab="posted" />
 
       <div className={`${salesFont.className} space-y-4`}>
         {error && (
@@ -364,9 +337,9 @@ export default function JournalEntryPostedPage() {
 
         {/* KPI Cards -- desain sama dengan Sales > Posted */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <JePostedKpiTile label="Total Posted" value={String(totalPosted)} pct={pctOf(totalPosted, allEntries.length)} pctLabel="of all entries" icon={FileText} />
+          <JePostedKpiTile label="Total Posted" value={totalPosted.toLocaleString('id-ID')} pct={pctOf(totalPosted, allEntries.length)} pctLabel="of all entries" icon={FileText} />
           <JePostedKpiTile label="Posted Value" value={fmt(totalDebit)} pct={pctOf(totalDebit, allDebit)} pctLabel="of all entry value" icon={BookOpen} />
-          <JePostedKpiTile label="Posted Today" value={String(postedToday)} pct={pctOf(postedToday, totalPosted)} pctLabel="of total posted" icon={CalendarDays} />
+          <JePostedKpiTile label="Posted Today" value={postedToday.toLocaleString('id-ID')} pct={pctOf(postedToday, totalPosted)} pctLabel="of total posted" icon={CalendarDays} />
         </div>
 
         {/* Table + Drawer */}
@@ -387,39 +360,14 @@ export default function JournalEntryPostedPage() {
                 </div>
                 <div className="flex items-center justify-end gap-2">
                   <button onClick={resetFilters} className="text-xs font-semibold text-neutral-700 hover:text-neutral-900 hover:underline">Reset</button>
+                  {actionBar}
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <button onClick={() => setShowDatePicker(v => !v)} className={`flex items-center gap-1.5 text-xs border rounded-[6px] px-3 py-1.5 bg-card transition-colors ${showDatePicker ? 'border-neutral-700 ring-2 ring-neutral-300' : 'border-neutral-300 hover:border-neutral-500 hover:bg-neutral-50'}`}>
-                    <CalendarDays size={12} className="text-neutral-500" />
-                    <span className="text-neutral-500">Posting Period</span>
-                    <span className="font-medium text-neutral-900">
-                      {dateStart ? fmtDate(dateStart) : 'All'}
-                      {dateEnd ? ` – ${fmtDate(dateEnd)}` : ''}
-                    </span>
-                  </button>
-                  {showDatePicker && (
-                    <div className="absolute z-30 top-full mt-1 left-0 w-64 space-y-2 rounded-[6px] border border-neutral-300 bg-white p-3 shadow-xl">
-                      <div>
-                        <label className="text-[11px] font-medium text-neutral-500">From</label>
-                        <input type="date" value={dateStart} onChange={ev => setDateStart(ev.target.value)} className="w-full text-xs border border-neutral-300 rounded-[6px] px-2 py-1.5 bg-white text-neutral-900 mt-0.5 focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300" />
-                      </div>
-                      <div>
-                        <label className="text-[11px] font-medium text-neutral-500">To</label>
-                        <input type="date" value={dateEnd} onChange={ev => setDateEnd(ev.target.value)} className="w-full text-xs border border-neutral-300 rounded-[6px] px-2 py-1.5 bg-white text-neutral-900 mt-0.5 focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300" />
-                      </div>
-                      <button onClick={() => { setCurrentPage(1); setShowDatePicker(false); }} className="w-full rounded-[6px] bg-[#0F7D4E] py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700">
-                        Apply
-                      </button>
-                    </div>
-                  )}
-                </div>
-
                 <FilterSelect
                   value={periodFilter}
                   onChange={v => { setPeriodFilter(v); setCurrentPage(1); }}
-                  options={[{ value: 'all', label: 'All Periods' }, ...periods.map(p => ({ value: p, label: p }))]}
+                  options={[{ value: 'all', label: 'All Months' }, ...periods.map(p => ({ value: p, label: p }))]}
                 />
                 <FilterSelect
                   value={sourceFilter}
@@ -444,7 +392,7 @@ export default function JournalEntryPostedPage() {
               </div>
             </div>
             <div className="overflow-x-auto scrollbar-thin">
-              <table className="w-full min-w-[1200px] select-text border-separate border-spacing-0">
+              <table className="w-full min-w-[900px] select-text border-separate border-spacing-0">
                 <thead>
                   <tr className="bg-neutral-300">
                     <th className="py-2 px-3 w-8 leading-none border-t border-b border-neutral-800">
@@ -469,15 +417,15 @@ export default function JournalEntryPostedPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {loading && (
+                  {loading && allEntries.length === 0 && (
                     <tr><td colSpan={TABLE_COLUMNS.length + 2} className="py-2 px-2 text-center text-xs text-neutral-500">Loading posted journal entries…</td></tr>
                   )}
-                  {!loading && paginated.length === 0 && (
+                  {!(loading && allEntries.length === 0) && paginated.length === 0 && (
                     <tr>
                       <td colSpan={TABLE_COLUMNS.length + 2} className="py-2 px-2 text-center text-xs text-neutral-500"><span className="inline-flex items-center gap-1.5 rounded-full border border-transparent px-2 py-0.5 text-xs">No posted journal entries match your filters.</span></td>
                     </tr>
                   )}
-                  {!loading && paginated.map(row => (
+                  {paginated.map(row => (
                     <tr
                       key={row.id}
                       className={`cursor-pointer [&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200 text-xs ${selectedId === row.id ? '[&>td]:bg-neutral-100' : ''}`}
@@ -489,12 +437,9 @@ export default function JournalEntryPostedPage() {
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{fmtDate(row.postingDate)}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-blue-700">{row.journalVoucherNo || '—'}</td>
                       <td className="py-2 px-2 whitespace-nowrap font-medium text-[#0F7D4E]">{row.jeNumber}<JeAdjBadge show={row.isAdjustment} category={row.adjustmentCategory} reversalOf={row.reversalOf} className="ml-1.5 align-middle" />{reversedBy.has(row.jeNumber) && <span title={`Reversed by ${reversedBy.get(row.jeNumber)}`} className="ml-1.5 rounded border border-neutral-400 bg-neutral-100 px-1.5 py-px text-[10px] font-bold text-neutral-700">REVERSED</span>}</td>
-                      <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{fmtDate(row.date)}</td>
-                      <td className="py-2 px-2 max-w-[200px] truncate text-neutral-600" title={row.description}>{row.description}</td>
+                      <td className="py-2 px-2 w-full max-w-0 truncate text-neutral-700" title={row.description}>{row.description}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.sourceType}</td>
                       <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{fmt(row.totalDebit)}</td>
-                      <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{fmt(row.totalCredit)}</td>
-                      <td className="py-2 px-2 whitespace-nowrap text-neutral-600">{row.period}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{row.approvedBy || '—'}</td>
                       <td className="py-2 px-2" onClick={ev => ev.stopPropagation()}>
                         <div className="relative flex items-center gap-1">
@@ -558,80 +503,27 @@ export default function JournalEntryPostedPage() {
             </div>
           </div>
 
-          {/* Detail Drawer -- gaya panel & ringkasan seperti Sales > Posted */}
-          {selected && (() => {
-            const rows: [string, React.ReactNode][] = [
-              ['Journal No.', selected.journalVoucherNo || '—'],
-              ['Posting Date', fmtDate(selected.postingDate)],
-              ['Entry Date', fmtDate(selected.date)],
-              ['Source', selected.sourceType],
-              ['Source Ref', selected.sourceReference || '—'],
-              ['Period', selected.period],
-              ['Currency', selected.currency],
-              ['Created By', selected.createdBy],
-              ['Created At', formatAuditTime(selected.createdAt)],
-              ['Posted At', formatAuditTime(selected.postedAt)],
-              ['Reviewed By', selected.reviewedBy || '—'],
-              ['Approved By', selected.approvedBy || '—'],
-              ['Last Updated', formatAuditTime(selected.updatedAt)],
-            ];
-            return (
-              <JePostedPanel
-                className="w-full min-w-0"
-                title="Entry Detail"
-                leading={jeIconBadge(<FileText size={17} />)}
-                action={<button onClick={() => setSelectedId(null)} aria-label="Close" className="p-1 hover:bg-neutral-100 rounded transition-colors"><X size={16} className="text-neutral-500" /></button>}
-              >
-                <div className="mb-3 flex items-center gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0F7D4E] text-[11px] font-bold uppercase tracking-wider text-white">JE</div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-neutral-900">{selected.jeNumber} <JeAdjBadge show={selected.isAdjustment} category={selected.adjustmentCategory} reversalOf={selected.reversalOf} className="ml-1 align-middle" /></p>
-                    <p className="truncate text-xs font-medium text-neutral-500">{selected.description || selected.sourceType}</p>
-                  </div>
-                  <span className="ml-auto shrink-0"><PostedPill label="Posted" /></span>
-                </div>
-
-                <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-2.5">
-                  <p className="truncate text-[10px] font-semibold uppercase leading-tight tracking-wide text-neutral-500">Total Debit</p>
-                  <p className="mt-1.5 truncate text-lg font-semibold leading-none tabular-nums tracking-tight text-neutral-900">{fmt(selected.totalDebit)}</p>
-                </div>
-                <div className="mt-3 divide-y divide-neutral-200 text-xs">
-                  {rows.filter(([, v]) => v !== '—').map(([k, v]) => (
-                    <div key={k} className="flex items-center justify-between gap-3 py-2">
-                      <span className="text-neutral-500">{k}</span>
-                      <span className="text-sm font-semibold tabular-nums text-neutral-900 text-right break-words">{v}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <JeWorkflow entry={selected} balanced={!linesLoading&&!linesError&&selectedLines.length>=2&&selected.totalDebit>0&&Math.abs(selected.totalDebit-selected.totalCredit)<0.01}/>
-                <p className="mt-4 text-sm font-semibold">Journal Lines</p>
-                {linesError?<div role="alert" className="text-red-700 text-xs">{linesError} <button onClick={refreshLines} className="underline">Retry</button></div>:linesLoading?<p className="text-xs">Loading journal lines…</p>:
-                <JournalTable lines={selectedLines.map(l=>({key:l.id,code:l.accountCode,name:l.accountName,description:l.description,costCenter:jeLineSegments(l),debit:l.debit,credit:l.credit}))}
-                  totalDebit={selectedLines.reduce((n,l)=>n+l.debit,0)} totalCredit={selectedLines.reduce((n,l)=>n+l.credit,0)} showDescription showCostCenter labels={{costCenter:'Branch / Cost Center'}} formatAmount={fmt}/>}
-
-
-                {selected.notes && (
-                  <div className="mt-3 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
-                    <p className="text-xs text-neutral-700">{selected.notes}</p>
-                  </div>
-                )}
-
-                <div className="mt-3 flex gap-2 border-t border-neutral-200 pt-3">
-                  <button onClick={() => copyNumber(selected.jeNumber)} className={`${ACTION_BTN_SECONDARY} flex-1 justify-center`}>
-                    <Copy size={12} /> Copy JE No.
-                  </button>
-                </div>
-                <JeEvidence key={selected.id} id={selected.id} />
-                
-                <div className="mt-2">{selected.autoReverse ? <p className="text-xs text-neutral-600">Auto-reversal scheduled. Check Automation &amp; Controls.</p> : <JeReversalButton key={selected.id} entry={selected} all={allDrafts.map(mapJeDraftToUi)} onCreated={() => refresh()} />}</div>
-                <button disabled={linesLoading||!!linesError||!selectedLines.length} onClick={() => printEntry(selected, selectedLines)} className={`${ACTION_BTN_PRIMARY} mt-2 w-full justify-center`}>
-                  <Printer size={12} /> Print
-                </button>
-              </JePostedPanel>
-            );
-          })()}
         </div>
+
+        {selected && (
+          <JeDetailPanel
+            entry={selected}
+            status={<PostedPill label={reversedBy.has(selected.jeNumber) ? 'Posted, reversed' : 'Posted'} />}
+            onClose={() => setSelectedId(null)}
+            posisi={urutan >= 0 ? `${(urutan + 1).toLocaleString('id-ID')} of ${filtered.length.toLocaleString('id-ID')}` : undefined}
+            onPrev={urutan > 0 ? () => pindahKe(urutan - 1) : undefined}
+            onNext={urutan >= 0 && urutan < filtered.length - 1 ? () => pindahKe(urutan + 1) : undefined}
+            actions={lines => (<>
+              <button disabled={!lines.length} onClick={() => printEntry(selected, lines)} className={ACTION_BTN_SECONDARY}><Printer size={13} /> Print</button>
+              <button onClick={() => copyNumber(selected.jeNumber)} className={ACTION_BTN_SECONDARY}><Copy size={13} /> Copy number</button>
+            </>)}
+          >
+            <div className="rounded-lg border border-neutral-200 p-3">
+              <p className="mb-2 text-xs font-semibold text-neutral-900">Correct this journal</p>
+              {selected.autoReverse ? <p className="text-xs text-neutral-600">Auto-reversal scheduled. Check Automation &amp; Controls.</p> : <JeReversalButton key={selected.id} entry={selected} all={allDrafts.map(mapJeDraftToUi)} onCreated={() => refresh()} />}
+            </div>
+          </JeDetailPanel>
+        )}
 
         {/* Bottom Section -- panel sama dengan panel bawah Sales > Posted */}
         <div className="grid grid-cols-1 items-start gap-4">

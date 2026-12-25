@@ -68,6 +68,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 import db_client as dbc
+from . import duplicate_guard as ganda
 from .final_access import require_company, source_access, sales_row_access, source_operation
 from ..api_response import gagal, sukses
 from ..auth.v1 import get_current_user_v1
@@ -1226,6 +1227,7 @@ async def upload_purchase_import(
     file: UploadFile = File(...),
     management_client_id: str = Form(..., description="ID management_clients -- klien yang laporannya sedang diupload, WAJIB."),
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
+    _bergantian: None = Depends(ganda.unggah_bergantian),
 ):
     require_company(current_user,management_client_id,3)
     t0 = time.perf_counter()
@@ -1286,6 +1288,16 @@ async def upload_purchase_import(
             message=f"Template found but extraction failed: {e}",
             status_code=201,
         )
+
+    # Data yang sudah ada di aplikasi (halaman mana pun) tidak diproses lagi.
+    idx = [i for i, t in enumerate(blok) if not t["errors"] and t["purchase_date"]]
+    ada = await run_in_threadpool(ganda.saring_unggahan, management_client_id, [ganda.dok_pembelian(
+        t["purchase_no"], t["purchase_date"], t["vendor_name"], t["total_akhir"], t["pajak"], t.get("invoice_number"),
+        f"Purchase{' (' + t['dept'] + ')' if t['dept'] else ''} - {t['vendor_name']}") for t in (blok[i] for i in idx)])
+    if ada and len(ada) == len(idx):
+        return ganda.respon(ganda.kalimat(list(ada.values()), len(idx)))
+    buang = {idx[i] for i in ada}
+    blok = [t for i, t in enumerate(blok) if i not in buang]
 
     recipe = dict(template.get("mapping_rules") or {})
     # Settings > Account Mapping company menimpa akun UMUM template (akun per
@@ -1391,6 +1403,7 @@ async def upload_purchase_import(
             "staged": staged,
             "skipped_invalid": skipped_invalid,
             "skipped_duplicate": skipped_duplicate,
+            "already_in_app": len(ada),
             "with_warnings": with_warnings,
             "period_filter": info_periode,
             "transactions": hasil_tx,
@@ -1398,6 +1411,7 @@ async def upload_purchase_import(
         message=(
             f"{staged} of {len(blok)} purchase transactions saved to Source Data using a previously learned template -- use Create Transaction to turn them into drafts."
             + (f" Period {info_periode['label']} (from the file name): {info_periode['diambil']} taken, {info_periode['dilewati']} outside the period skipped." if info_periode else "")
+            + ganda.catatan_sebagian(len(ada))
         ),
         status_code=201,
     )

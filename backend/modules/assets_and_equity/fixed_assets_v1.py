@@ -872,6 +872,9 @@ def buat_aset(payload: AsetRequest, current_user: Dict[str, Any] = Depends(_requ
     def aksi(session):
         bc._wajib_klien(kid)
         _kunci_klien(session, kid)
+        from ..transactions import duplicate_guard as ganda
+        ganda.kembar(session, FA, "asset", "asset_code", client_id=kid, name=payload.name.strip(), purchase_date=payload.acquisition_date, cost=Decimal(str(payload.cost)),
+                     serial_number=_teks(payload.serial_number), reference=_teks(payload.reference), description=_teks(payload.description), location=_teks(payload.location))
         r = _isi_aset(session, kid, payload, current_user)
         if payload.post_acquisition:
             _cek_level(current_user, LEVEL_POST, "Posting the acquisition journal")

@@ -299,6 +299,8 @@ export interface UploadJeSourceFileResult extends Partial<BackendJeSourceFile> {
   file_name_period?: string | null;
   created: number;
   drafts: JeImportDraftResult[];
+  /** Jurnal yang persis sama sudah pernah di-upload dan dilewati (file kumulatif). */
+  already_uploaded?: number;
   /** Pesan tambahan dari backend (mis. ekstraksi gagal walau template cocok). */
   note?: string;
   /** Jumlah kode akun unik di file yang TIDAK ada / nonaktif di COA company (0 = semua cocok). */
@@ -436,14 +438,34 @@ export interface PromoteToJournalsResult {
   skipped_number_conflict: number;
   /** Entry yang dilewati karena masih punya baris akun aset tetap yang belum dicocokkan (Match Assets). */
   skipped_asset_unmatched?: number;
+  /** Jurnal yang belum sempat dibuat pada panggilan ini (file besar dikerjakan bertahap). */
+  remaining?: number;
 }
+
+/** Jurnal per permintaan ke server. File berisi ribuan jurnal dikerjakan bertahap supaya tidak terputus di tengah. */
+const JE_BATCH = 300;
 
 /** "Create Journal": naikkan baris VALID dari file ini jadi draft Journal Entry (muncul di tab JE
  *  Transaction akun yang login). Idempoten -- baris yang sudah pernah dibuat dilewati. */
-export async function promoteJeSourceFileToJournals(sourceFileId: string): Promise<PromoteToJournalsResult> {
-  const hasil = await post<PromoteToJournalsResult>(`${JE_BASE_URL}/source-files/${sourceFileId}/promote-to-journals`, {});
-  notifyJeChanged(); // baris source (draft_id) & daftar draft berubah
-  return hasil;
+export async function promoteJeSourceFileToJournals(
+  sourceFileId: string,
+  onProgress?: (created: number, total: number) => void,
+): Promise<PromoteToJournalsResult> {
+  let dibuat = 0;
+  try {
+    for (;;) {
+      const hasil = await post<PromoteToJournalsResult>(`${JE_BASE_URL}/source-files/${sourceFileId}/promote-to-journals?limit=${JE_BATCH}`, {});
+      const sudahAda = hasil.skipped_already_promoted - dibuat; // yang dibuat putaran sebelumnya terhitung "sudah ada"
+      dibuat += hasil.journals_created;
+      const sisa = hasil.remaining ?? 0;
+      onProgress?.(dibuat, dibuat + sisa);
+      if (sisa === 0 || hasil.journals_created === 0) {
+        return { ...hasil, journals_created: dibuat, skipped_already_promoted: sudahAda };
+      }
+    }
+  } finally {
+    notifyJeChanged(); // baris source (draft_id) & daftar draft berubah
+  }
 }
 
 // ------------------------------------------------------------
@@ -721,7 +743,8 @@ export function useJeDrafts(clientId: string | null | undefined, status?: string
   const refresh=useCallback(()=>{
     const id=++generation.current;
     if(!clientId||!activeClientId){setState({key,data:[],loading:false,error:null});return;}
-    setState({key,data:swrGet<BackendJeDraft[]>(key)??[],loading:true,error:null});
+    // Saat memuat ulang, data yang sedang tampil dipertahankan supaya halaman tidak berkedip kosong.
+    setState(prev=>({key,data:swrGet<BackendJeDraft[]>(key)??(prev.key===key?prev.data:[]),loading:true,error:null}));
     listJeDrafts(clientId,status,activeClientId).then(rows=>{
       if(id!==generation.current)return;
       const data=rows.filter(d=>String(d.management_client_id)===String(activeClientId));
@@ -779,26 +802,45 @@ export type JeStatusAction = 'approve' | 'post' | 'reject' | 'reopen' | 'bulk-de
 export async function runJeDraftAction(
   action: JeStatusAction,
   draftIds: string[],
-  opts: { postingDate?: string; reason?: string } = {},
+  opts: {
+    postingDate?: string; reason?: string; onProgress?: (done: number, total: number) => void;
+    /** Jurnal yang perlu dilihat sebelum diposting; kembalikan true untuk lanjut. Tanpa ini memakai dialog browser. */
+    onWarnings?: (rows: { id: string; je_number: string; warnings: string[] }[]) => Promise<boolean>;
+  } = {},
 ): Promise<JeStatusActionResult> {
   let acknowledged = false;
   if (action === 'post') {
     const reviews = await post<{id:string;je_number:string;warnings:string[]}[]>(`${JE_BASE_URL}/controls/check`, {draft_ids:draftIds});
     if (reviews.length) {
-      const detail = reviews.map(r => r.je_number + ':\n' + r.warnings.join('\n')).join('\n\n');
-      if (!window.confirm('PRE-POST RISK REVIEW\n\n' + detail + '\n\nContinue posting after reviewing these warnings?')) {
+      const detail = reviews.slice(0, 8).map(r => r.je_number + ':\n' + r.warnings.join('\n')).join('\n\n')
+        + (reviews.length > 8 ? `\n\n…and ${reviews.length - 8} more journals with warnings.` : '');
+      const lanjut = opts.onWarnings
+        ? await opts.onWarnings(reviews)
+        : window.confirm('PRE-POST RISK REVIEW\n\n' + detail + '\n\nContinue posting after reviewing these warnings?');
+      if (!lanjut) {
         throw new Error('Posting cancelled. Review the flagged journals first.');
       }
       acknowledged = true;
     }
   }
-  const hasil = await post<JeStatusActionResult>(`${JE_BASE_URL}/drafts/${action}`, {
-    draft_ids: draftIds,
-    posting_date: opts.postingDate || undefined,
-    reason: opts.reason || undefined,
-    warnings_acknowledged: acknowledged,
-  });
-  notifyJeChanged();
+  const hasil: JeStatusActionResult = { done: [], skipped: [] };
+  try {
+    for (let i = 0; i < draftIds.length; i += JE_BATCH) {
+      const bagian = await post<JeStatusActionResult>(`${JE_BASE_URL}/drafts/${action}`, {
+        draft_ids: draftIds.slice(i, i + JE_BATCH),
+        posting_date: opts.postingDate || undefined,
+        reason: opts.reason || undefined,
+        warnings_acknowledged: acknowledged,
+        // Seluruh jurnal yang diposting bersama, supaya bagian pertama tidak dianggap riwayat oleh bagian berikutnya.
+        batch_ids: action === 'post' && draftIds.length > JE_BATCH ? draftIds : undefined,
+      });
+      hasil.done.push(...bagian.done);
+      hasil.skipped.push(...bagian.skipped);
+      opts.onProgress?.(Math.min(i + JE_BATCH, draftIds.length), draftIds.length);
+    }
+  } finally {
+    notifyJeChanged();
+  }
   return hasil;
 }
 

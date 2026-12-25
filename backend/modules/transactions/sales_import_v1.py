@@ -104,6 +104,7 @@ from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 import db_client as dbc
+from . import duplicate_guard as ganda
 from .final_access import require_company, source_access, sales_row_access, source_operation
 from ..auth import core as auth
 from ..auth.v1 import get_current_user_v1
@@ -3236,6 +3237,32 @@ def _mapping_rules_file(mapping_rules: Optional[Dict[str, Any]], info_periode: O
     return hasil
 
 
+def _buang_yang_sudah_ada(company: str, baris: List[Dict[str, Any]], template: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], int, Optional[str]]:
+    """(baris yang perlu disimpan, jumlah yang sudah ada, pesan penolakan). Hanya baris valid yang dibandingkan."""
+    idx = [i for i, r in enumerate(baris) if r.get("is_valid") and r.get("tanggal")]
+    dok = [ganda.dok_penjualan(baris[i].get("no_invoice"), baris[i]["tanggal"], baris[i].get("nama_customer"), baris[i].get("dpp"), baris[i].get("ppn")) for i in idx]
+    ada = ganda.saring_unggahan(company, dok)
+    if not ada:
+        return baris, 0, None
+    resep = template.get("mapping_rules") or {}
+    if any((v.get("mapping_rules") or v).get("file_kumulatif") for v in (resep.get("variants") or [resep])):
+        # File kumulatif disimpan utuh: isinya menjadi acuan untuk membatalkan voucher yang hilang. Ditolak hanya bila persis sama.
+        if len(ada) == len(idx) and _jumlah_dari_template(company, template["id"]) in (0, len(idx)):
+            return baris, len(ada), ganda.kalimat(list(ada.values()), len(idx))
+        return baris, 0, None
+    if len(ada) == len(idx):
+        return baris, len(ada), ganda.kalimat(list(ada.values()), len(idx))
+    buang = {idx[i] for i in ada}
+    return [r for i, r in enumerate(baris) if i not in buang], len(ada), None
+
+
+def _jumlah_dari_template(company: str, template_id: str) -> int:
+    F, R, S = dbc.SalesSourceFile, dbc.SalesSourceRow, dbc.SalesInvoice
+    with dbc.SessionLocal() as s:
+        return s.query(S.id).join(R, R.id == S.source_row_id).join(F, F.id == R.source_file_id).filter(
+            F.management_client_id == company, F.template_id == template_id, S.deleted_at.is_(None)).count()
+
+
 @router.post(
     "/source-files/upload",
     summary="Upload file laporan penjualan (CSV/Excel/PDF) + ekstraksi otomatis pakai template (khusus Supervisor ke atas)",
@@ -3250,6 +3277,7 @@ async def upload_source_file(
     file: UploadFile = File(...),
     management_client_id: str = Form(..., description="ID management_clients -- klien yang laporannya sedang diupload, WAJIB."),
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
+    _bergantian: None = Depends(ganda.unggah_bergantian),
 ):
     require_company(current_user,management_client_id,3)
     content = await file.read()
@@ -3328,6 +3356,11 @@ async def upload_source_file(
             status_code=201,
         )
 
+    # Data yang sudah ada di aplikasi (halaman mana pun) tidak diproses lagi.
+    baris_ekstrak, sudah_ada, tolak = await run_in_threadpool(_buang_yang_sudah_ada, management_client_id, baris_ekstrak, template)
+    if tolak:
+        return ganda.respon(tolak)
+
     rows_valid = sum(1 for r in baris_ekstrak if r["is_valid"])
     rows_invalid = len(baris_ekstrak) - rows_valid
     duplicate_count = sum(1 for r in baris_ekstrak if r["is_duplicate_candidate"])
@@ -3382,11 +3415,12 @@ async def upload_source_file(
     await run_in_threadpool(dbc.touch_sales_import_template_usage, template["id"])
 
     return sukses(
-        data={**source_file, "template_matched": True, "rows_extracted": len(baris_ekstrak)},
+        data={**source_file, "template_matched": True, "rows_extracted": len(baris_ekstrak), "already_in_app": sudah_ada},
         message=(
             f"File berhasil diekstrak pakai template yang sudah dipelajari sebelumnya ({len(baris_ekstrak)} baris)."
             + (f" Periode {info_periode['label']} (dari nama file): {info_periode['diambil']} baris diambil, "
                f"{info_periode['dilewati']} baris di luar periode dilewati." if info_periode else "")
+            + ganda.catatan_sebagian(sudah_ada)
         ),
         status_code=201,
     )

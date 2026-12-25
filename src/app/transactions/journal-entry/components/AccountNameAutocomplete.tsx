@@ -33,6 +33,7 @@ export default function AccountNameAutocomplete({
   const listRef = useRef<HTMLUListElement | null>(null);
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
+  const [typed, setTyped] = useState(false); // ada ketikan yang belum dipilih -> Tab ikut memilih saran teratas
   const [rect, setRect] = useState<{ left: number; top: number; bottom: number; width: number } | null>(null);
 
   const suggestions = useMemo(() => {
@@ -75,6 +76,7 @@ export default function AccountNameAutocomplete({
 
   const pilih = (a: CoaAccount) => {
     onSelect(a);
+    setTyped(false);
     setOpen(false);
   };
 
@@ -95,6 +97,8 @@ export default function AccountNameAutocomplete({
         e.preventDefault();
         pilih(suggestions[highlight]);
       }
+    } else if (e.key === 'Tab' && typed && value.trim() && suggestions[highlight]) {
+      pilih(suggestions[highlight]);
     } else if (e.key === 'Escape') {
       setOpen(false);
     }
@@ -108,7 +112,7 @@ export default function AccountNameAutocomplete({
       <input
         ref={inputRef}
         value={value}
-        onChange={e => { onChange(e.target.value); setOpen(true); }}
+        onChange={e => { onChange(e.target.value); setTyped(true); setOpen(true); }}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={handleKeyDown}

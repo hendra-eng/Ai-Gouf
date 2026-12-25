@@ -1,0 +1,95 @@
+"""Upload Journal Entry tanpa template: buku kerja Excel -> jurnal (tanpa database)."""
+import sys
+from datetime import date
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+from openpyxl import Workbook
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules" / "transactions"))
+import je_workbook as w  # noqa: E402
+
+H = ["No", "COA", "AKUN", "MONTH", "Tanggal Transaksi", "Keterangan", "Supplier/Customer", "Debit", "Kredit", "Voucher Bantu", "Order ID"]
+A, B = date(2026, 1, 2), date(2026, 1, 3)
+
+
+def baris(akun, tgl, ket, d, c, pihak=None, v=None, ref=None, no=None):
+    return [no, akun, "x", 1, tgl, ket, pihak, d, c, v, ref]
+
+
+def baca(sembunyi=(), **sheets):
+    b = Workbook()
+    b.remove(b.active)
+    for nama, rows in sheets.items():
+        s = b.create_sheet(nama.replace("_", " "))
+        if nama in sembunyi:
+            s.sheet_state = "hidden"
+        for r in rows:
+            s.append(r)
+    f = BytesIO()
+    b.save(f)
+    return w.baca(f.getvalue(), "uji.xlsx")
+
+
+def isi(h):
+    return [([l["account_code"] for l in g["lines"]], g["total_debit"], g["errors"]) for g in h["groups"]]
+
+
+def test_debit_satu_blok_kredit_blok_lain_dipasangkan():
+    h = baca(GL=[H, ["CASH - JOURNAL"], baris(5235, A, "Driver", 100, 0, "Yana"), baris(5235, A, "Driver", 100, 0, "Agus"), baris(5235, B, "Tour", 70, 0),
+                 [None], baris(1101, B, "Tour", 0, 70), baris(1101, A, "Driver", 0, 100, "Agus"), baris(1101, A, "Driver", 0, 100, "Yana")])
+    assert isi(h) == [(["5235", "1101"], 100, []), (["5235", "1101"], 100, []), (["5235", "1101"], 70, [])]
+    assert [{l["description"] for l in g["lines"]} for g in h["groups"][:2]] == [{"Driver - Yana"}, {"Driver - Agus"}]
+
+
+def test_voucher_menang_dan_jurnal_banyak_baris():
+    h = baca(GL=[H, baris(6204, A, "BPJS", 60, None, v="B/1"), baris(6204, A, "Pajak", 40, None, v="B/1"), baris(6301, A, "Fee", 5, None, v="B/2"), [None],
+                 baris(1102, A, "BPJS", None, 100, v="B/1"), baris(1102, A, "Fee", None, 5, v="B/2")])
+    assert isi(h) == [(["6204", "6204", "1102"], 100, []), (["6301", "1102"], 5, [])]
+    assert [g["reference"] for g in h["groups"]] == ["B/1", "B/2"] and "row 2-3, 6" in h["groups"][0]["notes"]
+
+
+def test_kolom_no_urut_bukan_nomor_jurnal():
+    h = baca(GL=[H, baris(6301, A, "Fee", 5, None, no=1), baris(1102, A, "Fee", None, 5, no=2), baris(6301, B, "Fee", 5, None, no=3), baris(1102, B, "Fee", None, 5, no=4)])
+    assert len(h["groups"]) == 2 and not any(g["errors"] for g in h["groups"])
+
+
+def test_jurnal_penyesuaian_satu_blok_satu_jurnal():
+    h = baca(ADJ=[H, ["Adjustment Journal Tax"], baris(5235, A, "PPh 23", 1.005, 0, "A"), baris(6101, A, "PPh 23", 2.005, 0, "B"), baris(2309, A, "PPh 23", 0, 1.005, "A"), baris(2309, A, "PPh 23", 0, 2.005, "B"),
+                  [None], ["JURNAL ACCRUE VENDOR"], baris(6101, B, "Tiket", 9, 0), baris(2101, B, "Tiket", 0, 9)])
+    assert [(g["is_adjustment"], g["adjustment_category"], len(g["lines"]), g["errors"]) for g in h["groups"]] == [(True, "Tax", 4, []), (True, "Accrual", 2, [])]
+
+
+def test_tanpa_akun_dan_tidak_seimbang_tidak_dibuang():
+    h = baca(GL=[H, baris(6101, A, "a", 9, 0), baris(None, A, "a", 0, 9), [None], baris(6101, B, "tanpa lawan", 7, 0), [None], baris(6102, A, "ok", 3, 0), baris(1101, A, "ok", 0, 3)])
+    galat = {g["description"]: g["errors"] for g in h["groups"]}
+    assert "row 3" in galat["a"][0] and "Not balanced" in galat["tanpa lawan"][0] and not galat["ok"]
+    assert sum(g["total_debit"] for g in h["groups"]) == 19
+
+
+def test_sheet_saringan_laporan_dan_tersembunyi_dilewati():
+    gl = [H, baris(5237, A, "a", 9, 0), baris(5237, A, "b", 8, 0), [None], baris(1101, A, "a", 0, 9), baris(1101, A, "b", 0, 8)]
+    h = baca(("LAMA",), GL=gl, GL_COGS=[H, baris(5237, A, "a", 9, 0), baris(5237, A, "b", 8, 0)], LAMA=gl, TB=[["NO ACCOUNT", "ACCOUNT", "DEBET", "KREDIT"], [5237, "x", 17, 0]])
+    s = {x["sheet"]: x for x in h["sheets"]}
+    assert len(h["groups"]) == 2 and [n for n, x in s.items() if x["used"]] == ["GL"]
+    assert "taken from sheet GL" in s["GL COGS"]["reason"] and "Hidden" in s["LAMA"]["reason"]
+
+
+def test_sidik_tetap_untuk_file_kumulatif():
+    satu = [H, baris(5237, A, "a", 9, 0), baris(5237, A, "a", 9, 0), [None], baris(1101, A, "a", 0, 9), baris(1101, A, "a", 0, 9)]
+    dua = [H, ["judul baru"], *satu[1:], [None], baris(5237, B, "a", 9, 0), baris(1101, B, "a", 0, 9)]
+    a, b = ([g["fingerprint"] for g in baca(GL=x)["groups"]] for x in (satu, dua))
+    assert len(set(a)) == 2 and set(a) < set(b) and len(b) == 3
+
+
+def test_nominal_minus_dan_akun_debit_kredit_satu_baris():
+    h = baca(GL=[H, baris(4100, A, "retur", 0, -5), baris(1101, A, "retur", -5, 0)])
+    assert [(l["debit"], l["credit"]) for l in h["groups"][0]["lines"]] == [(5, 0), (0, 5)] and not h["groups"][0]["errors"]
+    h = baca(Jurnal=[["Tanggal", "Keterangan", "Akun Debit", "Akun Kredit", "Jumlah"], [A, "x", 6101, 1101, 50], [A, "y", 6102, 1101, 50]])
+    assert isi(h) == [(["6101", "1101"], 50, []), (["6102", "1101"], 50, [])] and h["groups"][0]["reference"] is None
+
+
+def test_tidak_ada_jurnal():
+    with pytest.raises(ValueError):
+        baca(Catatan=[["Nama", "Alamat"], ["a", "b"]])

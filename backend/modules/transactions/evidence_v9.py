@@ -110,7 +110,7 @@ def add_file(s,cid,module,ident,user,name,data,category,note,origin="upload",nat
     lock(s,cid,module+":"+str(ident))
     get_resource(s,cid,module,ident,True);record=get_record(s,cid,module,ident)
     found=file_query(s,cid).filter_by(module=module,resource_id=str(ident),sha256=checksum).first()
-    if found:fail(f"Identical file already registered ({found.filename}, {found.status}). Open its existing record.",409)
+    if found:fail(f"This data is already in the app, so it was not processed. This file is registered as {found.filename} ({found.status}).",409)
     count,total=s.query(func.count(F.id),func.coalesce(func.sum(F.size_bytes),0)).filter(F.client_id==cid,F.module==module,F.resource_id==str(ident)).one()
     if count>=p.MAX_FILES or total+len(data)>p.MAX_TOTAL:fail("Transaction evidence archive limit reached (25 files / 50 MB, including withdrawn files).",409)
     f=F(client_id=cid,module=module,resource_id=str(ident),source_number=(record["number"] or str(ident))[:255],source_date=record["day"],category=category,filename=name,mime=mime,size_bytes=len(data),sha256=checksum,content=data,origin=origin,native_id=str(native_id) if native_id else None,native_uploaded_by=str(native_by) if native_by else None,note=note,uploaded_by=user["id"],uploaded_by_name=actor(user),status="pending",revision=1)

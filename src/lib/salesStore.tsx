@@ -157,6 +157,8 @@ export async function deleteSalesSourceFile(id: string): Promise<void> {
 export interface UploadSalesSourceFileResult extends BackendSalesSourceFile {
   template_matched: boolean;
   rows_extracted: number;
+  /** Baris yang sudah ada di aplikasi (halaman mana pun) dan tidak diproses. */
+  already_in_app?: number;
 }
 
 /**

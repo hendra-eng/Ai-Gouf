@@ -215,6 +215,7 @@ class JeDraftStatusActionRequest(BaseModel):
     """Approve / Post / Reject / Reopen / Hapus banyak draft sekaligus."""
     draft_ids: List[UUID] = Field(..., min_length=1, max_length=5000)
     warnings_acknowledged: bool = False
+    batch_ids: List[UUID] = Field(default_factory=list, max_length=20000, description="Khusus /post -- semua jurnal yang diposting bersama saat dikirim bertahap.")
     posting_date: Optional[date] = Field(None, description="Khusus /post -- default = entry_date tiap jurnal.")
     reason: Optional[str] = Field(None, max_length=1000, description="Khusus /reject -- disimpan ke notes.")
 
@@ -511,6 +512,7 @@ def daftar_source_row(
 )
 def promote_source_file_to_journals(
     source_file_id: str,
+    limit: Optional[int] = Query(None, ge=1, le=5000, description="Maksimal jurnal baru per panggilan; ulangi selama `remaining` > 0. Kosong = semuanya."),
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
     with source_operation(source_file_id):
@@ -522,6 +524,7 @@ def promote_source_file_to_journals(
                 source_file_id,
                 client_id=current_user.get("id"),
                 created_by_name=current_user.get("nama") or current_user.get("username"),
+                limit=limit,
             )
         except Exception as e:
             print(f"Error promote_source_file_to_journals: {e}")
@@ -856,7 +859,14 @@ def buat_draft_dengan_baris(
 
     draft_data = payload.model_dump(exclude={"lines"})
     lines_data = [l.model_dump() for l in payload.lines]
-    dibuat = dbc.create_je_draft_with_lines(draft_data, lines_data, created_by=current_user.get("id"))
+    from . import duplicate_guard as ganda
+    with ganda.kunci(payload.management_client_id):
+        if not payload.reversal_of:  # jurnal pembalik memang menyalin jurnal asalnya
+            with dbc.SessionLocal() as s:
+                kelas = ganda.kelas_akun(s, str(payload.management_client_id))
+            ganda.tolak_bila_ganda(payload.management_client_id, ganda.dok_jurnal(
+                payload.je_number, payload.entry_date, payload.description, lines_data, kelas, payload.source_reference))
+        dibuat = dbc.create_je_draft_with_lines(draft_data, lines_data, created_by=current_user.get("id"))
     if dibuat is None:
         return gagal(message="Failed to create Journal Entry draft (database error).", status_code=500)
     return sukses(data=dibuat, message="Journal Entry created successfully.", status_code=201)
@@ -893,13 +903,13 @@ LEVEL_POST_JE = 4
 
 def _jalankan_aksi_je(aksi: str, payload: JeDraftStatusActionRequest, current_user: Dict[str, Any]):
     with dbc.SessionLocal() as session:
-        for ident in payload.draft_ids:
-            ctl.draft_access(session, ident, current_user,minimum=LEVEL_POST_JE if aksi=="post" else LEVEL_APPROVE_JE)
+        ctl.drafts_access(session, payload.draft_ids, current_user, minimum=LEVEL_POST_JE if aksi=="post" else LEVEL_APPROVE_JE)
     nama = current_user.get("nama") or current_user.get("username")
     try:
         hasil = dbc.ubah_status_je_drafts(
             [str(i) for i in payload.draft_ids], aksi, nama,
             oleh_id=current_user.get("id"), posting_date=payload.posting_date, alasan=payload.reason, warnings_acknowledged=payload.warnings_acknowledged,
+            batch_ids=[str(i) for i in payload.batch_ids],
         )
     except Exception:  # noqa: BLE001 -- sudah di-log di db_client
         logger.exception("Gagal %s journal entry drafts", aksi)
@@ -926,7 +936,8 @@ def daftar_draft_dengan_baris(
     if management_client_id:
         ctl.company_access(_current_user, management_client_id)
     rows = dbc.list_je_drafts_with_lines(client_id=None if management_client_id else _current_user.get("id"), source_type=source_type, status=status_filter, management_client_id=str(management_client_id) if management_client_id else None)
-    return sukses(data=[r for r in rows if r.get("management_client_id") and dbc.user_has_client_access(_current_user.get("id"),r["management_client_id"],_current_user.get("role"))], message="OK")
+    boleh = {c for c in {r.get("management_client_id") for r in rows} if c and dbc.user_has_client_access(_current_user.get("id"), c, _current_user.get("role"))}
+    return sukses(data=[r for r in rows if r.get("management_client_id") in boleh], message="OK")
 
 
 @router.post(

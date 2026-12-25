@@ -33,12 +33,12 @@ Alur (ringkas):
        journal_entry_v1.py -> dbc.promote_je_rows_to_drafts), supaya data
        yang belum ditinjau (tidak seimbang / dobel) tidak langsung
        mencemari JE Transaction.
-    5. TIDAK ketemu template -> BELUM ada inferensi AI terpasang (sama
-       seperti Sales di fase ini) -- endpoint mengembalikan
-       template_matched=false TANPA membuat draft apa pun, supaya
-       frontend bisa fallback ke jalur lain (mis. parsing alias kolom
-       generik yang sudah ada di ImportJournalModal.tsx) atau memberi
-       tahu user untuk membuat template baru dulu.
+    5. TIDAK ketemu template -> file Excel/CSV dibaca otomatis oleh
+       je_workbook.py: semua sheet berisi jurnal (mis. "GL" + "ADJ") jadi
+       journal entry, bernomor otomatis format JE-YYYY-MM-00001. Jurnal
+       yang sudah pernah masuk dari file sebelumnya dilewati, jadi file
+       kumulatif (Jan-Nov, lalu Jan-Des) aman di-upload tiap bulan.
+       File lain (PDF dsb.) tetap template_matched=false.
 
 File TIDAK disimpan ke disk -- diproses di memory saja, konsisten dengan
 sales_import_v1.py.
@@ -62,6 +62,8 @@ from ..api_response import gagal, sukses
 from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
 from .. import document_files
+from . import je_workbook
+from . import duplicate_guard as ganda
 from .journal_entry_v1 import _require_level_v1  # dependency level-3 yang sama, hindari duplikasi
 from .sales_import_v1 import (  # algoritma baca-file & signature SAMA PERSIS, tidak ada alasan duplikasi
     MAX_UPLOAD_BYTES,
@@ -72,6 +74,7 @@ from .sales_import_v1 import (  # algoritma baca-file & signature SAMA PERSIS, t
     _hash_baris,
     _label_periode,
     _nama_sheet_excel,
+    _pastikan_xlsx,
     _parse_angka,
     _parse_tanggal,
     _periode_filter_dari_nama_file,
@@ -749,6 +752,97 @@ def _saring_periode_nama_file(groups: List[Dict[str, Any]], mapping_rules: Dict[
 
 
 # ============================================================
+# 3) Tanpa template: baca otomatis (je_workbook) + cocokkan dengan jurnal yang sudah pernah masuk
+# ============================================================
+
+def _baca_otomatis(content: bytes, filename: str) -> Dict[str, Any]:
+    if filename.lower().endswith(".xls") and content.lstrip()[:1] != b"<":
+        content, filename = _pastikan_xlsx(content), filename + "x"
+    return je_workbook.baca(content, filename)
+
+
+def _tanda_akun(tgl: Any, lines: List[Dict[str, Any]]) -> Tuple[str, Tuple[str, ...]]:
+    return str(tgl)[:10], tuple(sorted(str(l.get("original_account_code") or l.get("account_code") or "").lower() for l in lines))
+
+
+def _tanda_baris(tgl: Any, l: Dict[str, Any]) -> Tuple[Any, ...]:
+    return (str(tgl)[:10], str(l.get("original_account_code") or l.get("account_code") or "").lower(), round(float(l.get("debit") or 0), 2),
+            round(float(l.get("credit") or 0), 2), " ".join(str(l.get("description") or "").lower().split()))
+
+
+def _saring_sudah_masuk(groups: List[Dict[str, Any]], company: str) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Lewati jurnal yang isinya persis sama dengan yang sudah masuk dari file sebelumnya. Jurnal yang di file sebelumnya berisi
+    lain (voucher sama di bulan yang sama, sebagian barisnya sama, atau akun + tanggalnya sama) ditahan, supaya
+    satu transaksi tidak tercatat dua kali. Jurnal yang draft-nya sudah dihapus dianggap belum pernah masuk."""
+    F, R, D = dbc.JournalEntrySourceFile, dbc.JournalEntrySourceRow, dbc.JournalEntryDraft
+    with dbc.SessionLocal() as s:
+        lama = s.query(R.payload, R.tanggal, R.je_number, R.is_valid, R.draft_id).join(F, F.id == R.source_file_id).outerjoin(D, D.id == R.draft_id).filter(
+            F.management_client_id == company, F.deleted_at.is_(None), R.deleted_at.is_(None),
+            R.payload["fingerprint"].astext.isnot(None), (R.draft_id.is_(None)) | (D.deleted_at.is_(None))).all()
+    ada = {r.payload["fingerprint"] for r in lama}
+    baru = [g for g in groups if g["fingerprint"] not in ada]
+    sekarang = {g["fingerprint"] for g in groups}
+    berubah = [(r.payload, r.tanggal, r.je_number) for r in lama if r.payload["fingerprint"] not in sekarang and (r.is_valid or r.draft_id)]
+    per_voucher = {(p["reference"].lower(), tgl.year, tgl.month): no for p, tgl, no in berubah if p.get("reference") and tgl}
+    per_akun: Dict[Any, List[str]] = {}
+    per_baris: Dict[Any, str] = {}
+    for p, tgl, no in berubah:
+        per_akun.setdefault(_tanda_akun(tgl, p.get("lines") or []), []).append(no)
+        for l in p.get("lines") or []:
+            per_baris.setdefault(_tanda_baris(tgl, l), no)
+    for g in baru:
+        tgl = g["entry_date"]
+        no = per_voucher.get((str(g.get("reference") or "").lower(), tgl.year, tgl.month)) if tgl else None
+        if no is None:
+            no = next((per_baris[t] for t in (_tanda_baris(tgl, l) for l in g["lines"]) if t in per_baris), None)
+        if no is None:
+            calon = per_akun.get(_tanda_akun(tgl, g["lines"]))
+            no = calon.pop(0) if calon else None
+        if no:
+            g["balanced"] = False
+            g["errors"].append(f"This looks like a changed version of {no} from an earlier upload. Correct or delete that journal, then upload the file again.")
+    return baru, [g for g in groups if g["fingerprint"] in ada]
+
+
+def _buang_yang_sudah_ada(groups: List[Dict[str, Any]], lewat: List[Dict[str, Any]], company: str) -> Tuple[List[Dict[str, Any]], List[Any]]:
+    """`lewat` = jurnal yang sudah dikenali dari file sebelumnya: ikut dibandingkan lebih dulu supaya pasangannya di aplikasi tidak
+    dipakai untuk menolak jurnal baru yang kebetulan kembar (mis. dua biaya admin di hari yang sama)."""
+    asli, groups = len(groups), [*lewat, *groups]
+    with dbc.SessionLocal() as s:
+        kelas = ganda.kelas_akun(s, company)
+        alias = {k: str(v["acc_no"]) for k, v in dbc.peta_alias_coa(company).items()}
+        kode = {k: v[0] for k, v in dbc.peta_kode_ke_acc_no(company, session=s).items()}
+        def acc(x: Any) -> str:
+            x = str(x or "").strip().lower()
+            return kode.get(x) or alias.get(x) or x
+        idx = [i for i, g in enumerate(groups) if g.get("balanced") and g.get("entry_date")]
+        dok = [ganda.dok_jurnal(groups[i].get("je_number"), groups[i]["entry_date"], groups[i].get("description"),
+                                [dict(l, account_code=acc(l.get("account_code"))) for l in groups[i]["lines"]], kelas, groups[i].get("reference")) for i in idx]
+        ada = ganda.sudah_ada(s, company, dok, kelas)
+    awal = len(groups) - asli
+    buang = {idx[i]: d for i, d in ada.items() if idx[i] >= awal}
+    return [g for i, g in enumerate(groups) if i >= awal and i not in buang], list(buang.values())
+
+
+def _nomori(groups: List[Dict[str, Any]], company: str) -> None:
+    """Nomor halaman Journal Entry (JE-YYYY-MM-00001), melanjutkan nomor terakhir bulan itu di draft maupun Source Data."""
+    F, R, D = dbc.JournalEntrySourceFile, dbc.JournalEntrySourceRow, dbc.JournalEntryDraft
+    akhir: Dict[str, int] = {}
+    with dbc.SessionLocal() as s:
+        for g in groups:
+            if g["entry_date"] is None:
+                continue
+            awalan = g["entry_date"].strftime("JE-%Y-%m-")
+            if awalan not in akhir:
+                ada = [n for (n,) in s.query(D.je_number).filter(D.management_client_id == company, D.je_number.like(awalan + "%")).all()]
+                ada += [n for (n,) in s.query(R.je_number).join(F, F.id == R.source_file_id).filter(
+                    F.management_client_id == company, F.deleted_at.is_(None), R.je_number.like(awalan + "%")).all()]
+                akhir[awalan] = max((int(n[len(awalan):]) for n in ada if n[len(awalan):].isdigit()), default=0)
+            akhir[awalan] += 1
+            g["je_number"] = f"{awalan}{akhir[awalan]:05d}"
+
+
+# ============================================================
 # ENDPOINT
 # ============================================================
 
@@ -766,6 +860,7 @@ async def upload_journal_entry_import(
     file: UploadFile = File(...),
     management_client_id: str = Form(..., description="ID management_clients -- klien yang laporannya sedang diupload, WAJIB."),
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
+    _bergantian: None = Depends(ganda.unggah_bergantian),
 ):
     require_company(current_user,management_client_id,3)
     content = await file.read()
@@ -793,6 +888,24 @@ async def upload_journal_entry_import(
     except Exception as e:
         logger.warning(f"Gagal mencocokkan template Journal Entry Import untuk file {file.filename}: {e}")
 
+    otomatis: Optional[Dict[str, Any]] = None
+    sudah_masuk, lewat = 0, []
+    if cocok is None and file_type != "PDF":
+        try:
+            otomatis = await run_in_threadpool(_baca_otomatis, content, file.filename or "file")
+            otomatis["groups"], lewat = await run_in_threadpool(_saring_sudah_masuk, otomatis["groups"], management_client_id)
+            sudah_masuk = len(lewat)
+            if not otomatis["groups"]:
+                return ganda.respon(f"{ganda.PESAN} Every journal in this file already exists ({sudah_masuk:,}).")
+        except ValueError as e:
+            return gagal(message=str(e), errors={"code": "NO_JOURNALS"}, status_code=400)
+        except Exception as e:  # noqa: BLE001
+            logger.exception(f"Gagal membaca otomatis file {file.filename}: {e}")
+            return gagal(message="This file could not be read. Open it in Excel, save it again as .xlsx, then upload it again.",
+                         errors={"code": "READ_FAILED"}, status_code=400)
+        cocok = ({"id": None, "ai_confidence": round(100 * sum(g["balanced"] for g in otomatis["groups"]) / len(otomatis["groups"]), 2), "ai_model_version": None,
+                  "mapping_rules": {"format_type": "journal_workbook", "sheets": otomatis["sheets"], "already_uploaded": sudah_masuk}}, [])
+
     if cocok is None:
         return sukses(
             data={"template_matched": False, "groups_detected": 0, "created": 0, "drafts": []},
@@ -810,7 +923,7 @@ async def upload_journal_entry_import(
     info_periode: Optional[Dict[str, Any]] = None
     try:
         # extra_sheets (mis. sheet 'Jurnal sales pribadi' SAU) ikut diekstrak dengan resep yang sama
-        ekstrak = await run_in_threadpool(_ekstrak_dengan_sheet_tambahan, content, file_type, rows, template)
+        ekstrak = otomatis or await run_in_threadpool(_ekstrak_dengan_sheet_tambahan, content, file_type, rows, template)
         # resep filter_periode_nama_file: hanya jurnal yang masuk periode di NAMA FILE yang diambil (sama seperti Sales)
         ekstrak["groups"], info_periode = _saring_periode_nama_file(
             ekstrak["groups"], template.get("mapping_rules") or {}, file.filename)
@@ -838,6 +951,15 @@ async def upload_journal_entry_import(
         )
 
     groups = ekstrak["groups"]
+
+    # Data yang sudah ada di aplikasi (halaman mana pun: Sales, Purchase, Cash & Bank, Other, jurnal manual) tidak diproses lagi.
+    groups, ada = await run_in_threadpool(_buang_yang_sudah_ada, groups, lewat, management_client_id)
+    if ada and not any(g.get("balanced") for g in groups):
+        return ganda.respon(ganda.kalimat(ada, len(ada) + sudah_masuk))
+    sudah_masuk += len(ada)
+    if otomatis:
+        await run_in_threadpool(_nomori, groups, management_client_id)
+        template["mapping_rules"]["already_uploaded"] = sudah_masuk
 
     # Kode akun di file boleh kode tampilan (Source Account Code, migration 50) -> disimpan sebagai acc_no.
     ke_acc_no = {kode.lower(): acc for acc, kode in dbc.peta_kode_tampil(management_client_id).items()}
@@ -872,7 +994,7 @@ async def upload_journal_entry_import(
             no = (g.get("je_number") or "").strip()
             tgl = g.get("entry_date")
             catatan = list(g.get("errors") or [])
-            dobel = bool(no) and (no in di_file or dbc.get_je_draft_by_client_and_number(client_id, no, management_client_id) is not None)
+            dobel = bool(no) and not g.get("auto_number") and (no in di_file or dbc.get_je_draft_by_client_and_number(client_id, no, management_client_id) is not None)
             if no:
                 di_file.add(no)
             if dobel:
@@ -926,6 +1048,9 @@ async def upload_journal_entry_import(
                     "source_type": g.get("source_type"),
                     "currency": currency,
                     "notes": g.get("notes") or None,
+                    **{k: g[k] for k in ("auto_number", "fingerprint", "reference", "is_adjustment", "adjustment_category") if g.get(k)},
+                    # Masalah dari pembacaan otomatis tidak hilang walau debit = kredit (cek ulang COA menghitung ulang validitas).
+                    **({"blocked": True} if g.get("auto_number") and g.get("errors") else {}),
                     "lines": json.loads(json.dumps(g.get("lines") or [], default=str)),
                 },
             })
@@ -978,7 +1103,8 @@ async def upload_journal_entry_import(
             status_code=500,
         )
 
-    await run_in_threadpool(dbc.touch_je_import_template_usage, template["id"])
+    if template["id"]:
+        await run_in_threadpool(dbc.touch_je_import_template_usage, template["id"])
 
     # Baris yang menyentuh akun aset tetap: wajib dicocokkan di Source Data sebelum Create Journal (kecuali JE_ASSET_MATCH_REQUIRED=false).
     try:
@@ -1005,6 +1131,7 @@ async def upload_journal_entry_import(
             "skipped_zero_lines": ekstrak.get("skipped_zero_lines", 0),
             "skipped_by_period": info_periode["dilewati"] if info_periode else 0,
             "file_name_period": info_periode["label"] if info_periode else None,
+            "already_uploaded": sudah_masuk,
             "created": 0,  # draft baru dibuat lewat "Create Journal" (promote-to-journals)
             "drafts": drafts_result,
             "coa_unmatched_count": len(akun_tidak_cocok),
@@ -1016,6 +1143,7 @@ async def upload_journal_entry_import(
         },
         message=(
             f"{len(baris)} journal entries extracted ({rows_valid} valid, {rows_invalid} need review). "
+            + (f"{sudah_masuk} were already uploaded before and were skipped. " if sudah_masuk else "")
             + (f"{len(akun_otomatis)} account code(s) were matched automatically from your saved mappings. " if akun_otomatis else "")
             + (f"{len(akun_tidak_cocok)} account code(s) in {baris_coa_bermasalah} journal entries are not in the Chart of Accounts -- match them in Source Data before creating journals. " if akun_tidak_cocok else "")
             + (f"{baris_aset} journal line(s) touch fixed asset accounts -- " + ("match them to the asset register in Source Data (Match Assets) before creating journals. " if dbc.JE_ASSET_MATCH_REQUIRED else "review them against the asset register in Source Data. ") if baris_aset else "")

@@ -36,7 +36,7 @@ export default function JeFixActions({ entry }: { entry: JeUiEntry }) {
   const level = jeRoleLevel(user?.role);
   const can = (a: 'reject' | 'reopen') => level >= JE_ACTION_LEVEL[a] && JE_ACTION_FROM[a].includes(entry.status);
   const [editing, setEditing] = useState<{ entry: JeUiEntry; lines: JeUiLine[] } | null>(null);
-  const btn = 'flex flex-1 items-center justify-center gap-1.5 rounded-lg border py-1.5 text-xs font-semibold';
+  const btn = 'flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold shadow-sm';
 
   const openEdit = async () => {
     try {
@@ -50,7 +50,7 @@ export default function JeFixActions({ entry }: { entry: JeUiEntry }) {
   return (
     <>
       <div className="flex gap-2">
-        {canEditJe(entry.status, level) && <button onClick={openEdit} className={`${btn} border-blue-600 bg-blue-600 text-white hover:bg-blue-700`}><Pencil size={12} /> Edit / Fix</button>}
+        {canEditJe(entry.status, level) && <button onClick={openEdit} className={`${btn} border-neutral-300 text-neutral-800 hover:border-neutral-700`}><Pencil size={12} /> Edit</button>}
         {can('reopen') && <button onClick={() => rejectOrReopen('reopen', [entry.id])} className={`${btn} border-neutral-300 text-neutral-800 hover:bg-neutral-50`}><RotateCcw size={12} /> Reopen</button>}
         {can('reject') && <button onClick={() => rejectOrReopen('reject', [entry.id])} className={`${btn} border-red-300 text-red-700 hover:bg-red-50`}><Ban size={12} /> Reject</button>}
       </div>

@@ -6,13 +6,13 @@ import ExcelJS from 'exceljs';
 import { toast } from 'sonner';
 import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs';
 import { salesFont as sourceFont } from '@/app/transactions/sales/components/salesFont';
-import { Upload, Download, Settings, CheckCircle, Clock, AlertTriangle, FileText, ShieldCheck, MoreHorizontal, ChevronLeft, ChevronRight, Trash2, Layers, Loader2 } from 'lucide-react';
+import { Download, Settings, CheckCircle, AlertTriangle, FileText, ShieldCheck, MoreHorizontal, ChevronLeft, ChevronRight, Trash2, Layers } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import {
   useJeSourceFiles, useJeSourceRows, deleteJeSourceFile, promoteJeSourceFileToJournals, listJeImportTemplates,
   getJeCoaCheck, applyJeCoaMapping, type JeCoaCheckResult,
   getJeAssetCheck, type JeAssetCheckResult,
-  type BackendJeSourceFile,
+  useJeDrafts, mapJeDraftToUi, type BackendJeSourceFile,
 } from '@/lib/journalEntryStore';
 import { COA_CHANGED_EVENT } from '@/lib/coaStore';
 import CoaMatchModal from '@/app/transactions/journal-entry/components/CoaMatchModal';
@@ -21,11 +21,15 @@ import { formatTanggalWaktu, formatTanggalSingkat } from '@/lib/salesStore';
 import { HEADER_ALIASES, JE_REQUIRED_COLUMNS } from '@/app/transactions/journal-entry/components/ImportJournalModal';
 import MappingRulesModal from '@/app/transactions/components/MappingRulesModal';
 import { downloadBlob } from '@/app/transactions/components/exportTemplates/exportExcelShared';
+import JeProgress from '@/app/transactions/journal-entry/components/JeProgress';
+import { JeEmptyState } from '@/app/transactions/journal-entry/components/JeUploadContext';
+import { useAuth } from '@/lib/auth';
 import { JeErrorBanner } from '@/app/transactions/journal-entry/components/JeNotice';
-import SimpleKpiCard, { kpiNote } from '@/components/shared/SimpleKpiCard';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const PREVIEW_PAGE_SIZE = 20;
+
+interface JeSheetInfo { sheet: string; used: boolean; rows: number; journals: number; problems: number; debit: number; credit: number; reason: string | null }
 const formatIDR = (n: number) => 'Rp ' + (n || 0).toLocaleString('id-ID');
 
 // Label field sistem untuk bagian "Generic Column Mapping" di modal Mapping Rules.
@@ -40,7 +44,6 @@ const JE_MAPPING_COLUMNS = Object.entries(HEADER_ALIASES).map(([key, accepted]) 
 // ── Gaya: disalin 1:1 dari SalesSourceData.tsx (monokrom abu + hitam, font Inter) ──
 const ACTION_BTN_BASE = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50';
 const ACTION_BTN_SECONDARY = `${ACTION_BTN_BASE} border border-neutral-300 bg-white text-neutral-800 hover:border-neutral-700 hover:bg-neutral-50`;
-const ACTION_BTN_PRIMARY = `${ACTION_BTN_BASE} border border-blue-600 bg-blue-600 text-white hover:bg-blue-700`;
 const PANEL_ICON_CHIP = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200';
 
 const SOURCE_STATUS_STYLE: Record<string, { pill: string; dot: string }> = {
@@ -50,7 +53,7 @@ const SOURCE_STATUS_STYLE: Record<string, { pill: string; dot: string }> = {
   Failed: { pill: 'bg-red-100 text-red-800 border-red-300', dot: 'bg-red-600' },
 };
 const SOURCE_STATUS_FALLBACK = { pill: 'bg-neutral-100 text-neutral-600 border-neutral-300', dot: 'bg-neutral-400' };
-const SOURCE_NUMERIC_COLS = ['JE Detected', 'Total Debit', 'Total Credit'];
+const SOURCE_NUMERIC_COLS = ['Journals', 'Total Debit'];
 
 const SourceStatusPill = ({ status }: { status: string }) => {
   const st = SOURCE_STATUS_STYLE[status] || SOURCE_STATUS_FALLBACK;
@@ -61,10 +64,20 @@ const SourceStatusPill = ({ status }: { status: string }) => {
   );
 };
 
-function SourceKpiTile({ label, count, detail, detailUnit, pct, pctLabel, icon: Icon }: {
-  label: string; count: number; detail: string; detailUnit: string; pct: number; pctLabel: string; icon: React.ElementType;
-}) {
-  return <SimpleKpiCard label={label} value={count} icon={Icon} note={kpiNote(`${detail} ${detailUnit}`, pct, pctLabel)} />;
+/** Satu keterangan per file: apa yang masih harus dilakukan, bukan dua status dan persen keyakinan terpisah. */
+function FileProgress({ f }: { f: BackendJeSourceFile }) {
+  const n = (x: number) => x.toLocaleString('id-ID');
+  if (f.status_ekstraksi === 'Failed') return <SourceStatusPill status="Failed" />;
+  if (f.status_ekstraksi === 'Processing') return <SourceStatusPill status="Processing" />;
+  const belum = f.rows_pending ?? 0;
+  const pill = (cls: string, dot: string, teks: string) => <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${cls}`}><span className={`h-1.5 w-1.5 rounded-full ${dot}`} />{teks}</span>;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      {belum > 0 ? pill('bg-blue-100 text-blue-800 border-blue-300', 'bg-blue-600', `${n(belum)} to create`)
+        : f.rows_valid > 0 && pill('bg-emerald-100 text-emerald-800 border-emerald-300', 'bg-emerald-600', 'Journals created')}
+      {(f.rows_invalid > 0 || f.rows_detected === 0) && pill('bg-amber-100 text-amber-900 border-amber-300', 'bg-amber-600', f.rows_invalid > 0 ? `${n(f.rows_invalid)} need review` : 'Not recognized')}
+    </span>
+  );
 }
 
 function SourcePanel({ title, leading, action, children }: {
@@ -101,17 +114,27 @@ function buildPageItems(current: number, total: number): (number | '…')[] {
 
 export default function SourceDataPage() {
   const { activeClientId } = useActiveClient();
+  const { user } = useAuth();
+  const { drafts } = useJeDrafts(user?.id ?? null);
+  const entries = useMemo(() => drafts.map(mapJeDraftToUi), [drafts]);
 
   const { files: sourceFiles, loading, error, refresh } = useJeSourceFiles(activeClientId);
+  const [currentPage, setCurrentPage] = useState(1);
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
   const selectedFile: BackendJeSourceFile | null = sourceFiles.find(f => f.id === selectedFileId) ?? sourceFiles[0] ?? null;
   useEffect(() => {
     if (!selectedFileId && sourceFiles.length > 0) setSelectedFileId(sourceFiles[0].id);
     if (selectedFileId && !sourceFiles.some(f => f.id === selectedFileId)) setSelectedFileId(sourceFiles[0]?.id ?? null);
   }, [sourceFiles, selectedFileId]);
+  // File yang baru selesai diupload langsung terpilih, supaya hasil bacaannya yang tampil.
+  const terbaru = sourceFiles[0]?.id ?? null;
+  const terbaruSebelumnya = useRef<string | null>(null);
+  useEffect(() => {
+    if (terbaru && terbaruSebelumnya.current && terbaru !== terbaruSebelumnya.current) { setSelectedFileId(terbaru); setCurrentPage(1); }
+    terbaruSebelumnya.current = terbaru;
+  }, [terbaru]);
 
   const [pageSize, setPageSize] = useState(10);
-  const [currentPage, setCurrentPage] = useState(1);
   useEffect(() => { setCurrentPage(1); }, [activeClientId]);
   const totalPages = Math.max(1, Math.ceil(sourceFiles.length / pageSize));
   const pageSafe = Math.min(currentPage, totalPages);
@@ -120,10 +143,16 @@ export default function SourceDataPage() {
 
   const { rows: previewRows, loading: loadingRows } = useJeSourceRows(selectedFile?.id);
   const [previewPage, setPreviewPage] = useState(1);
-  useEffect(() => { setPreviewPage(1); }, [selectedFile?.id]);
-  const previewTotalPages = Math.max(1, Math.ceil(previewRows.length / PREVIEW_PAGE_SIZE));
+  const [onlyProblems, setOnlyProblems] = useState(false);
+  useEffect(() => { setPreviewPage(1); setOnlyProblems(false); }, [selectedFile?.id]);
+  const problemRows = useMemo(() => previewRows.filter(r => !r.is_valid && !r.draft_id), [previewRows]);
+  const shownRows = onlyProblems ? problemRows : previewRows;
+  // File tanpa template: sheet mana yang dibaca, dan mana yang dilewati beserta alasannya.
+  const rules = selectedFile?.mapping_rules as { format_type?: string; sheets?: JeSheetInfo[]; already_uploaded?: number } | null | undefined;
+  const sheets = rules?.format_type === 'journal_workbook' ? rules.sheets ?? [] : null;
+  const previewTotalPages = Math.max(1, Math.ceil(shownRows.length / PREVIEW_PAGE_SIZE));
   const previewPageSafe = Math.min(previewPage, previewTotalPages);
-  const pagedPreviewRows = previewRows.slice((previewPageSafe - 1) * PREVIEW_PAGE_SIZE, previewPageSafe * PREVIEW_PAGE_SIZE);
+  const pagedPreviewRows = shownRows.slice((previewPageSafe - 1) * PREVIEW_PAGE_SIZE, previewPageSafe * PREVIEW_PAGE_SIZE);
 
   // Menu aksi "···" per baris file: delete raw staging only.
   const [menuFileId, setMenuFileId] = useState<string | null>(null);
@@ -151,6 +180,7 @@ export default function SourceDataPage() {
   };
 
   const [isPromoting, setIsPromoting] = useState(false);
+  const [promoteProgress, setPromoteProgress] = useState<{ done: number; total: number } | null>(null);
   // Semua baris valid file ini sudah jadi journal entry -> tabel preview diganti panel centang hijau (dan tombol
   // Create Journal disembunyikan). Dibaca dari draft_id di backend, jadi tetap tampil setelah refresh.
   // Sama dengan semuaSudahInvoice di Sales Source Data.
@@ -210,9 +240,9 @@ export default function SourceDataPage() {
     if (!selectedFile) return;
     setIsPromoting(true);
     try {
-      const hasil = await promoteJeSourceFileToJournals(selectedFile.id);
+      const hasil = await promoteJeSourceFileToJournals(selectedFile.id, (done, total) => setPromoteProgress({ done, total }));
       if (hasil.journals_created > 0) {
-        toast.success('Journals created', { description: `${hasil.journals_created} new journal entries -- check the JE Transaction tab.` });
+        toast.success('Journals created', { description: `${hasil.journals_created.toLocaleString('id-ID')} new journals. Approve them in the panel above.` });
       } else if ((hasil.skipped_asset_unmatched ?? 0) === 0) {
         toast.info('No new journals', {
           description: `${hasil.skipped_already_promoted} already created, ${hasil.skipped_invalid} invalid, ${hasil.skipped_number_conflict} JE number conflicts.`,
@@ -227,6 +257,7 @@ export default function SourceDataPage() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to create journals');
     } finally {
+      setPromoteProgress(null);
       setIsPromoting(false);
     }
   };
@@ -235,12 +266,11 @@ export default function SourceDataPage() {
   // Invoice" di Sales). Endpoint promote aman diulang (baris yang sudah punya draft dilewati backend), jadi file yang
   // sudah beres tidak menimbulkan duplikat. Dijalankan berurutan (bukan paralel) supaya tidak membebani database &
   // no. JE tidak saling bentrok; progres tampil di tombol.
-  const masihAdaYangBisaDibuat = sourceFiles.some(f => (f.rows_pending ?? 0) > 0);
   const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
   const isBulkPromoting = bulkProgress !== null;
   const handleCreateAllJournals = async () => {
     if (isBulkPromoting || isPromoting) return;
-    const targets = sourceFiles.filter(f => (f.rows_detected ?? 0) > 0);
+    const targets = sourceFiles.filter(f => (f.rows_pending ?? 0) > 0);
     if (targets.length === 0) {
       toast.info('No files to process');
       return;
@@ -255,7 +285,7 @@ export default function SourceDataPage() {
     for (let i = 0; i < targets.length; i++) {
       const f = targets[i];
       try {
-        const hasil = await promoteJeSourceFileToJournals(f.id);
+        const hasil = await promoteJeSourceFileToJournals(f.id, (done, total) => setPromoteProgress({ done, total }));
         totalCreated += hasil.journals_created ?? 0;
         totalAlready += hasil.skipped_already_promoted ?? 0;
         totalInvalid += hasil.skipped_invalid ?? 0;
@@ -267,10 +297,11 @@ export default function SourceDataPage() {
       setBulkProgress({ done: i + 1, total: targets.length });
     }
     setBulkProgress(null);
+    setPromoteProgress(null);
 
     if (totalCreated > 0) {
       toast.success('All journals created', {
-        description: `${totalCreated} new journal entries from ${targets.length} files -- check the JE Transaction tab.`,
+        description: `${totalCreated.toLocaleString('id-ID')} new journals. Approve them in the panel above.`,
       });
     } else if (failedFiles.length === 0 && totalAssetBlocked === 0) {
       toast.info('No new journals', {
@@ -344,35 +375,11 @@ export default function SourceDataPage() {
     toast.success('Export successful', { description: `${sourceFiles.length} files downloaded as Excel.` });
   };
 
-  const actionBar = (
-    <div className={`${sourceFont.className} flex flex-wrap items-center justify-end gap-2 pb-2 lg:pb-0`}>
-      <button onClick={handleDownloadTemplate} className={ACTION_BTN_SECONDARY}>
-        <Download size={13} /> Excel Template
-      </button>
-      <button onClick={handleExport} disabled={sourceFiles.length === 0} className={ACTION_BTN_SECONDARY}>
-        <Download size={13} /> Export
-      </button>
-      <button onClick={() => setShowMapping(true)} className={ACTION_BTN_PRIMARY}>
-        <Settings size={13} /> Mapping Rules
-      </button>
-    </div>
-  );
-
-  const tiles = useMemo(() => {
-    const sumRows = (rows: BackendJeSourceFile[]) => rows.reduce((acc, r) => acc + (r.rows_detected || 0), 0);
-    return [
-      { label: 'Total Files Uploaded', rows: sourceFiles, icon: Upload },
-      { label: 'Awaiting Processing', rows: sourceFiles.filter(f => f.status_ekstraksi === 'Processing'), icon: Clock },
-      { label: 'Processed Successfully', rows: sourceFiles.filter(f => f.status_ekstraksi === 'Completed'), icon: CheckCircle },
-      { label: 'Needs Review', rows: sourceFiles.filter(f => f.status_ekstraksi === 'Needs Review'), icon: AlertTriangle },
-    ].map(k => ({ ...k, detail: sumRows(k.rows).toLocaleString('id-ID') }));
-  }, [sourceFiles]);
-
-  const headers = ['Upload Date', 'Source File', 'Type', 'Period', 'JE Detected', 'Total Debit', 'Total Credit', 'Extraction Status', 'Mapping Status', 'Confidence', 'Processed By', 'Actions'];
+  const headers = ['Uploaded', 'File', 'Period', 'Journals', 'Total Debit', 'Status', 'Uploaded By', ''];
 
   return (
     <div>
-      <JournalEntryTabs activeTab="source" tabActions={actionBar} />
+      <JournalEntryTabs activeTab="source" />
       {showCoaMatch && selectedFile && (
         <CoaMatchModal file={selectedFile} onClose={() => setShowCoaMatch(false)} onChanged={() => { refresh(); loadCoaCheck(); }} />
       )}
@@ -384,32 +391,24 @@ export default function SourceDataPage() {
           onClose={() => setShowMapping(false)}
           loadTemplates={activeClientId ? loadTemplates : undefined}
           columns={JE_MAPPING_COLUMNS}
-          columnsNote="Used when no import template matches the uploaded file: rows are grouped per JE Number into balanced draft journals."
+          columnsNote="Used when no import template matches the uploaded file: every sheet with a date, account, debit and credit column is read, and rows are grouped into balanced journals."
         />
       )}
 
       <div className={`${sourceFont.className} space-y-5`}>
         {error && <JeErrorBanner message={error} onRetry={refresh} />}
 
-        {/* KPI Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {tiles.map(k => (
-            <SourceKpiTile
-              key={k.label}
-              label={k.label}
-              count={k.rows.length}
-              detail={k.detail}
-              detailUnit="JE detected"
-              pct={sourceFiles.length > 0 ? Math.round((k.rows.length / sourceFiles.length) * 100) : 0}
-              pctLabel="of total files"
-              icon={k.icon}
-            />
-          ))}
-        </div>
+        <JeProgress
+          entries={entries}
+          onCreate={handleCreateAllJournals}
+          creating={isBulkPromoting || isPromoting ? (promoteProgress ? `Creating ${promoteProgress.done.toLocaleString('id-ID')} of ${promoteProgress.total.toLocaleString('id-ID')}` : 'Creating…') : undefined}
+        />
 
+        {!loading && sourceFiles.length === 0 ? <JeEmptyState title="No files uploaded yet" /> : (<>
         {/* File Table */}
         <div className="card overflow-hidden">
-          <div className="px-0 py-3 border-b border-border">
+          <div className="flex flex-wrap items-start justify-between gap-3 px-0 py-3 border-b border-border">
+            <div>
             <h3 data-zafeb-type="section-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Journal Source File List</h3>
             <p data-zafeb-type="section-description" className="text-sm text-neutral-500 mt-0.5">
               {loading
@@ -418,9 +417,15 @@ export default function SourceDataPage() {
                 ? 'Showing 0 of 0 files'
                 : `Showing ${(pageSafe - 1) * pageSize + 1} - ${Math.min(pageSafe * pageSize, sourceFiles.length)} of ${sourceFiles.length} files`}
             </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button onClick={handleDownloadTemplate} className={ACTION_BTN_SECONDARY}><Download size={13} /> Excel Template</button>
+              <button onClick={() => setShowMapping(true)} className={ACTION_BTN_SECONDARY}><Settings size={13} /> Mapping Rules</button>
+              <button onClick={handleExport} className={ACTION_BTN_SECONDARY}><Download size={13} /> Export List</button>
+            </div>
           </div>
           <div className="overflow-x-auto scrollbar-thin">
-            <table className="w-full min-w-[900px] select-text border-separate border-spacing-0">
+            <table className="w-full min-w-[820px] select-text border-separate border-spacing-0">
               <thead>
                 <tr className="bg-neutral-300">
                   {headers.map(h => (
@@ -439,27 +444,14 @@ export default function SourceDataPage() {
                     className={`cursor-pointer [&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200 text-xs ${selectedFile?.id === f.id ? '[&>td]:bg-neutral-100' : ''}`}
                   >
                     <td className="py-2 px-2 text-foreground whitespace-nowrap">{formatTanggalWaktu(f.uploaded_at)}</td>
-                    <td className="py-2 px-2 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <div className="flex h-5 min-w-[28px] items-center justify-center rounded bg-blue-600 px-1 text-[9px] font-bold uppercase tracking-wider text-white">{(f.file_type || '?').slice(0, 3)}</div>
-                        <span className="font-medium text-blue-700">{f.file_name}</span>
-                      </div>
-                    </td>
-                    <td className="py-2 px-2 text-neutral-600 whitespace-nowrap">{f.file_type || '-'}</td>
+                    <td className="w-full max-w-0 truncate py-2 px-2 font-semibold text-neutral-900" title={f.file_name}>{f.file_name}</td>
                     <td className="py-2 px-2 text-neutral-600 whitespace-nowrap">{f.period_label || '-'}</td>
                     <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{f.rows_detected.toLocaleString('id-ID')}</td>
-                    <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{(f.debit_total || 0).toLocaleString('id-ID')}</td>
-                    <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">{(f.credit_total || 0).toLocaleString('id-ID')}</td>
-                    <td className="py-2 px-2 whitespace-nowrap"><SourceStatusPill status={f.status_ekstraksi} /></td>
-                    <td className="py-2 px-2 whitespace-nowrap"><SourceStatusPill status={f.status_mapping} /></td>
-                    <td className="py-2 px-2 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <div className="w-16 h-1.5 bg-neutral-200 rounded-full overflow-hidden">
-                          <div className={`h-full rounded-full ${(f.confidence_score ?? 0) >= 90 ? 'bg-emerald-500' : (f.confidence_score ?? 0) >= 70 ? 'bg-amber-500' : 'bg-red-500'}`} style={{ width: `${f.confidence_score ?? 0}%` }} />
-                        </div>
-                        <span className="text-neutral-600">{f.confidence_score ?? 0}%</span>
-                      </div>
+                    <td className="py-2 px-2 text-right tabular-nums whitespace-nowrap">
+                      {formatIDR(f.debit_total)}
+                      {Math.abs((f.debit_total || 0) - (f.credit_total || 0)) > 0.01 && <span className="block text-[11px] font-semibold text-red-700">Credit {formatIDR(f.credit_total)}</span>}
                     </td>
+                    <td className="py-2 px-2 whitespace-nowrap"><FileProgress f={f} /></td>
                     <td className="py-2 px-2 text-foreground whitespace-nowrap">{f.processed_by || '-'}</td>
                     <td className="py-2 px-2">
                       <div className="relative" onClick={e => e.stopPropagation()}>
@@ -482,14 +474,6 @@ export default function SourceDataPage() {
                           </>
                         )}
                       </div>
-                    </td>
-                  </tr>
-                ))}
-                {/* Baris pengisi: tinggi tabel selalu = rows per page, supaya layar tidak bergeser. */}
-                {Array.from({ length: Math.max(0, pageSize - (paginated.length > 0 ? paginated.length : (!loading ? 1 : 0))) }).map((_, i) => (
-                  <tr key={`pad-${i}`} aria-hidden="true" className="invisible text-xs">
-                    <td colSpan={headers.length} className="py-2 px-2 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-transparent px-2 py-0.5 text-[11px] font-medium">&nbsp;</span>
                     </td>
                   </tr>
                 ))}
@@ -545,18 +529,7 @@ export default function SourceDataPage() {
                     className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                     title="Promote valid rows to official draft journals in the JE Transaction tab"
                   >
-                    {isPromoting ? 'Processing...' : 'Create Journal'}
-                  </button>
-                )}
-                {(masihAdaYangBisaDibuat || isBulkPromoting) && (
-                  <button
-                    onClick={handleCreateAllJournals}
-                    disabled={isPromoting || isBulkPromoting}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
-                    title="Create journals from all source files at once (files already created are skipped automatically)"
-                  >
-                    {isBulkPromoting ? <Loader2 size={13} className="animate-spin" /> : <Layers size={13} />}
-                    {isBulkPromoting ? `Processing ${bulkProgress!.done}/${bulkProgress!.total}` : 'Create All Journals'}
+                    {isPromoting ? (promoteProgress ? `Creating ${promoteProgress.done.toLocaleString('id-ID')} of ${promoteProgress.total.toLocaleString('id-ID')}` : 'Processing...') : 'Create Journal'}
                   </button>
                 )}
               </div>
@@ -629,7 +602,20 @@ export default function SourceDataPage() {
             {selectedFile && !loadingRows && previewRows.length === 0 && (
               <p className="py-6 text-center text-xs text-neutral-500">No data rows for this file yet.</p>
             )}
-            {selectedFile && semuaSudahJurnal && (
+            {selectedFile && problemRows.length > 0 && (
+              <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3">
+                <p className="text-xs font-semibold text-red-800">
+                  {problemRows.length.toLocaleString('id-ID')} journal entr{problemRows.length === 1 ? 'y needs' : 'ies need'} review and will not be created
+                </p>
+                <button
+                  onClick={() => { setOnlyProblems(v => !v); setPreviewPage(1); }}
+                  className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 shadow-sm transition-colors hover:bg-red-100"
+                >
+                  {onlyProblems ? 'Show all' : 'Show them'}
+                </button>
+              </div>
+            )}
+            {selectedFile && semuaSudahJurnal && !onlyProblems && (
               <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
                   <CheckCircle size={32} />
@@ -641,8 +627,22 @@ export default function SourceDataPage() {
                 </p>
               </div>
             )}
-            {selectedFile && previewRows.length > 0 && !semuaSudahJurnal && (
+            {selectedFile && previewRows.length > 0 && (!semuaSudahJurnal || onlyProblems) && (
               <>
+                {onlyProblems ? (
+                  <ul className="select-text divide-y divide-neutral-300 border-y border-neutral-300 text-xs">
+                    {pagedPreviewRows.map(r => (
+                      <li key={r.id} className="py-2.5">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="font-semibold text-neutral-900">{r.description || '-'}</span>
+                          <span className="shrink-0 tabular-nums text-neutral-900">{(r.debit_total || r.credit_total || 0).toLocaleString('id-ID')}</span>
+                        </div>
+                        <p className="mt-0.5 text-neutral-500">{r.je_number || 'No number'}, {r.tanggal ? formatTanggalSingkat(r.tanggal) : 'no date'}, {r.line_count} lines</p>
+                        <p className="mt-1 text-red-700">{r.validation_notes || 'Invalid journal entry.'}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
                 <div className="overflow-x-auto scrollbar-thin">
                   <table className="w-full select-text border-separate border-spacing-0 text-xs">
                     <thead>
@@ -667,9 +667,10 @@ export default function SourceDataPage() {
                     </tbody>
                   </table>
                 </div>
+                )}
                 <div className="mt-auto flex items-center justify-between border-t border-neutral-200 pt-3 text-xs text-neutral-500">
                   <span>
-                    <span className="font-semibold text-foreground">{(previewPageSafe - 1) * PREVIEW_PAGE_SIZE + 1}–{Math.min(previewPageSafe * PREVIEW_PAGE_SIZE, previewRows.length)}</span> of <span className="font-semibold text-foreground">{previewRows.length}</span>
+                    <span className="font-semibold text-foreground">{(previewPageSafe - 1) * PREVIEW_PAGE_SIZE + 1}–{Math.min(previewPageSafe * PREVIEW_PAGE_SIZE, shownRows.length)}</span> of <span className="font-semibold text-foreground">{shownRows.length}</span>
                   </span>
                   <div className="flex items-center gap-1">
                     <button onClick={() => setPreviewPage(p => Math.max(1, p - 1))} disabled={previewPageSafe <= 1} className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-card text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-card">
@@ -686,7 +687,7 @@ export default function SourceDataPage() {
           </SourcePanel>
 
           {/* AI Extraction Summary */}
-          <SourcePanel title="AI Extraction Summary" leading={<span className={`${PANEL_ICON_CHIP} text-xs font-bold`}>AI</span>}>
+          <SourcePanel title="What was read" leading={<span className={`${PANEL_ICON_CHIP} text-xs font-bold`}>AI</span>}>
             {!selectedFile ? (
               <p className="py-6 text-center text-xs text-neutral-500">Select or upload a file to see the summary.</p>
             ) : (
@@ -696,11 +697,11 @@ export default function SourceDataPage() {
                     Model: <span className="ml-1 rounded-full border border-neutral-300 bg-neutral-100 px-2 py-0.5 font-semibold text-neutral-700">{selectedFile.ai_model_version}</span>
                   </p>
                 ) : (
-                  <p className="mb-3 text-xs text-neutral-500">No automatic extraction result for this file yet.</p>
+                  <p className="mb-3 text-xs text-neutral-500">{sheets ? 'Read automatically from the sheets in this file.' : 'No automatic extraction result for this file yet.'}</p>
                 )}
                 {(() => {
                   const totalRows = selectedFile.rows_detected || 0;
-                  const validPct = totalRows > 0 ? Math.round((selectedFile.rows_valid / totalRows) * 100) : 0;
+                  const validPct = totalRows > 0 ? Math.floor((selectedFile.rows_valid / totalRows) * 100) : 0;
                   const stats = [
                     { label: 'Total JE Detected', value: selectedFile.rows_detected, cls: 'text-neutral-900' },
                     { label: 'Valid JE', value: selectedFile.rows_valid, cls: 'text-neutral-900' },
@@ -797,6 +798,30 @@ export default function SourceDataPage() {
                 );
               })()
             )}
+            {sheets ? (
+            <div className="mt-3 border-t border-neutral-200 pt-3">
+              <p className="mb-1 text-sm font-semibold text-neutral-900">Sheets in this file</p>
+              <ul className="divide-y divide-neutral-200 text-xs">
+                {sheets.filter(s => s.used || s.rows > 0).sort((a, b) => Number(b.used) - Number(a.used)).map(s => (
+                  <li key={s.sheet} className="py-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className={`truncate font-semibold ${s.used ? 'text-neutral-900' : 'text-neutral-500'}`} title={s.sheet}>{s.sheet}</span>
+                      <span className={`shrink-0 tabular-nums ${s.used ? 'font-semibold text-neutral-900' : 'text-neutral-500'}`}>{s.used ? `${s.journals.toLocaleString('id-ID')} journals` : 'Left out'}</span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-neutral-500">
+                      {s.used ? `${s.rows.toLocaleString('id-ID')} rows, ${formatIDR(s.debit)}` : ''}{s.used && s.reason ? '. ' : ''}{s.reason}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              {sheets.some(s => !s.used && !s.rows) && (
+                <p className="mt-2 text-[11px] text-neutral-500">{sheets.filter(s => !s.used && !s.rows).length} other sheets hold reports, lists or hidden data, so they were left out.</p>
+              )}
+              {(rules?.already_uploaded ?? 0) > 0 && (
+                <p className="mt-2 text-[11px] text-neutral-500">{rules!.already_uploaded!.toLocaleString('id-ID')} journals were already uploaded before and were skipped.</p>
+              )}
+            </div>
+            ) : (
             <div className="mt-3 border-t border-neutral-200 pt-3">
               <p className="mb-2 text-sm font-semibold text-neutral-900">Detected Fields</p>
               {(() => {
@@ -817,8 +842,10 @@ export default function SourceDataPage() {
                 );
               })()}
             </div>
+            )}
           </SourcePanel>
         </div>
+        </>)}
       </div>
     </div>
   );

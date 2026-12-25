@@ -29,6 +29,7 @@ from ..assets_and_equity import other_transactions_v1 as other
 from ..finance import receivables_ar_v1 as ar
 from ..management.clients_v1 import _require_level_v1
 from . import bank_cash_willi as bc
+from . import duplicate_guard as ganda
 from . import import_center_native as native
 from . import import_center_policy as p
 from . import import_formats as fmt
@@ -398,7 +399,11 @@ def stage(management_client_id:UUID=Form(...),sections:str=Form(...),expected_fi
     with db.SessionLocal() as s:
         lama=_sudah(s,cid,package_id)
         if lama:return lama
-        ident=_susun(s,cid,user,raw,filename,pilih,sort_journals,package_id,(str(date_from or ""),str(date_to or "")) if date_from or date_to else None).id;s.commit()
+        x=_susun(s,cid,user,raw,filename,pilih,sort_journals,package_id,(str(date_from or ""),str(date_to or "")) if date_from or date_to else None)
+        jumlah=sum(m["documents"] for m in x.summary)
+        if jumlah and jumlah==sum(m["existing"] for m in x.summary):  # tidak ada yang baru: file ditolak, tidak dicatat di riwayat
+            s.rollback();raise ganda.DataGanda(f"{ganda.PESAN} Every document in this file already exists ({jumlah:,}).")
+        ident=x.id;s.commit()
     with db.SessionLocal() as s:return sukses(data=tampil(*muat(s,cid,ident)))
 def _sudah(s,cid,package_id):
     """Id dibuat halaman: bila koneksi putus saat file besar diperiksa, permintaan yang sama tidak membuat paket kedua."""
