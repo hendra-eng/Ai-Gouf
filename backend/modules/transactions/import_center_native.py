@@ -30,6 +30,18 @@ def preview_line(account,d=ZERO,c=ZERO,description=None):
 def clas(a):return (a.account_classification or "").upper()
 def standard(a):return (a.standard_account_code or "").lower()
 
+def tax_kind(base,tax):
+    """Jenis PPN terdekat untuk nominal pajak dari file; tarif lain (mis. pajak hotel 10%) tidak diberi kode PPN."""
+    for rate,code in ((Decimal("0.11"),"ppn_11"),(Decimal("0.12"),"ppn_12")):
+        if base and abs(base*rate-tax)<=max(Decimal(1),base*Decimal("0.0005")):return code
+    return "non_ppn"
+def file_vat(s,inv,taxes):
+    """Pajak invoice memakai nominal di file (pembulatan kasir, pajak hotel), bukan hitungan ulang."""
+    tax=sum(taxes,ZERO);inv.ppn=tax;inv.gross_amount=inv.dpp+tax
+    det=s.query(ar.DET).filter(ar.DET.invoice_id==inv.id).one();det.tax_total=tax;det.tax_type=tax_kind(inv.dpp,tax)
+    for l,t in zip(s.query(ar.LN).filter(ar.LN.invoice_id==inv.id).order_by(ar.LN.line_no).all(),taxes):
+        l.tax_amount=t;l.tax_rate=(t/l.dpp*100).quantize(Decimal("0.01")) if l.dpp else ZERO;l.tax_code=tax_kind(l.dpp,t)
+    s.flush()
 class NativeContext:
     def __init__(self,s,cid,user,flexible=False):
         # flexible: impor paket (nama akun & nama customer boleh dipakai). Impor per modul tetap ketat.
@@ -103,12 +115,15 @@ class NativeContext:
             if len(tax_types)!=1:fail("One tax code per invoice in V8; split mixed tax invoices or use native entry.")
             payload=ar.InvoiceEntryRequest(client_id=cid,invoice_no=ref,invoice_date=day,due_date=p.parse_date(v["due_date"]) if v["due_date"] else None,payment_terms=v["payment_terms"],branch=v["branch"],customer_id=cust_id,customer_name=cust_name,currency="IDR",tax_type=v["tax_code"],tax_inclusive=p.parse_bool(v["tax_inclusive"]),notes=f"V8 batch import · {ref}",lines=[ar.BarisInvoiceIn(product_name=r["product"],description=r["description"] or None,quantity=1,unit_price=float(Decimal(r["amount"])),tax_code=r["tax_code"]) for r in rows],submit=False)
             values=[ar.hitung_baris(x,payload.tax_inclusive) for x in payload.lines]
-            dpp=sum((x["dpp"] for x in values),ZERO);vat=sum((x["tax"] for x in values),ZERO);total=dpp+vat
+            dpp=sum((x["dpp"] for x in values),ZERO);vat=sum((x["tax"] for x in values),ZERO)
+            file_tax=[Decimal(r.get("tax_amount") or 0) for r in rows]
+            if any(file_tax):vat=sum(file_tax,ZERO)
+            total=dpp+vat
             if vat and not tax:fail("Output tax account required.")
             lines=[preview_line(ar_account,total),preview_line(revenue,c=dpp)]
             if vat:lines.append(preview_line(tax,c=vat))
             extra=dict(customer=cust_name,customer_id=str(cust_id) if cust_id else None,customer_code=cust_code,branch=v["branch"],due_date=ar._jatuh_tempo(day,payload.due_date,v["payment_terms"]),tax_code=v["tax_code"],tax_inclusive=payload.tax_inclusive,dpp=str(dpp),tax=str(vat))
-            plan=dict(payload=payload,ar=ar_account,revenue=revenue,tax=tax,total=total)
+            plan=dict(payload=payload,ar=ar_account,revenue=revenue,tax=tax,total=total,file_tax=file_tax if any(file_tax) else None)
         elif module=="purchase":
             Q=db.PurchaseTransaction
             if s.query(Q.id).filter(Q.management_client_id==cid,Q.purchase_no==ref,db.purchase_number_reserved()).first():fail("Purchase number already exists.")
@@ -123,7 +138,12 @@ class NativeContext:
             payload=purchase.BillIn(management_client_id=cid,purchase_no=ref,purchase_date=day,invoice_date=day,invoice_number=v["invoice_number"],vendor_name=v["vendor"],source_doc_type="Invoice",source_ref=ref,description=f"V8 batch import · {ref}",currency="IDR",due_date=p.parse_date(v["due_date"]) if v["due_date"] else None,tax_inclusive=p.parse_bool(v["tax_inclusive"]),ap_account_code=ap.acc_no,tax_account_code=tax.acc_no if tax else None,submit=False,lines=[purchase.BillLineIn(description=r["description"],account_code=a.acc_no,quantity=1,unit_price=float(Decimal(r["amount"])),tax_code=r["tax_code"]) for r,a in zip(rows,expenses)])
             built=purchase._validasi_dan_susun(s,payload,None,owner_id=user["id"])
             if "errors" in built:fail("; ".join(x["message"] for x in built["errors"]))
-            header=built["header"];total=header["total"];vat=header["tax_amount"]
+            header=built["header"]
+            file_tax=[Decimal(r.get("tax_amount") or 0) for r in rows]
+            if any(file_tax):
+                for b,t in zip(built["lines"],file_tax):b.update(tax_amount=t,total=b["total"]+t)
+                t=sum(file_tax,ZERO);header.update(tax_amount=t,total=header["total"]+t,accounts_payable=header["total"]+t,tax_type=tax_kind(header["total"],t),tax_account_code=tax.acc_no if tax else None,tax_account_name=tax.account_name if tax else None)
+            total=header["total"];vat=header["tax_amount"]
             if vat and not tax:fail("Input tax account required.")
             for a,b in zip(expenses,built["lines"]):lines.append(preview_line(a,b["total"]-b["tax_amount"],description=b["description"]))
             if vat:lines.append(preview_line(tax,vat))
@@ -195,6 +215,7 @@ class NativeContext:
         module=plan["module"];ref=plan["reference"];day=plan["day"];v=plan["rows"][0];uid=user["id"]
         if module=="sales":
             obj=ar._simpan_invoice(s,cid,plan["payload"],user)
+            if plan.get("file_tax"):file_vat(s,obj,plan["file_tax"])
             a,r,t=plan["ar"],plan["revenue"],plan["tax"]
             s.add(db.SalesAccountMapping(client_id=cid,invoice_id=obj.id,piutang_account_code=a.acc_no,piutang_account_name=a.account_name,pendapatan_account_code=r.acc_no,pendapatan_account_name=r.account_name,ppn_account_code=t.acc_no if t else None,ppn_account_name=t.account_name if t else None,is_ai_suggested=False,mapped_by=uid,created_by=uid))
             if obj.gross_amount!=plan["total"]:fail("Sales native total differs from validated preview.")

@@ -13,6 +13,7 @@ from uuid import UUID
 from urllib.parse import quote
 import csv,json,logging,re
 from difflib import SequenceMatcher
+from types import SimpleNamespace
 from fastapi import APIRouter,Depends,File,Form,HTTPException,Query,UploadFile
 from fastapi.responses import Response
 from openpyxl import Workbook
@@ -30,6 +31,7 @@ from ..management.clients_v1 import _require_level_v1
 from . import bank_cash_willi as bc
 from . import import_center_native as native
 from . import import_center_policy as p
+from . import import_formats as fmt
 from . import import_package_policy as k
 from .advanced_v1 import utcnow
 from .import_center_models import ImportBatch as B, ImportPackage as P, ImportTarget as Target
@@ -38,24 +40,27 @@ from .import_center_v1 import CancelIn,RevisionIn,create_drafts,edit_access,err,
 router=APIRouter(prefix="/api/v1/transactions/advanced/import-center/packages",tags=["transaction-import-package"])
 logger=logging.getLogger(__name__)
 ZERO=Decimal(0)
+BANK=fmt.BANK
+MODUL=(*k.MODULES,BANK)
+LABEL={**k.MODULE_LABEL,BANK:"Cash & Bank source data"}
 MODEL={"sales":db.SalesInvoice,"purchase":db.PurchaseTransaction,"bank-cash":db.BankCashTransaction,"journal-entry":db.JournalEntryDraft,"other":db.OtherTransaction}
 
 # ---------------------------------------------------------------- baca file
 def _bytes(file):
     try:raw=file.file.read(k.MAX_BYTES+1)
     finally:file.file.close()
-    if not raw or len(raw)>k.MAX_BYTES:err("Choose an Excel or CSV file up to 10 MB.")
+    if not raw or len(raw)>k.MAX_BYTES:err("Choose a file up to 20 MB.")
     return raw
-def _baca(raw,filename):
-    if filename.lower().endswith(".xls"):
-        from .sales_import_v1 import _pastikan_xlsx
-        raw,filename=_pastikan_xlsx(raw),filename+"x"
-    try:return k.kenali(k.baca_file(raw,filename))
+def _baca(raw,filename,cid,segar=False):
+    """Semua cara membaca file ini (lihat import_formats), yang paling cocok lebih dulu."""
+    try:return fmt.baca(raw,filename,cid,segar)
+    except fmt.SedangDibaca:raise HTTPException(503,"READING")
     except (ValueError,TypeError) as e:err(str(e))
 def _bagian(b):
     return dict(id=b["id"],sheet=b["sheet"],split=b["split"],module=b["module"],reason=b["reason"],header_row=b["header_row"],headers=b["headers"],
-                row_count=len(b["rows"]),sample=[dict(row=r["row"],cells=r["cells"]) for r in b["rows"][:5]],
-                remembered=b.get("remembered",False),mappings={**{m:k.cocokkan(m,b["headers"],b["kosong"]) for m in k.MODULES},**({b["module"]:b["mapping"]} if b["module"] else {})} if b["rows"] else {})
+                row_count=len(b["rows"]),kind="statement" if b["module"]==BANK else "entries" if b.get("entries") else "table",note=b.get("note"),bank_account=b.get("bank_account"),sample=[dict(row=r["row"],cells=r["cells"]) for r in b["rows"][:5]],
+                remembered=b.get("remembered",False),mappings={**{m:_tampak(b["mapping"]) if m==b["module"] else k.cocokkan(m,b["headers"],b["kosong"]) for m in k.MODULES},**({b["module"]:_tampak(b["mapping"])} if b["module"] in k.MODULES else {})} if b["rows"] and b["module"]!=BANK else {})
+def _tampak(m):return {f:h for f,h in m.items() if not f.startswith("reader_")}
 def _bawaan(s,cid):
     """Isian untuk kolom yang tidak ada di file: akun Account Mapping, termin master customer, cabang satu-satunya."""
     akun={a:v["account_code"] for a,v in db.akun_mapping_setting(cid,session=s).items()}
@@ -124,7 +129,7 @@ def arahkan(ctx,g,ada):
     except (native.ValidationError,bc._Gagal):return "journal-entry",g
     for modul,baris in calon:
         # nomor baris sumber: baris item memakai barisnya sendiri; semua baris jurnal tetap tercatat di journal_rows
-        baru=dict(key=g["key"],reference=g["reference"],errors=[],warnings=[],notes=[*g["notes"],"Sorted from the journal list."],journal_rows=[r["row"] for r in g["rows"]],
+        baru=dict(key=g["key"],reference=g["reference"],entries=bool(g.get("entries")),errors=[],warnings=[],notes=[*g["notes"],"Sorted from the journal list."],journal_rows=[r["row"] for r in g["rows"]],
                   rows=[dict(row=g["rows"][min(i,len(g["rows"])-1)]["row"],values=x) for i,x in enumerate(baris)])
         try:hasil,rencana=ctx.prepare(modul,baru)
         except (native.ValidationError,ValueError,bc._Gagal) as e:
@@ -141,6 +146,7 @@ def validasi(s,cid,isi,user,ctx=None):
     for module,groups in isi:
         _,hasil,rencana=native.validate(s,cid,module,groups,user,ctx,seen)
         for g,r in zip(groups,hasil):
+            if module==BANK:continue
             if g.get("journal_rows"):r["row_numbers"]=g["journal_rows"]
             for a in ("errors","warnings"):r[a]=[k.pesan(e) for e in r[a]]
             if g.get("notes"):r["details"]={**r["details"],"notes":g["notes"]}
@@ -159,7 +165,7 @@ def ringkas(batches):
                 m["ready"]+=1;m["warning"]+=bool(r["warnings"])
                 if not b.manifest or r["reference"].casefold() in dibuat:m["amount"]+=Decimal(r["debit"])
         m["created"]+=len(b.manifest or [])
-    return [dict(out[m],amount=str(out[m]["amount"])) for m in k.MODULES if m in out]
+    return [dict(out[m],amount=str(out[m]["amount"])) for m in MODUL if m in out]
 
 # ---------------------------------------------------------------- tampilan
 def _kepala(x,modules):
@@ -173,7 +179,7 @@ def tampil(x,batches):
         for g,r in zip(b.groups,b.preview):
             v=g["rows"][0]["values"];m=nomor.get((r["reference"] or "").casefold()) if not r["errors"] else None
             dok.append(dict(batch_id=b.id,key=r["key"],module=b.module,sheet=b.sheet,reference=r["reference"],date=v.get("date"),party=(r["details"] or {}).get("customer") or _pihak(b.module,v),
-              description=v.get("description") or v.get("product") or "",amount=r["debit"],rows=r["row_numbers"],errors=r["errors"],warnings=r["warnings"],sorted_from_journal=bool(g.get("journal_rows")),
+              description=v.get("description") or v.get("product") or "",amount=r["debit"],rows=r["row_numbers"],entries=bool(g.get("entries")),errors=r["errors"],warnings=r["warnings"],sorted_from_journal=bool(g.get("journal_rows")),
               state="existing" if sudah_ada(r) else "blocked" if r["errors"] else "created" if m else "left_out" if b.status!="staged" and x.status=="committed" else "warning" if r["warnings"] else "ready",id=m["id"] if m else None,number=m["number"] if m else None))
     lewat=x.skipped if isinstance(x,P) else [];opsi=x.options if isinstance(x,P) else {}
     return dict(unmatched=opsi.get("unmatched") or [],matched=opsi.get("matched") or [],period=opsi.get("period"),**_kepala(x,ringkas(batches)),digest=p.digest([b.preview_digest for b in batches]),skipped=lewat,documents=dok)
@@ -190,16 +196,17 @@ def muat(s,cid,ident,lock=False,ikuti=True):
         if lock:b=qb.filter_by(id=str(ident)).with_for_update().one()
         return b,[b]
     qb=qb.filter_by(package_id=x.id).order_by(B.id)
-    return x,sorted((qb.with_for_update() if lock else qb).all(),key=lambda b:(k.MODULES.index(b.module),b.sheet or "",str(b.id)))
+    return x,sorted((qb.with_for_update() if lock else qb).all(),key=lambda b:(MODUL.index(b.module),b.sheet or "",str(b.id)))
 
 def _ingat(s,cid,bagian):
     """Pakai lagi tujuan & kolom yang dipilih pengguna untuk susunan kolom yang sama pada file sebelumnya."""
     dulu={}
     for (o,) in s.query(P.options).filter(P.client_id==cid).order_by(P.created_at.desc()).limit(40).all():
-        for x in o.get("sections") or []:dulu.setdefault((x.get("sig"),x["id"].partition(":")[2]),x)
+        for x in o.get("sections") or []:
+            if x.get("changed"):dulu.setdefault((x.get("sig"),x["id"].rpartition("|")[2].partition(":")[2]),x)
     for b in bagian:
-        x=dulu.get((b["sig"],b["id"].partition(":")[2])) if b["rows"] else None
-        if x and set(x["mapping"].values())<=set(b["headers"]) and not k.kolom_kurang(x["module"],x["mapping"]):
+        x=dulu.get((b["sig"],b["id"].rpartition("|")[2].partition(":")[2])) if b["rows"] else None
+        if x and x["module"] in k.MODULES and b["module"]!=BANK and {v for v in x["mapping"].values() if not v.startswith("=")}<=set(b["headers"]) and not k.kolom_kurang(x["module"],x["mapping"]):
             b["remembered"]=(b["module"],b["mapping"])!=(x["module"],x["mapping"])
             if b["remembered"]:b["module"],b["mapping"]=x["module"],x["mapping"]
 
@@ -207,31 +214,56 @@ def _ingat(s,cid,bagian):
 @router.post("/inspect")
 def inspect(management_client_id:UUID=Form(...),file:UploadFile=File(...),user=Depends(_require_level_v1(3))):
     cid=scope(user,management_client_id,3);filename=safe_filename(file.filename);raw=_bytes(file)
-    bagian=_baca(raw,filename)
-    with db.SessionLocal() as s:_ingat(s,cid,bagian)
-    return sukses(data=dict(filename=filename,file_sha256=sha256(raw).hexdigest(),sections=[_bagian(b) for b in bagian],
+    bacaan=_baca(raw,filename,cid)
+    with db.SessionLocal() as s:
+        kas=[dict(acc_no=a.acc_no,name=a.account_name) for a in s.query(db.ManagementClientCoa).filter_by(client_id=cid,deleted_at=None,is_active=True).order_by(db.ManagementClientCoa.acc_no).all() if a.acc_no and bc._jenis_kas(a)]
+        for r in bacaan:
+            _ingat(s,cid,r["sections"])
+            for b in r["sections"]:
+                if b["module"]==BANK and not b.get("bank_account"):b["bank_account"]=_akun_bank(s,cid,b["statement"],kas)
+    return sukses(data=dict(filename=filename,file_sha256=sha256(raw).hexdigest(),cash_accounts=kas,
+        readings=[dict(id=r["id"],label=r["label"],note=r["note"],period=fmt.jangkauan(r),sections=[_bagian(b) for b in r["sections"]]) for r in bacaan],
         fields={m:dict(required=list(w),optional=list(t)) for m,(w,t) in k.FIELDS.items()}))
+def _akun_bank(s,cid,h,kas):
+    """Akun kas/bank untuk rekening koran: mapping bank yang tersimpan, lalu satu-satunya akun kas perusahaan."""
+    m,_=bc._cari_mapping_bank(s,cid,h)
+    if m is not None:
+        a=s.query(db.ManagementClientCoa.acc_no).filter_by(id=str(m.bank_coa_id)).scalar()
+        if a:return a
+    return kas[0]["acc_no"] if len(kas)==1 else None
 
-def _susun(s,cid,user,raw,filename,pilih,sort_journals,package_id=None):
+def _susun(s,cid,user,raw,filename,pilih,sort_journals,package_id=None,periode=None):
     """Baca ulang file -> dokumen per modul -> paket tersimpan. Dipakai saat unggah, Check again, dan setelah akun dicocokkan."""
-    bagian={b["id"]:b for b in _baca(raw,filename)}
+    bagian={b["id"]:b for r in _baca(raw,filename,cid) for b in r["sections"]}
     try:
         isi_pilih=[(bagian[x["id"]],x["module"],x["mapping"]) for x in pilih]
-        if any(m not in k.MODULES or not b["rows"] for b,m,_ in isi_pilih):raise ValueError
+        if any(m not in MODUL or not b["rows"] or (m==BANK)!=(b["module"]==BANK) for b,m,_ in isi_pilih) or len({b["id"].partition("|")[0] for b,_,_ in isi_pilih})>1:raise ValueError
     except (ValueError,TypeError,KeyError):err("The sheet selection is no longer valid. Choose the file again.")
     if not isi_pilih:err("Choose at least one sheet to import.")
     if len({b["id"] for b,_,_ in isi_pilih})!=len(isi_pilih):err("A sheet was selected twice.")
     if sum(len(b["rows"]) for b,_,_ in isi_pilih)>k.MAX_ROWS:err(f"The selected sheets have more than {k.MAX_ROWS:,} rows. Split the file by month.")
     dipakai={b["id"] for b,_,_ in isi_pilih}
-    lewat=[dict(sheet=b["sheet"],split=b["split"],reason=b["reason"] or "Left out by the user.",rows=[]) for b in bagian.values() if b["id"] not in dipakai]
+    lewat=[dict(sheet=b["sheet"],split=b["split"],reason=b["reason"] or "Left out by the user.",rows=[]) for b in bagian.values() if b["id"] not in dipakai and b["id"].partition("|")[0]==next(iter(dipakai)).partition("|")[0]]
     ctx=Konteks(s,cid,user,flexible=True);ctx.bawaan=_bawaan(s,cid);isi=[];muncul={};akun={}
     nomor_je={x[0].strip().casefold() for x in s.query(db.JournalEntryDraft.je_number).filter_by(management_client_id=cid).all() if x[0]}
     for b,m,peta in isi_pilih:
-        try:groups,baris_lewat=k.susun_dokumen(m,b,peta,ctx.bawaan)
+        if m==BANK:
+            isi.append((b,BANK,peta,[_dokumen_bank(b,peta,raw)]));continue
+        # Kolom bantu pembaca (masalah & catatan per dokumen) tidak ikut ditampilkan sebagai pilihan kolom.
+        peta_baca={**peta,**{f:h for f,h in b["mapping"].items() if f.startswith("reader_")}}
+        try:groups,baris_lewat=k.susun_dokumen(m,b,peta_baca,{**ctx.bawaan,"tanpa_pajak":bool(b.get("entries"))})
         except (ValueError,TypeError) as e:err(str(e))
         if baris_lewat:lewat.append(dict(sheet=b["sheet"],split=b["split"],reason="Titles, totals or empty lines.",rows=baris_lewat))
         tujuan=defaultdict(list)
+        if b.get("report"):
+            for g in groups:g["warnings"].append("These are balances from a report. If the transactions are already in the app, importing them counts everything twice.")
+        if periode:
+            luar=[g for g in groups if k.TANGGAL.fullmatch(d:=g["rows"][0]["values"].get("date","")) and not (periode[0] or d)<=d<=(periode[1] or d)]
+            if luar:
+                lewat.append(dict(sheet=b["sheet"],split=b["split"],reason=f"{len(luar):,} documents outside the period you chose.",rows=[]))
+                buang={id(g) for g in luar};groups=[g for g in groups if id(g) not in buang]
         for g in groups:
+            if b.get("entries"):g["entries"]=True
             _catat_akun(ctx,m,g,akun)
             if m=="journal-entry" and sort_journals:mm,gg=arahkan(ctx,g,nomor_je)
             elif m=="bank-cash":mm,gg=_kas_ke_jurnal(ctx,g)
@@ -241,11 +273,11 @@ def _susun(s,cid,user,raw,filename,pilih,sort_journals,package_id=None):
             muncul.setdefault(kunci,b["sheet"])
             tujuan[mm].append(gg)
         isi+=[(b,mm,peta,tujuan[mm]) for mm in k.MODULES if tujuan[mm]]
-    if not isi:err("No transactions were found on the selected sheets.")
-    if sum(len(g) for *_,g in isi)>k.MAX_DOCS:err(f"The file has more than {k.MAX_DOCS:,} documents. Split the file by month.")
+    if not isi:err("No transactions were found on the selected sheets"+(" in the period you chose." if periode else "."))
+    if sum(len(g) for *_,g in isi)>k.MAX_DOCS:err(f"The file has more than {k.MAX_DOCS:,} documents. Choose a shorter period.")
     _tandai_pernah_masuk(s,cid,isi)
-    tanggal=sorted(v for *_,gs in isi for g in gs for v in [g["rows"][0]["values"].get("date","")] if k.TANGGAL.fullmatch(v))
-    opsi=dict(sort_journals=sort_journals,sections=[dict(id=b["id"],module=m,mapping=peta,sig=b["sig"]) for b,m,peta in isi_pilih],
+    tanggal=sorted(v for *_,gs in isi for g in gs for v in ([g["info"]["start"],g["info"]["end"]] if "info" in g else [g["rows"][0]["values"].get("date","")]) if k.TANGGAL.fullmatch(v))
+    opsi=dict(sort_journals=sort_journals,date_range=list(periode) if periode else None,sections=[dict(id=b["id"],module=m,mapping=peta,sig=b["sig"],changed=bool(b.get("remembered")) or m!=b["module"] or m!=BANK and peta!=_tampak(b["mapping"])) for b,m,peta in isi_pilih],
               period=[tanggal[0],tanggal[-1]] if tanggal else None,**_ringkas_akun(ctx,akun))
     sha=sha256(raw).hexdigest()
     x=P(**({"id":str(package_id)} if package_id else {}),client_id=cid,filename=filename,file_sha256=sha,source_file=raw,options=opsi,skipped=lewat,summary=[],status="staged",created_by=user["id"],created_by_name=native.user_name(user),revision=1)
@@ -258,12 +290,64 @@ def _susun(s,cid,user,raw,filename,pilih,sort_journals,package_id=None):
             preview=hasil,preview_digest=p.preview_digest(canonical,hasil),status="staged",created_by=user["id"],created_by_name=native.user_name(user),revision=1))
     s.add_all(batches);x.summary=ringkas(batches);s.flush()
     return x
+def _dokumen_bank(b,peta,raw):
+    h=b["statement"];v=h.validasi;awal,akhir=fmt.jangkauan(dict(sections=[b])) or ("","")
+    teks=lambda x:None if x is None else str(x)
+    return dict(key=f"{b['sheet']} {awal}".casefold(),reference=f"{b['sheet']} {awal[:7]}".strip()[:100],errors=[],warnings=[p_ for p_ in h.peringatan if p_][:5],notes=[],
+        info=dict(bank_account=str(peta.get("bank_account") or ""),bank=h.bank,account_number=h.no_rekening,file_type=h.file_type,method=h.metode,status=v.get("status"),opening=teks(v.get("opening_balance")),closing=teks(v.get("closing_balance")),
+                  start=str(h.periode[0] or awal),end=str(h.periode[1] or akhir),hash=sha256(raw).hexdigest()),
+        rows=[dict(row=n,values=dict(date=str(x.tanggal),description=(x.keterangan or "").strip(),debit=str(x.debit),credit=str(x.credit),balance=teks(x.saldo),confidence=x.confidence,notes=list(x.catatan),page=x.halaman)) for n,x in enumerate((x for x in h.baris if x.tanggal and (x.debit or x.credit)),1)])
 class Konteks(native.NativeContext):
     """Hasil hitung jurnal yang sudah diuji saat pemilahan dipakai lagi oleh validasi (dokumennya objek yang sama)."""
     def __init__(self,*a,**kw):super().__init__(*a,**kw);self.memo={}
     def prepare(self,module,g):
         if id(g) in self.memo:return self.memo.pop(id(g))
-        return super().prepare(module,g)
+        return self.rekening(g) if module==BANK else super().prepare(module,g)
+    def rekening(self,g):
+        """Rekening koran masuk ke Cash & Bank > Source Data (belum berupa jurnal), sama seperti unggah langsung di sana."""
+        i=g["info"];s,cid=self.s,self.cid
+        if not i["bank_account"]:native.fail("Choose the cash or bank account of this statement.")
+        akun=self.account(i["bank_account"])
+        if not bc._jenis_kas(akun):native.fail(f"Account {akun.acc_no} is not a cash or bank account.")
+        if s.query(bc.ST.id).filter(bc.ST.client_id==cid,bc.ST.bank_coa_id==akun.id,bc.ST.file_hash==i["hash"],bc.ST.deleted_at.is_(None)).first():native.fail("This statement is already in Cash & Bank source data.")
+        baris=[]
+        for r in g["rows"]:
+            v=r["values"];d,c=Decimal(v["debit"]),Decimal(v["credit"])
+            for a,b in ([(d,ZERO),(ZERO,c)] if d>0 and c>0 else [(d,c)]):
+                baris.append(dict(tanggal=date.fromisoformat(v["date"]),keterangan=v["description"] or None,debit=a,credit=b,saldo=None if v["balance"] is None else Decimal(v["balance"]),halaman=v["page"],confidence=v["confidence"],catatan=v["notes"]))
+        baris.sort(key=lambda r:r["tanggal"]);ke=defaultdict(int)
+        for r in baris:
+            kunci=(r["tanggal"],bc._norm(r["keterangan"]),r["debit"],r["credit"]);ke[kunci]+=1;r["hash"]=bc._hash_baris(str(akun.id),r,ke[kunci])
+        ada=set()
+        for n in range(0,len(baris),1000):ada|={h for (h,) in s.query(bc.MU.row_hash).filter(bc.MU.client_id==cid,bc.MU.bank_coa_id==akun.id,bc.MU.deleted_at.is_(None),bc.MU.row_hash.in_([r["hash"] for r in baris[n:n+1000]])).all()}
+        baru=[r for r in baris if r["hash"] not in ada]
+        if not baru:native.fail("Every line of this statement is already in Cash & Bank source data.")
+        keluar,masuk=sum((r["debit"] for r in baru),ZERO),sum((r["credit"] for r in baru),ZERO)
+        warnings=list(g["warnings"])
+        if ada:warnings.append(f"{len(baris)-len(baru):,} lines are already in the app and will be skipped.")
+        if i["status"]!="verified":warnings.append("The running balance could not be fully checked. Compare the total with the statement.")
+        rendah=sum(r["confidence"]=="low" for r in baru)
+        if rendah:warnings.append(f"{rendah:,} lines need a manual check in Source Data.")
+        hasil=dict(key=g["key"],reference=g["reference"],row_numbers=[],errors=[],warnings=warnings,debit=str(keluar+masuk),credit=str(keluar+masuk),lines=[],
+            details=dict(bank_account=f"{akun.acc_no} {akun.account_name}",lines=len(baru),money_in=str(masuk),money_out=str(keluar),opening=i["opening"],closing=i["closing"]))
+        return hasil,dict(module=BANK,akun=akun,baris=baru,dobel=len(baris)-len(baru),info=i,reference=g["reference"],masuk=masuk,keluar=keluar,warnings=warnings)
+    def create(self,plan,batch_id):
+        if plan["module"]!=BANK:return super().create(plan,batch_id)
+        s,cid,user,i,akun=self.s,self.cid,self.user,plan["info"],plan["akun"]
+        saldo=None if i["opening"] is None else Decimal(i["opening"])
+        st=bc.ST(client_id=cid,bank_coa_id=akun.id,file_name=self.filename[:255],file_hash=i["hash"],period_start=date.fromisoformat(i["start"][:10]),period_end=date.fromisoformat(i["end"][:10]),opening_balance=saldo,
+            closing_balance=None if i["closing"] is None else Decimal(i["closing"]),total_debit=plan["keluar"],total_credit=plan["masuk"],line_count=len(plan["baris"]),duplicate_count=plan["dobel"],warnings=plan["warnings"] or None,
+            file_type=i["file_type"],extraction_method=i["method"],validation=dict(status=i["status"],bank_name=i["bank"],account_number=i["account_number"],import_batch=str(batch_id)),created_by=user["id"],created_by_name=native.user_name(user))
+        s.add(st);s.flush()
+        for n,r in enumerate(plan["baris"],1):
+            # Saldo berjalan dari saldo awal hanya benar bila tidak ada baris yang dilewati.
+            if saldo is not None and not plan["dobel"]:saldo+=r["credit"]-r["debit"];hitung=saldo
+            else:hitung=r["saldo"]
+            s.add(bc.MU(client_id=cid,statement_id=st.id,bank_coa_id=akun.id,line_no=n,mutation_date=r["tanggal"],description=r["keterangan"],debit=r["debit"],credit=r["credit"],balance_after=hitung,row_hash=r["hash"],status="unmatched",confidence=r["confidence"],confidence_notes=r["catatan"] or None,page_no=r["halaman"]))
+        ns=SimpleNamespace(no_rekening=i["account_number"],bank=i["bank"],teks_judul="",template=None)
+        if bc._cari_mapping_bank(s,cid,ns)[0] is None:bc._catat_mapping(s,cid,str(akun.id),ns,None,None,user)
+        s.flush()
+        return dict(module=BANK,id=str(st.id),number=plan["reference"],reference=plan["reference"],status="unmatched")
 def _kas_ke_jurnal(ctx,g):
     """Cash & Bank hanya menerima akun lawan pendapatan / beban. Pelunasan, prive, transfer antar rekening, dsb. menjadi jurnal."""
     if g["errors"]:return "bank-cash",g
@@ -304,7 +388,7 @@ def _ringkas_akun(ctx,akun):
     return dict(unmatched=belum,matched=sudah)
 
 @router.post("/stage")
-def stage(management_client_id:UUID=Form(...),sections:str=Form(...),expected_file_sha256:str=Form(...),sort_journals:bool=Form(True),package_id:UUID|None=Form(None),file:UploadFile=File(...),user=Depends(_require_level_v1(3))):
+def stage(management_client_id:UUID=Form(...),sections:str=Form(...),expected_file_sha256:str=Form(...),sort_journals:bool=Form(True),date_from:date|None=Form(None),date_to:date|None=Form(None),package_id:UUID|None=Form(None),file:UploadFile=File(...),user=Depends(_require_level_v1(3))):
     cid=scope(user,management_client_id,3);filename=safe_filename(file.filename);raw=_bytes(file)
     if sha256(raw).hexdigest()!=expected_file_sha256:err("The file changed after it was read. Choose it again.",409)
     try:
@@ -314,7 +398,7 @@ def stage(management_client_id:UUID=Form(...),sections:str=Form(...),expected_fi
     with db.SessionLocal() as s:
         lama=_sudah(s,cid,package_id)
         if lama:return lama
-        ident=_susun(s,cid,user,raw,filename,pilih,sort_journals,package_id).id;s.commit()
+        ident=_susun(s,cid,user,raw,filename,pilih,sort_journals,package_id,(str(date_from or ""),str(date_to or "")) if date_from or date_to else None).id;s.commit()
     with db.SessionLocal() as s:return sukses(data=tampil(*muat(s,cid,ident)))
 def _sudah(s,cid,package_id):
     """Id dibuat halaman: bila koneksi putus saat file besar diperiksa, permintaan yang sama tidak membuat paket kedua."""
@@ -325,7 +409,7 @@ def _sudah(s,cid,package_id):
 DIGANTI="Replaced by "
 def _ganti(s,cid,user,x,package_id):
     """Periksa ulang dari file aslinya, supaya akun, customer, dan pengaturan yang baru ikut terbaca. Paket lama ditutup."""
-    baru=_susun(s,cid,user,x.source_file,x.filename,x.options["sections"],x.options["sort_journals"],package_id)
+    baru=_susun(s,cid,user,x.source_file,x.filename,x.options["sections"],x.options["sort_journals"],package_id,x.options.get("date_range"))
     _,batches=muat(s,cid,x.id,ikuti=False)
     _simpan(x,batches,status="cancelled",cancel_reason=DIGANTI+str(baru.id),cancelled_by=user["id"])
     s.flush();return baru.id
@@ -368,12 +452,13 @@ def _tandai_pernah_masuk(s,cid,isi):
     for t in s.query(Target.module,Target.reference,Target.resource_id).join(B,B.id==Target.batch_id).filter(Target.client_id==cid,B.package_id.isnot(None)).all():
         if t.reference.casefold() in semua:ada[t.module].append(t)
     for m,ts in ada.items():
+        if m not in MODEL:continue
         Q=MODEL[m];ids=[t.resource_id for t in ts]
         hidup={str(i[0]) for i in s.query(Q.id).filter(Q.id.in_(ids),Q.deleted_at.is_(None)).all()}
         for t in ts:
             for tujuan,g in semua[t.reference.casefold()]:
                 if str(t.resource_id) in hidup and tujuan!=m and {tujuan,m}<={"journal-entry","sales","purchase","bank-cash"} and (tujuan=="journal-entry" or m=="journal-entry"):
-                    g["errors"].append(f"This document was already imported to {k.MODULE_LABEL[m]}.")
+                    g["errors"].append(f"This document was already imported to {LABEL[m]}.")
 
 @router.get("")
 def daftar(management_client_id:UUID,page:int=Query(1,ge=1,le=1000),user=Depends(_require_level_v1(3))):
@@ -451,7 +536,7 @@ def masalah(ident:UUID,management_client_id:UUID,user=Depends(_require_level_v1(
         x,batches=muat(s,cid,ident);out=StringIO();w=csv.writer(out);w.writerow(["Sheet","Rows","Page","Document","Status","What to fix"])
         for d in tampil(x,batches)["documents"]:
             for jenis,daftar_ in (("Cannot be imported",d["errors"]),("Check",d["warnings"])):
-                for e in daftar_:w.writerow([aman(v) for v in (d["sheet"],", ".join(map(str,d["rows"])),k.MODULE_LABEL[d["module"]],d["reference"],"Already in the app" if d["state"]=="existing" else jenis,e)])
+                for e in daftar_:w.writerow([aman(v) for v in (d["sheet"],", ".join(map(str,d["rows"])),LABEL[d["module"]],d["reference"],"Already in the app" if d["state"]=="existing" else jenis,e)])
         return Response("\ufeff"+out.getvalue(),media_type="text/csv; charset=utf-8",headers={"Content-Disposition":f'attachment; filename="import-problems.csv"'})
 
 def _siap(x,q,user):
@@ -520,7 +605,7 @@ def commit(ident:UUID,q:CommitIn,user=Depends(_require_level_v1(3))):
             if any(r["warnings"] for r in masuk) and not q.accept_warnings:err("Confirm that you have read the warnings.")
             kini=utcnow()
             for b,(ctx,hasil,rencana) in zip(batches,periksa):
-                sedang=b.module
+                sedang=b.module;ctx.filename=x.filename
                 if rencana:
                     b.manifest=create_drafts(s,cid,b,ctx,[r for r,_ in rencana],[pl for _,pl in rencana],user);b.status="committed";b.committed_by=user["id"];b.committed_at=kini
                 else:b.status="cancelled";b.cancel_reason="No document was created.";b.cancelled_by=user["id"]
@@ -532,4 +617,4 @@ def commit(ident:UUID,q:CommitIn,user=Depends(_require_level_v1(3))):
     except (native.ValidationError,bc._Gagal,SQLAlchemyError,ValueError) as e:
         logger.exception("Import package rolled back")
         ket=getattr(e,"pesan",None) or (str(e) if isinstance(e,native.ValidationError) else "")
-        err(f"Creating drafts stopped at {k.MODULE_LABEL.get(sedang,'the import')}. Nothing was saved. {ket or 'Click Check again, then retry.'}".strip(),409)
+        err(f"Creating drafts stopped at {LABEL.get(sedang,'the import')}. Nothing was saved. {ket or 'Click Check again, then retry.'}".strip(),409)

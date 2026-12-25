@@ -104,7 +104,7 @@ export function Problems({ pkg, onPick }: { pkg: ImportPackage; onPick: (teks: s
     for (const d of pkg.documents) if (d.state === 'blocked') for (const e of new Set(d.errors.map(tanpaBaris))) {
       if (AKUN.test(e) && pkg.unmatched.length) continue; // sudah ada di "Match the accounts"
       const x = m.get(e) ?? { dok: 0, contoh: [], module: new Set<ImportModule>() };
-      x.dok += 1; x.module.add(d.module); if (x.contoh.length < 3) x.contoh.push(d.reference || `row ${d.rows[0]}`);
+      x.dok += 1; x.module.add(d.module); if (x.contoh.length < 3) x.contoh.push(d.reference || `row ${d.rows[0] ?? ''}`);
       m.set(e, x);
     }
     return [...m.entries()].sort((a, b) => b[1].dok - a[1].dok);
@@ -157,13 +157,17 @@ export function DocDrawer({ cid, pkg, doc, onClose }: { cid: string; pkg: Import
   const jml = (k: 'debit' | 'credit') => (d?.lines ?? []).reduce((t, l) => t + Number(l[k]), 0);
   return (
     <Drawer open onClose={onClose} title={doc.reference || 'No document number'} subtitle={`${MODULE_LABEL[doc.module]}, sheet ${doc.sheet ?? '—'}`}
-      footer={doc.id ? <Link href={`/transactions/workbench?${new URLSearchParams({ module: doc.module, id: doc.id, q: doc.number ?? '' })}`} className={btnMain}>Open draft <ArrowRight size={14} /></Link> : undefined}>
+      footer={doc.id ? <Link href={doc.module === 'bank-feed' ? MODULE_HREF['bank-feed'] : `/transactions/workbench?${new URLSearchParams({ module: doc.module, id: doc.id, q: doc.number ?? '' })}`} className={btnMain}>{doc.module === 'bank-feed' ? 'Open Source Data' : 'Open draft'} <ArrowRight size={14} /></Link> : undefined}>
       <StatusPill s={DOC_STATUS[doc.state]} />
       {doc.errors.map(e => <p key={e} className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800"><Ban size={14} className="mt-px shrink-0" />{e}</p>)}
       {doc.warnings.map(e => <p key={e} className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"><AlertTriangle size={14} className="mt-px shrink-0" />{e}</p>)}
       <div className="grid grid-cols-2 gap-4">
         <Field label="Date">{tanggal(doc.date)}</Field><Field label="Customer / Vendor">{doc.party || '—'}</Field>
-        <Field label="Amount">{doc.amount ? rupiah(Number(doc.amount)) : '—'}</Field><Field label="Rows in the file">{doc.rows.join(', ')}</Field>
+        <Field label="Amount">{doc.amount ? rupiah(Number(doc.amount)) : '—'}</Field>{doc.rows.length > 0 && <Field label={doc.entries ? 'Entry in the file' : 'Rows in the file'}>{doc.rows.length > 12 ? `${doc.rows.slice(0, 12).join(', ')} and ${n(doc.rows.length - 12)} more` : doc.rows.join(', ')}</Field>}
+        {doc.module === 'bank-feed' && d && <>
+          <Field label="Bank account">{String(d.details.bank_account ?? '—')}</Field><Field label="Lines">{n(Number(d.details.lines ?? 0))}</Field>
+          <Field label="Money in">{rupiah(Number(d.details.money_in ?? 0))}</Field><Field label="Money out">{rupiah(Number(d.details.money_out ?? 0))}</Field>
+          <Field label="Opening balance">{d.details.opening == null ? '—' : rupiah(Number(d.details.opening))}</Field><Field label="Closing balance">{d.details.closing == null ? '—' : rupiah(Number(d.details.closing))}</Field></>}
         {doc.number && <Field label="Draft number">{doc.number}</Field>}
       </div>
       {error && <p role="alert" className="text-xs text-rose-600">{error}</p>}
@@ -276,7 +280,7 @@ export function CreateBar({ pkg, buang, busy, error, onCreate, onCancel, onShowN
         {gagal}
         <table className={table}><thead><tr><th>Page</th><th>Drafts</th><th>Value</th></tr></thead><tbody>{per.map(x => <tr key={x.m}><td className="font-medium text-neutral-900">{MODULE_LABEL[x.m]}</td><td className="text-right tabular-nums">{n(x.d.length)}</td><td className="text-right tabular-nums">{rupiah(x.d.reduce((t, d) => t + Number(d.amount ?? 0), 0))}</td></tr>)}</tbody></table>
         {catatan > 0 && <p className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"><AlertTriangle size={14} className="mt-px shrink-0" /><span>{plural(catatan, 'document')} {catatan === 1 ? 'has' : 'have'} a note to check. <button type="button" className="font-semibold underline" disabled={busy === 'commit'} onClick={() => { setDialog(''); onShowNotes(); }}>Show them first</button></span></p>}
-        <ul className="list-disc space-y-1 pl-4 text-xs">{sisa > 0 && <li>{plural(sisa, 'document')} will be left out.</li>}<li>Drafts are not approved or posted. Reports do not change yet.</li><li>If one draft fails, none are saved.</li></ul>
+        <ul className="list-disc space-y-1 pl-4 text-xs">{sisa > 0 && <li>{plural(sisa, 'document')} will be left out.</li>}<li>Drafts are not approved or posted. Reports do not change yet.</li>{per.some(x => x.m === 'bank-feed') && <li>Bank statements go to Cash &amp; Bank source data, where each line is matched to a transaction.</li>}<li>If one draft fails, none are saved.</li></ul>
       </ConfirmDialog>}
       {dialog === 'cancel' && <ConfirmDialog title="Cancel this import?" busy={busy === 'cancel'} onClose={() => setDialog('')} footer={<>
         <button type="button" className={btn} disabled={busy === 'cancel'} onClick={() => setDialog('')}>Keep it</button>

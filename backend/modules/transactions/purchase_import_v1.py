@@ -128,8 +128,8 @@ def _kandidat_template(management_client_id: str, file_type: str) -> List[Dict[s
     return kandidat
 
 
-def _cocokkan_template(content: bytes, file_type: str, management_client_id: str) -> Optional[Tuple[Dict[str, Any], Any]]:
-    kandidat = _kandidat_template(management_client_id, file_type)
+def _cocokkan_template(content: bytes, file_type: str, management_client_id: str, kandidat: Optional[List[Dict[str, Any]]] = None) -> Optional[Tuple[Dict[str, Any], Any]]:
+    kandidat = _kandidat_template(management_client_id, file_type) if kandidat is None else kandidat
     if file_type == "Excel":
         # Varian buku kas kecil bulanan (AADL): dicocokkan lewat baris JUDUL semua sheet bulanan.
         ledger = [t for t in kandidat if (t.get("mapping_rules") or {}).get("format_type") == FORMAT_EXCEL_LEDGER]

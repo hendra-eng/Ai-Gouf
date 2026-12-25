@@ -18,6 +18,7 @@ import zipfile
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from hashlib import sha256
+from html.parser import HTMLParser
 from io import BytesIO, StringIO
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -29,9 +30,10 @@ try:
 except ImportError:  # dipanggil langsung oleh test tanpa paket
     import import_center_policy as p  # type: ignore
 
-MAX_BYTES = 10 * 1024 * 1024
-MAX_ROWS = 6000        # baris berisi, seluruh sheet yang diimpor
-MAX_DOCS = 2000
+MAX_BYTES = 20 * 1024 * 1024
+MAX_ROWS = 20000       # baris berisi, seluruh sheet yang diimpor
+MAX_DOCS = 3000
+MAX_LINES = 1000       # baris per dokumen
 MAX_SCAN = 50000       # baris fisik per sheet
 MAX_COLS = 80
 HEADER_SCAN = 25       # judul kolom dicari di baris-baris pertama ini
@@ -42,35 +44,42 @@ MODULE_LABEL = {"sales": "Sales", "purchase": "Purchase", "bank-cash": "Cash & B
 # Kolom yang wajib ada di file, lalu kolom tambahan. Lebih longgar daripada impor per modul: yang tidak ada diisi dari
 # master customer / Settings > Account Mapping.
 FIELDS: Dict[str, Tuple[Tuple[str, ...], Tuple[str, ...]]] = {
-    "sales": (("reference", "date", "customer_name", "amount"),
-              ("customer_code", "product", "description", "tax_code", "tax_inclusive", "due_date", "payment_terms", "branch",
+    "sales": (("date", "amount"),
+              ("reference", "customer_name", "customer_code", "product", "description", "quantity", "unit_price", "discount", "total_amount", "tax_amount", "tax_code", "tax_inclusive", "due_date", "payment_terms", "branch",
                "ar_account", "revenue_account", "tax_account")),
-    "purchase": (("reference", "date", "vendor", "amount"),
-                 ("invoice_number", "description", "expense_account", "tax_code", "tax_inclusive", "due_date", "ap_account", "tax_account") + p.DIMENSIONS),
-    "bank-cash": (("date", "bank_account", "offset_account"),
-                  ("reference", "direction", "amount", "amount_in", "amount_out", "description", "counterparty") + p.DIMENSIONS),
+    "purchase": (("date", "amount"),
+                 ("reference", "vendor", "invoice_number", "description", "quantity", "unit_price", "discount", "total_amount", "expense_account", "tax_amount", "tax_code", "tax_inclusive", "due_date", "ap_account", "tax_account") + p.DIMENSIONS),
+    "bank-cash": (("date",),
+                  ("bank_account", "offset_account", "reference", "direction", "amount", "amount_in", "amount_out", "description", "counterparty") + p.DIMENSIONS),
     "journal-entry": (("date", "account", "debit", "credit"),
-                      ("reference", "description", "account_name", "party", "invoice_number") + p.DIMENSIONS),
+                      ("reference", "description", "account_name", "amount", "dc", "debit_account", "credit_account", "party", "invoice_number") + p.DIMENSIONS),
     "other": (("reference", "date", "type_key", "subtype", "amount"),
               ("description", "counterparty", "extra_amount", "main_account", "bank_account", "offset_account", "extra_account")),
 }
 _TAMBAHAN = {
     "reference": ("reference_no", "document", "no_dokumen", "nomor_dokumen", "no_voucher", "voucher", "voucher_no", "nomor_voucher", "no_jurnal",
                   "nomor_jurnal", "journal_number", "no_bukti", "nomor_bukti", "no_faktur", "nomor_faktur", "no_invoice", "nomor_invoice",
-                  "invoice_no", "invoice_number", "bill_no", "no_ref", "no_referensi", "referensi", "transaction_no", "transaction_id", "kode_transaksi", "no"),
-    "date": ("tanggal_transaksi", "tgl", "tgl_transaksi", "tanggal_invoice", "tanggal_faktur", "bill_date", "posting_date"),
-    "customer_name": ("customer", "nama_customer", "pelanggan", "nama_pelanggan", "client", "buyer", "pembeli"),
+                  "invoice_no", "invoice_number", "bill_no", "no_ref", "no_referensi", "referensi", "transaction_no", "transaction_id", "receipt_number", "receipt_no", "no_struk", "no_nota", "nomor_nota", "nota", "bill_number", "order_no", "order_id", "order_number", "sales_number", "no_kwitansi", "kwitansi", "journal_id", "entry_no", "bukti", "no_faktur_pajak", "po_number", "kode_transaksi", "no"),
+    "date": ("tanggal_transaksi", "tanggal_nota", "tanggal_jurnal", "tanggal_bayar", "tanggal_beli", "payment_date", "sales_date", "trx_date", "tx_date", "value_date", "created_at", "datetime", "tanggal_waktu", "date_time", "hari_tanggal", "day", "tgl", "tgl_transaksi", "tanggal_invoice", "tanggal_faktur", "bill_date", "posting_date"),
+    "customer_name": ("customer", "nama_customer", "guest_name", "nama_tamu", "guest", "tenant", "penyewa", "nama_penyewa", "patient", "murid", "siswa", "member", "outlet", "channel", "bill_to", "sold_to", "pelanggan", "nama_pelanggan", "client", "buyer", "pembeli"),
     "customer_code": ("code_customer", "customer_no", "customer_id"),
-    "product": ("produk", "nama_barang", "barang", "jasa", "nama_produk", "service"),
-    "amount": ("amount_idr", "total", "total_amount", "nominal_idr", "dpp", "subtotal"),
-    "tax_code": ("tax", "pajak", "ppn", "jenis_pajak", "vat"),
+    "product": ("produk", "item_description", "product_service", "menu", "kategori", "category", "layanan", "nama_jasa", "kamar", "room", "nama_barang", "barang", "jasa", "nama_produk", "service"),
+    "amount": ("amount_idr", "dpp", "subtotal", "sub_total", "net_amount", "nilai_transaksi", "jumlah_rp", "nominal_idr", "nominal_rp", "jumlah_harga", "harga_total", "net_sales", "penjualan_bersih",
+               "pendapatan", "omzet", "omset", "pengeluaran", "biaya", "total_harga", "total"),
+    "total_amount": ("grand_total", "gross_amount", "total_akhir", "total_tagihan", "jumlah_total", "total_invoice", "total_bayar", "total_termasuk_pajak", "total_incl_tax", "gross_sales", "total"),
+    "tax_amount": ("ppn_amount", "nilai_ppn", "nominal_ppn", "jumlah_ppn", "vat_amount", "pajak_amount", "nilai_pajak", "pb1", "tax_rp", "ppn_rp", "ppn", "vat", "pajak", "tax", "ppn_11", "ppn_12", "ppn_masukan", "ppn_keluaran"),
+    "quantity": ("qty", "jumlah_barang", "kuantitas", "banyaknya", "jml", "pcs"), "unit_price": ("price", "harga", "harga_satuan", "harga_jual", "harga_beli", "price_per_unit"),
+    "discount": ("diskon", "potongan", "disc", "discount_amount"),
+    "dc": ("d_k", "d_c", "db_cr", "debit_kredit", "debet_kredit", "posisi", "dk", "position"),
+    "debit_account": ("akun_debit", "akun_debet", "account_debit", "dr_account", "debit_akun", "debet_akun"), "credit_account": ("akun_kredit", "account_credit", "cr_account", "kredit_akun"),
+    "tax_code": ("jenis_pajak", "jenis_ppn", "kode_ppn", "tarif_pajak", "tax_rate", "tax", "pajak", "ppn", "vat"),
     "tax_inclusive": ("harga_termasuk_pajak", "tax_included"),
     "ar_account": ("receivable_account",), "revenue_account": ("sales_account", "income_account", "akun_penjualan"),
     "tax_account": ("akun_ppn", "vat_account_code"),
     "due_date": ("tanggal_jatuh_tempo", "tgl_jatuh_tempo"), "payment_terms": ("terms", "tempo"),
     "description": ("deskripsi", "keterangan_jurnal", "keterangan_transaksi", "narration", "notes", "catatan", "remark", "remarks"),
     "invoice_number": ("invoice_no", "no_invoice", "nomor_invoice", "no_faktur", "nomor_faktur", "vendor_invoice_number", "bill_number"),
-    "vendor": ("nama_supplier", "pemasok", "nama_pemasok"),
+    "vendor": ("nama_supplier", "supplier_name", "toko", "nama_toko", "penjual", "payee", "paid_to", "dibayar_kepada", "rekanan", "kontraktor", "pemasok", "nama_pemasok"),
     "ap_account": ("akun_hutang",), "expense_account": ("cost_account", "akun_biaya", "account_code", "kode_akun", "account"),
     "direction": ("in_out", "masuk_keluar", "tipe", "jenis", "type"),
     "amount_in": ("receipt", "money_in", "cash_in", "masuk", "uang_masuk", "penerimaan", "debit", "debet"),
@@ -148,24 +157,62 @@ def _baris(rows) -> List[Tuple[int, List[str]]]:
     return hasil
 
 
+class _Tabel(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.tabel: List[List[List[str]]] = []
+        self.sel: Optional[List[str]] = None
+        self.lebar = 1
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "table":
+            self.tabel.append([])
+        elif tag == "tr" and self.tabel:
+            self.tabel[-1].append([])
+        elif tag in ("td", "th") and self.tabel and self.tabel[-1]:
+            self.sel = []
+            a = dict(attrs).get("colspan") or "1"
+            self.lebar = min(int(a), MAX_COLS) if a.isdigit() else 1
+
+    def handle_data(self, data):
+        if self.sel is not None:
+            self.sel.append(data)
+
+    def handle_endtag(self, tag):
+        if tag in ("td", "th") and self.sel is not None:
+            self.tabel[-1][-1] += [" ".join("".join(self.sel).split())] + [""] * (self.lebar - 1)
+            self.sel = None
+
+
+def _baca_html(raw: bytes) -> List[Dict[str, Any]]:
+    t = _Tabel()
+    t.feed(raw.decode("utf-8", errors="replace"))
+    hasil = [dict(name=f"Table {i}", hidden=False, rows=_baris(r), error=None, csv=False) for i, r in enumerate(t.tabel, 1) if r]
+    if not hasil:
+        raise ValueError("No table was found in this file. Save it again as .xlsx, then retry.")
+    return hasil
+
+
 def baca_file(raw: bytes, filename: str) -> List[Dict[str, Any]]:
     """[{name, hidden, rows: [(nomor baris, sel)], error}]"""
     if not raw or len(raw) > MAX_BYTES:
-        raise ValueError("Choose an Excel or CSV file up to 10 MB.")
+        raise ValueError("Choose a file up to 20 MB.")
     ext = Path(filename).suffix.lower()
-    if ext == ".csv":
+    if raw[:200].lstrip()[:1] == b"<" and ext in (".xls", ".xlsx", ".htm", ".html"):
+        return _baca_html(raw)  # "Excel" yang diekspor aplikasi lain sering berisi tabel HTML
+    if ext in (".csv", ".txt", ".tsv"):
         try:
             teks = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             teks = raw.decode("cp1252", errors="replace")
         awal = teks[:20000]
-        pemisah = max((";", ",", "\t"), key=lambda d: sum(b.count(d) for b in awal.splitlines()[:20]))
+        pemisah = max((";", ",", "\t", "|"), key=lambda d: sum(b.count(d) for b in awal.splitlines()[:20]))
         try:
             return [dict(name=Path(filename).stem, hidden=False, rows=_baris(csv.reader(StringIO(teks, newline=""), delimiter=pemisah)), error=None, csv=True)]
         except csv.Error as e:
             raise ValueError("This CSV file could not be read. Save it again as CSV (UTF-8) or Excel.") from e
     if ext not in (".xlsx", ".xlsm"):
-        raise ValueError("Use an Excel (.xlsx, .xls) or CSV file.")
+        raise ValueError("Use an Excel (.xlsx, .xls), CSV, text or PDF file.")
     try:
         with zipfile.ZipFile(BytesIO(raw)) as z:
             if len(z.infolist()) > 2000 or sum(x.file_size for x in z.infolist()) > 150 * 1024 * 1024:
@@ -209,6 +256,25 @@ def baca_file(raw: bytes, filename: str) -> List[Dict[str, Any]]:
 
 
 # ------------------------------------------------------------------ kenali sheet
+_MIRIP = {  # kata kunci dalam judul kolom, dipakai setelah nama persis & alias tidak ketemu
+    "date": r"\b(tgl|tanggal|date)\b(?!.*(jatuh|tempo|due))", "reference": r"\b(no|nomor|number|id)\b.*\b(invoice|faktur|nota|bukti|voucher|jurnal|journal|dokumen|document|ref\w*|transaksi|transaction|struk|receipt|bill|kwitansi)\b|\b(invoice|faktur|nota|bukti|voucher|receipt|bill)\b.*\b(no|nomor|number|id)\b",
+    "due_date": r"\b(jatuh tempo|due)\b", "customer_name": r"\b(customer|pelanggan|pembeli|client|klien|tamu|guest)\b(?!.*(kode|code|id|npwp|alamat))", "vendor": r"\b(vendor|supplier|pemasok|toko)\b(?!.*(kode|code|npwp|alamat))",
+    "account": r"\b(kode|no|nomor|code)\b.*\b(akun|coa|account|rekening|perkiraan)\b", "account_name": r"\b(nama|name)\b.*\b(akun|account|perkiraan|rekening)\b",
+    "tax_amount": r"\b(ppn|vat|pajak|tax|pb1)\b", "total_amount": r"\b(grand total|total akhir|total bayar|total tagihan)\b", "amount": r"\b(jumlah|nominal|nilai|amount|total|dpp|harga jual)\b(?!.*(barang|item|qty|unit))",
+    "description": r"\b(keterangan|uraian|deskripsi|description|memo|catatan|rincian)\b", "product": r"\b(barang|produk|product|item|jasa)\b", "debit": r"\b(debit|debet)\b", "credit": r"\b(kredit|credit)\b",
+}
+
+
+def _mirip(module: str, headers: List[str], hasil: Dict[str, str], dipakai: set) -> None:
+    boleh = FIELDS[module][0] + FIELDS[module][1]
+    for f, pola in _MIRIP.items():
+        if f in boleh and f not in hasil and not (f == "amount" and module == "journal-entry"):
+            h = next((h for h in headers if h not in dipakai and re.search(pola, p.norm(h).replace("_", " "))), None)
+            if h:
+                hasil[f] = h
+                dipakai.add(h)
+
+
 def cocokkan(module: str, headers: List[str], kosong: frozenset = frozenset()) -> Dict[str, str]:
     """{field: judul kolom}. Setiap kolom dipakai sekali; field wajib memilih lebih dulu. `kosong` = kolom tanpa isi."""
     headers = [h for h in headers if h not in kosong]
@@ -232,6 +298,11 @@ def cocokkan(module: str, headers: List[str], kosong: frozenset = frozenset()) -
                 hasil[f] = h
                 dipakai.add(h)
                 break
+    _mirip(module, headers, hasil, dipakai)
+    # "Total" di samping kolom pajak / harga satuan adalah total akhir, bukan nilai sebelum pajak.
+    if module in ("sales", "purchase") and p.norm(hasil.get("amount", "")) in ("total", "total_harga") and ("tax_amount" in hasil or "unit_price" in hasil) and "total_amount" not in hasil:
+        hasil["total_amount"] = hasil.pop("amount")
+    # Kolom "PPN"/"Pajak" bisa berisi kode atau nominal; keduanya diputuskan dari isinya saat dibaca (lihat _pajak_nominal).
     if module == "journal-entry" and "account" not in hasil and "account_name" in hasil:
         hasil["account"] = hasil.pop("account_name")  # file hanya punya nama akun
     return hasil
@@ -276,14 +347,29 @@ def _modul_dari_nama(nama: str) -> Optional[str]:
         if n in daftar:
             return m
     for m, daftar in _NAMA_SHEET.items():  # "Sales Jan 2026", "01 Pembelian"
-        if set(n.split("_")) & {a for a in daftar if "_" not in a and len(a) > 3}:
+        if set(n.split("_")) & {a for a in daftar if "_" not in a and (len(a) > 3 or a == "kas")}:
             return m
     return None
 
 
 def _jurnal(headers: List[str]) -> bool:
     m = cocokkan("journal-entry", headers)
-    return all(k in m for k in ("account", "debit", "credit"))
+    if all(k in m for k in ("account", "debit", "credit")):
+        return True
+    # Satu kolom nominal + tanda D/K. Mutasi rekening juga berbentuk begini, tetapi punya kolom saldo.
+    return all(k in m for k in ("date", "account", "dc", "amount")) and not any(p.norm(h).startswith(("saldo", "balance")) for h in headers)
+
+
+# Kata di nama sheet yang baru dipakai bila nama baku dan kolomnya tidak memberi petunjuk.
+_KATA_SHEET = {"purchase": {"pengeluaran", "belanja", "biaya", "expense", "expenses", "beban"}, "sales": {"pemasukan", "pendapatan", "omzet", "omset", "income", "revenue"}}
+
+
+def _modul_dari_kata(nama: str, headers: List[str]) -> Optional[str]:
+    kata = set(p.norm(nama).split("_"))
+    cocok = [m for m, daftar in _KATA_SHEET.items() if kata & daftar]
+    if len(cocok) != 1:
+        return None
+    return cocok[0] if {"date", "amount"} <= set(cocokkan(cocok[0], headers)) else None
 
 
 def _modul_dari_kolom(headers: List[str]) -> Optional[str]:
@@ -293,11 +379,11 @@ def _modul_dari_kolom(headers: List[str]) -> Optional[str]:
         return "other"
     if ada("bank_account") and (n & {"offset_account", "akun_lawan", "contra_account"} or "direction" in n):
         return "bank-cash"
-    if _jurnal(headers):
+    if _jurnal(headers) or ada("debit_account") and ada("credit_account"):
         return "journal-entry"
-    if ada("vendor"):
+    if ada("vendor") or n & set(p.ALIASES["expense_account"]) | n & {"expense", "pengeluaran", "akun_biaya", "biaya"}:
         return "purchase"
-    if ada("customer_name") or ada("customer_code"):
+    if ada("customer_name") or ada("customer_code") or ada("product") and (ada("unit_price") or ada("total_amount")) or n & {"sales", "penjualan", "omzet", "omset", "pendapatan", "net_sales", "gross_sales"}:
         return "sales"
     return None
 
@@ -372,8 +458,11 @@ def kenali(sheets: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         # Judul kolom lebih kuat daripada nama sheet bila isinya jelas daftar jurnal (mis. sheet "Kas" berisi debit/kredit per akun).
         dari_kolom = _modul_dari_kolom(headers)
         m = dari_nama or dari_kolom
-        if dari_kolom == "journal-entry" and dari_nama and any(k not in cocokkan(dari_nama, headers) for k in FIELDS[dari_nama][0]):
+        buku_kas = dari_nama == "bank-cash" and any(p.norm(h).startswith(("saldo", "balance")) for h in headers)
+        if dari_kolom == "journal-entry" and dari_nama not in (None, "other") and not buku_kas:
             m = "journal-entry"
+        if m is None:
+            m = _modul_dari_kata(sh["name"], headers)
         if m is None and _LAPORAN.search(nama):
             dasar["reason"] = "Summary report: it shows totals, not transactions."
         elif m is None:
@@ -390,6 +479,8 @@ def rapikan_uang(v: str) -> str:
     s = str(v).strip()
     if not s or s in ("-", "–"):
         return ""
+    if not isinstance(v, Angka):
+        s = re.sub(r"(?i)\s*(idr|rupiah)$|(?<=\d)\s*(db|cr|dr|k|d)\.?$|,-$", "", s)
     if isinstance(v, Angka):
         try:
             return format(Decimal(s).quantize(Decimal(".01"), rounding=ROUND_HALF_UP), "f")
@@ -412,6 +503,8 @@ def rapikan_tanggal(v: str) -> str:
     s = str(v).strip()
     if isinstance(v, Angka) and re.fullmatch(r"\d{5}", s) and 30000 <= int(s) <= 80000:
         return (date(1899, 12, 30) + timedelta(days=int(s))).isoformat()
+    s = re.sub(r"^(?i:senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu|mon|tue|wed|thu|fri|sat|sun)[a-z]*[,.]?\s+", "", s)
+    s = re.sub(r"[ T,]+\d{1,2}[:.]\d{2}([:.]\d{2})?(\.\d+)?\s*(am|pm|wib|wita|wit)?$", "", s, flags=re.I)
     m = re.fullmatch(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T].*)?", s)
     if m:
         y, b, h = map(int, m.groups())
@@ -449,6 +542,9 @@ def _arah(v: str) -> str:
     return next((k for k, ks in _ARAH.items() if n in ks), str(v))
 
 
+TANPA_AKUN = "{} account (not in the file)"
+
+
 def _lengkapi(module: str, v: Dict[str, str], bawaan: Dict[str, Any], catatan: List[str], peringatan: List[str]) -> None:
     """Isi kolom kosong dari pengaturan perusahaan / master customer. Setiap isian ditulis di catatan."""
     akun = bawaan.get("accounts", {})
@@ -459,16 +555,26 @@ def _lengkapi(module: str, v: Dict[str, str], bawaan: Dict[str, Any], catatan: L
             catatan.append(ket)
 
     def isi_akun(field: str, kunci: str, nama: str) -> None:
-        isi(field, akun.get(kunci), f"{nama} account {akun.get(kunci)} was filled in by the app.")
+        if akun.get(kunci):
+            isi(field, akun[kunci], f"{nama} account {akun[kunci]} was filled in by the app.")
+        else:  # belum ada pengaturannya: muncul di Match the accounts, cukup dipilih sekali
+            v[field] = v.get(field) or TANPA_AKUN.format(nama)
 
     if module in ("sales", "purchase"):
-        if not v.get("tax_code"):
+        nominal = _des(v.get("tax_amount")) > 0
+        if nominal:
+            v["tax_code"], v["tax_inclusive"] = "non_ppn", "no"  # pajaknya memakai nominal dari file, bukan dihitung ulang
+        elif not v.get("tax_code"):
             v["tax_code"] = "non_ppn"
-            peringatan.append("No tax code in the file: recorded without VAT.")
+            if not bawaan.get("tanpa_pajak"):
+                peringatan.append("No tax code in the file: recorded without VAT.")
         v["tax_inclusive"] = v.get("tax_inclusive") or "no"
-        kena = v["tax_code"] in ("ppn_11", "ppn_12")
+        kena = nominal or v["tax_code"] in ("ppn_11", "ppn_12")
     if module == "sales":
         cu = bawaan.get("customers", {}).get(" ".join((v.get("customer_code") or v.get("customer_name") or "").casefold().split()), {})
+        if not (v.get("customer_name") or v.get("customer_code")):
+            v["customer_name"] = "Cash Sales"
+            peringatan.append("No customer in the file: recorded for Cash Sales.")
         if not v.get("product"):
             v["product"] = v.get("description") or "Sales"
         isi("payment_terms", cu.get("terms") or "30 days", "Payment terms from the customer record." if cu.get("terms") else "Payment terms set to 30 days.")
@@ -478,6 +584,9 @@ def _lengkapi(module: str, v: Dict[str, str], bawaan: Dict[str, Any], catatan: L
         if kena:
             isi_akun("tax_account", "sales_tax_payable", "Output VAT")
     elif module == "purchase":
+        if not v.get("vendor"):
+            v["vendor"] = "Various Vendors"
+            peringatan.append("No vendor in the file: recorded for Various Vendors.")
         if not v.get("description"):
             v["description"] = f"Purchase {v.get('reference', '')}".strip()
         isi("invoice_number", v.get("reference"), "Vendor invoice number set to the document number.")
@@ -485,7 +594,10 @@ def _lengkapi(module: str, v: Dict[str, str], bawaan: Dict[str, Any], catatan: L
         isi_akun("expense_account", "purchase_cogs", "Expense")
         if kena:
             isi_akun("tax_account", "purchase_tax_receivable", "Input VAT")
-    elif not v.get("description"):
+    if module == "bank-cash":
+        for f, nama in (("bank_account", "Cash or bank"), ("offset_account", "Contra")):
+            v[f] = v.get(f) or TANPA_AKUN.format(nama)
+    if module not in ("sales", "purchase") and not v.get("description"):
         v["description"] = v.get("party") or v.get("counterparty") or v.get("reference") or ""
 
 
@@ -494,6 +606,7 @@ _PESAN = (
     (re.compile(r"Journal must contain at least two rows and balance exactly\."), lambda m: "Debit and credit are not equal."),
     (re.compile(r"(Row \d+) (\w+): Use YYYY-MM-DD\."), lambda m: f"{m[1]}: {m[2].replace('_', ' ')} is not a valid date (use 2026-01-31 or 31/01/2026)."),
     (re.compile(r"(Row \d+) (\w+): Use plain non-negative decimal.*"), lambda m: f"{m[1]}: {m[2].replace('_', ' ')} is not a valid amount."),
+    (re.compile(r"(Row \d+) (\w+): Amount must be positive.*"), lambda m: f"{m[1]}: {m[2].replace('_', ' ')} is empty or zero."),
     (re.compile(r"(Row \d+): (\w+) is required\."), lambda m: f"{m[1]}: {m[2].replace('_', ' ')} is empty."),
     (re.compile(r"(Row \d+): explicitly use non_ppn, ppn_11 or ppn_12\."), lambda m: f"{m[1]}: tax code must be non_ppn, ppn_11 or ppn_12."),
     (re.compile(r"(Row \d+): tax account required for taxable line\."), lambda m: f"{m[1]}: no VAT account. Add a tax account column or set it in Settings > Account Mapping."),
@@ -524,6 +637,52 @@ def pesan(s: str) -> str:
 def _nomor_jurnal(ref: str, tgl: str) -> str:
     """Jurnal bernomor urut saja (1, 2, 3...) akan bentrok antar bulan, jadi diberi periode."""
     return f"JV-{tgl[:4]}{tgl[5:7]}-{int(ref):04d}" if re.fullmatch(r"\d{1,6}", ref) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", tgl) else ref
+
+
+UANG = ("amount", "total_amount", "tax_amount", "unit_price", "discount", "debit", "credit", "amount_in", "amount_out")
+
+
+def _des(v: Any) -> Decimal:
+    try:
+        return Decimal(v or 0)
+    except InvalidOperation:
+        return Decimal(0)
+
+
+def _nominal(v: Dict[str, Any], bersih: Dict[str, str]) -> None:
+    """Nilai sebelum pajak dari kolom yang ada: amount, atau qty x harga - diskon, atau total - pajak. Kolom PPN berisi nominal dikenali di sini."""
+    kode = str(v.get("tax_code") or "")
+    if "tax_amount" not in bersih and _des(rapikan_uang(v.get("tax_code", ""))) > 100:  # kolom "PPN" berisi rupiah, bukan tarif
+        bersih["tax_amount"] = rapikan_uang(v["tax_code"])
+        v["tax_code"] = ""
+    elif bersih.get("tax_amount") and not re.fullmatch(r"\d+(\.\d+)?", bersih["tax_amount"]) or (bersih.get("tax_amount") in ("11", "11.00", "12", "12.00", "0.11", "0.12") and not kode):
+        v["tax_code"] = v.get("tax_code") or v["tax_amount"]  # kolom "PPN" berisi kode / tarif
+        bersih["tax_amount"] = ""
+    pajak = _des(bersih.get("tax_amount"))
+    if not _des(bersih.get("amount")):
+        qty, harga = _des(rapikan_uang(v.get("quantity", ""))), _des(bersih.get("unit_price"))
+        if qty and harga:
+            bersih["amount"] = format((qty * harga - _des(bersih.get("discount"))).quantize(Decimal(".01"), rounding=ROUND_HALF_UP), "f")
+        elif _des(bersih.get("total_amount")):
+            bersih["amount"] = format(_des(bersih["total_amount"]) - pajak, "f")
+    v["amount"], v["tax_amount"] = bersih.get("amount", ""), format(pajak, "f") if pajak else ""
+    bersih["tax_amount"] = v["tax_amount"]
+
+
+def _sisi(v: Dict[str, Any]) -> None:
+    """Jurnal dengan satu kolom nominal + penanda D/K."""
+    if v.get("debit") or v.get("credit") or "dc" not in v:
+        return
+    n = p.norm(v["dc"])
+    if n[:1] in ("d", "k", "c") and v.get("amount"):
+        v["debit"], v["credit"] = (v["amount"], "") if n[:1] == "d" else ("", v["amount"])
+
+
+def _pecah_dua_sisi(module: str, v: Dict[str, str]) -> List[Dict[str, str]]:
+    """Jurnal satu baris (akun debit, akun kredit, nominal) menjadi dua baris."""
+    if module != "journal-entry" or not (v.get("debit_account") and v.get("credit_account")):
+        return [v]
+    return [{**v, "account": v["debit_account"], "debit": v.get("amount", ""), "credit": ""}, {**v, "account": v["credit_account"], "debit": "", "credit": v.get("amount", "")}]
 
 
 def _nomor_isi(awalan: str, tgl: str, isi: List[Any], ada: Dict[str, int]) -> str:
@@ -569,7 +728,11 @@ def _jurnal_tanpa_nomor(rows: List[Dict[str, Any]], idx: Dict[str, int]) -> Dict
     for r in rows:
         ambil = lambda k: str(r["cells"][idx[k]]) if k in idx else ""
         try:
-            d, c = (Decimal(rapikan_uang(r["cells"][idx[k]]) or 0) for k in ("debit", "credit"))
+            if "debit" in idx and "credit" in idx:
+                d, c = (Decimal(rapikan_uang(r["cells"][idx[k]]) or 0) for k in ("debit", "credit"))
+            else:
+                n = Decimal(rapikan_uang(r["cells"][idx["amount"]]) or 0) if "amount" in idx else Decimal(0)
+                d, c = (n, Decimal(0)) if p.norm(ambil("dc"))[:1] == "d" else (Decimal(0), n)
         except InvalidOperation:
             d = c = Decimal(0)
         if not ambil("account") or not (d or c) or _JUMLAH.match(next((x for x in r["cells"] if x), "")):
@@ -579,7 +742,7 @@ def _jurnal_tanpa_nomor(rows: List[Dict[str, Any]], idx: Dict[str, int]) -> Dict
         if blok and r["row"] != blok[-1]["n"] + 1:
             tutup(blok)
             blok = []
-        t = rapikan_tanggal(r["cells"][idx["date"]]) or (blok[-1]["t"] if blok else "")
+        t = rapikan_tanggal(r["cells"][idx["date"]] if "date" in idx else "") or (blok[-1]["t"] if blok else "")
         blok.append(dict(n=r["row"], t=t, a=ambil("account"), k=ambil("description"), d=d, c=c))
     tutup(blok)
     return hasil
@@ -588,40 +751,55 @@ def _jurnal_tanpa_nomor(rows: List[Dict[str, Any]], idx: Dict[str, int]) -> Dict
 def susun_dokumen(module: str, bagian: Dict[str, Any], mapping: Dict[str, str], bawaan: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[int]]:
     """(dokumen siap validasi modul, nomor baris yang dilewati karena bukan transaksi)."""
     wajib, tambahan = FIELDS[module]
-    if not isinstance(mapping, dict) or set(mapping) - set(wajib + tambahan):
+    if not isinstance(mapping, dict) or set(mapping) - set(wajib + tambahan) - {"reader_problem", "reader_note"}:
         raise ValueError("Unknown column mapping.")
+    tetap = {f: h[1:].strip() for f, h in mapping.items() if isinstance(h, str) and h.startswith("=")}  # satu nilai untuk semua baris
+    semua_peta, mapping = mapping, {f: h for f, h in mapping.items() if f not in tetap}
     if any(h not in bagian["headers"] for h in mapping.values()):
         raise ValueError("A mapped column no longer exists in the file.")
     if len(set(mapping.values())) != len(mapping):
         raise ValueError("One column cannot be used for two fields.")
-    kurang = kolom_kurang(module, mapping)
+    kurang = kolom_kurang(module, semua_peta)
     if kurang:
         raise ValueError(f"{bagian['sheet']}: choose a column for " + ", ".join(k.replace("_", " ") for k in kurang) + ".")
     idx = {f: bagian["headers"].index(h) for f, h in mapping.items()}
     semua = p.SCHEMAS[module][0] + p.SCHEMAS[module][1]
     kepala = [k for k in ("reference", "date") + tuple(p.GROUP_HEADER.get(module, ())) + ("customer_name", "party", "invoice_number") if k in idx]
     # Akun bank & akun lawan ada di tiap baris Cash & Bank, jadi tidak pernah diwarisi.
-    isi_baris = {"sales": ("product", "description", "amount"), "purchase": ("description", "expense_account", "amount"), "journal-entry": ("account",)}
+    isi_baris = {"sales": ("product", "description", "amount"), "purchase": ("description", "expense_account", "amount"), "journal-entry": ("account", "debit_account")}
     baris, lewat, asal, sebelum = [], [], {}, None
-    nomor = _jurnal_tanpa_nomor(bagian["rows"], idx) if module == "journal-entry" and "reference" not in idx else None
+    dua_sisi = "debit_account" in idx and "credit_account" in idx
+    nomor = _jurnal_tanpa_nomor(bagian["rows"], idx) if module == "journal-entry" and "reference" not in idx and not dua_sisi else None
     nomor_kas: Dict[str, int] = {}
     for r in bagian["rows"]:
         v = {f: r["cells"][i] for f, i in idx.items()}
         if nomor is not None:
             v["reference"] = nomor.get(r["row"], "")
+        if "dc" in v or "amount" in v and module == "journal-entry":
+            _sisi(v)
         pertama = next((c for c in r["cells"] if c), "")
         kosong = not v.get("reference") and not v.get("date")
-        uang = [k for k in ("amount", "debit", "credit", "amount_in", "amount_out") if k in v]
+        uang = [k for k in UANG if k in v]
         bersih = {k: rapikan_uang(v[k]) for k in uang}
+        if module in ("sales", "purchase"):
+            _nominal(v, bersih)
+            uang = [k for k in ("amount",) if bersih.get(k)] or uang
+        elif module == "bank-cash" and bersih.get("amount", "").lstrip("(").startswith("-") or module == "bank-cash" and bersih.get("amount", "").startswith("("):
+            bersih["amount"] = rapikan_uang(re.sub(r"[()\-]", "", bersih["amount"]))
+            v["direction"] = v.get("direction") or "payment"
+        elif module == "bank-cash" and bersih.get("amount") and "direction" not in idx and "amount_in" not in idx:
+            v["direction"] = "receipt"
         tanpa_nilai = all(re.fullmatch(r"0*(\.0*)?", bersih[k]) for k in uang)
-        if (_JUMLAH.match(pertama) and not v.get("date")) or (kosong and (sebelum is None or not any(v.get(k) for k in isi_baris.get(module, ())) or tanpa_nilai)) \
+        if (_JUMLAH.match(pertama) and not TANGGAL.fullmatch(rapikan_tanggal(v.get("date", "")))) or (kosong and (sebelum is None or not any(v.get(k) for k in isi_baris.get(module, ())) or tanpa_nilai)) \
                 or (module == "journal-entry" and tanpa_nilai):
             lewat.append(r["row"])
             continue
-        if module in isi_baris and sebelum is not None and (not v.get("reference") or v["reference"] == sebelum.get("reference")):
-            for k in kepala + (["tax_code"] if "tax_code" in idx else []):
+        if module in isi_baris and sebelum is not None and not bagian.get("entries") and (not v.get("reference") or v["reference"] == sebelum.get("reference")):
+            for k in kepala + (["tax_code"] if not v.get("tax_amount") else []):
                 v[k] = v.get(k) or sebelum.get(k, "")
         sebelum = dict(v)
+        if any(tetap.values()):
+            v.update({f: x for f, x in tetap.items() if x and not v.get(f)})
         v.update(bersih)
         for k in ("date", "due_date"):
             if v.get(k):
@@ -631,6 +809,9 @@ def susun_dokumen(module: str, bagian: Dict[str, Any], mapping: Dict[str, str], 
         catatan, peringatan = [], []
         if nomor is not None:
             catatan.append("The file has no voucher number: lines were grouped until debit equals credit, and the app created the number.")
+        if dua_sisi and not v.get("reference"):
+            v["reference"] = _nomor_isi("JV", v.get("date", ""), [v.get(x, "") for x in ("date", "debit_account", "credit_account", "amount", "description")], nomor_kas)
+            catatan.append("The file has no voucher number, so the app created one.")
         if module == "journal-entry":
             v["reference"] = _nomor_jurnal(v.get("reference", ""), v.get("date", ""))
         if module == "bank-cash":
@@ -642,26 +823,44 @@ def susun_dokumen(module: str, bagian: Dict[str, Any], mapping: Dict[str, str], 
             if not v.get("amount") and (masuk > 0) != (keluar > 0):
                 v["amount"], v["direction"] = (v["amount_in"], "receipt") if masuk > 0 else (v["amount_out"], "payment")
             v["direction"] = _arah(v.get("direction", ""))
+            if not v.get("description"):
+                v["description"] = v.get("counterparty") or ("Money in" if v["direction"] == "receipt" else "Money out")
             if not v.get("reference"):
                 v["reference"] = _nomor_isi("CB", v.get("date", ""), [v.get(x, "") for x in ("date", "bank_account", "offset_account", "direction", "amount", "description")], nomor_kas)
                 catatan.append("The file has no document number, so the app created one.")
-        if "tax_code" in v:
-            v["tax_code"] = _pajak(v["tax_code"])
+        if module in ("sales", "purchase"):
+            if bersih.get("amount", "").startswith(("-", "(")) and not v.get("reader_problem"):
+                v["reader_problem"] = "Negative amount (refund or return). Enter it on the page itself."
+            v["tax_code"] = _pajak(v.get("tax_code", "")) or ("non_ppn" if "tax_amount" in idx else "")
+            if not v.get("reference"):
+                kunci = ("date", "customer_name", "customer_code", "product", "description", "amount") if module == "sales" else ("date", "vendor", "description", "amount")
+                v["reference"] = _nomor_isi("SI" if module == "sales" else "PB", v.get("date", ""), [v.get(x, "") for x in kunci], nomor_kas)
+                catatan.append("The file has no document number, so the app created one.")
         _lengkapi(module, v, bawaan, catatan, peringatan)
-        asal[r["row"]] = dict(name=v.get("customer_name", ""), code=v.get("customer_code", ""), party=v.get("party", ""), akun=v.get("account_name", ""), inv=v.get("invoice_number", ""),
+        asal[r["row"]] = dict(tax=v.get("tax_amount", ""), masalah=v.get("reader_problem", ""), pesan=v.get("reader_note", ""), name=v.get("customer_name", ""), code=v.get("customer_code", ""), party=v.get("party", ""), akun=v.get("account_name", ""), inv=v.get("invoice_number", ""),
                               catatan=catatan, peringatan=peringatan)
         if module == "sales" and not v.get("customer_code"):
             v["customer_code"] = "-" if v.get("customer_name") else ""
-        baris.append(dict(row=r["row"], cells=[v.get(k, "") for k in semua]))
+        for x in _pecah_dua_sisi(module, v):
+            baris.append(dict(row=r["row"], cells=[x.get(k, "") for k in semua]))
     if not baris:
         return [], lewat
-    dokumen = p.mapped_groups(module, dict(headers=list(semua), rows=baris), {k: k for k in semua}, MAX_DOCS)
+    if "tax_account" in semua:  # sebagian baris kena pajak, sebagian tidak: akun pajaknya tetap satu per dokumen
+        ir, it = semua.index("reference"), semua.index("tax_account")
+        akun_pajak = {b["cells"][ir]: b["cells"][it] for b in baris if b["cells"][it]}
+        for b in baris:
+            b["cells"][it] = akun_pajak.get(b["cells"][ir], "")
+    dokumen = p.mapped_groups(module, dict(headers=list(semua), rows=baris), {k: k for k in semua}, MAX_DOCS, MAX_LINES)
     for g in dokumen:
-        cat, per = [], []
+        cat, per, masalah = [], [], []
         for r in g["rows"]:
             a = asal[r["row"]]
             cat += a["catatan"]
-            per += a["peringatan"]
+            per += a["peringatan"] + ([a["pesan"]] if a["pesan"] else [])
+            if a["masalah"]:
+                masalah.append(a["masalah"])
+            if module in ("sales", "purchase"):
+                r["values"]["tax_amount"] = a["tax"]
             if module == "sales":
                 r["values"]["customer_code"], r["values"]["customer_name"] = a["code"], a["name"]
             if module == "journal-entry":
@@ -670,16 +869,22 @@ def susun_dokumen(module: str, bagian: Dict[str, Any], mapping: Dict[str, str], 
             g["errors"].append("Lines with this document number have different customers.")
         kosong = {m.groups() for m in (re.fullmatch(r"(Row \d+): (\w+) is required\.", e) for e in g["errors"]) if m}
         g["errors"] = [e for e in g["errors"] if not ((m := re.match(r"(Row \d+) (\w+): Use ", e)) and m.groups() in kosong)]
-        g["errors"] = list(dict.fromkeys(pesan(e) for e in g["errors"]))
+        # Masalah dari pembaca format menjelaskan sebabnya; pesan turunannya (nominal kosong, dsb.) tidak perlu.
+        g["errors"] = list(dict.fromkeys(masalah or [pesan(e) for e in g["errors"]]))
         g["warnings"] = list(dict.fromkeys(g["warnings"] + per))
         g["notes"] = list(dict.fromkeys(cat))
     return dokumen, lewat
 
 
 def kolom_kurang(module: str, mapping: Dict[str, str]) -> List[str]:
-    kurang = [k for k in FIELDS[module][0] if k not in mapping]
-    if module == "sales" and "customer_code" in mapping:
-        kurang = [k for k in kurang if k != "customer_name"]
-    if module == "bank-cash" and not ({"amount", "direction"} <= set(mapping) or {"amount_in", "amount_out"} & set(mapping)):
-        kurang.append("amount" if "amount" not in mapping else "direction")
+    kurang = [k for k in FIELDS[module][0] if not mapping.get(k) or mapping[k] == "="]
+    if module in ("sales", "purchase") and ("total_amount" in mapping or {"quantity", "unit_price"} <= set(mapping)):
+        kurang = [k for k in kurang if k != "amount"]
+    if module == "journal-entry":
+        if {"debit_account", "credit_account", "amount"} <= set(mapping):
+            kurang = [k for k in kurang if k == "date"]
+        elif {"amount", "dc"} <= set(mapping):
+            kurang = [k for k in kurang if k not in ("debit", "credit")]
+    if module == "bank-cash" and not ("amount" in mapping or {"amount_in", "amount_out"} & set(mapping)):
+        kurang.append("amount")
     return kurang

@@ -90,6 +90,7 @@ fisik (local disk / object storage) sengaja di luar scope perubahan ini.
 from __future__ import annotations
 
 import calendar
+from contextvars import ContextVar
 import csv
 import hashlib
 import io
@@ -235,7 +236,21 @@ def _nama_sheet_excel(content: bytes) -> List[str]:
         wb.close()
 
 
+# Import Center mencoba banyak format pada satu file: sheet yang sama cukup dibaca sekali. Kosong di luar Import Center.
+cache_sheet: "ContextVar[Optional[Dict[Any, Any]]]" = ContextVar("cache_sheet", default=None)
+
+
 def _baca_excel_baris(content: bytes, sheet_name: Optional[str]) -> List[List[str]]:
+    simpanan = cache_sheet.get()
+    if simpanan is None:
+        return _baca_excel_langsung(content, sheet_name)
+    kunci = (len(content), hash(content), sheet_name)
+    if kunci not in simpanan:
+        simpanan[kunci] = _baca_excel_langsung(content, sheet_name)
+    return simpanan[kunci]
+
+
+def _baca_excel_langsung(content: bytes, sheet_name: Optional[str]) -> List[List[str]]:
     import openpyxl
 
     wb = openpyxl.load_workbook(BytesIO(content), data_only=True, read_only=True)
@@ -471,12 +486,13 @@ def _kandidat_template(management_client_id: str, file_type: str) -> List[Dict[s
     return kandidat
 
 
-def _cocokkan_template(content: bytes, file_type: str, management_client_id: str) -> Optional[Tuple[Dict[str, Any], List[List[str]]]]:
+def _cocokkan_template(content: bytes, file_type: str, management_client_id: str, kandidat: Optional[List[Dict[str, Any]]] = None) -> Optional[Tuple[Dict[str, Any], List[List[str]]]]:
     """Coba tiap template AKTIF milik client+file_type ini (termasuk varian
     dari template file_type='Multi') -- kembalikan (template, baris_hasil_
     decode) kalau ketemu yang cocok, None kalau tidak ada satu pun yang
     match (file ini polanya belum pernah dipelajari)."""
-    kandidat = _kandidat_template(management_client_id, file_type)
+    # kandidat diisi Import Center untuk mencoba pustaka format bersama; kosong = template milik klien.
+    kandidat = _kandidat_template(management_client_id, file_type) if kandidat is None else kandidat
     if file_type == "PDF":
         return _cocokkan_template_pdf(content, kandidat)
     if file_type == "Excel":

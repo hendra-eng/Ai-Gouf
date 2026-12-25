@@ -1,0 +1,4346 @@
+[
+ {
+  "module": "sales",
+  "file_type": "CSV",
+  "sheet_name": null,
+  "header_row_index": 8,
+  "data_start_row_index": 11,
+  "column_signature_hash": "9d847b64d3b87a44a6b002ec1ff2734558ad901e1886fd84cc66f1ebac8f2f06",
+  "header_columns": [
+   "No Transaksi",
+   "",
+   "Tanggal",
+   "",
+   "Dept.",
+   "Kode Pel.",
+   "Nama Pelanggan",
+   "",
+   "",
+   "Alamat",
+   "",
+   "",
+   ""
+  ],
+  "mapping_rules": {
+   "encoding": "ISO-8859-1",
+   "delimiter": ";",
+   "date_format": "DD/MM/YYYY",
+   "format_type": "grouped_invoice_report",
+   "item_columns": {
+    "no": 1,
+    "harga": 10,
+    "total": 12,
+    "jumlah": 8,
+    "satuan": 9,
+    "kode_item": 2,
+    "nama_item": 3,
+    "potongan_persen": 11
+   },
+   "number_format": {
+    "decimal_separator": ",",
+    "thousands_separator": "."
+   },
+   "preamble_rows": 7,
+   "quoted_fields": true,
+   "invoice_header": {
+    "columns": {
+     "dept": 5,
+     "alamat": 10,
+     "tanggal": 3,
+     "no_invoice": 1,
+     "kode_pelanggan": 6,
+     "nama_pelanggan": 7
+    },
+    "row_shape": "single_row"
+   },
+   "block_separator": {
+    "match_type": "blank_row"
+   },
+   "row_granularity": "per_invoice_block",
+   "transaction_type": "Penjualan",
+   "end_of_data_marker": {
+    "value": "TOTAL KESELURUHAN",
+    "match_type": "contains"
+   },
+   "item_header_marker": {
+    "value": "No.;Kd. Item;Nama Item",
+    "match_type": "exact_row_prefix"
+   },
+   "block_footer_marker": {
+    "value": "Pot. :",
+    "match_type": "exact_row_prefix"
+   },
+   "block_footer_columns": {
+    "biaya": 8,
+    "pajak": 5,
+    "potongan": 2,
+    "total_akhir": 11
+   },
+   "block_start_row_index": 9,
+   "cabang_dari_nama_file": {
+    "group": 1,
+    "pattern": "^Detail[ _]+PENJ[ _]+([A-Za-z]+)"
+   },
+   "default_payment_terms": "Net 30",
+   "block_subtotal_columns": {
+    "jumlah_item_total": 8,
+    "subtotal_sebelum_potongan_pajak_biaya": 12
+   },
+   "header_label_row_index": 8
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "PDF",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "df08d189fd72ef9f9aa484edc45b5858717906141e0bf2763aa1b017af0cd3f5",
+  "header_columns": [
+   "No Transaksi",
+   "Tanggal",
+   "Dept.",
+   "Kode Pel.",
+   "Nama Pelanggan",
+   "Alamat"
+  ],
+  "mapping_rules": {
+   "ignore": {
+    "page_stamp": {},
+    "table_header_band": {
+     "value": "No Transaksi Tanggal Dept. Kode Pel. Nama Pelanggan Alamat",
+     "match_type": "exact_row_prefix"
+    }
+   },
+   "preamble": {
+    "pages": [
+     1
+    ],
+    "periode_pattern": "PERIODE\\s*:\\s*(\\d{2}/\\d{2}/\\d{2,4})\\s*-\\s*(\\d{2}/\\d{2}/\\d{2,4})"
+   },
+   "pdf_reader": {
+    "input": "kata beserta koordinat (x0, top) dari text layer, mis. pdfplumber extract_words()",
+    "generator": "Developer Express Inc. DXperience v12.1.12 (informasional saja -- JANGAN dipakai untuk pencocokan template)",
+    "needs_ocr": false,
+    "page_size_pt": [
+     595,
+     841
+    ],
+    "line_grouping": "kata diurutkan menurut top lalu dikelompokkan jadi 1 baris bila selisih top <= 3 pt. WAJIB toleransi (bukan pembulatan per 2 pt): kata satu baris footer bisa berbeda ~1 pt secara vertikal dan terbelah jadi dua baris kalau dibulatkan."
+   },
+   "date_format": "DD/MM/YYYY",
+   "format_type": "grouped_invoice_report_pdf",
+   "source_kind": "pdf_text_layer",
+   "number_format": {
+    "decimal_separator": ",",
+    "thousands_separator": "."
+   },
+   "block_subtotal": {},
+   "invoice_header": {
+    "ends_at": "item_header_marker",
+    "row_shape": "single_row_wrapping",
+    "columns_x0": {
+     "dept": [
+      170,
+      205
+     ],
+     "alamat": [
+      390,
+      545
+     ],
+     "tanggal": [
+      105,
+      170
+     ],
+     "no_invoice": [
+      0,
+      40
+     ],
+     "kode_pelanggan": [
+      205,
+      270
+     ],
+     "nama_pelanggan": [
+      270,
+      390
+     ]
+    },
+    "start_marker": "kata pertama baris (x0 < 40) cocok no_invoice_pattern (mis. KSR-0046007-26, JL-0009480-26)",
+    "multiline_join": "spasi tunggal, urut dari atas ke bawah (lintas halaman bila perlu)",
+    "multiline_columns": [
+     "nama_pelanggan",
+     "alamat"
+    ],
+    "no_invoice_pattern": "^[A-Z]{2,4}-\\d{5,8}-\\d{2}$"
+   },
+   "signature_rule": {
+    "cells": [
+     "No Transaksi",
+     "Tanggal",
+     "Dept.",
+     "Kode Pel.",
+     "Nama Pelanggan",
+     "Alamat"
+    ],
+    "source": "band header tabel (halaman mana pun; berulang di tiap halaman)",
+    "hash_input": "no transaksi|tanggal|dept.|kode pel.|nama pelanggan|alamat",
+    "normalisasi": "trim, spasi berurutan jadi satu, huruf kecil, digabung '|' (sama dengan _normalisasi_baris di sales_import_v1.py)",
+    "guard_judul_halaman_1": "LAPORAN PENJUALAN DETAIL"
+   },
+   "item_columns_x0": {
+    "no": [
+     0,
+     40
+    ],
+    "harga": [
+     420,
+     480
+    ],
+    "total": [
+     520,
+     590
+    ],
+    "kode_item": [
+     40,
+     105
+    ],
+    "nama_item": [
+     105,
+     330
+    ],
+    "jml_satuan": [
+     330,
+     420
+    ],
+    "potongan_persen": [
+     480,
+     520
+    ]
+   },
+   "row_granularity": "per_invoice_block",
+   "page_break_rules": [
+    {
+     "kasus": "footer_di_halaman_berikutnya",
+     "aturan": "Bila item invoice meluber ke halaman berikutnya, footer (dan baris subtotal) tercetak di bagian ATAS halaman berikutnya, setelah band header tabel dan SEBELUM header invoice berikutnya. Footer selalu milik invoice terakhir yang masih terbuka (belum punya footer)."
+    },
+    {
+     "kasus": "header_invoice_terbelah",
+     "aturan": "Baris header invoice (no, tanggal, kode, nama, alamat) bisa tercetak di dasar halaman sementara lanjutan nama/alamat dan band label item ada di halaman berikutnya setelah band header tabel. Kata di kolom nama_pelanggan/alamat sebelum item_header_marker ditambahkan ke invoice yang sedang terbuka."
+    },
+    {
+     "kasus": "header_invoice_dicetak_dua_kali",
+     "aturan": "Bila nomor invoice yang SAMA muncul lagi saat invoice terbuka belum punya footer, itu salinan yang sama (header dicetak sendirian di dasar halaman lalu diulang lengkap di halaman berikutnya): JANGAN buat baris baru; pakai nama/alamat dari salinan kedua yang lengkap. Di contoh CRS terjadi 34x; tanpa aturan ini 34 invoice terhitung ganda."
+    }
+   ],
+   "transaction_type": "Penjualan",
+   "end_of_data_marker": {
+    "value": "TOTAL KESELURUHAN",
+    "match_type": "contains"
+   },
+   "item_header_marker": {
+    "value": "No. Kd. Item Nama Item",
+    "match_type": "exact_row_prefix"
+   },
+   "block_footer_marker": {
+    "value": "Pot\\.\\s*:\\s*(-?[\\d.]+)\\s+Pajak\\s*:\\s*(-?[\\d.]+)\\s+(?:Biaya\\s*:\\s*(-?[\\d.]+)\\s+)?Total Akhir\\s*:\\s*(-?[\\d.]+)",
+    "groups": {
+     "biaya": 3,
+     "pajak": 2,
+     "potongan": 1,
+     "total_akhir": 4
+    },
+    "match_type": "regex",
+    "dipasang_pada": "teks 1 baris (hasil line_grouping)"
+   },
+   "cabang_dari_nama_file": {
+    "group": 1,
+    "pattern": "^Detail[ _]+(?:PENJ[ _]+)?(CRS|NGY|OL|PCL)(?![A-Za-z])"
+   },
+   "default_payment_terms": "Net 30"
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "9151f324df7ec9f21f46e46407fb727b844fbb0015f388f64442e6a04bffa2a7",
+  "header_columns": [
+   "WARUNG SOEMANTRI"
+  ],
+  "mapping_rules": {
+   "tahun": "urutan_sheet",
+   "customer": "Penjualan Warung Soemantri",
+   "lewati_nol": true,
+   "format_type": "monthly_daily_matrix",
+   "cabang_tetap": "WARUNG SOEMANTRI",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "periode_mulai": "2026-01",
+   "prefix_invoice": "WRG",
+   "baris_pendapatan": {
+    "cocok": "persis",
+    "kolom": 1,
+    "label": "TOTAL"
+   },
+   "transaction_type": "Penjualan Kafe",
+   "maks_baris_header": 12,
+   "default_payment_terms": "Due on Receipt"
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "3d440f444375f089d79bf54328c3d71cb7f050e9ef1560751bb3d60b77b72c5d",
+  "header_columns": [
+   "KAFE KAPU SOEMANTRI"
+  ],
+  "mapping_rules": {
+   "tahun": "urutan_sheet",
+   "customer": "Penjualan Kafe Kapu",
+   "lewati_nol": true,
+   "format_type": "monthly_daily_matrix",
+   "cabang_tetap": "KAFE KAPU",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "periode_mulai": "2026-01",
+   "prefix_invoice": "KFK",
+   "baris_pendapatan": {
+    "cocok": "awalan",
+    "kolom": 1,
+    "label": "Pendapatan Bersih"
+   },
+   "transaction_type": "Penjualan Kafe",
+   "maks_baris_header": 12,
+   "default_payment_terms": "Due on Receipt"
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "ed4a1841a837cce198d0a59d2d42e6c279a056fd9ce6d21791b3620a73cbdd48",
+  "header_columns": [
+   "OMAH SOEMANTRI HOTEL & KOPI"
+  ],
+  "mapping_rules": {
+   "tahun": "urutan_sheet",
+   "customer": "Penjualan Omah & Kopi Soemantri",
+   "lewati_nol": true,
+   "format_type": "monthly_daily_matrix",
+   "cabang_tetap": "OMAH & KOPI SOEMANTRI",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "periode_mulai": "2026-01",
+   "prefix_invoice": "OMH",
+   "baris_pendapatan": {
+    "cocok": "persis",
+    "kolom": 1,
+    "label": "TOTAL"
+   },
+   "transaction_type": "Penjualan Kafe",
+   "maks_baris_header": 12,
+   "default_payment_terms": "Due on Receipt"
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "34fd012fe530a0941a777a10ee5b934f73e9413ce562bd0cc535abede5538aff",
+  "header_columns": [
+   "PUTU SOEMANTRI FAMILY VILLAS"
+  ],
+  "mapping_rules": {
+   "tahun": "urutan_sheet",
+   "customer": "Penjualan Villa Putu Soemantri",
+   "lewati_nol": true,
+   "format_type": "monthly_daily_matrix",
+   "cabang_tetap": "VILLA PUTU SOEMANTRI",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "periode_mulai": "2026-01",
+   "prefix_invoice": "VPS",
+   "baris_pendapatan": {
+    "cocok": "persis",
+    "kolom": 1,
+    "label": "TOTAL"
+   },
+   "transaction_type": "Penjualan Kafe",
+   "maks_baris_header": 12,
+   "default_payment_terms": "Due on Receipt"
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "d0efc7211024462e1f05190eb1c0195950d8d3955b22cd0eeaf8ce15bbaa9b6d",
+  "header_columns": [
+   "KOST KAPU SOEMANTRI"
+  ],
+  "mapping_rules": {
+   "tahun": "urutan_sheet",
+   "customer": "Sewa Kost Kapu Soemantri",
+   "lewati_nol": true,
+   "format_type": "monthly_rent_roll",
+   "cabang_tetap": "KAPU SOEMANTRI",
+   "kolom_jumlah": "Uang Kamar",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "periode_mulai": "2026-01",
+   "prefix_invoice": "KPS",
+   "tanggal_bulanan": "akhir_bulan",
+   "transaction_type": "Pendapatan Sewa",
+   "maks_baris_header": 12,
+   "default_payment_terms": "Due on Receipt"
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "1cdead52382a13e30d29298a8db2a573559ffc8bbf253f7fbb6ab73436da2124",
+  "header_columns": [
+   "KOST WARUNG SOEMANTRI"
+  ],
+  "mapping_rules": {
+   "tahun": "urutan_sheet",
+   "customer": "Sewa Kost Warung Soemantri",
+   "lewati_nol": true,
+   "format_type": "monthly_rent_roll",
+   "cabang_tetap": "KOST WARUNG SOEMANTRI",
+   "kolom_jumlah": "Uang Kamar",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "periode_mulai": "2026-01",
+   "prefix_invoice": "KWS",
+   "tanggal_bulanan": "akhir_bulan",
+   "transaction_type": "Pendapatan Sewa",
+   "maks_baris_header": 12,
+   "signature_alternatif": [
+    "075f0b0f2aeaae3f74aa7e0611e6b69e44b9a107fff776ea9e9071d9df93fc95"
+   ],
+   "default_payment_terms": "Due on Receipt"
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "d9d5681b6cfa85814275fb67a922cd8f1b2ee7055970e961c6f93d650f4bf001",
+  "header_columns": [
+   "(per sheet -- lihat mapping_rules.sheets[].signature)"
+  ],
+  "mapping_rules": {
+   "sheets": [
+    {
+     "columns": {
+      "qty": 5,
+      "harga": 6,
+      "client": 3,
+      "jumlah": 7,
+      "tanggal": 2
+     },
+     "signature": "f8cfaf3e6dc5c513dba61442f3247c0b12f2c827ed5b5ced9b45ab98048fd7cc",
+     "sheet_name": "Consigment",
+     "prefix_invoice": "CSG",
+     "signature_kolom": 7,
+     "header_row_index": 1,
+     "data_start_row_index": 2
+    },
+    {
+     "columns": {
+      "qty": 5,
+      "harga": 6,
+      "client": 3,
+      "jumlah": 7,
+      "tanggal": 2
+     },
+     "signature": "f8cfaf3e6dc5c513dba61442f3247c0b12f2c827ed5b5ced9b45ab98048fd7cc",
+     "sheet_name": "Bintang",
+     "prefix_invoice": "BTG",
+     "signature_kolom": 7,
+     "header_row_index": 1,
+     "data_start_row_index": 2
+    },
+    {
+     "columns": {
+      "qty": 5,
+      "harga": 6,
+      "client": 3,
+      "jumlah": 7,
+      "tanggal": 2
+     },
+     "signature": "24a0ee58c2c6648e09c1443ec5ba1a7c982d1e8e5590907c8069619f3ed8e840",
+     "sheet_name": "Supermarket",
+     "prefix_invoice": "SMK",
+     "signature_kolom": 7,
+     "header_row_index": 2,
+     "header_alternatif": [
+      {
+       "signature": "f8cfaf3e6dc5c513dba61442f3247c0b12f2c827ed5b5ced9b45ab98048fd7cc",
+       "header_row_index": 1,
+       "data_start_row_index": 2
+      }
+     ],
+     "data_start_row_index": 3
+    },
+    {
+     "columns": {
+      "qty": 5,
+      "harga": 6,
+      "client": 3,
+      "jumlah": 7,
+      "tanggal": 2
+     },
+     "signature": "f8cfaf3e6dc5c513dba61442f3247c0b12f2c827ed5b5ced9b45ab98048fd7cc",
+     "sheet_name": "Permonth",
+     "prefix_invoice": "PRM",
+     "signature_kolom": 7,
+     "header_row_index": 1,
+     "data_start_row_index": 2
+    },
+    {
+     "columns": {
+      "qty": 5,
+      "harga": 6,
+      "client": 3,
+      "jumlah": 7,
+      "tanggal": 2
+     },
+     "signature": "f8cfaf3e6dc5c513dba61442f3247c0b12f2c827ed5b5ced9b45ab98048fd7cc",
+     "sheet_name": "cash",
+     "prefix_invoice": "CSH",
+     "signature_kolom": 7,
+     "header_row_index": 1,
+     "data_start_row_index": 2
+    },
+    {
+     "columns": {
+      "qty": 4,
+      "harga": 5,
+      "jumlah": 6,
+      "tanggal": 2
+     },
+     "signature": "2cadd882ea34c9548d8fa8350e756107ab5ffb0ad9284bbce3c49343d84f6426",
+     "sheet_name": "alfajores cafe",
+     "cabang_tetap": "ALFAJORES CAFE",
+     "customer_tetap": "ALFAJORES CAFE",
+     "prefix_invoice": "ALF",
+     "signature_kolom": 5,
+     "header_row_index": 1,
+     "data_start_row_index": 2
+    },
+    {
+     "columns": {
+      "qty": 4,
+      "harga": 5,
+      "client": 2,
+      "jumlah": 6,
+      "tanggal": 1
+     },
+     "signature": "ef55db1af1e1786330724426727e2a2569ee5a6c13a316a9b037de228a5ae273",
+     "sheet_name": "GRANDLUCKY",
+     "prefix_invoice": "GLK",
+     "signature_kolom": 6,
+     "header_row_index": 1,
+     "data_start_row_index": 2
+    },
+    {
+     "columns": {
+      "qty": 4,
+      "harga": 5,
+      "client": 2,
+      "jumlah": 6,
+      "tanggal": 1
+     },
+     "signature": "5c170c33252277751a81919dcb60cad5e277bdb73c708314631fa1d997433247",
+     "sheet_name": "COCO",
+     "prefix_invoice": "COCO",
+     "customer_prefix": "COCO",
+     "signature_kolom": 6,
+     "header_row_index": 2,
+     "header_alternatif": [
+      {
+       "signature": "5c170c33252277751a81919dcb60cad5e277bdb73c708314631fa1d997433247",
+       "header_row_index": 1,
+       "data_start_row_index": 2
+      }
+     ],
+     "data_start_row_index": 3
+    },
+    {
+     "tanda": "negatif",
+     "columns": {
+      "qty": 3,
+      "harga": 4,
+      "client": 1,
+      "jumlah": 5,
+      "tanggal": 6
+     },
+     "signature": "2a84ce4275719d0d30cdc53d38cfda2c9a802d02a85f6263c15d60ac20c02970",
+     "sheet_name": "Retur supermarket",
+     "prefix_invoice": "RTR",
+     "signature_kolom": 6,
+     "header_row_index": 1,
+     "header_alternatif": [
+      {
+       "signature": "271c25b48f15457123a12a353f63cb7e755c2d0adc61ab0bff3384d51c57326b",
+       "header_row_index": 1,
+       "data_start_row_index": 2
+      }
+     ],
+     "data_start_row_index": 2
+    },
+    {
+     "abaikan": true,
+     "columns": {
+      "qty": 3,
+      "harga": 4,
+      "client": 1,
+      "jumlah": 5,
+      "tanggal": 6
+     },
+     "signature": "2a84ce4275719d0d30cdc53d38cfda2c9a802d02a85f6263c15d60ac20c02970",
+     "sheet_name": "Tukar Guling",
+     "prefix_invoice": "TKG",
+     "signature_kolom": 6,
+     "header_row_index": 1,
+     "data_start_row_index": 2
+    }
+   ],
+   "format_type": "multi_sheet_line_items",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "sheet_abaikan": [],
+   "row_granularity": "per_tanggal_pelanggan",
+   "transaction_type": "Penjualan Barang",
+   "default_payment_terms": "Net 30",
+   "lewati_baris_tersembunyi": true,
+   "tanggal_tukar_hari_bulan": true,
+   "peringatan_sheet_tak_dikenal": true
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": "Sheet1",
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "b6cf5de9d3cb6de54091be4ac0d61fcae14cfa58969fa177e0f36df6b88d7e45",
+  "header_columns": [
+   "BULAN",
+   "KETERANGAN",
+   "BEBAN",
+   "MAN POWER",
+   "NO INVOICE",
+   "TANGGAL TRANSFER",
+   "TANGGAL BAYAR",
+   "NILAI INVOICE",
+   "GAJI",
+   "KET GAJI",
+   "BPJS TK",
+   "BPJS KS",
+   "PPH21",
+   "POT ABSEN",
+   "POT KOPERASI",
+   "SPD",
+   "POT LAIN - LAIN",
+   "FEE INCLUDE PPN",
+   "TOTAL",
+   "SELISIH KOLOM G - R",
+   "FEE NET(DPP)",
+   "PPN(11%)",
+   "PPH 23(2%)",
+   "Total Tagihan",
+   "Pph23",
+   "Tagihan - Pph23",
+   "TERIMA DI RK",
+   "TANGGAL DI RK",
+   "SELISIH",
+   "KET",
+   "no rekon",
+   "Klasifikasi",
+   "Cek"
+  ],
+  "mapping_rules": {
+   "dasar": "tagihan",
+   "kolom": {
+    "dpp": "FEE NET(DPP)",
+    "ppn": "PPN(11%)",
+    "bulan": "BULAN",
+    "total": "NILAI INVOICE",
+    "invoice": "NO INVOICE",
+    "customer": "BEBAN"
+   },
+   "kolom_awal": 2,
+   "date_format": "DD/MM/YYYY",
+   "format_type": "monthly_block_invoice_register",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "row_granularity": "per_invoice",
+   "transaction_type": "Tagihan Jasa",
+   "cocok_jika_kolom_ada": [
+    "BULAN",
+    "NO INVOICE",
+    "BEBAN",
+    "NILAI INVOICE",
+    "PPN(11%)"
+   ],
+   "default_payment_terms": "Net 30",
+   "header_cari_dalam_baris": 5,
+   "cabang_dari_kolom_customer": true
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": "DATA",
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "ca5fe82d6459390fe05ccab3b95e231c02312faec2b937122a0768424d649214",
+  "header_columns": [
+   "Tanggal",
+   "Kode Transaksi",
+   "Nama Konsumen",
+   "Member",
+   "Bank",
+   "Kanal",
+   "Nama Produk Final (SKU)",
+   "Harga Setelah Diskon"
+  ],
+  "mapping_rules": {
+   "cabang": "Kanal",
+   "tanggal": "Tanggal",
+   "customer": "Nama Konsumen",
+   "date_format": "DD/MM/YYYY",
+   "dpp_columns": [
+    "Harga Setelah Diskon"
+   ],
+   "format_type": "flat_grouped_by_key",
+   "ppn_columns": [],
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "key_ganda_pisah": true,
+   "row_granularity": "per_invoice_number",
+   "transaction_type": "Penjualan",
+   "customer_fallback": "Penjualan - {Kanal}",
+   "invoice_key_gabung": [
+    "Kode Transaksi",
+    {
+     "geser": 1,
+     "kolom_setelah": "Harga Setelah Diskon"
+    }
+   ],
+   "cari_di_semua_sheet": true,
+   "invoice_key_pemisah": "/",
+   "cocok_jika_kolom_ada": [
+    "Tanggal",
+    "Kode Transaksi",
+    "Nama Konsumen",
+    "Kanal",
+    "Harga Setelah Diskon"
+   ],
+   "default_payment_terms": "Net 30",
+   "invoice_key_nomor_pad": 4,
+   "abaikan_baris_ringkasan": true,
+   "header_cari_dalam_baris": 10,
+   "signature_abaikan_kolom_kosong_di_ujung": true
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": "Sheet1",
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "8947a0f2d23715ad74ed2f2087be2d14212f5d645da76ec621034244022a52d7",
+  "header_columns": [
+   "Category Name",
+   "Item Sold",
+   "Item Refunded",
+   "Gross Sales",
+   "Discount",
+   "Refund",
+   "Net Sales",
+   "COGS",
+   "Gross Profit",
+   "Gross Margin"
+  ],
+  "mapping_rules": {
+   "kategori": "Category Name",
+   "dpp_columns": [
+    "Net Sales"
+   ],
+   "format_type": "category_summary",
+   "ppn_columns": [],
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "tanggal_pakai": "akhir",
+   "prefix_invoice": "POS",
+   "akhir_data_jika": [
+    "Total",
+    "Grand Total"
+   ],
+   "customer_prefix": "Penjualan POS",
+   "row_granularity": "per_category_per_period",
+   "transaction_type": "Penjualan POS",
+   "cari_di_semua_sheet": true,
+   "cocok_jika_kolom_ada": [
+    "Category Name",
+    "Gross Sales",
+    "Net Sales"
+   ],
+   "default_payment_terms": "Due on Receipt",
+   "outlet_dari_nama_file": {
+    "group": 1,
+    "label": "OUTLET",
+    "pattern": "Outlet[ _]+([A-Za-z0-9]+)"
+   },
+   "header_cari_dalam_baris": 10,
+   "signature_abaikan_kolom_kosong_di_ujung": true
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": "Sheet1",
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "990a4cdd18ab11e4f800bd001e6f08cd526c4768335988cc1bd292191acbf544",
+  "header_columns": [
+   "Outlet",
+   "Receipt Number",
+   "MONTH",
+   "Date",
+   "Time",
+   "Category",
+   "Brand",
+   "Items",
+   "Variant",
+   "SKU",
+   "Quantity",
+   "Modifier Applied",
+   "Discount Applied",
+   "Gross Sales",
+   "Discounts",
+   "Refunds",
+   "Net Sales",
+   "Gratuity",
+   "TOTAL",
+   "Tax",
+   "Sales Type",
+   "Collected By",
+   "Served By",
+   "Customer",
+   "Payment Method",
+   "Event Type",
+   "Reason of Refund"
+  ],
+  "mapping_rules": {
+   "kategori": "Category",
+   "date_format": "YYYY-MM-DD",
+   "dpp_columns": [
+    "Net Sales"
+   ],
+   "format_type": "category_summary",
+   "ppn_columns": [],
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "tanggal_kolom": "Date",
+   "tanggal_pakai": "akhir",
+   "prefix_invoice": "POS",
+   "akhir_data_jika": [
+    "Total",
+    "Grand Total"
+   ],
+   "customer_prefix": "Penjualan POS",
+   "row_granularity": "per_category_per_period_dari_transaksi",
+   "transaction_type": "Penjualan POS",
+   "cari_di_semua_sheet": true,
+   "cocok_jika_kolom_ada": [
+    "Category",
+    "Date",
+    "Gross Sales",
+    "Net Sales"
+   ],
+   "default_payment_terms": "Due on Receipt",
+   "outlet_dari_nama_file": {
+    "group": 1,
+    "label": "OUTLET",
+    "pattern": "Outlet[ _]+([A-Za-z0-9]+)"
+   },
+   "header_cari_dalam_baris": 10,
+   "signature_abaikan_kolom_kosong_di_ujung": true
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": "Report Item Details - 01-07-202",
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "4fbc91b165055d70ed958edb508edca6ff894e1f103f7c8074bb32e109dacda5",
+  "header_columns": [
+   "Outlet",
+   "Receipt Number",
+   "Date",
+   "Time",
+   "Category",
+   "Brand",
+   "Items",
+   "Variant",
+   "SKU",
+   "Quantity",
+   "Modifier Applied",
+   "Discount Applied",
+   "Gross Sales",
+   "Discounts",
+   "Refunds",
+   "Net Sales",
+   "Gratuity",
+   "Total",
+   "Tax",
+   "Sales Type",
+   "Collected By",
+   "Served By",
+   "Customer",
+   "Payment Method",
+   "Event Type",
+   "Reason of Refund"
+  ],
+  "mapping_rules": {
+   "kategori": "Category",
+   "date_format": "YYYY-MM-DD",
+   "dpp_columns": [
+    "Net Sales"
+   ],
+   "format_type": "category_summary",
+   "ppn_columns": [],
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "tanggal_kolom": "Date",
+   "tanggal_pakai": "akhir",
+   "prefix_invoice": "POS",
+   "akhir_data_jika": [
+    "Total",
+    "Grand Total"
+   ],
+   "customer_prefix": "Penjualan POS",
+   "row_granularity": "per_category_per_period_dari_transaksi",
+   "transaction_type": "Penjualan POS",
+   "cari_di_semua_sheet": true,
+   "cocok_jika_kolom_ada": [
+    "Category",
+    "Date",
+    "Gross Sales",
+    "Net Sales"
+   ],
+   "default_payment_terms": "Due on Receipt",
+   "outlet_dari_nama_file": {
+    "group": 1,
+    "label": "OUTLET",
+    "pattern": "Outlet[ _]+([A-Za-z0-9]+)"
+   },
+   "header_cari_dalam_baris": 10,
+   "signature_abaikan_kolom_kosong_di_ujung": true
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "CSV",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "c74ca792bb1ec18556aaf3ce8a1f5e200043c756090c7761e2f6973be7922bc0",
+  "header_columns": [
+   "Outlet",
+   "Receipt Number",
+   "Date",
+   "Time",
+   "Category",
+   "Brand",
+   "Items",
+   "Variant",
+   "SKU",
+   "Quantity",
+   "Modifier Applied",
+   "Discount Applied",
+   "Gross Sales",
+   "Discounts",
+   "Refunds",
+   "Net Sales",
+   "Gratuity",
+   "Tax",
+   "Sales Type",
+   "Collected By",
+   "Served By",
+   "Customer",
+   "Payment Method",
+   "Event Type",
+   "Reason of Refund"
+  ],
+  "mapping_rules": {
+   "tanggal": "Date",
+   "customer": "Customer",
+   "encoding": "utf-8-sig",
+   "delimiter": ",",
+   "date_format": "DD-MM-YYYY",
+   "dpp_columns": [
+    "Net Sales",
+    "Gratuity"
+   ],
+   "format_type": "flat_grouped_by_key",
+   "invoice_key": "Receipt Number",
+   "ppn_columns": [
+    "Tax"
+   ],
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "quoted_fields": true,
+   "row_granularity": "per_receipt",
+   "transaction_type": "Penjualan POS",
+   "customer_fallback": "Penjualan POS - {Outlet}",
+   "default_payment_terms": "Due on Receipt"
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": "Sales by Customer",
+  "header_row_index": 6,
+  "data_start_row_index": 7,
+  "column_signature_hash": "201e5e46c2908cdc9ef5782c4cf4e1ee6aa7b7337adf9ffc4212202c8668e118",
+  "header_columns": [
+   "Pelanggan / Tanggal",
+   "Transaksi",
+   "No",
+   "Produk",
+   "Keterangan",
+   "Kuantitas",
+   "Satuan",
+   "Harga Satuan",
+   "Jumlah Tagihan",
+   "Total"
+  ],
+  "mapping_rules": {
+   "columns": {
+    "jumlah": 9,
+    "tanggal": 1,
+    "transaksi": 2,
+    "no_invoice": 3
+   },
+   "date_format": "DD/MM/YYYY",
+   "format_type": "sectioned_by_customer_header",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "row_granularity": "per_invoice",
+   "transaction_type": "Penjualan",
+   "end_of_data_marker": {
+    "value": "Grand Total",
+    "column": 9
+   },
+   "section_total_marker": {
+    "column": 9,
+    "contains": "Total Penjualan"
+   },
+   "default_payment_terms": "Net 30"
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "CSV",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "3b25ab3c4a968e2398545b142f283b27b4d2cfa2e95da080d3a0bd821e650ecd",
+  "header_columns": [
+   "Outlet",
+   "Date",
+   "Time",
+   "Gross Sales",
+   "Discounts",
+   "Refunds",
+   "Net Sales",
+   "Gratuity",
+   "Tax",
+   "Total Collected",
+   "Total Amount",
+   "Other Note (Optional)",
+   "Receipt Number",
+   "Collected By",
+   "Served By",
+   "Customer",
+   "Customer Phone",
+   "Items",
+   "Payment Method",
+   "Event Type",
+   "Reason of Refund"
+  ],
+  "mapping_rules": {
+   "tanggal": "Date",
+   "customer": "Customer",
+   "encoding": "utf-8-sig",
+   "delimiter": ",",
+   "date_format": "DD-MM-YYYY",
+   "dpp_columns": [
+    "Net Sales",
+    "Gratuity"
+   ],
+   "format_type": "flat_grouped_by_key",
+   "invoice_key": "Receipt Number",
+   "ppn_columns": [
+    "Tax"
+   ],
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "quoted_fields": true,
+   "row_granularity": "per_receipt",
+   "transaction_type": "Penjualan POS",
+   "customer_fallback": "Penjualan POS - {Outlet}",
+   "default_payment_terms": "Due on Receipt"
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": "Report",
+  "header_row_index": 11,
+  "data_start_row_index": 12,
+  "column_signature_hash": "8489d2c319f37358eb840da52a20cede2f3326cd0a137c613da258016672970d",
+  "header_columns": [
+   "Sales Number",
+   "Bill Number",
+   "Sales Type",
+   "Batch Order",
+   "Table Section",
+   "Table Name",
+   "Sales Date",
+   "Sales Date In",
+   "Sales Date Out",
+   "Branch",
+   "Brand",
+   "City",
+   "Area",
+   "Visit Purpose",
+   "Regular Member Code",
+   "Regular Member Name",
+   "Loyalty Member Code",
+   "Loyalty Member Name",
+   "Loyalty Member Type",
+   "Employee Code",
+   "Employee Name",
+   "External Employee Code",
+   "External Employee Name",
+   "Customer Name",
+   "Payment Method",
+   "Menu Category",
+   "Menu Category Detail",
+   "Menu",
+   "Custom Menu Name",
+   "Menu Code",
+   "Menu Notes",
+   "Order Mode",
+   "Qty",
+   "Price",
+   "Subtotal",
+   "Discount",
+   "Service Charge",
+   "Tax",
+   "VAT",
+   "Total",
+   "Nett Sales",
+   "DPP",
+   "Bill Discount",
+   "Total After Bill Discount",
+   "Waiter",
+   "Order Time"
+  ],
+  "mapping_rules": {
+   "cabang": "Branch",
+   "tanggal": "Sales Date",
+   "customer": "Customer Name",
+   "date_format": "DD-MM-YYYY",
+   "dpp_columns": [
+    "Nett Sales",
+    "Service Charge"
+   ],
+   "format_type": "flat_grouped_by_key",
+   "invoice_key": "Bill Number",
+   "ppn_columns": [
+    "Tax",
+    "VAT"
+   ],
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "kolom_opsional": [
+    "VAT",
+    "Branch",
+    "Customer Name",
+    "Sales Type"
+   ],
+   "row_granularity": "per_bill",
+   "transaction_type": "Penjualan POS",
+   "customer_fallback": "Penjualan POS - {Branch}",
+   "cari_di_semua_sheet": true,
+   "cocok_jika_kolom_ada": [
+    "Bill Number",
+    "Sales Date",
+    "Nett Sales",
+    "Service Charge",
+    "Tax"
+   ],
+   "customer_kosong_jika": [
+    "-"
+   ],
+   "invoice_key_cadangan": "Sales Number",
+   "default_payment_terms": "Due on Receipt",
+   "abaikan_baris_ringkasan": true,
+   "header_cari_dalam_baris": 30,
+   "signature_abaikan_kolom_kosong_di_ujung": true
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": "Monitoring Project Income",
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "e6e141eab5843c7a8c00e0df38899e30cfb578100b4bbeb4223158c2dafc8d7f",
+  "header_columns": [
+   "No",
+   "Tipe Transaksi Jurnal",
+   "Month",
+   "Tanggal",
+   "No Voucher",
+   "Kode Akun #",
+   "Nama Perkiraan",
+   "Keterangan Jurnal",
+   "Debit",
+   "Kredit",
+   "D/C",
+   "SUPPLIER/CUSTOMER",
+   "CATEGORY"
+  ],
+  "mapping_rules": {
+   "cabang": "Nama Perkiraan",
+   "tanggal": "Tanggal",
+   "customer": "SUPPLIER/CUSTOMER",
+   "date_format": "DD/MM/YYYY",
+   "dpp_columns": [
+    "Kredit"
+   ],
+   "format_type": "flat_grouped_by_key",
+   "invoice_key": "No Voucher",
+   "ppn_columns": [],
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "kolom_opsional": [
+    "No",
+    "Debit",
+    "SUPPLIER/CUSTOMER",
+    "Nama Perkiraan",
+    "Keterangan Jurnal"
+   ],
+   "key_ganda_pisah": true,
+   "row_granularity": "per_voucher",
+   "transaction_type": "Pendapatan Proyek",
+   "customer_fallback": "Project Income",
+   "dpp_kurang_columns": [
+    "Debit"
+   ],
+   "cari_di_semua_sheet": true,
+   "cocok_jika_kolom_ada": [
+    "No Voucher",
+    "Tanggal",
+    "Kredit"
+   ],
+   "default_payment_terms": "Due on Receipt",
+   "abaikan_baris_ringkasan": true,
+   "header_cari_dalam_baris": 15,
+   "peringatan_teks_mengandung": {
+    "Keterangan Jurnal": [
+     "retur"
+    ]
+   },
+   "abaikan_baris_tanpa_penanda": "No",
+   "signature_abaikan_kolom_kosong_di_ujung": true
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 5,
+  "data_start_row_index": 6,
+  "column_signature_hash": "c418e36b07c935f60fa4593e22d42fb1a8017b769ff3584b956c9a51544cddaf",
+  "header_columns": [
+   "MONTH",
+   "INCOME BEFORE TAX",
+   "SERVICE FEE (INC VAT)",
+   "TOTAL RECEIVING",
+   "HOTEL TAX 10%",
+   "NET INCOME AFTER TAX"
+  ],
+  "mapping_rules": {
+   "channel": {
+    "airbnb": "AIRBNB",
+    "booking": "BOOKING.COM",
+    "booking com": "BOOKING.COM",
+    "booking.com": "BOOKING.COM"
+   },
+   "properti": [
+    {
+     "nama": "LIME VILLA",
+     "cocok": [
+      "lime"
+     ]
+    },
+    {
+     "nama": "TREELAND",
+     "cocok": [
+      "treeland",
+      "tree land"
+     ]
+    },
+    {
+     "nama": "PURNAMA",
+     "cocok": [
+      "purnama"
+     ]
+    },
+    {
+     "nama": "BOUGAINVILLA",
+     "cocok": [
+      "bougainvil"
+     ]
+    }
+   ],
+   "lewati_nol": true,
+   "date_format": "YYYY-MM-DD",
+   "format_type": "daily_channel_recap",
+   "tarif_pajak": 0.1,
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "sheet_abaikan": [
+    "summary",
+    "resume",
+    "rekap",
+    "recap",
+    "total",
+    "grand total",
+    "all",
+    "meta",
+    "cek upload"
+   ],
+   "prefix_invoice": "OTA",
+   "row_granularity": "per_day_per_channel_per_property",
+   "transaction_type": "Pendapatan Hotel (OTA)",
+   "maks_baris_header": 15,
+   "toleransi_selisih": 1,
+   "fee_mengurangi_dpp": false,
+   "default_payment_terms": "Due on Receipt",
+   "properti_dari_nama_file": {
+    "group": 1,
+    "pattern": "^HOTEL[\\s_]+SALES[\\s_]+RECAP[\\s_\\-]*[A-Za-z]+[\\s_\\-]+(?:\\d{4}[\\s_\\-]+)?(.+?)[\\s_]*(?:\\(\\d+\\))?$"
+   },
+   "pajak_termasuk_dalam_income": false
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 10,
+  "data_start_row_index": 11,
+  "column_signature_hash": "74ac14e9718974abcac27ee3a99dc4f50576f371fc294092d496b59367dcdbc3",
+  "header_columns": [
+   "Date of invoice",
+   "Name",
+   "Nights PHR",
+   "Room",
+   "Dives",
+   "Extra income",
+   "Total €",
+   "Total Rp",
+   "Paid by",
+   "Part Diving",
+   "Part R&B&S",
+   "Total",
+   "CC BNI",
+   "CC mandiri",
+   "Sebagian ambil cash dari uang Euro",
+   "Selisih"
+  ],
+  "mapping_rules": {
+   "nilai": {
+    "kolom_total": "total",
+    "kolom_komponen": [
+     "part_diving",
+     "part_room",
+     "extra"
+    ]
+   },
+   "lewati_nol": true,
+   "format_type": "monthly_income_list",
+   "kolom_wajib": [
+    "tanggal",
+    "nama",
+    "part_diving"
+   ],
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "sheet_abaikan": [
+    "Sheet1",
+    "Rekap",
+    "Summary"
+   ],
+   "prefix_invoice": "YM",
+   "row_granularity": "per_tamu",
+   "transaction_type": "Pendapatan Hotel & Diving",
+   "maks_baris_header": 15,
+   "sheet_tersembunyi": "abaikan",
+   "toleransi_selisih": 1,
+   "hanya_bulan_terakhir": true,
+   "sheet_prioritas_kata": [
+    "yang dipakai",
+    "pembetulan"
+   ],
+   "default_payment_terms": "Net 30",
+   "sheet_prioritas_rendah_kata": [
+    "sesuai klien"
+   ]
+  }
+ },
+ {
+  "module": "sales",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 7,
+  "data_start_row_index": 8,
+  "column_signature_hash": "0bf9cfb763a02de1bbfaeba7f0c433b028442724b0a0fab4a6d5627f3dc79e1f",
+  "header_columns": [
+   "Date of invoice",
+   "Name",
+   "Nights PHR",
+   "Room",
+   "dive",
+   "Total Rp",
+   "Income extra",
+   "total €",
+   "Paid by",
+   "Paket"
+  ],
+  "mapping_rules": {
+   "nilai": {
+    "kolom_total": "total_rp",
+    "kolom_komponen": []
+   },
+   "lewati_nol": true,
+   "format_type": "monthly_income_list",
+   "kolom_wajib": [
+    "tanggal",
+    "nama",
+    "total_rp"
+   ],
+   "valuta_asing": {
+    "kurs": null,
+    "kolom": "total_eur"
+   },
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "sheet_abaikan": [
+    "Sheet1",
+    "Rekap",
+    "Summary"
+   ],
+   "prefix_invoice": "YM",
+   "row_granularity": "per_tamu",
+   "transaction_type": "Pendapatan Hotel & Diving",
+   "maks_baris_header": 15,
+   "sheet_tersembunyi": "abaikan",
+   "toleransi_selisih": 1,
+   "hanya_bulan_terakhir": true,
+   "default_payment_terms": "Net 30"
+  }
+ },
+ {
+  "module": "purchase",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 5,
+  "data_start_row_index": 6,
+  "column_signature_hash": "9151f324df7ec9f21f46e46407fb727b844fbb0015f388f64442e6a04bffa2a7",
+  "header_columns": [
+   "NO",
+   "TANGGAL",
+   "KETERANGAN",
+   "DEBET",
+   "CREDIT",
+   "SALDO"
+  ],
+  "mapping_rules": {
+   "tahun": "nama_sheet",
+   "columns": {
+    "no": 1,
+    "debet": 4,
+    "saldo": 6,
+    "kredit": 5,
+    "tanggal": 2,
+    "keterangan": 3
+   },
+   "date_format": "YYYY-MM-DD",
+   "format_type": "monthly_petty_cash_ledger",
+   "source_kind": "excel_workbook_monthly",
+   "cabang_tetap": "WARUNG SOEMANTRI",
+   "nomor_prefix": "PC-WRG",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "periksa_saldo": true,
+   "tanggal_wajib": false,
+   "kategori_rules": [
+    {
+     "pattern": "listrik|\\btoken\\b|\\bpln\\b|listtik|list+rik",
+     "kategori": "Listrik",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "canva|you ?tube|langganan|berlangganan|trial|gofood|shopeefood|\\badm\\b|biaya admin|mekari|zoom|domain|hosting",
+     "kategori": "Langganan & Digital",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "internet|telkomsel|\\bpulsa\\b|paket data|wifi|inbiz|indihome|\\bhallo\\b",
+     "kategori": "Internet & Telekomunikasi",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "\\bgas\\b|\\blpg\\b|elpiji",
+     "kategori": "Gas",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "canang|banten|\\bdupa\\b|upacara|sesajen|odalan",
+     "kategori": "Upacara & Canang",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "sumbangan|sunbangan|jum'?at berkah|\\bduka\\b|idul|zakat|donasi|\\bthr\\b",
+     "kategori": "Sumbangan & Sosial",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "pajak|\\bpph\\b|\\bpbb\\b|\\bpb1\\b|iuran|retribusi|sampah",
+     "kategori": "Pajak, Iuran & Retribusi",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "casual|security|\\bupah\\b|honor|\\bfee\\b|\\btukang\\b(?!.*bahan)",
+     "kategori": "Tenaga Kerja Harian",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "\\bbbm\\b|bensin|solar|parkir|e-?money|\\btol\\b|transport|grab|gojek|\\bojek\\b|kirim|ongkir|bandara|angkut|\\btiket\\b|\\bspbu\\b|e-?toll|etoll|cuci mobil|mencuci mobil|pencucian mobil|accu elf|\\belf\\b|tambah angin|cover mobil|sewa mobil|\\bdriver\\b|pengantaran|\\bbengkel\\b",
+     "kategori": "BBM & Transportasi",
+     "purchase_category": "Travel"
+    },
+    {
+     "pattern": "laundry|\\bcuci\\b|laund[a-z]*|laundri|permak|setrika|\\bdry ?clean",
+     "kategori": "Laundry",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "perbaik|\\bservice\\b|\\bservis\\b|reparasi|semen|\\bcat\\b|bahan bangunan|bahan-bahan tukang|\\bac\\b|\\bpipa\\b|kran|keran|ganti|salotip|baut|paku|engsel|kunci|gembok|lampu|saklar|adaptor|double tape|doble tape|\\bkaca\\b|\\bwd\\b|stop kontak|kabel|\\blem\\b|\\bkuas\\b|\\blakban\\b|oli\\b|selang|\\bmcb\\b|ribo|sperpat|spare ?part|tangki|\\bpump\\b|tombol flash|\\bflush\\b|slot pintu|\\bslot\\b|\\bremote\\b|cable ?ties|kawat|silicon",
+     "kategori": "Perbaikan & Pemeliharaan",
+     "purchase_category": "Maintenance"
+    },
+    {
+     "pattern": "kebersihan|karbol|vixal|pembersih|sabun|tisu|tissue|pewangi|\\bpel\\b|sapu|amenit|aminit|shower|chemical|linen|handuk|sampo|shampoo|odol|sikat|rinso|molto|wipol|bayclin|pengharum|kispray|kamar|dental|tooth|trash ?bag|klorin|jet spray|prostex|tablet|obat serangga|\\bhit\\b|citrit|citric|sprai|sprei|bantal|guling|selimut|cleaner|bayklin|superpel|lilin|korek|farfum|parfum|obat nyamuk|p3k|vape|toilet ?paper|tissu|cleanser|trasg bag|kiapray|supersol|sarung tangan|masker|semprotan|s[ie]tr[ie]t|citr[ie]d|\\bacid\\b|super ?pe?ll|detergent|toilet brush|\\bp.?lantai\\b|plaster",
+     "kategori": "Kebersihan & Perlengkapan Kamar",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "kantor|\\batk\\b|kertas|\\bprint|cetak|kartu nama|materai|fotokopi|\\bmap\\b|pulpen|spidol|stempel|bolpoint|bolpen|stiker|buku|dokumen|kurir|toner|tinta|cutter|name ?card|\\bram\\b|komputer|binder|sheet protektor|casing|stapler|kwitansi|amplop|paperline|\\bnotes\\b",
+     "kategori": "ATK & Kantor",
+     "purchase_category": "Office Supplies"
+    },
+    {
+     "pattern": "blender|magic com|seal|lap kain|apron|celemek|bordir|alas meja|wrapping|handle mop|\\bmop\\b|gantungan|piring|gelas|sendok|panci|wajan|teflon|talenan|pisau|toples|mangkok|nampan|spatula|plastik|show ?case|rak\\b|kompor|termos|dispenser|kipas|baterai|\\bapar\\b|pompa|genset|\\bember\\b|payung|\\bmug\\b|gunting|saringan|akril[ik]+|\\brambu\\b|seragam|\\bkain\\b|wastra|\\bteko\\b|\\bht\\b|take ?away|\\bpayung\\b|\\bbendera\\b|tali bendera|tanbang",
+     "kategori": "Peralatan & Perlengkapan",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "beras|gula|telur|ayam|tomat|timun|bawang|\\bkol\\b|roti|minyak|margarin|saos|kecap|indomie|nescafe|kopi|coffe|\\bteh\\b|\\bthe\\b|susu|\\buht\\b|yakult|mineral|aqua|galon|\\bair\\b|soto|sosis|kornet|bumbu|soun|jeruk|soda|belanja|balanja|toge|rawit|daging|ikan|sayur|buah|tepung|goreng|\\bmpc\\b|skm|meses|singkong|cabe|cabai|tahu|tempe|garam|mentega|keju|coklat|sirup|syrup|nestle|stick|bombay|koya|pedas|lemon|santan|kelapa|wortel|kentang|bakso|nugget|pisang|\\bmie\\b|bihun|jahe|serai|sereh|kacang|snack|permen|biskuit|wafer|krupuk|kerupuk|cream|creamer|pop ?mie|\\bdus\\b|es batu|beef|burger|french fries|yogurt|cimory|minuman|denali|lafonte|go getter|getter|\\bbeer\\b|\\bgo\\b|konsumsi|royco|sugar|lada|fries|kantang|nug+at|golda|fanta|floridina|froridina|milku|sprite|\\bcola\\b|pocari|kaki naga|oleh-?2|mayones|kemiri|kunyit|parsley|tea ?bag|pulpy|sedotan",
+     "kategori": "Bahan Makanan & Minuman",
+     "purchase_category": "Raw Materials"
+    },
+    {
+     "pattern": "\\bcup\\b|\\bgarpu\\b|sumpit|lunch ?box|\\bopp\\b|paper bowl|\\bbowl\\b|\\bpaper\\b",
+     "kategori": "Kemasan & Peralatan Saji",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "\\bsewa\\b",
+     "kategori": "Sewa",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "acara|\\bhut\\b|ultah|ulang tahun|\\bkue\\b|tumpeng|hadiah|kemerdekaan|\\b17 ?an\\b|hiasan|natal|karangan bunga|lomba|dekorasi|souvenir|oleh-?oleh|auditor|prasmanan|catering|sertifikasi",
+     "kategori": "Acara, Hadiah & Dekorasi",
+     "purchase_category": "Other"
+    }
+   ],
+   "tanggal_kosong": "kosong",
+   "vendor_default": "Petty Cash Warung Soemantri",
+   "judul_row_index": 3,
+   "row_granularity": "per_expense_row",
+   "toleransi_saldo": 1,
+   "category_default": "Other",
+   "currency_default": "IDR",
+   "header_row_index": 5,
+   "jatuh_tempo_hari": 30,
+   "kategori_default": "Lainnya",
+   "data_start_row_index": 6,
+   "purchase_category_default": "Other",
+   "deskripsi_kosong_pengganti": "(tanpa keterangan)",
+   "abaikan_baris_jika_keterangan": "^saldo",
+   "abaikan_debet_jika_keterangan": "^terima"
+  }
+ },
+ {
+  "module": "purchase",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 5,
+  "data_start_row_index": 6,
+  "column_signature_hash": "1cdead52382a13e30d29298a8db2a573559ffc8bbf253f7fbb6ab73436da2124",
+  "header_columns": [
+   "NO",
+   "TANGGAL",
+   "KETERANGAN",
+   "DEBET",
+   "CREDIT",
+   "SALDO"
+  ],
+  "mapping_rules": {
+   "tahun": "nama_sheet",
+   "columns": {
+    "no": 1,
+    "debet": 4,
+    "saldo": 6,
+    "kredit": 5,
+    "tanggal": 2,
+    "keterangan": 3
+   },
+   "date_format": "YYYY-MM-DD",
+   "format_type": "monthly_petty_cash_ledger",
+   "source_kind": "excel_workbook_monthly",
+   "cabang_tetap": "KOST WARUNG SOEMANTRI",
+   "nomor_prefix": "PC-KWS",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "periksa_saldo": true,
+   "tanggal_wajib": false,
+   "kategori_rules": [
+    {
+     "pattern": "listrik|\\btoken\\b|\\bpln\\b|listtik|list+rik",
+     "kategori": "Listrik",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "canva|you ?tube|langganan|berlangganan|trial|gofood|shopeefood|\\badm\\b|biaya admin|mekari|zoom|domain|hosting",
+     "kategori": "Langganan & Digital",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "internet|telkomsel|\\bpulsa\\b|paket data|wifi|inbiz|indihome|\\bhallo\\b",
+     "kategori": "Internet & Telekomunikasi",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "\\bgas\\b|\\blpg\\b|elpiji",
+     "kategori": "Gas",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "canang|banten|\\bdupa\\b|upacara|sesajen|odalan",
+     "kategori": "Upacara & Canang",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "sumbangan|sunbangan|jum'?at berkah|\\bduka\\b|idul|zakat|donasi|\\bthr\\b",
+     "kategori": "Sumbangan & Sosial",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "pajak|\\bpph\\b|\\bpbb\\b|\\bpb1\\b|iuran|retribusi|sampah",
+     "kategori": "Pajak, Iuran & Retribusi",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "casual|security|\\bupah\\b|honor|\\bfee\\b|\\btukang\\b(?!.*bahan)",
+     "kategori": "Tenaga Kerja Harian",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "\\bbbm\\b|bensin|solar|parkir|e-?money|\\btol\\b|transport|grab|gojek|\\bojek\\b|kirim|ongkir|bandara|angkut|\\btiket\\b|\\bspbu\\b|e-?toll|etoll|cuci mobil|mencuci mobil|pencucian mobil|accu elf|\\belf\\b|tambah angin|cover mobil|sewa mobil|\\bdriver\\b|pengantaran|\\bbengkel\\b",
+     "kategori": "BBM & Transportasi",
+     "purchase_category": "Travel"
+    },
+    {
+     "pattern": "laundry|\\bcuci\\b|laund[a-z]*|laundri|permak|setrika|\\bdry ?clean",
+     "kategori": "Laundry",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "perbaik|\\bservice\\b|\\bservis\\b|reparasi|semen|\\bcat\\b|bahan bangunan|bahan-bahan tukang|\\bac\\b|\\bpipa\\b|kran|keran|ganti|salotip|baut|paku|engsel|kunci|gembok|lampu|saklar|adaptor|double tape|doble tape|\\bkaca\\b|\\bwd\\b|stop kontak|kabel|\\blem\\b|\\bkuas\\b|\\blakban\\b|oli\\b|selang|\\bmcb\\b|ribo|sperpat|spare ?part|tangki|\\bpump\\b|tombol flash|\\bflush\\b|slot pintu|\\bslot\\b|\\bremote\\b|cable ?ties|kawat|silicon",
+     "kategori": "Perbaikan & Pemeliharaan",
+     "purchase_category": "Maintenance"
+    },
+    {
+     "pattern": "kebersihan|karbol|vixal|pembersih|sabun|tisu|tissue|pewangi|\\bpel\\b|sapu|amenit|aminit|shower|chemical|linen|handuk|sampo|shampoo|odol|sikat|rinso|molto|wipol|bayclin|pengharum|kispray|kamar|dental|tooth|trash ?bag|klorin|jet spray|prostex|tablet|obat serangga|\\bhit\\b|citrit|citric|sprai|sprei|bantal|guling|selimut|cleaner|bayklin|superpel|lilin|korek|farfum|parfum|obat nyamuk|p3k|vape|toilet ?paper|tissu|cleanser|trasg bag|kiapray|supersol|sarung tangan|masker|semprotan|s[ie]tr[ie]t|citr[ie]d|\\bacid\\b|super ?pe?ll|detergent|toilet brush|\\bp.?lantai\\b|plaster",
+     "kategori": "Kebersihan & Perlengkapan Kamar",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "kantor|\\batk\\b|kertas|\\bprint|cetak|kartu nama|materai|fotokopi|\\bmap\\b|pulpen|spidol|stempel|bolpoint|bolpen|stiker|buku|dokumen|kurir|toner|tinta|cutter|name ?card|\\bram\\b|komputer|binder|sheet protektor|casing|stapler|kwitansi|amplop|paperline|\\bnotes\\b",
+     "kategori": "ATK & Kantor",
+     "purchase_category": "Office Supplies"
+    },
+    {
+     "pattern": "blender|magic com|seal|lap kain|apron|celemek|bordir|alas meja|wrapping|handle mop|\\bmop\\b|gantungan|piring|gelas|sendok|panci|wajan|teflon|talenan|pisau|toples|mangkok|nampan|spatula|plastik|show ?case|rak\\b|kompor|termos|dispenser|kipas|baterai|\\bapar\\b|pompa|genset|\\bember\\b|payung|\\bmug\\b|gunting|saringan|akril[ik]+|\\brambu\\b|seragam|\\bkain\\b|wastra|\\bteko\\b|\\bht\\b|take ?away|\\bpayung\\b|\\bbendera\\b|tali bendera|tanbang",
+     "kategori": "Peralatan & Perlengkapan",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "beras|gula|telur|ayam|tomat|timun|bawang|\\bkol\\b|roti|minyak|margarin|saos|kecap|indomie|nescafe|kopi|coffe|\\bteh\\b|\\bthe\\b|susu|\\buht\\b|yakult|mineral|aqua|galon|\\bair\\b|soto|sosis|kornet|bumbu|soun|jeruk|soda|belanja|balanja|toge|rawit|daging|ikan|sayur|buah|tepung|goreng|\\bmpc\\b|skm|meses|singkong|cabe|cabai|tahu|tempe|garam|mentega|keju|coklat|sirup|syrup|nestle|stick|bombay|koya|pedas|lemon|santan|kelapa|wortel|kentang|bakso|nugget|pisang|\\bmie\\b|bihun|jahe|serai|sereh|kacang|snack|permen|biskuit|wafer|krupuk|kerupuk|cream|creamer|pop ?mie|\\bdus\\b|es batu|beef|burger|french fries|yogurt|cimory|minuman|denali|lafonte|go getter|getter|\\bbeer\\b|\\bgo\\b|konsumsi|royco|sugar|lada|fries|kantang|nug+at|golda|fanta|floridina|froridina|milku|sprite|\\bcola\\b|pocari|kaki naga|oleh-?2|mayones|kemiri|kunyit|parsley|tea ?bag|pulpy|sedotan",
+     "kategori": "Bahan Makanan & Minuman",
+     "purchase_category": "Raw Materials"
+    },
+    {
+     "pattern": "\\bcup\\b|\\bgarpu\\b|sumpit|lunch ?box|\\bopp\\b|paper bowl|\\bbowl\\b|\\bpaper\\b",
+     "kategori": "Kemasan & Peralatan Saji",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "\\bsewa\\b",
+     "kategori": "Sewa",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "acara|\\bhut\\b|ultah|ulang tahun|\\bkue\\b|tumpeng|hadiah|kemerdekaan|\\b17 ?an\\b|hiasan|natal|karangan bunga|lomba|dekorasi|souvenir|oleh-?oleh|auditor|prasmanan|catering|sertifikasi",
+     "kategori": "Acara, Hadiah & Dekorasi",
+     "purchase_category": "Other"
+    }
+   ],
+   "tanggal_kosong": "kosong",
+   "vendor_default": "Petty Cash Kost Warung Soemantri",
+   "judul_row_index": 3,
+   "row_granularity": "per_expense_row",
+   "toleransi_saldo": 1,
+   "category_default": "Other",
+   "currency_default": "IDR",
+   "header_row_index": 5,
+   "jatuh_tempo_hari": 30,
+   "kategori_default": "Lainnya",
+   "data_start_row_index": 6,
+   "purchase_category_default": "Other",
+   "deskripsi_kosong_pengganti": "(tanpa keterangan)",
+   "abaikan_baris_jika_keterangan": "^saldo",
+   "abaikan_debet_jika_keterangan": "^terima"
+  }
+ },
+ {
+  "module": "purchase",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 5,
+  "data_start_row_index": 6,
+  "column_signature_hash": "d0efc7211024462e1f05190eb1c0195950d8d3955b22cd0eeaf8ce15bbaa9b6d",
+  "header_columns": [
+   "NO",
+   "TANGGAL",
+   "KETERANGAN",
+   "DEBET",
+   "CREDIT",
+   "SALDO"
+  ],
+  "mapping_rules": {
+   "tahun": "nama_sheet",
+   "columns": {
+    "no": 1,
+    "debet": 4,
+    "saldo": 6,
+    "kredit": 5,
+    "tanggal": 2,
+    "keterangan": 3
+   },
+   "date_format": "YYYY-MM-DD",
+   "format_type": "monthly_petty_cash_ledger",
+   "source_kind": "excel_workbook_monthly",
+   "cabang_tetap": "KAPU SOEMANTRI",
+   "nomor_prefix": "PC-KPS",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "periksa_saldo": true,
+   "tanggal_wajib": false,
+   "kategori_rules": [
+    {
+     "pattern": "listrik|\\btoken\\b|\\bpln\\b|listtik|list+rik",
+     "kategori": "Listrik",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "canva|you ?tube|langganan|berlangganan|trial|gofood|shopeefood|\\badm\\b|biaya admin|mekari|zoom|domain|hosting",
+     "kategori": "Langganan & Digital",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "internet|telkomsel|\\bpulsa\\b|paket data|wifi|inbiz|indihome|\\bhallo\\b",
+     "kategori": "Internet & Telekomunikasi",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "\\bgas\\b|\\blpg\\b|elpiji",
+     "kategori": "Gas",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "canang|banten|\\bdupa\\b|upacara|sesajen|odalan",
+     "kategori": "Upacara & Canang",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "sumbangan|sunbangan|jum'?at berkah|\\bduka\\b|idul|zakat|donasi|\\bthr\\b",
+     "kategori": "Sumbangan & Sosial",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "pajak|\\bpph\\b|\\bpbb\\b|\\bpb1\\b|iuran|retribusi|sampah",
+     "kategori": "Pajak, Iuran & Retribusi",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "casual|security|\\bupah\\b|honor|\\bfee\\b|\\btukang\\b(?!.*bahan)",
+     "kategori": "Tenaga Kerja Harian",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "\\bbbm\\b|bensin|solar|parkir|e-?money|\\btol\\b|transport|grab|gojek|\\bojek\\b|kirim|ongkir|bandara|angkut|\\btiket\\b|\\bspbu\\b|e-?toll|etoll|cuci mobil|mencuci mobil|pencucian mobil|accu elf|\\belf\\b|tambah angin|cover mobil|sewa mobil|\\bdriver\\b|pengantaran|\\bbengkel\\b",
+     "kategori": "BBM & Transportasi",
+     "purchase_category": "Travel"
+    },
+    {
+     "pattern": "laundry|\\bcuci\\b|laund[a-z]*|laundri|permak|setrika|\\bdry ?clean",
+     "kategori": "Laundry",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "perbaik|\\bservice\\b|\\bservis\\b|reparasi|semen|\\bcat\\b|bahan bangunan|bahan-bahan tukang|\\bac\\b|\\bpipa\\b|kran|keran|ganti|salotip|baut|paku|engsel|kunci|gembok|lampu|saklar|adaptor|double tape|doble tape|\\bkaca\\b|\\bwd\\b|stop kontak|kabel|\\blem\\b|\\bkuas\\b|\\blakban\\b|oli\\b|selang|\\bmcb\\b|ribo|sperpat|spare ?part|tangki|\\bpump\\b|tombol flash|\\bflush\\b|slot pintu|\\bslot\\b|\\bremote\\b|cable ?ties|kawat|silicon",
+     "kategori": "Perbaikan & Pemeliharaan",
+     "purchase_category": "Maintenance"
+    },
+    {
+     "pattern": "kebersihan|karbol|vixal|pembersih|sabun|tisu|tissue|pewangi|\\bpel\\b|sapu|amenit|aminit|shower|chemical|linen|handuk|sampo|shampoo|odol|sikat|rinso|molto|wipol|bayclin|pengharum|kispray|kamar|dental|tooth|trash ?bag|klorin|jet spray|prostex|tablet|obat serangga|\\bhit\\b|citrit|citric|sprai|sprei|bantal|guling|selimut|cleaner|bayklin|superpel|lilin|korek|farfum|parfum|obat nyamuk|p3k|vape|toilet ?paper|tissu|cleanser|trasg bag|kiapray|supersol|sarung tangan|masker|semprotan|s[ie]tr[ie]t|citr[ie]d|\\bacid\\b|super ?pe?ll|detergent|toilet brush|\\bp.?lantai\\b|plaster",
+     "kategori": "Kebersihan & Perlengkapan Kamar",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "kantor|\\batk\\b|kertas|\\bprint|cetak|kartu nama|materai|fotokopi|\\bmap\\b|pulpen|spidol|stempel|bolpoint|bolpen|stiker|buku|dokumen|kurir|toner|tinta|cutter|name ?card|\\bram\\b|komputer|binder|sheet protektor|casing|stapler|kwitansi|amplop|paperline|\\bnotes\\b",
+     "kategori": "ATK & Kantor",
+     "purchase_category": "Office Supplies"
+    },
+    {
+     "pattern": "blender|magic com|seal|lap kain|apron|celemek|bordir|alas meja|wrapping|handle mop|\\bmop\\b|gantungan|piring|gelas|sendok|panci|wajan|teflon|talenan|pisau|toples|mangkok|nampan|spatula|plastik|show ?case|rak\\b|kompor|termos|dispenser|kipas|baterai|\\bapar\\b|pompa|genset|\\bember\\b|payung|\\bmug\\b|gunting|saringan|akril[ik]+|\\brambu\\b|seragam|\\bkain\\b|wastra|\\bteko\\b|\\bht\\b|take ?away|\\bpayung\\b|\\bbendera\\b|tali bendera|tanbang",
+     "kategori": "Peralatan & Perlengkapan",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "beras|gula|telur|ayam|tomat|timun|bawang|\\bkol\\b|roti|minyak|margarin|saos|kecap|indomie|nescafe|kopi|coffe|\\bteh\\b|\\bthe\\b|susu|\\buht\\b|yakult|mineral|aqua|galon|\\bair\\b|soto|sosis|kornet|bumbu|soun|jeruk|soda|belanja|balanja|toge|rawit|daging|ikan|sayur|buah|tepung|goreng|\\bmpc\\b|skm|meses|singkong|cabe|cabai|tahu|tempe|garam|mentega|keju|coklat|sirup|syrup|nestle|stick|bombay|koya|pedas|lemon|santan|kelapa|wortel|kentang|bakso|nugget|pisang|\\bmie\\b|bihun|jahe|serai|sereh|kacang|snack|permen|biskuit|wafer|krupuk|kerupuk|cream|creamer|pop ?mie|\\bdus\\b|es batu|beef|burger|french fries|yogurt|cimory|minuman|denali|lafonte|go getter|getter|\\bbeer\\b|\\bgo\\b|konsumsi|royco|sugar|lada|fries|kantang|nug+at|golda|fanta|floridina|froridina|milku|sprite|\\bcola\\b|pocari|kaki naga|oleh-?2|mayones|kemiri|kunyit|parsley|tea ?bag|pulpy|sedotan",
+     "kategori": "Bahan Makanan & Minuman",
+     "purchase_category": "Raw Materials"
+    },
+    {
+     "pattern": "\\bcup\\b|\\bgarpu\\b|sumpit|lunch ?box|\\bopp\\b|paper bowl|\\bbowl\\b|\\bpaper\\b",
+     "kategori": "Kemasan & Peralatan Saji",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "\\bsewa\\b",
+     "kategori": "Sewa",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "acara|\\bhut\\b|ultah|ulang tahun|\\bkue\\b|tumpeng|hadiah|kemerdekaan|\\b17 ?an\\b|hiasan|natal|karangan bunga|lomba|dekorasi|souvenir|oleh-?oleh|auditor|prasmanan|catering|sertifikasi",
+     "kategori": "Acara, Hadiah & Dekorasi",
+     "purchase_category": "Other"
+    }
+   ],
+   "tanggal_kosong": "kosong",
+   "vendor_default": "Petty Cash Kapu Soemantri",
+   "judul_row_index": 3,
+   "row_granularity": "per_expense_row",
+   "toleransi_saldo": 1,
+   "category_default": "Other",
+   "currency_default": "IDR",
+   "header_row_index": 5,
+   "jatuh_tempo_hari": 30,
+   "kategori_default": "Lainnya",
+   "data_start_row_index": 6,
+   "purchase_category_default": "Other",
+   "deskripsi_kosong_pengganti": "(tanpa keterangan)",
+   "abaikan_baris_jika_keterangan": "^saldo",
+   "abaikan_debet_jika_keterangan": "^terima"
+  }
+ },
+ {
+  "module": "purchase",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 4,
+  "data_start_row_index": 5,
+  "column_signature_hash": "cfbd7b1879e1c852fd3926f4f1b5a6e192bda5d49012fc1de8156e3930b5d7e1",
+  "header_columns": [
+   "NO",
+   "TANGGAL",
+   "KETERANGAN",
+   "DEBET",
+   "CREDIT",
+   "SALDO"
+  ],
+  "mapping_rules": {
+   "tahun": "nama_sheet",
+   "columns": {
+    "no": 1,
+    "debet": 4,
+    "saldo": 6,
+    "kredit": 5,
+    "tanggal": 2,
+    "keterangan": 3
+   },
+   "date_format": "YYYY-MM-DD",
+   "format_type": "monthly_petty_cash_ledger",
+   "source_kind": "excel_workbook_monthly",
+   "cabang_tetap": "VILLA PUTU SOEMANTRI",
+   "nomor_prefix": "PC-VPS",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "periksa_saldo": true,
+   "tanggal_wajib": false,
+   "kategori_rules": [
+    {
+     "pattern": "listrik|\\btoken\\b|\\bpln\\b|listtik|list+rik",
+     "kategori": "Listrik",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "canva|you ?tube|langganan|berlangganan|trial|gofood|shopeefood|\\badm\\b|biaya admin|mekari|zoom|domain|hosting",
+     "kategori": "Langganan & Digital",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "internet|telkomsel|\\bpulsa\\b|paket data|wifi|inbiz|indihome|\\bhallo\\b",
+     "kategori": "Internet & Telekomunikasi",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "\\bgas\\b|\\blpg\\b|elpiji",
+     "kategori": "Gas",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "canang|banten|\\bdupa\\b|upacara|sesajen|odalan",
+     "kategori": "Upacara & Canang",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "sumbangan|sunbangan|jum'?at berkah|\\bduka\\b|idul|zakat|donasi|\\bthr\\b",
+     "kategori": "Sumbangan & Sosial",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "pajak|\\bpph\\b|\\bpbb\\b|\\bpb1\\b|iuran|retribusi|sampah",
+     "kategori": "Pajak, Iuran & Retribusi",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "casual|security|\\bupah\\b|honor|\\bfee\\b|\\btukang\\b(?!.*bahan)",
+     "kategori": "Tenaga Kerja Harian",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "\\bbbm\\b|bensin|solar|parkir|e-?money|\\btol\\b|transport|grab|gojek|\\bojek\\b|kirim|ongkir|bandara|angkut|\\btiket\\b|\\bspbu\\b|e-?toll|etoll|cuci mobil|mencuci mobil|pencucian mobil|accu elf|\\belf\\b|tambah angin|cover mobil|sewa mobil|\\bdriver\\b|pengantaran|\\bbengkel\\b",
+     "kategori": "BBM & Transportasi",
+     "purchase_category": "Travel"
+    },
+    {
+     "pattern": "laundry|\\bcuci\\b|laund[a-z]*|laundri|permak|setrika|\\bdry ?clean",
+     "kategori": "Laundry",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "perbaik|\\bservice\\b|\\bservis\\b|reparasi|semen|\\bcat\\b|bahan bangunan|bahan-bahan tukang|\\bac\\b|\\bpipa\\b|kran|keran|ganti|salotip|baut|paku|engsel|kunci|gembok|lampu|saklar|adaptor|double tape|doble tape|\\bkaca\\b|\\bwd\\b|stop kontak|kabel|\\blem\\b|\\bkuas\\b|\\blakban\\b|oli\\b|selang|\\bmcb\\b|ribo|sperpat|spare ?part|tangki|\\bpump\\b|tombol flash|\\bflush\\b|slot pintu|\\bslot\\b|\\bremote\\b|cable ?ties|kawat|silicon",
+     "kategori": "Perbaikan & Pemeliharaan",
+     "purchase_category": "Maintenance"
+    },
+    {
+     "pattern": "kebersihan|karbol|vixal|pembersih|sabun|tisu|tissue|pewangi|\\bpel\\b|sapu|amenit|aminit|shower|chemical|linen|handuk|sampo|shampoo|odol|sikat|rinso|molto|wipol|bayclin|pengharum|kispray|kamar|dental|tooth|trash ?bag|klorin|jet spray|prostex|tablet|obat serangga|\\bhit\\b|citrit|citric|sprai|sprei|bantal|guling|selimut|cleaner|bayklin|superpel|lilin|korek|farfum|parfum|obat nyamuk|p3k|vape|toilet ?paper|tissu|cleanser|trasg bag|kiapray|supersol|sarung tangan|masker|semprotan|s[ie]tr[ie]t|citr[ie]d|\\bacid\\b|super ?pe?ll|detergent|toilet brush|\\bp.?lantai\\b|plaster",
+     "kategori": "Kebersihan & Perlengkapan Kamar",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "kantor|\\batk\\b|kertas|\\bprint|cetak|kartu nama|materai|fotokopi|\\bmap\\b|pulpen|spidol|stempel|bolpoint|bolpen|stiker|buku|dokumen|kurir|toner|tinta|cutter|name ?card|\\bram\\b|komputer|binder|sheet protektor|casing|stapler|kwitansi|amplop|paperline|\\bnotes\\b",
+     "kategori": "ATK & Kantor",
+     "purchase_category": "Office Supplies"
+    },
+    {
+     "pattern": "blender|magic com|seal|lap kain|apron|celemek|bordir|alas meja|wrapping|handle mop|\\bmop\\b|gantungan|piring|gelas|sendok|panci|wajan|teflon|talenan|pisau|toples|mangkok|nampan|spatula|plastik|show ?case|rak\\b|kompor|termos|dispenser|kipas|baterai|\\bapar\\b|pompa|genset|\\bember\\b|payung|\\bmug\\b|gunting|saringan|akril[ik]+|\\brambu\\b|seragam|\\bkain\\b|wastra|\\bteko\\b|\\bht\\b|take ?away|\\bpayung\\b|\\bbendera\\b|tali bendera|tanbang",
+     "kategori": "Peralatan & Perlengkapan",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "beras|gula|telur|ayam|tomat|timun|bawang|\\bkol\\b|roti|minyak|margarin|saos|kecap|indomie|nescafe|kopi|coffe|\\bteh\\b|\\bthe\\b|susu|\\buht\\b|yakult|mineral|aqua|galon|\\bair\\b|soto|sosis|kornet|bumbu|soun|jeruk|soda|belanja|balanja|toge|rawit|daging|ikan|sayur|buah|tepung|goreng|\\bmpc\\b|skm|meses|singkong|cabe|cabai|tahu|tempe|garam|mentega|keju|coklat|sirup|syrup|nestle|stick|bombay|koya|pedas|lemon|santan|kelapa|wortel|kentang|bakso|nugget|pisang|\\bmie\\b|bihun|jahe|serai|sereh|kacang|snack|permen|biskuit|wafer|krupuk|kerupuk|cream|creamer|pop ?mie|\\bdus\\b|es batu|beef|burger|french fries|yogurt|cimory|minuman|denali|lafonte|go getter|getter|\\bbeer\\b|\\bgo\\b|konsumsi|royco|sugar|lada|fries|kantang|nug+at|golda|fanta|floridina|froridina|milku|sprite|\\bcola\\b|pocari|kaki naga|oleh-?2|mayones|kemiri|kunyit|parsley|tea ?bag|pulpy|sedotan",
+     "kategori": "Bahan Makanan & Minuman",
+     "purchase_category": "Raw Materials"
+    },
+    {
+     "pattern": "\\bcup\\b|\\bgarpu\\b|sumpit|lunch ?box|\\bopp\\b|paper bowl|\\bbowl\\b|\\bpaper\\b",
+     "kategori": "Kemasan & Peralatan Saji",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "\\bsewa\\b",
+     "kategori": "Sewa",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "acara|\\bhut\\b|ultah|ulang tahun|\\bkue\\b|tumpeng|hadiah|kemerdekaan|\\b17 ?an\\b|hiasan|natal|karangan bunga|lomba|dekorasi|souvenir|oleh-?oleh|auditor|prasmanan|catering|sertifikasi",
+     "kategori": "Acara, Hadiah & Dekorasi",
+     "purchase_category": "Other"
+    }
+   ],
+   "tanggal_kosong": "ikut_baris_sebelumnya",
+   "vendor_default": "Petty Cash Villa Putu Soemantri",
+   "judul_row_index": 2,
+   "row_granularity": "per_expense_row",
+   "toleransi_saldo": 1,
+   "category_default": "Other",
+   "currency_default": "IDR",
+   "header_row_index": 4,
+   "jatuh_tempo_hari": 30,
+   "kategori_default": "Lainnya",
+   "data_start_row_index": 5,
+   "purchase_category_default": "Other",
+   "deskripsi_kosong_pengganti": "(tanpa keterangan)",
+   "abaikan_baris_jika_keterangan": "^saldo",
+   "abaikan_debet_jika_keterangan": "^terima"
+  }
+ },
+ {
+  "module": "purchase",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 6,
+  "data_start_row_index": 7,
+  "column_signature_hash": "aefcc50012d196955f90983587e26b1eb3e926b520bb60adcd7ef18c523f4573",
+  "header_columns": [
+   "NO",
+   "TANGGAL",
+   "KETERANGAN",
+   "DEBET",
+   "CREDIT",
+   "SALDO"
+  ],
+  "mapping_rules": {
+   "tahun": "nama_sheet",
+   "columns": {
+    "no": 1,
+    "debet": 4,
+    "saldo": 6,
+    "kredit": 5,
+    "tanggal": 2,
+    "keterangan": 3
+   },
+   "date_format": "YYYY-MM-DD",
+   "format_type": "monthly_petty_cash_ledger",
+   "source_kind": "excel_workbook_monthly",
+   "cabang_tetap": "OMAH & KOPI SOEMANTRI",
+   "nomor_prefix": "PC-OMH",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "periksa_saldo": true,
+   "tanggal_wajib": false,
+   "kategori_rules": [
+    {
+     "pattern": "listrik|\\btoken\\b|\\bpln\\b|listtik|list+rik",
+     "kategori": "Listrik",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "canva|you ?tube|langganan|berlangganan|trial|gofood|shopeefood|\\badm\\b|biaya admin|mekari|zoom|domain|hosting",
+     "kategori": "Langganan & Digital",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "internet|telkomsel|\\bpulsa\\b|paket data|wifi|inbiz|indihome|\\bhallo\\b",
+     "kategori": "Internet & Telekomunikasi",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "\\bgas\\b|\\blpg\\b|elpiji",
+     "kategori": "Gas",
+     "purchase_category": "Utilities"
+    },
+    {
+     "pattern": "canang|banten|\\bdupa\\b|upacara|sesajen|odalan",
+     "kategori": "Upacara & Canang",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "sumbangan|sunbangan|jum'?at berkah|\\bduka\\b|idul|zakat|donasi|\\bthr\\b",
+     "kategori": "Sumbangan & Sosial",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "pajak|\\bpph\\b|\\bpbb\\b|\\bpb1\\b|iuran|retribusi|sampah",
+     "kategori": "Pajak, Iuran & Retribusi",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "casual|security|\\bupah\\b|honor|\\bfee\\b|\\btukang\\b(?!.*bahan)",
+     "kategori": "Tenaga Kerja Harian",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "\\bbbm\\b|bensin|solar|parkir|e-?money|\\btol\\b|transport|grab|gojek|\\bojek\\b|kirim|ongkir|bandara|angkut|\\btiket\\b|\\bspbu\\b|e-?toll|etoll|cuci mobil|mencuci mobil|pencucian mobil|accu elf|\\belf\\b|tambah angin|cover mobil|sewa mobil|\\bdriver\\b|pengantaran|\\bbengkel\\b",
+     "kategori": "BBM & Transportasi",
+     "purchase_category": "Travel"
+    },
+    {
+     "pattern": "laundry|\\bcuci\\b|laund[a-z]*|laundri|permak|setrika|\\bdry ?clean",
+     "kategori": "Laundry",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "perbaik|\\bservice\\b|\\bservis\\b|reparasi|semen|\\bcat\\b|bahan bangunan|bahan-bahan tukang|\\bac\\b|\\bpipa\\b|kran|keran|ganti|salotip|baut|paku|engsel|kunci|gembok|lampu|saklar|adaptor|double tape|doble tape|\\bkaca\\b|\\bwd\\b|stop kontak|kabel|\\blem\\b|\\bkuas\\b|\\blakban\\b|oli\\b|selang|\\bmcb\\b|ribo|sperpat|spare ?part|tangki|\\bpump\\b|tombol flash|\\bflush\\b|slot pintu|\\bslot\\b|\\bremote\\b|cable ?ties|kawat|silicon",
+     "kategori": "Perbaikan & Pemeliharaan",
+     "purchase_category": "Maintenance"
+    },
+    {
+     "pattern": "kebersihan|karbol|vixal|pembersih|sabun|tisu|tissue|pewangi|\\bpel\\b|sapu|amenit|aminit|shower|chemical|linen|handuk|sampo|shampoo|odol|sikat|rinso|molto|wipol|bayclin|pengharum|kispray|kamar|dental|tooth|trash ?bag|klorin|jet spray|prostex|tablet|obat serangga|\\bhit\\b|citrit|citric|sprai|sprei|bantal|guling|selimut|cleaner|bayklin|superpel|lilin|korek|farfum|parfum|obat nyamuk|p3k|vape|toilet ?paper|tissu|cleanser|trasg bag|kiapray|supersol|sarung tangan|masker|semprotan|s[ie]tr[ie]t|citr[ie]d|\\bacid\\b|super ?pe?ll|detergent|toilet brush|\\bp.?lantai\\b|plaster",
+     "kategori": "Kebersihan & Perlengkapan Kamar",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "kantor|\\batk\\b|kertas|\\bprint|cetak|kartu nama|materai|fotokopi|\\bmap\\b|pulpen|spidol|stempel|bolpoint|bolpen|stiker|buku|dokumen|kurir|toner|tinta|cutter|name ?card|\\bram\\b|komputer|binder|sheet protektor|casing|stapler|kwitansi|amplop|paperline|\\bnotes\\b",
+     "kategori": "ATK & Kantor",
+     "purchase_category": "Office Supplies"
+    },
+    {
+     "pattern": "blender|magic com|seal|lap kain|apron|celemek|bordir|alas meja|wrapping|handle mop|\\bmop\\b|gantungan|piring|gelas|sendok|panci|wajan|teflon|talenan|pisau|toples|mangkok|nampan|spatula|plastik|show ?case|rak\\b|kompor|termos|dispenser|kipas|baterai|\\bapar\\b|pompa|genset|\\bember\\b|payung|\\bmug\\b|gunting|saringan|akril[ik]+|\\brambu\\b|seragam|\\bkain\\b|wastra|\\bteko\\b|\\bht\\b|take ?away|\\bpayung\\b|\\bbendera\\b|tali bendera|tanbang",
+     "kategori": "Peralatan & Perlengkapan",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "beras|gula|telur|ayam|tomat|timun|bawang|\\bkol\\b|roti|minyak|margarin|saos|kecap|indomie|nescafe|kopi|coffe|\\bteh\\b|\\bthe\\b|susu|\\buht\\b|yakult|mineral|aqua|galon|\\bair\\b|soto|sosis|kornet|bumbu|soun|jeruk|soda|belanja|balanja|toge|rawit|daging|ikan|sayur|buah|tepung|goreng|\\bmpc\\b|skm|meses|singkong|cabe|cabai|tahu|tempe|garam|mentega|keju|coklat|sirup|syrup|nestle|stick|bombay|koya|pedas|lemon|santan|kelapa|wortel|kentang|bakso|nugget|pisang|\\bmie\\b|bihun|jahe|serai|sereh|kacang|snack|permen|biskuit|wafer|krupuk|kerupuk|cream|creamer|pop ?mie|\\bdus\\b|es batu|beef|burger|french fries|yogurt|cimory|minuman|denali|lafonte|go getter|getter|\\bbeer\\b|\\bgo\\b|konsumsi|royco|sugar|lada|fries|kantang|nug+at|golda|fanta|floridina|froridina|milku|sprite|\\bcola\\b|pocari|kaki naga|oleh-?2|mayones|kemiri|kunyit|parsley|tea ?bag|pulpy|sedotan",
+     "kategori": "Bahan Makanan & Minuman",
+     "purchase_category": "Raw Materials"
+    },
+    {
+     "pattern": "\\bcup\\b|\\bgarpu\\b|sumpit|lunch ?box|\\bopp\\b|paper bowl|\\bbowl\\b|\\bpaper\\b",
+     "kategori": "Kemasan & Peralatan Saji",
+     "purchase_category": "Inventory"
+    },
+    {
+     "pattern": "\\bsewa\\b",
+     "kategori": "Sewa",
+     "purchase_category": "Other"
+    },
+    {
+     "pattern": "acara|\\bhut\\b|ultah|ulang tahun|\\bkue\\b|tumpeng|hadiah|kemerdekaan|\\b17 ?an\\b|hiasan|natal|karangan bunga|lomba|dekorasi|souvenir|oleh-?oleh|auditor|prasmanan|catering|sertifikasi",
+     "kategori": "Acara, Hadiah & Dekorasi",
+     "purchase_category": "Other"
+    }
+   ],
+   "tanggal_kosong": "kosong",
+   "vendor_default": "Petty Cash Omah & Kopi Soemantri",
+   "judul_row_index": 3,
+   "row_granularity": "per_expense_row",
+   "toleransi_saldo": 1,
+   "category_default": "Other",
+   "currency_default": "IDR",
+   "header_row_index": 6,
+   "jatuh_tempo_hari": 30,
+   "kategori_default": "Lainnya",
+   "data_start_row_index": 7,
+   "purchase_category_default": "Other",
+   "deskripsi_kosong_pengganti": "(tanpa keterangan)",
+   "abaikan_baris_jika_keterangan": "^saldo",
+   "abaikan_debet_jika_keterangan": "^terima"
+  }
+ },
+ {
+  "module": "purchase",
+  "file_type": "Excel",
+  "sheet_name": "Sheet1",
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "a0a098bcbaba45333ea2811833d5dd961e363f3df55c642382b16ee060cedef6",
+  "header_columns": [
+   "COA",
+   "AKUN",
+   "Bank",
+   "MONTH",
+   "Tanggal Transaksi",
+   "Keterangan",
+   "Debit",
+   "Kredit",
+   "Balance",
+   "Voucher Bantu"
+  ],
+  "mapping_rules": {
+   "columns": {
+    "total": 7,
+    "kredit": 8,
+    "tanggal": 5,
+    "akun_kode": 1,
+    "akun_nama": 2,
+    "deskripsi": 6,
+    "purchase_no": 10
+   },
+   "sheet_name": "Sheet1",
+   "validation": {
+    "total_nota_toleransi": 1,
+    "supplier_kosong_pengganti": "Expense Entry",
+    "deskripsi_kosong_pengganti": "(tanpa keterangan)"
+   },
+   "date_format": "YYYY-MM-DD",
+   "format_type": "flat_grouped_purchase_report",
+   "source_kind": "excel_sheet",
+   "header_kolom": [
+    1,
+    10
+   ],
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "tanggal_wajib": true,
+   "ignore_columns": {
+    "4": "MONTH (nomor bulan), informasi -- periode dibaca dari Tanggal Transaksi",
+    "9": "Balance (rumus Debit - Kredit), tidak dipakai",
+    "11-17": "tabel ringkasan Summary/GL/TB/Selisih di kanan, bukan data transaksi"
+   },
+   "row_granularity": "per_purchase_block",
+   "category_default": "Other",
+   "currency_default": "IDR",
+   "header_row_index": 2,
+   "jatuh_tempo_hari": 30,
+   "kunci_pisah_tanggal": true,
+   "akun_baris_dari_file": true,
+   "data_start_row_index": 3,
+   "nomor_cadangan_awalan": "NOVCR",
+   "abaikan_baris_total_nol": true
+  }
+ },
+ {
+  "module": "purchase",
+  "file_type": "Excel",
+  "sheet_name": "DETAIL",
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "ec4beb61ff3bac110fa6b6dd2d50dffa3ad6113a28268b9aff2fce6413f54253",
+  "header_columns": [
+   "pure",
+   "Invoice Date",
+   "Description",
+   "Cost",
+   "Qty",
+   "Item Price",
+   "Total Price",
+   "Total Inv",
+   "Supplier",
+   "No ref",
+   "Payment Date",
+   "Payment by",
+   "Note"
+  ],
+  "mapping_rules": {
+   "columns": {
+    "harga": 6,
+    "total": 7,
+    "jumlah": 5,
+    "tanggal": 2,
+    "supplier": 9,
+    "deskripsi": 3,
+    "payment_by": 12,
+    "total_nota": 8,
+    "purchase_no": 10,
+    "payment_date": 11,
+    "kategori_cost": 4
+   },
+   "group_by": {
+    "contiguous": false,
+    "key_column": "purchase_no",
+    "header_values": {
+     "tanggal": "nilai terisi PERTAMA di blok; peringatan bila ada tanggal lain",
+     "supplier": "nilai terisi PERTAMA di blok; peringatan bila ada supplier lain",
+     "supplier_normalisasi": "trim + spasi tunggal + huruf kecil dipakai sebagai identitas; nama tampil = ejaan pertama"
+    },
+    "key_normalisasi": "trim, buang semua spasi, huruf besar (AP 11-1 -> AP11-1; Ap06-104 -> AP06-104)"
+   },
+   "sheet_name": "DETAIL",
+   "skip_rules": {
+    "baris_kosong": "semua sel kosong -> dilewati (200 baris fisik)",
+    "blok_total_nol": "blok dengan SUM(Total Price) <= 0 tidak dibuat (7 No ref: AP03-27, 1 baris tanpa No ref, AP4/206..AP4/210)",
+    "baris_tanpa_isi": "Description kosong DAN Total Price = 0 -> dilewati",
+    "baris_tanpa_no_ref": "baris berisi tanpa No ref dilewati dan dihitung di catatan"
+   },
+   "validation": {
+    "total_nota_toleransi": 1000,
+    "total_nota_tidak_cocok": "warn",
+    "supplier_kosong_pengganti": "Unknown Supplier",
+    "deskripsi_kosong_pengganti": "(tanpa keterangan)"
+   },
+   "date_format": "YYYY-MM-DD",
+   "format_type": "flat_grouped_purchase_report",
+   "source_kind": "excel_sheet",
+   "header_kolom": [
+    1,
+    13
+   ],
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "tanggal_wajib": false,
+   "ignore_columns": {
+    "1": "pure (angka pembantu 1..12)"
+   },
+   "row_granularity": "per_purchase_block",
+   "category_default": "Inventory",
+   "currency_default": "IDR",
+   "header_row_index": 1,
+   "jatuh_tempo_hari": 30,
+   "data_start_row_index": 2,
+   "kategori_perlu_review": [
+    "asset",
+    "assset",
+    "asset/hutang lain-lain",
+    "furniture",
+    "peralatan",
+    "peralatan dapur"
+   ]
+  }
+ },
+ {
+  "module": "purchase",
+  "file_type": "Excel",
+  "sheet_name": "Sheet1",
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "4d22eb9196faeb68463a4da665ca633dab96d284bf00776fccccbe894b545493",
+  "header_columns": [
+   "NO",
+   "MONTH",
+   "TANGGAL",
+   "Jurnal ID",
+   "NO AKUN",
+   "AKUN",
+   "SUPPLIER/CUSTOMER/NARATION",
+   "DESKRIPSI",
+   "DEBET",
+   "KREDIT",
+   "D/C",
+   "PROJECT",
+   "POSTED DATE",
+   "POSTED BY"
+  ],
+  "mapping_rules": {
+   "columns": {
+    "total": 9,
+    "kredit": 10,
+    "tanggal": 3,
+    "supplier": 7,
+    "akun_kode": 5,
+    "akun_nama": 6,
+    "deskripsi": 8,
+    "purchase_no": 4
+   },
+   "sheet_name": "Sheet1",
+   "validation": {
+    "total_nota_toleransi": 1,
+    "supplier_kosong_pengganti": "Expense Entry",
+    "deskripsi_kosong_pengganti": "(tanpa keterangan)"
+   },
+   "date_format": "YYYY-MM-DD",
+   "format_type": "flat_grouped_purchase_report",
+   "source_kind": "excel_sheet",
+   "header_kolom": [
+    1,
+    14
+   ],
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "tanggal_wajib": true,
+   "ignore_columns": {
+    "1": "NO (nomor urut sistem sumber), tidak dipakai",
+    "2": "MONTH (nomor bulan), informasi -- periode dibaca dari TANGGAL",
+    "11": "D/C (nilai bersih Debet - Kredit), tidak dipakai",
+    "13": "POSTED DATE, tidak dipakai",
+    "14": "POSTED BY, tidak dipakai"
+   },
+   "row_granularity": "per_purchase_block",
+   "category_default": "Other",
+   "currency_default": "IDR",
+   "header_row_index": 2,
+   "jatuh_tempo_hari": 30,
+   "kunci_pisah_tanggal": true,
+   "akun_baris_dari_file": true,
+   "data_start_row_index": 3,
+   "nomor_cadangan_awalan": "NOJRNL",
+   "abaikan_baris_total_nol": true
+  }
+ },
+ {
+  "module": "purchase",
+  "file_type": "CSV",
+  "sheet_name": null,
+  "header_row_index": 8,
+  "data_start_row_index": 11,
+  "column_signature_hash": "f5b9fc4d1e289233f6f2d71a9c1f07c16b88db8f4ee99f53ca70bba71f89ef64",
+  "header_columns": [
+   "No Transaksi",
+   "",
+   "Tanggal",
+   "",
+   "Dept.",
+   "Kode Supp.",
+   "Nama Supplier",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ],
+  "mapping_rules": {
+   "encoding": "ISO-8859-1",
+   "delimiter": ";",
+   "date_format": "DD/MM/YYYY",
+   "format_type": "grouped_purchase_report",
+   "item_columns": {
+    "no": 1,
+    "harga": 10,
+    "total": 12,
+    "jumlah": 8,
+    "satuan": 9,
+    "kode_item": 2,
+    "nama_item": 3,
+    "potongan_persen": 11
+   },
+   "number_format": {
+    "decimal_separator": ",",
+    "thousands_separator": "."
+   },
+   "preamble_rows": 7,
+   "quoted_fields": true,
+   "block_separator": {
+    "match_type": "blank_row"
+   },
+   "purchase_header": {
+    "columns": {
+     "dept": 5,
+     "tanggal": 3,
+     "no_transaksi": 1,
+     "kode_supplier": 6,
+     "nama_supplier": 7
+    },
+    "row_shape": "single_row"
+   },
+   "row_granularity": "per_purchase_block",
+   "category_default": "Inventory",
+   "currency_default": "IDR",
+   "jatuh_tempo_hari": 30,
+   "biaya_description": "Other Costs",
+   "end_of_data_marker": {
+    "value": "TOTAL KESELURUHAN",
+    "match_type": "contains"
+   },
+   "item_header_marker": {
+    "value": "No.;Kd. Item;Nama Item",
+    "match_type": "exact_row_prefix"
+   },
+   "block_footer_marker": {
+    "value": "Pot. :",
+    "match_type": "exact_row_prefix"
+   },
+   "block_footer_columns": {
+    "biaya": 8,
+    "pajak": 5,
+    "potongan": 2,
+    "total_akhir": 11
+   },
+   "block_start_row_index": 9,
+   "cabang_dari_nama_file": {
+    "group": 1,
+    "pattern": "(?:^|[ _\\-])(CRS|NGY|OL|PCL)(?![A-Za-z])"
+   },
+   "biaya_tidak_ikut_total": "warn",
+   "block_subtotal_columns": {
+    "subtotal": 12,
+    "jumlah_item_total": 8
+   },
+   "header_label_row_index": 8
+  }
+ },
+ {
+  "module": "purchase",
+  "file_type": "Excel",
+  "sheet_name": "Sheet1",
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "d0bc263b435db2a7127f4a2c0ce0b8958fd2d3a835a8a1709e88f2a4b873cc45",
+  "header_columns": [
+   "No",
+   "Tipe Transaksi Jurnal",
+   "Month",
+   "Tanggal",
+   "No Voucher",
+   "Kode Akun #",
+   "Nama Perkiraan",
+   "Keterangan Jurnal",
+   "Debit",
+   "Kredit",
+   "D/C",
+   "SUPPLIER/CUSTOMER",
+   "TAX MAPPING",
+   "NO. REKON",
+   "NOMOR FAKTUR",
+   "CABANG",
+   "NOTES",
+   "DIBUAT PADA"
+  ],
+  "mapping_rules": {
+   "columns": {
+    "total": 9,
+    "kredit": 10,
+    "tanggal": 4,
+    "supplier": 12,
+    "akun_kode": 6,
+    "akun_nama": 7,
+    "deskripsi": 8,
+    "purchase_no": 5
+   },
+   "sheet_name": "Sheet1",
+   "validation": {
+    "total_nota_toleransi": 0.01,
+    "supplier_kosong_pengganti": "Adjustment Journal",
+    "deskripsi_kosong_pengganti": "(no description)"
+   },
+   "date_format": "YYYY-MM-DD",
+   "format_type": "flat_grouped_purchase_report",
+   "source_kind": "excel_sheet",
+   "header_kolom": [
+    1,
+    18
+   ],
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "ignore_columns": {
+    "1": "hanya berisi judul blok jurnal (JURNAL ADJ DEPRESIASI ASET, JURNAL ACCRUE PPH 21, ...)",
+    "2": "Tipe Transaksi Jurnal (FA / ACCRUE), informasi",
+    "3": "Month (nomor bulan), informasi -- periode dibaca dari kolom Tanggal",
+    "11": "D/C, hanya pengecekan",
+    "13": "TAX MAPPING, informasi",
+    "14": "NO. REKON, kosong di file contoh",
+    "15": "NOMOR FAKTUR, kosong di file contoh",
+    "16": "CABANG, kosong di file contoh",
+    "17": "NOTES, kosong di file contoh",
+    "18": "DIBUAT PADA, kosong di file contoh"
+   },
+   "category_default": "Other",
+   "currency_default": "IDR",
+   "header_row_index": 1,
+   "jatuh_tempo_hari": 30,
+   "kunci_pisah_tanggal": true,
+   "akun_baris_dari_file": true,
+   "data_start_row_index": 2,
+   "akun_kredit_dari_baris": true,
+   "abaikan_baris_total_nol": true
+  }
+ },
+ {
+  "module": "journal-entry",
+  "file_type": "Excel",
+  "sheet_name": "Sheet1",
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "7d4e97cbf2eb2d22afea0cc339858fd183901e6c9fadc5d2c51a60297f3a2af1",
+  "header_columns": [
+   "NO",
+   "MONTH",
+   "TANGGAL",
+   "NO AKUN",
+   "AKUN",
+   "NO VOUCHER",
+   "BANK",
+   "CATEGORY",
+   "DESKRIPSI",
+   "DEBIT",
+   "KREDIT",
+   "NOTES"
+  ],
+  "mapping_rules": {
+   "columns": {
+    "debit": 10,
+    "judul": 1,
+    "credit": 11,
+    "tanggal": 3,
+    "deskripsi": 9,
+    "kode_akun": 4,
+    "akun_deskripsi": 5
+   },
+   "date_format": "YYYY-MM-DD",
+   "format_type": "blank_separated_journal",
+   "source_kind": "excel_sheet",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "split_by_date": true,
+   "ignore_columns": {
+    "2": "nomor bulan",
+    "6": "NO VOUCHER (dipakai ulang / banyak voucher per jurnal, tidak dipakai)",
+    "7": "BANK (MANUAL, informasi)",
+    "8": "CATEGORY (informasi)",
+    "12": "NOTES (catatan reviewer)"
+   },
+   "round_decimals": 2,
+   "skip_zero_lines": true,
+   "currency_default": "IDR",
+   "je_number_prefix": "ADJ",
+   "balance_tolerance": 0.01,
+   "min_lines_per_group": 2,
+   "source_type_default": "Import - Adjustment"
+  }
+ },
+ {
+  "module": "journal-entry",
+  "file_type": "Excel",
+  "sheet_name": "Sheet1",
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "649e631c41a2fa25b0a9628074556b467a7af8cc5bdd6a6464cfcb4c27e7b125",
+  "header_columns": [
+   "NO",
+   "MONTH",
+   "TANGGAL",
+   "NO VOUCHER",
+   "NO AKUN",
+   "AKUN",
+   "DESKRIPSI",
+   "DEBIT",
+   "KREDIT",
+   "D/C",
+   "TRANSAKSI",
+   "CATEGORY",
+   "Notes",
+   "Nomor Invoice",
+   "check"
+  ],
+  "mapping_rules": {
+   "columns": {
+    "debit": "DEBIT",
+    "credit": "KREDIT",
+    "tanggal": "TANGGAL",
+    "voucher": "NO VOUCHER",
+    "deskripsi": "DESKRIPSI",
+    "kode_akun": "NO AKUN",
+    "akun_deskripsi": "AKUN"
+   },
+   "group_by": "voucher",
+   "date_format": "YYYY-MM-DD",
+   "format_type": "flat_grouped_by_voucher",
+   "source_kind": "excel_sheet",
+   "debit_source": "debit",
+   "credit_source": "credit",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "split_by_date": true,
+   "ignore_columns": {
+    "NO": "nomor urut (terisi sebagian)",
+    "D/C": "Debit-Kredit, hanya pengecekan",
+    "MONTH": "nomor bulan",
+    "check": "pengecekan",
+    "CATEGORY": "informasi",
+    "TRANSAKSI": "jenis transaksi sumber, informasi",
+    "Nomor Invoice": "informasi"
+   },
+   "round_decimals": 2,
+   "skip_zero_lines": true,
+   "currency_default": "IDR",
+   "je_number_source": "voucher",
+   "balance_tolerance": 0.01,
+   "entry_date_source": "tanggal",
+   "description_source": "deskripsi",
+   "account_code_source": "kode_akun",
+   "account_name_source": "akun_deskripsi",
+   "min_lines_per_group": 2,
+   "source_type_default": "Import - Adjustment"
+  }
+ },
+ {
+  "module": "journal-entry",
+  "file_type": "Excel",
+  "sheet_name": "Sheet1",
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "97980aee7332c0998820e472a23c4eb1738403517194903a3276cfc280a66276",
+  "header_columns": [
+   "No",
+   "MONTH",
+   "TANGGAL",
+   "JENIS TRANSAKSI",
+   "DEPARTEMEN",
+   "KODE AKUN",
+   "AKUN DEKSRIPSI",
+   "KODE TRANSAKSI",
+   "NAMA  SUPPLIER/CUSTOMER",
+   "DESKRIPSI",
+   "DR",
+   "CR",
+   "D/C",
+   "VOUCHER",
+   "VOC BANTU"
+  ],
+  "mapping_rules": {
+   "columns": {
+    "debit": "DR",
+    "credit": "CR",
+    "tanggal": "TANGGAL",
+    "voucher": "VOUCHER",
+    "deskripsi": "DESKRIPSI",
+    "kode_akun": "KODE AKUN",
+    "akun_deskripsi": "AKUN DEKSRIPSI"
+   },
+   "group_by": "voucher",
+   "date_format": "YYYY-MM-DD",
+   "format_type": "flat_grouped_by_voucher",
+   "source_kind": "excel_sheet",
+   "debit_source": "debit",
+   "credit_source": "credit",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "split_by_date": true,
+   "ignore_columns": {
+    "No": "nomor urut",
+    "D/C": "Debit-Kredit, hanya pengecekan",
+    "MONTH": "nomor bulan",
+    "VOC BANTU": "voucher bantu, informasi",
+    "DEPARTEMEN": "informasi",
+    "KODE TRANSAKSI": "informasi (kosong)",
+    "JENIS TRANSAKSI": "jenis transaksi sumber (CASH), informasi",
+    "NAMA  SUPPLIER/CUSTOMER": "informasi"
+   },
+   "round_decimals": 2,
+   "skip_zero_lines": true,
+   "currency_default": "IDR",
+   "je_number_source": "voucher",
+   "balance_tolerance": 0.01,
+   "entry_date_source": "tanggal",
+   "description_source": "deskripsi",
+   "account_code_source": "kode_akun",
+   "account_name_source": "akun_deskripsi",
+   "min_lines_per_group": 2,
+   "source_type_default": "Import - Kas Kasir"
+  }
+ },
+ {
+  "module": "journal-entry",
+  "file_type": "Excel",
+  "sheet_name": "GL",
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "9eed7e599fbc03be3db8dfe6bde87ea45a9c9ff4ea148ed1140c8ae3fc5fb717",
+  "header_columns": [
+   "No",
+   "",
+   "TANGGAL",
+   "JENIS TRANSAKSI",
+   "DEPARTEMEN",
+   "KODE AKUN",
+   "AKUN DEKSRIPSI",
+   "KODE TRANSAKSI",
+   "NAMA  SUPPLIER/CUSTOMER",
+   "DESKRIPSI",
+   "DR",
+   "CR",
+   "D/C",
+   "VOUCHER"
+  ],
+  "mapping_rules": {
+   "columns": {
+    "debit": "DR",
+    "credit": "CR",
+    "tanggal": "TANGGAL",
+    "voucher": "VOUCHER",
+    "deskripsi": "DESKRIPSI",
+    "kode_akun": "KODE AKUN",
+    "akun_deskripsi": "AKUN DEKSRIPSI"
+   },
+   "group_by": "voucher",
+   "date_format": "YYYY-MM-DD",
+   "format_type": "flat_grouped_by_voucher",
+   "source_kind": "excel_sheet",
+   "debit_source": "debit",
+   "credit_source": "credit",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "split_by_date": true,
+   "ignore_columns": {
+    "No": "nomor urut / judul blok",
+    "D/C": "Debit-Kredit, hanya pengecekan",
+    "DEPARTEMEN": "nama bank, informasi",
+    "KODE TRANSAKSI": "informasi",
+    "JENIS TRANSAKSI": "RECEIVABLE / PAYMENT, informasi",
+    "NAMA  SUPPLIER/CUSTOMER": "informasi (EDC, nama pelanggan)"
+   },
+   "round_decimals": 2,
+   "skip_zero_lines": true,
+   "currency_default": "IDR",
+   "je_number_source": "voucher",
+   "balance_tolerance": 0.01,
+   "entry_date_source": "tanggal",
+   "description_source": "deskripsi",
+   "account_code_source": "kode_akun",
+   "account_name_source": "akun_deskripsi",
+   "min_lines_per_group": 2,
+   "source_type_default": "Import - Cash Bank"
+  }
+ },
+ {
+  "module": "journal-entry",
+  "file_type": "Excel",
+  "sheet_name": "AP Non Barang Dagang",
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "edfba5ada6e5e92e27c98a79834ba6982e985b1ff050b46fe8cc8220ba7ed659",
+  "header_columns": [
+   "No",
+   "",
+   "TANGGAL",
+   "JENIS TRANSAKSI",
+   "DEPARTEMEN",
+   "KODE AKUN",
+   "AKUN DEKSRIPSI",
+   "KODE TRANSAKSI",
+   "NAMA  SUPPLIER/CUSTOMER",
+   "DESKRIPSI",
+   "DR",
+   "CR",
+   "D/C",
+   "VOUCHER",
+   "NO REKON",
+   "NOTES KLIEN"
+  ],
+  "mapping_rules": {
+   "columns": {
+    "debit": "DR",
+    "credit": "CR",
+    "tanggal": "TANGGAL",
+    "voucher": "VOUCHER",
+    "deskripsi": "DESKRIPSI",
+    "kode_akun": "KODE AKUN",
+    "akun_deskripsi": "AKUN DEKSRIPSI"
+   },
+   "group_by": "voucher",
+   "date_format": "YYYY-MM-DD",
+   "format_type": "flat_grouped_by_voucher",
+   "source_kind": "excel_sheet",
+   "debit_source": "debit",
+   "credit_source": "credit",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "split_by_date": true,
+   "ignore_columns": {
+    "No": "nomor urut",
+    "D/C": "Debit-Kredit, hanya pengecekan",
+    "NO REKON": "nomor rekonsiliasi bank, informasi",
+    "DEPARTEMEN": "informasi",
+    "NOTES KLIEN": "catatan klien",
+    "KODE TRANSAKSI": "informasi (kosong)",
+    "JENIS TRANSAKSI": "Accure Persediaan Non Barang Dagang, informasi",
+    "NAMA  SUPPLIER/CUSTOMER": "informasi"
+   },
+   "round_decimals": 2,
+   "skip_zero_lines": true,
+   "currency_default": "IDR",
+   "je_number_source": "voucher",
+   "balance_tolerance": 0.01,
+   "entry_date_source": "tanggal",
+   "description_source": "deskripsi",
+   "account_code_source": "kode_akun",
+   "account_name_source": "akun_deskripsi",
+   "min_lines_per_group": 2,
+   "source_type_default": "Import - Accrual"
+  }
+ },
+ {
+  "module": "journal-entry",
+  "file_type": "Excel",
+  "sheet_name": "Jurnal sales",
+  "header_row_index": 2,
+  "data_start_row_index": 3,
+  "column_signature_hash": "f738dc176c3f26548b7ec17e0d904b4843e922129ee896fa0d5be539becd06ef",
+  "header_columns": [
+   "TANGGAL",
+   "JENIS TRANSAKSI",
+   "DEPARTEMEN",
+   "KODE AKUN",
+   "AKUN DEKSRIPSI",
+   "KODE TRANSAKSI",
+   "NAMA  SUPPLIER/CUSTOMER",
+   "DESKRIPSI TRANSAKSI",
+   "DR",
+   "CR",
+   "D/C",
+   "No Rekon",
+   "No Bantu"
+  ],
+  "mapping_rules": {
+   "columns": {
+    "debit": "DR",
+    "credit": "CR",
+    "tanggal": "TANGGAL",
+    "voucher": "KODE TRANSAKSI",
+    "deskripsi": "DESKRIPSI TRANSAKSI",
+    "kode_akun": "KODE AKUN",
+    "akun_deskripsi": "AKUN DEKSRIPSI"
+   },
+   "group_by": "voucher",
+   "date_format": "YYYY-MM-DD",
+   "format_type": "flat_grouped_by_voucher",
+   "source_kind": "excel_sheet",
+   "debit_source": "debit",
+   "extra_sheets": [
+    {
+     "sheet_name": "Jurnal sales pribadi",
+     "source_type": "Import - Pribadi",
+     "je_number_prefix": "PRB-"
+    }
+   ],
+   "credit_source": "credit",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "split_by_date": true,
+   "ignore_columns": {
+    "D/C": "Debit-Kredit, hanya pengecekan",
+    "No Bantu": "nomor urut bantu per baris penjualan, informasi",
+    "No Rekon": "nomor rekonsiliasi, informasi (kosong)",
+    "DEPARTEMEN": "cabang/outlet (CRS, NGY, PCL, OL), informasi",
+    "JENIS TRANSAKSI": "Sales, informasi",
+    "NAMA  SUPPLIER/CUSTOMER": "informasi"
+   },
+   "round_decimals": 2,
+   "skip_zero_lines": true,
+   "currency_default": "IDR",
+   "je_number_source": "voucher",
+   "balance_tolerance": 0.01,
+   "entry_date_source": "tanggal",
+   "description_source": "deskripsi",
+   "account_code_source": "kode_akun",
+   "account_name_source": "akun_deskripsi",
+   "min_lines_per_group": 2,
+   "source_type_default": "Import - Sales"
+  }
+ },
+ {
+  "module": "journal-entry",
+  "file_type": "Excel",
+  "sheet_name": "Sheet1",
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "d0bc263b435db2a7127f4a2c0ce0b8958fd2d3a835a8a1709e88f2a4b873cc45",
+  "header_columns": [
+   "No",
+   "Tipe Transaksi Jurnal",
+   "Month",
+   "Tanggal",
+   "No Voucher",
+   "Kode Akun #",
+   "Nama Perkiraan",
+   "Keterangan Jurnal",
+   "Debit",
+   "Kredit",
+   "D/C",
+   "SUPPLIER/CUSTOMER",
+   "TAX MAPPING",
+   "NO. REKON",
+   "NOMOR FAKTUR",
+   "CABANG",
+   "NOTES",
+   "DIBUAT PADA"
+  ],
+  "mapping_rules": {
+   "columns": {
+    "debit": "Debit",
+    "credit": "Kredit",
+    "tanggal": "Tanggal",
+    "voucher": "No Voucher",
+    "deskripsi": "Keterangan Jurnal",
+    "kode_akun": "Kode Akun #",
+    "akun_deskripsi": "Nama Perkiraan"
+   },
+   "group_by": "voucher",
+   "date_format": "YYYY-MM-DD",
+   "format_type": "flat_grouped_by_voucher",
+   "source_kind": "excel_sheet",
+   "debit_source": "debit",
+   "credit_source": "credit",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "split_by_date": true,
+   "ignore_columns": {
+    "No": "hanya berisi judul blok jurnal (JURNAL ADJ DEPRESIASI ASET, ...)",
+    "D/C": "Debit-Kredit, hanya pengecekan",
+    "Month": "nomor bulan",
+    "CABANG": "kosong di file contoh",
+    "NO. REKON": "kosong di file contoh",
+    "DIBUAT PADA": "kosong di file contoh",
+    "TAX MAPPING": "informasi",
+    "NOMOR FAKTUR": "kosong di file contoh",
+    "SUPPLIER/CUSTOMER": "informasi",
+    "Tipe Transaksi Jurnal": "FA / ACCRUE, informasi"
+   },
+   "round_decimals": 2,
+   "skip_zero_lines": true,
+   "currency_default": "IDR",
+   "je_number_source": "voucher",
+   "balance_tolerance": 0.01,
+   "entry_date_source": "tanggal",
+   "description_source": "deskripsi",
+   "account_code_source": "kode_akun",
+   "account_name_source": "akun_deskripsi",
+   "min_lines_per_group": 2,
+   "source_type_default": "Import - Adjustment"
+  }
+ },
+ {
+  "module": "journal-entry",
+  "file_type": "Excel",
+  "sheet_name": "Sheet1",
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "0f78392b6f18fb89849c368c7b857769f76b4dfd8b9ee4893c587ef1c6fd18c1",
+  "header_columns": [
+   "COA",
+   "Keterangan COA",
+   "Bank",
+   "Month",
+   "Tanggal Transaksi",
+   "Keterangan",
+   "Debit",
+   "Kredit",
+   "Balance",
+   "Check Weda"
+  ],
+  "mapping_rules": {
+   "columns": {
+    "bank": 4,
+    "bulan": 5,
+    "debit": 8,
+    "judul": 1,
+    "credit": 9,
+    "tanggal": 6,
+    "deskripsi": 7,
+    "kode_akun": 2,
+    "akun_deskripsi": 3
+   },
+   "date_format": "YYYY-MM-DD",
+   "format_type": "blank_separated_journal",
+   "source_kind": "excel_sheet",
+   "number_format": {
+    "decimal_separator": ".",
+    "thousands_separator": ","
+   },
+   "split_by_date": true,
+   "ignore_columns": {
+    "4": "Bank / sumber kas (MANUAL, Bank BCA 600, Petty Cash - ...) -- hanya informasi",
+    "5": "nomor bulan",
+    "10": "Balance (Debit - Kredit, hanya pengecekan di file; tanda tidak konsisten)"
+   },
+   "round_decimals": 2,
+   "skip_zero_lines": true,
+   "currency_default": "IDR",
+   "je_number_prefix": "ADJ",
+   "balance_tolerance": 0.01,
+   "min_lines_per_group": 2,
+   "source_type_default": "Import - Adjustment"
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "PDF",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "a0c6dff260fef25439c5c1661a4ccc807894f981d023cb45410277f438ade91a",
+  "header_columns": [
+   "TANGGAL",
+   "KETERANGAN",
+   "CBG",
+   "MUTASI",
+   "SALDO"
+  ],
+  "mapping_rules": {
+   "detect": {
+    "filename_regex": "(?i)BCA"
+   },
+   "method": "words",
+   "recipe": "bca_pdf",
+   "columns": [
+    {
+     "role": "date",
+     "header": "TANGGAL"
+    },
+    {
+     "role": "description",
+     "header": "KETERANGAN"
+    },
+    {
+     "role": "reference",
+     "header": "CBG"
+    },
+    {
+     "role": "amount",
+     "header": "MUTASI"
+    },
+    {
+     "role": "balance",
+     "header": "SALDO"
+    }
+   ],
+   "bank_name": "BCA",
+   "date_order": "dmy",
+   "amount_mode": "single",
+   "date_format": "DD/MM (tahun dari baris 'PERIODE : <BULAN> <TAHUN>' di header tiap halaman)",
+   "number_format": "en",
+   "default_direction": "credit",
+   "validation_expected": {
+    "source": "ringkasan di halaman terakhir (SALDO AWAL / MUTASI CR / MUTASI DB / SALDO AKHIR)",
+    "samples": [
+     {
+      "file": "BCA_STatement_Juni_2026.pdf",
+      "rows": 223,
+      "count_debit": 83,
+      "total_debit": "487218284.00",
+      "count_credit": 140,
+      "total_credit": "489495607.88",
+      "closing_balance": "106838283.96",
+      "opening_balance": "104560960.08"
+     },
+     {
+      "file": "Rekening_Koran_BCA_Juli_2026.pdf",
+      "rows": 208,
+      "count_debit": 70,
+      "total_debit": "308665658.00",
+      "count_credit": 138,
+      "total_credit": "244162962.80",
+      "closing_balance": "42335588.76",
+      "opening_balance": "106838283.96"
+     },
+     {
+      "file": "Rekening_Koran_BCA_Agustus_2026.pdf",
+      "rows": 210,
+      "count_debit": 59,
+      "total_debit": "248926265.00",
+      "count_credit": 151,
+      "total_credit": "349164961.62",
+      "closing_balance": "142574285.38",
+      "opening_balance": "42335588.76"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "PDF",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "96629528a7941f42883c82c2286f94851c4f39c2132f614a42c9d0e94ce80153",
+  "header_columns": [
+   "Posting Date",
+   "Effective Date",
+   "Branch",
+   "Journal",
+   "Transaction Description",
+   "Amount",
+   "DB/CR",
+   "Balance"
+  ],
+  "mapping_rules": {
+   "detect": {
+    "filename_regex": "(?i)BNI"
+   },
+   "method": "words",
+   "recipe": "bni_acctinfo_pdf",
+   "columns": [
+    {
+     "role": "date",
+     "header": "Posting Date"
+    },
+    {
+     "role": "ignore",
+     "header": "Effective Date"
+    },
+    {
+     "role": "ignore",
+     "header": "Branch"
+    },
+    {
+     "role": "reference",
+     "header": "Journal"
+    },
+    {
+     "role": "description",
+     "header": "Transaction Description"
+    },
+    {
+     "role": "amount",
+     "header": "Amount"
+    },
+    {
+     "role": "dc_flag",
+     "header": "DB/CR"
+    },
+    {
+     "role": "balance",
+     "header": "Balance"
+    }
+   ],
+   "bank_name": "BNI",
+   "date_order": "dmy",
+   "amount_mode": "single",
+   "date_format": "DD/MM/YYYY HH.MM.SS (tanggal+jam satu baris; Posting Date dipakai, Effective Date diabaikan)",
+   "number_format": "en",
+   "default_direction": null,
+   "validation_expected": {
+    "source": "blok ringkasan di bawah tabel (Ledger Balance = saldo awal / Ending Balance / Total Debet n x / Total Credit n x)",
+    "samples": [
+     {
+      "file": "BNI_Statement_Juni_2026.pdf",
+      "rows": 7,
+      "count_debit": 4,
+      "total_debit": "150067386.00",
+      "count_credit": 3,
+      "total_credit": "44698792.00",
+      "closing_balance": "157546560.00",
+      "opening_balance": "262915154.00"
+     },
+     {
+      "file": "Rekening_Koran_BNI_Juli_2026.pdf",
+      "rows": 5,
+      "count_debit": 2,
+      "total_debit": "48992.00",
+      "count_credit": 3,
+      "total_credit": "36671970.00",
+      "closing_balance": "194169538.00",
+      "opening_balance": "157546560.00"
+     },
+     {
+      "file": "Rekening_Koran_BNI_Agustus_2026.pdf",
+      "rows": 5,
+      "count_debit": 2,
+      "total_debit": "55246.00",
+      "count_credit": 3,
+      "total_credit": "46927962.00",
+      "closing_balance": "241042254.00",
+      "opening_balance": "194169538.00"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "PDF",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "6a65c7106a217a494632febf3b4f082cb15a8570ec54ace3a2299c34087b21f0",
+  "header_columns": [
+   "TANGGAL",
+   "KETERANGAN",
+   "CBG",
+   "MUTASI",
+   "SALDO"
+  ],
+  "mapping_rules": {
+   "method": "words",
+   "columns": [
+    {
+     "role": "date",
+     "header": "TANGGAL"
+    },
+    {
+     "role": "description",
+     "header": "KETERANGAN"
+    },
+    {
+     "role": "reference",
+     "header": "CBG"
+    },
+    {
+     "role": "amount",
+     "header": "MUTASI"
+    },
+    {
+     "role": "balance",
+     "header": "SALDO"
+    }
+   ],
+   "bank_name": "BCA",
+   "date_order": "dmy",
+   "amount_mode": "single",
+   "number_format": "en",
+   "default_direction": "credit"
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "CSV",
+  "sheet_name": null,
+  "header_row_index": 7,
+  "data_start_row_index": 8,
+  "column_signature_hash": "f5ae1a529acbe10941098a4b0fefab521a2d1a806ecf14f1f02d660fa798bfc9",
+  "header_columns": [
+   "Tanggal Transaksi",
+   "Keterangan",
+   "Cabang",
+   "Jumlah",
+   "Saldo"
+  ],
+  "mapping_rules": {
+   "method": "table",
+   "columns": [
+    {
+     "role": "date",
+     "header": "Tanggal Transaksi"
+    },
+    {
+     "role": "description",
+     "header": "Keterangan"
+    },
+    {
+     "role": "reference",
+     "header": "Cabang"
+    },
+    {
+     "role": "amount",
+     "header": "Jumlah"
+    },
+    {
+     "role": "balance",
+     "header": "Saldo"
+    }
+   ],
+   "bank_name": "BCA",
+   "date_order": "dmy",
+   "amount_mode": "single",
+   "number_format": "en",
+   "default_direction": null
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "PDF",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "a4fb6183c395e851688fdf816e45630e7fa62b10075bc4287efed290f4aff457",
+  "header_columns": [
+   "Tanggal Transaksi",
+   "Uraian Transaksi",
+   "Teller",
+   "Debet",
+   "Kredit",
+   "Saldo"
+  ],
+  "mapping_rules": {
+   "method": "words",
+   "columns": [
+    {
+     "role": "date",
+     "header": "Tanggal Transaksi"
+    },
+    {
+     "role": "description",
+     "header": "Uraian Transaksi"
+    },
+    {
+     "role": "reference",
+     "header": "Teller"
+    },
+    {
+     "role": "debit",
+     "header": "Debet"
+    },
+    {
+     "role": "credit",
+     "header": "Kredit"
+    },
+    {
+     "role": "balance",
+     "header": "Saldo"
+    }
+   ],
+   "bank_name": "BRI",
+   "date_order": "dmy",
+   "amount_mode": "split",
+   "number_format": "en",
+   "default_direction": null
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "PDF",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "c6378a0c147556b6ef9ce4aabd85bd625da48011a850a42c18eeb845f47a7b5f",
+  "header_columns": [
+   "Transaction Date",
+   "Value Date",
+   "Transaction Reference No./ Customer Reference Detail/",
+   "Description",
+   "Amount"
+  ],
+  "mapping_rules": {
+   "method": "words",
+   "columns": [
+    {
+     "role": "date",
+     "header": "Transaction Date"
+    },
+    {
+     "role": "ignore",
+     "header": "Value Date"
+    },
+    {
+     "role": "reference",
+     "header": "Transaction Reference No./ Customer Reference Detail/"
+    },
+    {
+     "role": "description",
+     "header": "Description"
+    },
+    {
+     "role": "amount",
+     "header": "Amount"
+    }
+   ],
+   "bank_name": "Permata",
+   "date_order": "dmy",
+   "amount_mode": "single",
+   "number_format": "en",
+   "default_direction": "credit"
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "PDF",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "f2211c3669d8bfeb1bf69e83060e3585009f9f40039dea10bfc47a0a1770337b",
+  "header_columns": [
+   "Transaction Date",
+   "Transaction Details",
+   "Money Out (red)",
+   "Money In (green)"
+  ],
+  "mapping_rules": {
+   "method": "recipe",
+   "recipe": "permata_me",
+   "columns": [
+    {
+     "role": "date",
+     "header": "Transaction Date"
+    },
+    {
+     "role": "description",
+     "header": "Transaction Details"
+    },
+    {
+     "role": "debit",
+     "header": "Money Out (red)"
+    },
+    {
+     "role": "credit",
+     "header": "Money In (green)"
+    }
+   ],
+   "bank_name": "Permata",
+   "date_order": "dmy",
+   "amount_mode": "split",
+   "number_format": "en",
+   "default_direction": null
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 5,
+  "data_start_row_index": 6,
+  "column_signature_hash": "908825ef9fb4d264e56d4b10df0df56da41fc731a71d9f05c7ede62634749168",
+  "header_columns": [
+   "NO",
+   "TANGGAL",
+   "KETERANGAN",
+   "DEBET",
+   "CREDIT",
+   "SALDO"
+  ],
+  "mapping_rules": {
+   "method": "table",
+   "columns": [
+    {
+     "role": "ignore",
+     "header": "NO"
+    },
+    {
+     "role": "date",
+     "header": "TANGGAL"
+    },
+    {
+     "role": "description",
+     "header": "KETERANGAN"
+    },
+    {
+     "role": "credit",
+     "header": "DEBET"
+    },
+    {
+     "role": "debit",
+     "header": "CREDIT"
+    },
+    {
+     "role": "balance",
+     "header": "SALDO"
+    }
+   ],
+   "bank_name": "Kas Kecil",
+   "date_order": "dmy",
+   "amount_mode": "split",
+   "number_format": "en",
+   "default_direction": null
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 6,
+  "data_start_row_index": 7,
+  "column_signature_hash": "9de012a76cbe55cd901339577493617628c05d5189328a2485dabf943a2ac26a",
+  "header_columns": [
+   "NO",
+   "TANGGAL",
+   "",
+   "DEBET",
+   "CREDIT",
+   "SALDO"
+  ],
+  "mapping_rules": {
+   "method": "table",
+   "columns": [
+    {
+     "role": "ignore",
+     "header": "NO"
+    },
+    {
+     "role": "date",
+     "header": "TANGGAL"
+    },
+    {
+     "role": "description",
+     "header": ""
+    },
+    {
+     "role": "credit",
+     "header": "DEBET"
+    },
+    {
+     "role": "debit",
+     "header": "CREDIT"
+    },
+    {
+     "role": "balance",
+     "header": "SALDO"
+    }
+   ],
+   "bank_name": "Kas Kecil",
+   "date_order": "dmy",
+   "amount_mode": "split",
+   "number_format": "en",
+   "default_direction": null
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 4,
+  "data_start_row_index": 5,
+  "column_signature_hash": "91525298a4fd1ad190fbbb454738c38a990af05c30ff3cb8e5099dc9f4f2df69",
+  "header_columns": [
+   "No",
+   "Tanggal",
+   "Keterangan",
+   "Debet",
+   "Kredit",
+   "Saldo"
+  ],
+  "mapping_rules": {
+   "method": "table",
+   "columns": [
+    {
+     "role": "ignore",
+     "header": "No"
+    },
+    {
+     "role": "date",
+     "header": "Tanggal"
+    },
+    {
+     "role": "description",
+     "header": "Keterangan"
+    },
+    {
+     "role": "credit",
+     "header": "Debet"
+    },
+    {
+     "role": "debit",
+     "header": "Kredit"
+    },
+    {
+     "role": "balance",
+     "header": "Saldo"
+    }
+   ],
+   "bank_name": "Kas Kecil",
+   "date_order": "dmy",
+   "amount_mode": "split",
+   "number_format": "en",
+   "default_direction": null
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "PDF",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "ac5ac68033fef29681dc99e1491a97bc2bbe4b66760868de85aea7c4efff1f31",
+  "header_columns": [
+   "Posting Date",
+   "Remark",
+   "Reference No.",
+   "Debit",
+   "Credit",
+   "Balance"
+  ],
+  "mapping_rules": {
+   "method": "words",
+   "columns": [
+    {
+     "role": "date",
+     "header": "Posting Date"
+    },
+    {
+     "role": "description",
+     "header": "Remark"
+    },
+    {
+     "role": "reference",
+     "header": "Reference No."
+    },
+    {
+     "role": "debit",
+     "header": "Debit"
+    },
+    {
+     "role": "credit",
+     "header": "Credit"
+    },
+    {
+     "role": "balance",
+     "header": "Balance"
+    }
+   ],
+   "bank_name": "Mandiri",
+   "date_order": "dmy",
+   "amount_mode": "split",
+   "number_format": "en",
+   "default_direction": null
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "PDF",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "a517568e7ccbae93387bacf6479a287ccbbe816058f29afcd759b3c63799fc1d",
+  "header_columns": [
+   "Post Date",
+   "Eff Date",
+   "Transaction Code",
+   "Ref No",
+   "Customer Ref No",
+   "Description",
+   "Debit",
+   "Credit",
+   "Ledger Balance"
+  ],
+  "mapping_rules": {
+   "method": "recipe",
+   "recipe": "permata_inquiry",
+   "columns": [
+    {
+     "role": "date",
+     "header": "Post Date"
+    },
+    {
+     "role": "ignore",
+     "header": "Eff Date"
+    },
+    {
+     "role": "reference",
+     "header": "Transaction Code"
+    },
+    {
+     "role": "ignore",
+     "header": "Ref No"
+    },
+    {
+     "role": "reference",
+     "header": "Customer Ref No"
+    },
+    {
+     "role": "description",
+     "header": "Description"
+    },
+    {
+     "role": "debit",
+     "header": "Debit"
+    },
+    {
+     "role": "credit",
+     "header": "Credit"
+    },
+    {
+     "role": "balance",
+     "header": "Ledger Balance"
+    }
+   ],
+   "bank_name": "Permata",
+   "date_order": "dmy",
+   "amount_mode": "split",
+   "number_format": "en",
+   "default_direction": null
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "PDF",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "e3334805228254d535918d9b58fb689b1400ce3324ab2834ef5e35b78b6dfbbe",
+  "header_columns": [
+   "Tgl Trx.",
+   "Tgl Valuta",
+   "Uraian Trx.",
+   "Debet",
+   "Kredit",
+   "Saldo"
+  ],
+  "mapping_rules": {
+   "method": "words",
+   "columns": [
+    {
+     "role": "date",
+     "header": "Tgl Trx."
+    },
+    {
+     "role": "ignore",
+     "header": "Tgl Valuta"
+    },
+    {
+     "role": "description",
+     "header": "Uraian Trx."
+    },
+    {
+     "role": "debit",
+     "header": "Debet"
+    },
+    {
+     "role": "credit",
+     "header": "Kredit"
+    },
+    {
+     "role": "balance",
+     "header": "Saldo"
+    }
+   ],
+   "bank_name": "Permata",
+   "date_order": "dmy",
+   "amount_mode": "split",
+   "number_format": "id",
+   "default_direction": null
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "CSV",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "2f96ab5e0ed3fe791b6e6ce780de4dbd0863f0d88b0f48ab098a64ba476b0249",
+  "header_columns": [
+   "Transaction Date",
+   "Value Date",
+   "Transaction Code",
+   "Transaction Type",
+   "Amount",
+   "",
+   "Cheque Number.",
+   "Reference Number",
+   "Description",
+   "Customer Reference Number",
+   ""
+  ],
+  "mapping_rules": {
+   "method": "table",
+   "columns": [
+    {
+     "role": "date",
+     "header": "Transaction Date"
+    },
+    {
+     "role": "ignore",
+     "header": "Value Date"
+    },
+    {
+     "role": "ignore",
+     "header": "Transaction Code"
+    },
+    {
+     "role": "ignore",
+     "header": "Transaction Type"
+    },
+    {
+     "role": "debit",
+     "header": "Amount"
+    },
+    {
+     "role": "credit",
+     "header": ""
+    },
+    {
+     "role": "ignore",
+     "header": "Cheque Number."
+    },
+    {
+     "role": "reference",
+     "header": "Reference Number"
+    },
+    {
+     "role": "description",
+     "header": "Description"
+    },
+    {
+     "role": "reference",
+     "header": "Customer Reference Number"
+    },
+    {
+     "role": "ignore",
+     "header": ""
+    }
+   ],
+   "bank_name": "Permata",
+   "date_order": "dmy",
+   "amount_mode": "split",
+   "number_format": "en",
+   "default_direction": null
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "CSV",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "dd357869ce244a4d0db4986bf71dfe6bcfe176cb030de8d26679c8536a9fcfbf",
+  "header_columns": [
+   "ID",
+   "NOREK",
+   "TGL_TRAN",
+   "TGL_EFEKTIF",
+   "JAM_TRAN",
+   "SEQ",
+   "DESK_TRAN",
+   "SALDO_AWAL_MUTASI",
+   "MUTASI_DEBET",
+   "MUTASI_KREDIT",
+   "SALDO_AKHIR_MUTASI",
+   "GLSIGN",
+   "TRUSER",
+   "KODE_TRAN",
+   "KODE_TRAN_TELLER",
+   "TRREMK",
+   "TLBDS1",
+   "TLBDS2",
+   "REMARK_CUSTOM"
+  ],
+  "mapping_rules": {
+   "method": "table",
+   "columns": [
+    {
+     "role": "ignore",
+     "header": "ID"
+    },
+    {
+     "role": "ignore",
+     "header": "NOREK"
+    },
+    {
+     "role": "date",
+     "header": "TGL_TRAN"
+    },
+    {
+     "role": "ignore",
+     "header": "TGL_EFEKTIF"
+    },
+    {
+     "role": "ignore",
+     "header": "JAM_TRAN"
+    },
+    {
+     "role": "reference",
+     "header": "SEQ"
+    },
+    {
+     "role": "description",
+     "header": "DESK_TRAN"
+    },
+    {
+     "role": "balance_before",
+     "header": "SALDO_AWAL_MUTASI"
+    },
+    {
+     "role": "debit",
+     "header": "MUTASI_DEBET"
+    },
+    {
+     "role": "credit",
+     "header": "MUTASI_KREDIT"
+    },
+    {
+     "role": "balance",
+     "header": "SALDO_AKHIR_MUTASI"
+    },
+    {
+     "role": "ignore",
+     "header": "GLSIGN"
+    },
+    {
+     "role": "ignore",
+     "header": "TRUSER"
+    },
+    {
+     "role": "ignore",
+     "header": "KODE_TRAN"
+    },
+    {
+     "role": "ignore",
+     "header": "KODE_TRAN_TELLER"
+    },
+    {
+     "role": "ignore",
+     "header": "TRREMK"
+    },
+    {
+     "role": "ignore",
+     "header": "TLBDS1"
+    },
+    {
+     "role": "ignore",
+     "header": "TLBDS2"
+    },
+    {
+     "role": "reference",
+     "header": "REMARK_CUSTOM"
+    }
+   ],
+   "bank_name": "BRI",
+   "date_order": "dmy",
+   "amount_mode": "split",
+   "number_format": "en",
+   "default_direction": null
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "PDF",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "5fe193b3cdd3feb30bbeb79af4e0ad803ad8f33104f78a411dad9e272ed557f4",
+  "header_columns": [
+   "Transaction Date",
+   "Value Date",
+   "Reference No.",
+   "Cheque No.",
+   "Description",
+   "Debit",
+   "Credit",
+   "Balance"
+  ],
+  "mapping_rules": {
+   "method": "grid",
+   "columns": [
+    {
+     "role": "date",
+     "header": "Transaction Date"
+    },
+    {
+     "role": "ignore",
+     "header": "Value Date"
+    },
+    {
+     "role": "reference",
+     "header": "Reference No."
+    },
+    {
+     "role": "ignore",
+     "header": "Cheque No."
+    },
+    {
+     "role": "description",
+     "header": "Description"
+    },
+    {
+     "role": "debit",
+     "header": "Debit"
+    },
+    {
+     "role": "credit",
+     "header": "Credit"
+    },
+    {
+     "role": "balance",
+     "header": "Balance"
+    }
+   ],
+   "bank_name": "OCBC",
+   "date_order": "dmy",
+   "amount_mode": "split",
+   "number_format": "en",
+   "default_direction": null
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "Excel",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "8dc36f77d7b6664d81177328136ec0f00cef4d50578c0344c60497324fd3e95b",
+  "header_columns": [
+   "DATE",
+   "NAME PRODUCT",
+   "TOTAL",
+   "TRANSFER IN"
+  ],
+  "mapping_rules": {
+   "method": "recipe",
+   "recipe": "petty_expense",
+   "columns": [
+    {
+     "role": "date",
+     "header": "DATE"
+    },
+    {
+     "role": "description",
+     "header": "NAME PRODUCT"
+    },
+    {
+     "role": "debit",
+     "header": "TOTAL"
+    },
+    {
+     "role": "credit",
+     "header": "TRANSFER IN"
+    }
+   ],
+   "bank_name": "Petty Cash",
+   "date_order": "dmy",
+   "amount_mode": "split",
+   "number_format": "en",
+   "default_direction": null
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "Excel",
+  "sheet_name": "Data",
+  "header_row_index": 5,
+  "data_start_row_index": 6,
+  "column_signature_hash": "8dba4029b3cd2f33bd6e029efe6421766c2fd5baf786df2e55abad25390f4331",
+  "header_columns": [
+   "Tanggal",
+   "NO. JURNAL",
+   "KETERANGAN",
+   "ACCOUNT",
+   "KAS MASUK",
+   "KAS KELUAR",
+   "SALDO UANG FISIK",
+   "Keterangan",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ],
+  "mapping_rules": {
+   "method": "table",
+   "columns": [
+    {
+     "role": "date",
+     "header": "Tanggal"
+    },
+    {
+     "role": "reference",
+     "header": "NO. JURNAL"
+    },
+    {
+     "role": "description",
+     "header": "KETERANGAN"
+    },
+    {
+     "role": "reference",
+     "header": "ACCOUNT"
+    },
+    {
+     "role": "credit",
+     "header": "KAS MASUK"
+    },
+    {
+     "role": "debit",
+     "header": "KAS KELUAR"
+    },
+    {
+     "role": "balance",
+     "header": "SALDO UANG FISIK"
+    },
+    {
+     "role": "reference",
+     "header": "Keterangan"
+    },
+    {
+     "role": "ignore",
+     "header": ""
+    },
+    {
+     "role": "ignore",
+     "header": ""
+    },
+    {
+     "role": "ignore",
+     "header": ""
+    },
+    {
+     "role": "ignore",
+     "header": ""
+    },
+    {
+     "role": "ignore",
+     "header": ""
+    },
+    {
+     "role": "ignore",
+     "header": ""
+    },
+    {
+     "role": "ignore",
+     "header": ""
+    },
+    {
+     "role": "ignore",
+     "header": ""
+    },
+    {
+     "role": "ignore",
+     "header": ""
+    },
+    {
+     "role": "ignore",
+     "header": ""
+    },
+    {
+     "role": "ignore",
+     "header": ""
+    }
+   ],
+   "bank_name": null,
+   "date_order": "dmy",
+   "amount_mode": "split",
+   "number_format": "en",
+   "default_direction": null
+  }
+ },
+ {
+  "module": "bank",
+  "file_type": "PDF",
+  "sheet_name": null,
+  "header_row_index": 1,
+  "data_start_row_index": 2,
+  "column_signature_hash": "f001b1ee249e969a1a7150bbb1ea7ffe6623963339b12cb869c6985cb8fc549d",
+  "header_columns": [
+   "TGL TRANS / TRANS DATE",
+   "TGL VALUTA / VALUE DATE",
+   "URAIAN / DESCRIPTION",
+   "DEBET / DEBIT",
+   "KREDIT / CREDIT",
+   "SALDO / BALANCE"
+  ],
+  "mapping_rules": {
+   "method": "grid",
+   "columns": [
+    {
+     "role": "date",
+     "header": "TGL TRANS / TRANS DATE"
+    },
+    {
+     "role": "ignore",
+     "header": "TGL VALUTA / VALUE DATE"
+    },
+    {
+     "role": "description",
+     "header": "URAIAN / DESCRIPTION"
+    },
+    {
+     "role": "debit",
+     "header": "DEBET / DEBIT"
+    },
+    {
+     "role": "credit",
+     "header": "KREDIT / CREDIT"
+    },
+    {
+     "role": "balance",
+     "header": "SALDO / BALANCE"
+    }
+   ],
+   "bank_name": "OCBC",
+   "date_order": "dmy",
+   "amount_mode": "split",
+   "number_format": "en",
+   "default_direction": null
+  }
+ }
+]

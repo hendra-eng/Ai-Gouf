@@ -98,8 +98,8 @@ def _kandidat_template(management_client_id: str, file_type: str) -> List[Dict[s
     ]
 
 
-def _cocokkan_template(content: bytes, file_type: str, management_client_id: str) -> Optional[Tuple[Dict[str, Any], List[List[str]]]]:
-    for template in _kandidat_template(management_client_id, file_type):
+def _cocokkan_template(content: bytes, file_type: str, management_client_id: str, kandidat: Optional[List[Dict[str, Any]]] = None) -> Optional[Tuple[Dict[str, Any], List[List[str]]]]:
+    for template in (_kandidat_template(management_client_id, file_type) if kandidat is None else kandidat):
         mapping_rules = template.get("mapping_rules") or {}
         encoding = mapping_rules.get("encoding", "utf-8")
         delimiter = mapping_rules.get("delimiter", ",")

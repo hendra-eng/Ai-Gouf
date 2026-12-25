@@ -135,7 +135,7 @@ def parse_bool(v):
     if val in ("yes","true","1","ya"):return True
     if val in ("no","false","0","tidak"):return False
     raise ValueError("Use yes or no explicitly.")
-def mapped_groups(module,parsed,mapping,max_docs=MAX_DOCS):
+def mapped_groups(module,parsed,mapping,max_docs=MAX_DOCS,max_lines=300):
     required,optional=SCHEMAS[module];allowed=set(required+optional)
     if not isinstance(mapping,dict) or set(mapping)-allowed:raise ValueError("Invalid mapping fields.")
     if any(not isinstance(v,str) or v not in parsed["headers"] for v in mapping.values()):raise ValueError("Mapping references a missing source header.")
@@ -153,7 +153,7 @@ def mapped_groups(module,parsed,mapping,max_docs=MAX_DOCS):
     for key,rows in groups.items():
         errs=[];warnings=[];first=rows[0]["values"]
         if module in ("bank-cash","other") and len(rows)!=1:errs.append("One row per reference for this module.")
-        if len(rows)>300:errs.append("Maximum 300 lines for a document.")
+        if len(rows)>max_lines:errs.append(f"Maximum {max_lines:,} lines for a document.")
         for r in rows:
             v=r["values"];n=r["row"]
             def check(k,fn):
