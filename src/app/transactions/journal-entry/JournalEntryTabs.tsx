@@ -14,6 +14,7 @@ import { useActiveClient } from '@/lib/activeClient';
 import { mulaiBatch, useProgresBatch } from '@/lib/uploadBatch';
 import { buatHandlerJournal } from '@/lib/uploadBatchHandlers';
 import { JeUploadContext } from './components/JeUploadContext';
+import SheetChoiceDialog from './components/SheetChoiceDialog';
 import { jeFlagReasons, mapJeDraftToUi, useJeDrafts } from '@/lib/journalEntryStore';
 
 type TabKey = 'overview' | 'source' | 'transaction' | 'preview' | 'exceptions' | 'posted' | 'controls';
@@ -147,6 +148,7 @@ export function JournalEntryShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div {...drop} className="relative min-h-[70vh]">
+      <SheetChoiceDialog clientId={activeClientId ?? null} busy={isUploading} />
       {dragging && (
         <div className="pointer-events-none absolute inset-0 z-40 flex items-start justify-center rounded-[10px] border-2 border-dashed border-[#0F7D4E] bg-white/90 pt-40">
           <p className="flex items-center gap-2 text-lg font-semibold text-neutral-900"><Upload size={20} /> Drop to upload</p>

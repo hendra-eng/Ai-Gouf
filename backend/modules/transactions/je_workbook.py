@@ -1,7 +1,8 @@
 """Buku kerja Excel/CSV -> jurnal (hanya logika murni, tanpa database).
 
-Untuk file yang belum punya Import Template. Yang dibaca: setiap sheet terlihat yang punya kolom tanggal, akun, debit, dan
-kredit (mis. "GL", "ADJ"). Sheet laporan, daftar akun, sheet tersembunyi, dan salinan sebagian dilewati dengan alasan.
+Untuk file yang belum punya Import Template. Yang menjadi jurnal hanya sheet buku besar ("GL", "General Ledger", "Jurnal") dan
+penyesuaian ("ADJ", "Adjustment"), berapa pun jumlah sheet di file. Kalau tidak ada satu pun yang bernama begitu dan lebih dari satu
+sheet berisi jurnal, pengguna memilih sendiri (`PilihSheet`). Sheet COA dan TB dibaca terpisah oleh je_companion.py.
 
 Baris disatukan menjadi jurnal dari petunjuk paling kuat ke paling lemah:
   1. nomor voucher / bukti yang seimbang;
@@ -37,7 +38,23 @@ _REF = re.compile(r"^(order_id|order_no|no_order|invoice.*|no_invoice|no_faktur)
 _ADJ = re.compile(r"\badj\b|adjust|penyesuaian|\bajp\b", re.I)
 _KATEGORI = (("Tax", r"\b(pajak|tax|pph|ppn|vat)|pph\d"), ("Accrual", r"\bacc?r?u|akru"), ("Depreciation", r"penyusutan|depreciation|amorti[sz]"),
              ("Prepaid", r"prepaid|dibayar di ?muka"), ("Deferred", r"deferred|ditangguhkan"), ("Reclass", r"recl?ass?|reklas"))
+# Nama sheet yang isinya jurnal, boleh diikuti bulan / tahun ("GL 2026", "ADJ Nov"). "GL COGS" bukan: itu saringan dari GL.
+_AKHIRAN = r"( (\d{1,4}|ytd|jan\w*|feb\w*|mar\w*|apr\w*|mei|may|jun\w*|jul\w*|ag\w*|aug\w*|sep\w*|okt\w*|oct\w*|nov\w*|des\w*|dec\w*))*$"
+_SHEET_JURNAL = re.compile(r"^(gl|general ledger|buku besar|jurnal|journal|jurnal umum|general journal|journal entr(y|ies)|jurnal entry|je|"
+                           r"adj|ajp|adjustments?|adjusting|adjusting (journal|entr(y|ies))|adjustment journals?|(jurnal )?penyesuaian|journal adjustments?|adj(ustment)? je)" + _AKHIRAN)
+HANYA_GL_ADJ = "Only the GL and ADJ sheets become journals."
 DIMENSI = ("branch", "department", "project", "cost_center")
+
+
+class PilihSheet(ValueError):
+    """Tidak ada sheet bernama GL / ADJ dan lebih dari satu sheet berisi jurnal. `sheets` = [{sheet, rows, debit, credit}]."""
+    def __init__(self, sheets: List[Dict[str, Any]]):
+        super().__init__("This file has no sheet named GL or ADJ. Choose which sheets hold the journals.")
+        self.sheets = sheets
+
+
+def sheet_jurnal(nama: str) -> bool:
+    return bool(_SHEET_JURNAL.match(" ".join(re.sub(r"[^0-9a-z]+", " ", str(nama or "").casefold()).split())))
 
 
 def _norm(v: Any) -> str:
@@ -326,8 +343,9 @@ def sidik(groups: List[Dict[str, Any]]) -> None:
 
 
 # ------------------------------------------------------------------ satu file
-def baca(raw: bytes, filename: str) -> Dict[str, Any]:
-    """{"groups": [...], "sheets": [{sheet, used, rows, journals, problems, debit, credit, reason}]}. ValueError bila tidak ada jurnal."""
+def baca(raw: bytes, filename: str, pilihan: Optional[List[str]] = None) -> Dict[str, Any]:
+    """{"groups": [...], "sheets": [{sheet, used, rows, journals, problems, debit, credit, reason}]}. ValueError bila tidak ada jurnal.
+    `pilihan` = nama sheet yang dipilih pengguna; menggantikan aturan nama GL / ADJ."""
     calon, ringkas = [], []
     for b in k.kenali(k.baca_file(raw, filename)):
         info = dict(sheet=b["sheet"], used=False, rows=0, journals=0, problems=0, debit=0.0, credit=0.0, reason=None)
@@ -346,6 +364,21 @@ def baca(raw: bytes, filename: str) -> Dict[str, Any]:
         else:
             info["reason"] = "Hidden sheet, left out." if tersembunyi else "No journals on this sheet."
         ringkas.append(info)
+    # Hanya sheet jurnal. File CSV, atau file dengan satu sheet berisi jurnal, tidak perlu bernama GL.
+    if pilihan:
+        boleh = {_norm(x) for x in pilihan}
+        dipilih = [x for x in calon if _norm(x[0]["sheet"]) in boleh]
+    else:
+        dipilih = [x for x in calon if sheet_jurnal(x[0]["sheet"])]
+        if not dipilih and len(calon) > 1:
+            raise PilihSheet([dict(sheet=i["sheet"], rows=len(rows), debit=float(sum((x["debit"] for x in rows), NOL)), credit=float(sum((x["credit"] for x in rows), NOL)))
+                              for i, rows, _ in calon])
+        dipilih = dipilih or calon
+    for info, rows, _ in calon:
+        if not any(info is x[0] for x in dipilih):
+            info.update(rows=len(rows), debit=float(sum((x["debit"] for x in rows), NOL)), credit=float(sum((x["credit"] for x in rows), NOL)),
+                        reason="Not chosen." if pilihan else HANYA_GL_ADJ)
+    calon = dipilih
     # Salinan: daftar yang barisnya sudah ada di sheet lain (mis. "GL COGS" hasil saring dari "GL") tidak boleh masuk dua kali.
     tanda = lambda r: (_norm(r["account"]), r["debit"], r["credit"])
     penuh = [(info, rows) for info, rows, _ in calon if abs(_selisih(rows)) < max(SEN, sum((r["da"] for r in rows), NOL) * Decimal("0.05"))]

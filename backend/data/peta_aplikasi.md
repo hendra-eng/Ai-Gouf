@@ -1,11 +1,11 @@
 # PETA APLIKASI DASHBOARDORI (dibuat otomatis dari kode)
-Dibuat: 2026-12-26T19:38:33. Jangan diedit manual; jalankan `python scripts/buat_peta_aplikasi.py`.
+Dibuat: 2026-12-26T21:17:03. Jangan diedit manual; jalankan `python scripts/buat_peta_aplikasi.py`.
 
 ## Ringkasan angka (dihitung dari kode)
 - Total halaman (URL): 106, terdiri dari 0 halaman yang ada di menu sidebar dan 106 halaman tambahan (form baru, pratinjau, exceptions, posted, dst.) yang dibuka dari tombol/tab di halaman lain.
 - Entri menu sidebar: 0 dalam 0 grup.
-- File komponen UI (.tsx): 466.
-- Tag <button> di source code: 1601. Entri tombol berlabel yang tercatat per halaman: 2500 (komponen bersama seperti tabel/modal dihitung di tiap halaman yang memakainya); link antarhalaman: 396.
+- File komponen UI (.tsx): 468.
+- Tag <button> di source code: 1607. Entri tombol berlabel yang tercatat per halaman: 2596 (komponen bersama seperti tabel/modal dihitung di tiap halaman yang memakainya); link antarhalaman: 403.
 
 ## Menu sidebar (urutan tampil)
 
@@ -2432,14 +2432,15 @@ Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Journal Entry; Recent Activity; Journal Entry Volume; Finished with notes / Please check these first
 Tab di halaman (termasuk tab di panel detail): Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): All Activities; Auto; Area; Line; Column; Candle; OHLC Bar; All Entries
-Komponen (14): JournalEntryTabs, JournalEntryOverview, JeUploadContext, ZafebSelect, InteractiveDonutChart, SalesLoading, SimpleKpiCard, JeProgress, JeNotice, JeTrendCard, jeOverviewUi, JeBulkDialog, SalesChartCrosshair, SalesCandleLayer
-Tombol/aksi (20):
+Komponen (20): JournalEntryTabs, JournalEntryOverview, JeUploadContext, SheetChoiceDialog, ZafebSelect, InteractiveDonutChart, SalesLoading, SimpleKpiCard, JeProgress, JeNotice, JeTrendCard, jeOverviewUi, JournalItemDialogs, arapSalesUi, JeBulkDialog, SalesChartCrosshair, SalesCandleLayer, JournalDocDrawer, RegisterCheckCard, ControlCard
+Tombol/aksi (37):
 - Mengunggah / Mengunggah... (bisa nonaktif sesuai kondisi)
 - Add Journal Entry (bisa nonaktif sesuai kondisi)
 - Previous page (bisa nonaktif sesuai kondisi)
 - [label dari data: p]
 - Next page (bisa nonaktif sesuai kondisi)
 - Uploading… / Choose file (bisa nonaktif sesuai kondisi)
+- Read sheet / sheets (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
 - Create journals (bisa nonaktif sesuai kondisi)
 - Uploading… / Upload a file (bisa nonaktif sesuai kondisi)
@@ -2449,13 +2450,29 @@ Tombol/aksi (20):
 - Reset
 - [ikon Chevron Down]
 - [label dari data: o.label]
-- Close (bisa nonaktif sesuai kondisi)
+- Close
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Save (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- [label dari data: label]
+- [label dari data: children] (bisa nonaktif sesuai kondisi)
+- Cancel
+- Reverse (bisa nonaktif sesuai kondisi)
 - Stop here
 - Post anyway
-- Cancel
 - post / Post / Approve and post / Approve (bisa nonaktif sesuai kondisi)
-Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; View All Exceptions → → /transactions/journal-entry/exceptions; Enter one manually → /transactions/journal-entry/new; Create journals → …/source-data; ⟨isi⟩ → …/transactions?status=…; Settings, Company → /settings/company
-Isian/filter: file; input:Search JE number, description, user...; label:Rows per page 10 25 50; select; input:Search...; checkbox; label:Month All months ( )
+- Remove (bisa nonaktif sesuai kondisi)
+- Hide / See what causes it
+- [label dari data: n.action.label]
+Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; View All Exceptions → → /transactions/journal-entry/exceptions; Enter one manually → /transactions/journal-entry/new; Create journals → …/source-data; ⟨isi⟩ → …/transactions?status=…; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted; Settings, Company → /settings/company
+Isian/filter: file; input:Search JE number, description, user...; label:Rows per page 10 25 50; checkbox; label:⟨s.sheet⟩ id-ID rows, debit , credit; select; input:Search...; radio; input:… name for …; input; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date; date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; label:Month All months ( ); label:⟨cfg.party⟩ name Save; label:Due date Save
 
 ### `/transactions/journal-entry/controls` — Journal automation & controls
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
@@ -2476,9 +2493,9 @@ Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Check before posting; Exception List; Journal Entry
 Tab di halaman (termasuk tab di panel detail): Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): All (Exception Type); Marked as Exception; Rejected; Imbalanced; All (Source Type); All Types; Regular; Adjustment
-Komponen (20): JournalVoucherValue, ZafebSelect, JeRiskReview, JeFixActions, JeDetailPanel, JournalEntryTabs, JeNotice, JeAdjBadge, SalesLoading, SimpleKpiCard, NewJournalEntryModal, JeEvidence, JeLinesTable, JeUploadContext, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput
+Komponen (26): JournalVoucherValue, ZafebSelect, JeRiskReview, JeFixActions, JeDetailPanel, JournalEntryTabs, JeNotice, JeAdjBadge, SalesLoading, SimpleKpiCard, NewJournalEntryModal, JeEvidence, JeLinesTable, JeUploadContext, SheetChoiceDialog, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput, JournalItemDialogs, arapSalesUi, JournalDocDrawer, RegisterCheckCard, ControlCard
 Pembatasan hak akses di halaman ini: level 3+ (JE_LEVEL_APPROVE): approve / reject / reopen / hapus jurnal (Journal Entry)
-Tombol/aksi (44):
+Tombol/aksi (58):
 - [label dari data: current?.label]
 - [label dari data: o.label]
 - Checking… / Check now (bisa nonaktif sesuai kondisi)
@@ -2519,10 +2536,24 @@ Tombol/aksi (44):
 - Saving… / Save Changes / Save Draft (bisa nonaktif sesuai kondisi)
 - Uploading… / Attach file (bisa nonaktif sesuai kondisi)
 - Uploading… / Choose file (bisa nonaktif sesuai kondisi)
+- Read sheet / sheets (bisa nonaktif sesuai kondisi)
 - [label dari data: back]
 - [label dari data: label]
 - [label dari data: children] (bisa nonaktif sesuai kondisi)
 - Reverse (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Save (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Remove (bisa nonaktif sesuai kondisi)
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; Enter one manually → /transactions/journal-entry/new; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
 Isian/filter: text:Search JE number or description...; label:Rows per page 10 25 50; select; input:Search...; file; date; label:Adjustment category — No category —; label:Reversal date; input:What is this journal for?; input:Example: INV-2026-1847; checkbox; number:0; textarea:Rows copied from Excel; input:ar / Customer name / Vendor name; input:Description, line …; input:Template name; input:AUTO; input; textarea; label:Date; label:Description; label:Reference (optional); label:Template (optional); label:Category; label:Amount; label:JE Number; label:Period; label:Source Type; label:Notes; label:Let me continue this unsaved journal on another device
 
@@ -2559,9 +2590,9 @@ Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Posted Journal Entries; Journal Entry
 Tab di halaman (termasuk tab di panel detail): Posting Date; Journal No.; JE Number; Description; Source; Amount; Approved By; Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): All Months; All Sources; All Types; Regular; Adjustment
-Komponen (10): ZafebSelect, JeDetailPanel, JournalEntryTabs, JePostedKpiTile, JeAdjBadge, JePostedPanel, JeEvidence, JeLinesTable, JeUploadContext, SimpleKpiCard
+Komponen (16): ZafebSelect, JeDetailPanel, JournalEntryTabs, JePostedKpiTile, JeAdjBadge, JePostedPanel, JeEvidence, JeLinesTable, JeUploadContext, SheetChoiceDialog, SimpleKpiCard, JournalItemDialogs, arapSalesUi, JournalDocDrawer, RegisterCheckCard, ControlCard
 Pembatasan hak akses di halaman ini: level 3+ (JE_LEVEL_APPROVE): approve / reject / reopen / hapus jurnal (Journal Entry)
-Tombol/aksi (30):
+Tombol/aksi (48):
 - [label dari data: current?.label]
 - [label dari data: o.label]
 - Export Excel
@@ -2591,18 +2622,36 @@ Tombol/aksi (30):
 - Creating… / Create Reversal (bisa nonaktif sesuai kondisi)
 - Uploading… / Attach file (bisa nonaktif sesuai kondisi)
 - Uploading… / Choose file (bisa nonaktif sesuai kondisi)
+- Read sheet / sheets (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
-Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; Enter one manually → /transactions/journal-entry/new
-Isian/filter: input:Search…; text:Search JE number, description, or source…; checkbox; label:Rows per page 5 10 25 50; select; input:Search...; file; date; label:Adjustment category — No category —; label:Reversal date
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Save (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- [label dari data: label]
+- [label dari data: children] (bisa nonaktif sesuai kondisi)
+- Cancel
+- Reverse (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Hide / See what causes it
+- [label dari data: n.action.label]
+Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; Enter one manually → /transactions/journal-entry/new; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
+Isian/filter: input:Search…; text:Search JE number, description, or source…; checkbox; label:Rows per page 5 10 25 50; select; input:Search...; file; date; label:Adjustment category — No category —; label:Reversal date; label:⟨s.sheet⟩ id-ID rows, debit , credit; radio; input:… name for …; input; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reason; label:⟨label⟩ ⟨children⟩; label:⟨cfg.party⟩ name Save; label:Due date Save
 
 ### `/transactions/journal-entry/preview` — Journal Entry
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Journal Entry; Finished with notes / Please check these first
 Tab di halaman (termasuk tab di panel detail): All; Draft; Pending; Approved; Rejected; Exception; Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Source; Reference; Type; Created by; Approved by; Period; All Types; Regular; Adjustment
-Komponen (20): JeEvidence, JeRiskReview, JeFixActions, JeProgress, JeUploadContext, JournalEntryTabs, PreviewLayout, JePagination, SalesLoading, JeNotice, JeAdjBadge, NewJournalEntryModal, JeBulkDialog, ZafebSelect, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput
+Komponen (26): JeEvidence, JeRiskReview, JeFixActions, JeProgress, JeUploadContext, JournalEntryTabs, PreviewLayout, JePagination, SalesLoading, JeNotice, JeAdjBadge, NewJournalEntryModal, JeBulkDialog, SheetChoiceDialog, ZafebSelect, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput, JournalItemDialogs, arapSalesUi, JournalDocDrawer, RegisterCheckCard, ControlCard
 Pembatasan hak akses di halaman ini: level 3+ (JE_LEVEL_APPROVE): approve / reject / reopen / hapus jurnal (Journal Entry)
-Tombol/aksi (51):
+Tombol/aksi (65):
 - Show all
 - id-ID
 - Adjusting <stats.adjusting>
@@ -2650,20 +2699,34 @@ Tombol/aksi (51):
 - Stop here
 - Post anyway
 - post / Post / Approve and post / Approve (bisa nonaktif sesuai kondisi)
+- Read sheet / sheets (bisa nonaktif sesuai kondisi)
 - [label dari data: back]
 - [label dari data: label]
 - [label dari data: children] (bisa nonaktif sesuai kondisi)
 - Reverse (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Save (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Remove (bisa nonaktif sesuai kondisi)
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: Create journals → …/source-data; ⟨isi⟩ → …/transactions?status=…; Enter one manually → /transactions/journal-entry/new; Add Journal Entry → /transactions/journal-entry/new?from=…; Settings, Company → /settings/company; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: text:Search number or description; file; date; label:Adjustment category — No category —; label:Reversal date; input:What is this journal for?; input:Example: INV-2026-1847; checkbox; number:0; textarea:Rows copied from Excel; input:ar / Customer name / Vendor name; input:Description, line …; input:Template name; input:AUTO; input; textarea; label:Date; label:Description; label:Reference (optional); label:Template (optional); label:Category; label:Amount; label:JE Number; label:Period; label:Source Type; label:Notes; label:Let me continue this unsaved journal on another device; select; label:Month All months ( ); input:Search...
+Isian/filter: text:Search number or description; file; date; label:Adjustment category — No category —; label:Reversal date; input:What is this journal for?; input:Example: INV-2026-1847; checkbox; number:0; textarea:Rows copied from Excel; input:ar / Customer name / Vendor name; input:Description, line …; input:Template name; input:AUTO; input; textarea; label:Date; label:Description; label:Reference (optional); label:Template (optional); label:Category; label:Amount; label:JE Number; label:Period; label:Source Type; label:Notes; label:Let me continue this unsaved journal on another device; select; label:Month All months ( ); label:⟨s.sheet⟩ id-ID rows, debit , credit
 
 ### `/transactions/journal-entry/source-data` — Journal Source File List
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Journal Source File List; Journal Entry; Match Accounts to Chart of Accounts; Match Journal Lines to Fixed Assets; Import Journal; Mapping Rules; Finished with notes / Please check these first
+Judul/seksi di halaman: Journal Source File List; Journal Entry; Match Accounts to Chart of Accounts; Match Journal Lines to Fixed Assets; Import Journal; Mapping Rules; Checked against this file; Finished with notes / Please check these first
 Tab di halaman (termasuk tab di panel detail): Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Total JE Detected; Valid JE; Invalid JE
-Komponen (17): ZafebSelect, JournalEntryTabs, NewJournalEntryModal, CoaMatchModal, AssetMatchModal, ImportJournalModal, MappingRulesModal, JeProgress, JeUploadContext, JeNotice, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput, JeBulkDialog
-Tombol/aksi (66):
+Komponen (24): ZafebSelect, JournalEntryTabs, NewJournalEntryModal, CoaMatchModal, AssetMatchModal, ImportJournalModal, MappingRulesModal, WorkbookCheckPanel, JeProgress, JeUploadContext, JeNotice, SheetChoiceDialog, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput, arapSalesUi, JeBulkDialog, JournalItemDialogs, JournalDocDrawer, RegisterCheckCard, ControlCard
+Tombol/aksi (85):
 - Excel Template
 - Mapping Rules
 - Export List
@@ -2716,6 +2779,11 @@ Tombol/aksi (66):
 - Importing… / Import … Journal Entries (bisa nonaktif sesuai kondisi)
 - Match accounts
 - Done
+- Hide
+- Try again
+- akun Add account (bisa nonaktif sesuai kondisi)
+- awal Post opening balance (bisa nonaktif sesuai kondisi)
+- Show journal
 - Create journals (bisa nonaktif sesuai kondisi)
 - Uploading… / Upload a file (bisa nonaktif sesuai kondisi)
 - Approve
@@ -2723,6 +2791,7 @@ Tombol/aksi (66):
 - [label dari data: isi]
 - Uploading… / Choose file (bisa nonaktif sesuai kondisi)
 - Retry
+- Read sheet / sheets (bisa nonaktif sesuai kondisi)
 - [label dari data: back]
 - [label dari data: label]
 - [label dari data: children] (bisa nonaktif sesuai kondisi)
@@ -2730,7 +2799,20 @@ Tombol/aksi (66):
 - Stop here
 - Post anyway
 - post / Post / Approve and post / Approve (bisa nonaktif sesuai kondisi)
-Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; Open COA → /coa; Open Fixed Assets → /assets; Create journals → …/source-data; ⟨isi⟩ → …/transactions?status=…; Enter one manually → /transactions/journal-entry/new; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted; Settings, Company → /settings/company
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Save (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Remove (bisa nonaktif sesuai kondisi)
+- Hide / See what causes it
+- [label dari data: n.action.label]
+Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; Open COA → /coa; Open Fixed Assets → /assets; Opening Balances → /coa/opening-balances; Create journals → …/source-data; ⟨isi⟩ → …/transactions?status=…; Enter one manually → /transactions/journal-entry/new; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted; Settings, Company → /settings/company
 Isian/filter: label:Rows per page 10 25 50; select; input:Search...; file; date; input:What is this journal for?; input:Example: INV-2026-1847; checkbox; number:0; textarea:Rows copied from Excel; input:ar / Customer name / Vendor name; input:Description, line …; input:Template name; input:AUTO; input; textarea; label:Date; label:Description; label:Reference (optional); label:Template (optional); label:Category; label:Amount; label:JE Number; label:Period; label:Source Type; label:Notes; label:Let me continue this unsaved journal on another device; label:Account name; label:Classification; label:Same report group as Choose an account
 
 ### `/transactions/journal-entry/transactions` — Journal Entry Transactions
@@ -2738,9 +2820,9 @@ Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Journal Entry Transactions; Finished with notes / Please check these first; Journal Entry
 Tab di halaman (termasuk tab di panel detail): Date; JE Number; Description; Source; Amount; Status; Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): All Status; To approve; All Sources; All Months; All Types; Regular; Adjustment
-Komponen (22): JournalVoucherValue, JeDetailPanel, JeProgress, JeBulkDialog, JeNotice, JeUploadContext, JeFixActions, JournalEntryTabs, JeFilterSelect, JeTablePagination, JeAdjBadge, NewJournalEntryModal, PrintMenu, JeEvidence, JeLinesTable, ZafebSelect, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput
+Komponen (28): JournalVoucherValue, JeDetailPanel, JeProgress, JeBulkDialog, JeNotice, JeUploadContext, JeFixActions, JournalEntryTabs, JeFilterSelect, JeTablePagination, JeAdjBadge, NewJournalEntryModal, PrintMenu, JeEvidence, JeLinesTable, SheetChoiceDialog, ZafebSelect, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput, JournalItemDialogs, arapSalesUi, JournalDocDrawer, RegisterCheckCard, ControlCard
 Pembatasan hak akses di halaman ini: level 3+ (JE_LEVEL_APPROVE): approve / reject / reopen / hapus jurnal (Journal Entry)
-Tombol/aksi (60):
+Tombol/aksi (74):
 - Reset
 - Select all id-ID journal entries (bisa nonaktif sesuai kondisi)
 - Clear (bisa nonaktif sesuai kondisi)
@@ -2797,10 +2879,24 @@ Tombol/aksi (60):
 - Preparing… (bisa nonaktif sesuai kondisi)
 - [label dari data: o.icon, o.label, o.hint]
 - Uploading… / Attach file (bisa nonaktif sesuai kondisi)
+- Read sheet / sheets (bisa nonaktif sesuai kondisi)
 - [label dari data: back]
 - [label dari data: label]
 - [label dari data: children] (bisa nonaktif sesuai kondisi)
 - Reverse (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Save (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Remove (bisa nonaktif sesuai kondisi)
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: Create journals → …/source-data; ⟨isi⟩ → …/transactions?status=…; Settings, Company → /settings/company; Enter one manually → /transactions/journal-entry/new; Add Journal Entry → /transactions/journal-entry/new?from=…; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
 Isian/filter: text:Search JE number, description, or source…; checkbox:Select all on page; checkbox:Select …; select; checkbox; label:Month All months ( ); file; input:Search…; label:Rows per page; date; label:Adjustment category — No category —; label:Reversal date; input:What is this journal for?; input:Example: INV-2026-1847; number:0; textarea:Rows copied from Excel; input:ar / Customer name / Vendor name; input:Description, line …; input:Template name; input:AUTO; input; textarea; label:Date; label:Description; label:Reference (optional); label:Template (optional); label:Category; label:Amount; label:JE Number; label:Period
 

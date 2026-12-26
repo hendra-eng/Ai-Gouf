@@ -73,7 +73,7 @@ def test_sheet_saringan_laporan_dan_tersembunyi_dilewati():
     h = baca(("LAMA",), GL=gl, GL_COGS=[H, baris(5237, A, "a", 9, 0), baris(5237, A, "b", 8, 0)], LAMA=gl, TB=[["NO ACCOUNT", "ACCOUNT", "DEBET", "KREDIT"], [5237, "x", 17, 0]])
     s = {x["sheet"]: x for x in h["sheets"]}
     assert len(h["groups"]) == 2 and [n for n, x in s.items() if x["used"]] == ["GL"]
-    assert "taken from sheet GL" in s["GL COGS"]["reason"] and "Hidden" in s["LAMA"]["reason"]
+    assert "Only the GL and ADJ" in s["GL COGS"]["reason"] and "Hidden" in s["LAMA"]["reason"]
 
 
 def test_sidik_tetap_untuk_file_kumulatif():
@@ -104,3 +104,29 @@ def test_kolom_month_kosong_ditandai_tetapi_bukan_kesalahan():
     assert len(h["groups"]) == 10 and [g["total_debit"] for g in tanda] == [109] and tanda[0]["month_blank"] == "29-30" and not tanda[0]["errors"]
     # Kolom Month yang memang jarang diisi tidak dipakai sebagai tanda.
     assert not any(g["month_blank"] for g in baca(GL=[H, *[r for i in range(9) for r in isi_bulan(None, i)], *isi_bulan(1, 9)])["groups"])
+
+
+def test_hanya_gl_dan_adj_walau_sheet_lain_berisi_jurnal():
+    a = [H, baris(6101, A, "a", 9, 0), baris(1101, A, "a", 0, 9)]
+    b = [H, baris(6102, B, "b", 7, 0), baris(1102, B, "b", 0, 7)]
+    c = [H, baris(6103, B, "c", 5, 0), baris(1102, B, "c", 0, 5)]
+    h = baca(GL_2026=a, Adjustment=b, Jurnal_Kas_Kecil=c)
+    assert [x["sheet"] for x in h["sheets"] if x["used"]] == ["GL 2026", "Adjustment"] and len(h["groups"]) == 2
+    with pytest.raises(w.PilihSheet) as e:   # tidak ada GL / ADJ: pengguna yang memilih
+        baca(Kas=b, Bank=c)
+    assert [x["sheet"] for x in e.value.sheets] == ["Kas", "Bank"]
+    assert len(baca(Sheet1=b)["groups"]) == 1   # satu sheet jurnal saja tidak perlu dipilih
+
+
+def test_pilihan_pengguna_menggantikan_aturan_nama():
+    f = BytesIO()
+    b = Workbook()
+    b.active.title = "Kas"
+    for r in [H, baris(6102, B, "b", 7, 0), baris(1102, B, "b", 0, 7)]:
+        b.active.append(r)
+    s = b.create_sheet("Bank")
+    for r in [H, baris(6103, B, "c", 5, 0), baris(1102, B, "c", 0, 5)]:
+        s.append(r)
+    b.save(f)
+    h = w.baca(f.getvalue(), "uji.xlsx", ["Bank"])
+    assert [x["sheet"] for x in h["sheets"] if x["used"]] == ["Bank"] and len(h["groups"]) == 1

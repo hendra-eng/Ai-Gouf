@@ -62,7 +62,7 @@ from ..api_response import gagal, sukses
 from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
 from .. import document_files
-from . import je_workbook
+from . import je_companion_v1, je_workbook
 from . import duplicate_guard as ganda
 from .journal_entry_v1 import _require_level_v1  # dependency level-3 yang sama, hindari duplikasi
 from .sales_import_v1 import (  # algoritma baca-file & signature SAMA PERSIS, tidak ada alasan duplikasi
@@ -755,10 +755,10 @@ def _saring_periode_nama_file(groups: List[Dict[str, Any]], mapping_rules: Dict[
 # 3) Tanpa template: baca otomatis (je_workbook) + cocokkan dengan jurnal yang sudah pernah masuk
 # ============================================================
 
-def _baca_otomatis(content: bytes, filename: str) -> Dict[str, Any]:
+def _baca_otomatis(content: bytes, filename: str, pilihan: Optional[List[str]] = None) -> Dict[str, Any]:
     if filename.lower().endswith(".xls") and content.lstrip()[:1] != b"<":
         content, filename = _pastikan_xlsx(content), filename + "x"
-    return je_workbook.baca(content, filename)
+    return je_workbook.baca(content, filename, pilihan)
 
 
 def _tanda_akun(tgl: Any, lines: List[Dict[str, Any]]) -> Tuple[str, Tuple[str, ...]]:
@@ -859,6 +859,7 @@ def _nomori(groups: List[Dict[str, Any]], company: str) -> None:
 async def upload_journal_entry_import(
     file: UploadFile = File(...),
     management_client_id: str = Form(..., description="ID management_clients -- klien yang laporannya sedang diupload, WAJIB."),
+    sheets: Optional[str] = Form(None, description='Nama sheet jurnal pilihan pengguna, JSON array. Kosong = sheet GL dan ADJ.'),
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
     _bergantian: None = Depends(ganda.unggah_bergantian),
 ):
@@ -871,11 +872,19 @@ async def upload_journal_entry_import(
             status_code=400,
         )
 
-    # Simpan file asli ke Documents (kegagalan di sini tidak menggagalkan upload).
-    await run_in_threadpool(
-        document_files.simpan_file_dokumen_aman, management_client_id, file.filename or "file", content,
-        "Other", "journal_import", None, document_files.user_label(current_user), "Processed", "journal-entry",
-    )
+    pilihan: List[str] = []
+    if sheets:
+        try:
+            pilihan = [str(x)[:100] for x in json.loads(sheets)][:100]
+        except (ValueError, TypeError):
+            return gagal(message="The chosen sheets could not be read.", errors={"code": "INVALID_SHEETS"}, status_code=400)
+
+    # Simpan file asli ke Documents (kegagalan di sini tidak menggagalkan upload). Upload ulang dengan pilihan sheet: sudah tersimpan.
+    if not pilihan:
+        await run_in_threadpool(
+            document_files.simpan_file_dokumen_aman, management_client_id, file.filename or "file", content,
+            "Other", "journal_import", None, document_files.user_label(current_user), "Processed", "journal-entry",
+        )
 
     t0 = time.perf_counter()
     file_type = _detect_file_type(file.filename or "file")
@@ -884,7 +893,8 @@ async def upload_journal_entry_import(
 
     cocok = None
     try:
-        cocok = await run_in_threadpool(_cocokkan_template, content, file_type, management_client_id)
+        if not pilihan:
+            cocok = await run_in_threadpool(_cocokkan_template, content, file_type, management_client_id)
     except Exception as e:
         logger.warning(f"Gagal mencocokkan template Journal Entry Import untuk file {file.filename}: {e}")
 
@@ -892,11 +902,13 @@ async def upload_journal_entry_import(
     sudah_masuk, lewat = 0, []
     if cocok is None and file_type != "PDF":
         try:
-            otomatis = await run_in_threadpool(_baca_otomatis, content, file.filename or "file")
+            otomatis = await run_in_threadpool(_baca_otomatis, content, file.filename or "file", pilihan or None)
             otomatis["groups"], lewat = await run_in_threadpool(_saring_sudah_masuk, otomatis["groups"], management_client_id)
             sudah_masuk = len(lewat)
             if not otomatis["groups"]:
                 return ganda.respon(f"{ganda.PESAN} Every journal in this file already exists ({sudah_masuk:,}).")
+        except je_workbook.PilihSheet as e:
+            return gagal(message=str(e), errors={"code": "CHOOSE_SHEETS", "sheets": e.sheets}, status_code=409)
         except ValueError as e:
             return gagal(message=str(e), errors={"code": "NO_JOURNALS"}, status_code=400)
         except Exception as e:  # noqa: BLE001
@@ -960,6 +972,8 @@ async def upload_journal_entry_import(
     if otomatis:
         await run_in_threadpool(_nomori, groups, management_client_id)
         template["mapping_rules"]["already_uploaded"] = sudah_masuk
+        # Sheet COA dan TB di file yang sama: untuk akun baru, saldo awal, dan pencocokan (bukan jurnal).
+        template["mapping_rules"]["companion"] = await run_in_threadpool(je_companion_v1.baca_aman, content, file.filename or "file")
 
     # Kode akun di file boleh kode tampilan (Source Account Code, migration 50) -> disimpan sebagai acc_no.
     ke_acc_no = {kode.lower(): acc for acc, kode in dbc.peta_kode_tampil(management_client_id).items()}
@@ -1126,7 +1140,7 @@ async def upload_journal_entry_import(
     ]
     return sukses(
         data={
-            **source_file,
+            **{**source_file, "mapping_rules": {k: v for k, v in (source_file.get("mapping_rules") or {}).items() if k != "companion"}},
             "template_matched": True,
             "groups_detected": len(groups),
             "rows_extracted": len(baris),

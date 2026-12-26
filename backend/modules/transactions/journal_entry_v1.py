@@ -418,6 +418,8 @@ def daftar_source_file(
     pending = dbc.hitung_je_baris_siap_jurnal([str(r["id"]) for r in data])
     for r in data:
         r["rows_pending"] = pending.get(str(r["id"]), 0)
+        if (r.get("mapping_rules") or {}).get("companion"):   # besar dan punya endpoint sendiri (je_companion_v1)
+            r["mapping_rules"] = {k: v for k, v in r["mapping_rules"].items() if k != "companion"}
     return sukses(data=data, message="OK")
 
 

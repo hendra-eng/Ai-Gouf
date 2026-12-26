@@ -503,55 +503,74 @@ def simpan_baris(
         return _respon_gagal(e)
 
 
+def _post(session, ob_id: str, current_user: Dict[str, Any]) -> Dict[str, Any]:
+    """Post 1 opening balance draft jadi jurnal POSTED. TIDAK commit."""
+    ob = _ambil_header(session, ob_id)
+    _wajib_draft(ob)
+    rows = (
+        session.query(OBL, COA).join(COA, COA.id == OBL.coa_id)
+        .filter(OBL.opening_balance_id == ob.id).order_by(COA.acc_no).all()
+    )
+    if not rows:
+        raise _Gagal("Belum ada saldo yang diisi.", kode="NO_LINES")
+    _tolak_laba_berjalan(akun for _, akun in rows)
+
+    label = f"Saldo awal {ob.fiscal_year}" + (f" - {ob.branch}" if ob.branch else "")
+    baris = [{
+        "account_code": akun.acc_no, "account_name": akun.account_name,
+        "description": f"{label}: {akun.account_name}", "debit": _dec(b.debit), "credit": _dec(b.credit),
+    } for b, akun in rows]
+
+    selisih = sum((b["debit"] - b["credit"] for b in baris), NOL)
+    if selisih != 0:
+        if not ob.suspense_coa_id:
+            # Belum dipilih -> pakai Opening Balance Equity dari Settings > Account Mapping.
+            ob.suspense_coa_id = (dbc.akun_mapping_setting(ob.client_id, session=session).get("opening_balance_equity") or {}).get("coa_id")
+        if not ob.suspense_coa_id:
+            raise _Gagal(
+                f"Total debit dan kredit selisih {abs(selisih):,.2f}. Pilih akun penampung dulu (atau atur "
+                "Opening Balance Equity di Settings > Account Mapping) -- selisihnya akan diparkir di sana.",
+                kode="SUSPENSE_REQUIRED",
+            )
+        penampung = _akun_klien(session, ob.client_id, ob.suspense_coa_id)
+        baris.append({
+            "account_code": penampung.acc_no, "account_name": penampung.account_name,
+            "description": f"{label}: selisih saldo awal (penampung)",
+            "debit": -selisih if selisih < 0 else NOL, "credit": selisih if selisih > 0 else NOL,
+        })
+
+    je = _tulis_jurnal(
+        session, ob, je_number=_no_jurnal(ob), baris=baris, user=current_user,
+        description=f"{label} per {ob.as_of_date.isoformat()}" + (f" ({ob.reference})" if ob.reference else ""),
+    )
+    ob.journal_entry_id = je.id
+    ob.status = "posted"
+    ob.posted_at, ob.posted_by = datetime.now(), current_user.get("id")
+    session.flush()
+    return _detail(session, ob)
+
+
+def buat_dan_post(session, client_id: str, fiscal_year: int, saldo: List[Any], user: Dict[str, Any], reference: Optional[str] = None) -> Dict[str, Any]:
+    """Saldo awal per 31 Des tahun sebelumnya dalam satu langkah (dipakai sheet TB di Journal Entry). saldo = [(coa_id, debit - kredit)]
+    yang sudah seimbang dan hanya akun Neraca. TIDAK commit."""
+    lama = session.query(OB).filter(OB.client_id == client_id, OB.deleted_at.is_(None)).first()
+    if lama is not None:
+        raise _Gagal("This client already has an opening balance. Use Revise on the Opening Balances page to correct it.", kode="ALREADY_EXISTS", status_code=409)
+    if sum((n for _, n in saldo), NOL) != 0:
+        raise _Gagal("The opening balance is not balanced.", kode="NOT_BALANCED")
+    ob = OB(client_id=client_id, fiscal_year=fiscal_year, as_of_date=_awal_tahun_buku(fiscal_year), reference=_rapikan(reference), status="draft", revision=0, created_by=user.get("id"))
+    session.add(ob)
+    session.flush()
+    for coa_id, n in saldo:
+        session.add(OBL(opening_balance_id=ob.id, coa_id=str(coa_id), debit=n if n > 0 else NOL, credit=-n if n < 0 else NOL, created_by=user.get("id")))
+    session.flush()
+    return _post(session, ob.id, user)
+
+
 @router.post("/{ob_id}/post", summary="Post opening balance jadi jurnal POSTED")
 def post_opening_balance(ob_id: str, current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_MINIMAL_UBAH))):
-    def aksi(session):
-        ob = _ambil_header(session, ob_id)
-        _wajib_draft(ob)
-        rows = (
-            session.query(OBL, COA).join(COA, COA.id == OBL.coa_id)
-            .filter(OBL.opening_balance_id == ob.id).order_by(COA.acc_no).all()
-        )
-        if not rows:
-            raise _Gagal("Belum ada saldo yang diisi.", kode="NO_LINES")
-        _tolak_laba_berjalan(akun for _, akun in rows)
-
-        label = f"Saldo awal {ob.fiscal_year}" + (f" - {ob.branch}" if ob.branch else "")
-        baris = [{
-            "account_code": akun.acc_no, "account_name": akun.account_name,
-            "description": f"{label}: {akun.account_name}", "debit": _dec(b.debit), "credit": _dec(b.credit),
-        } for b, akun in rows]
-
-        selisih = sum((b["debit"] - b["credit"] for b in baris), NOL)
-        if selisih != 0:
-            if not ob.suspense_coa_id:
-                # Belum dipilih -> pakai Opening Balance Equity dari Settings > Account Mapping.
-                ob.suspense_coa_id = (dbc.akun_mapping_setting(ob.client_id, session=session).get("opening_balance_equity") or {}).get("coa_id")
-            if not ob.suspense_coa_id:
-                raise _Gagal(
-                    f"Total debit dan kredit selisih {abs(selisih):,.2f}. Pilih akun penampung dulu (atau atur "
-                    "Opening Balance Equity di Settings > Account Mapping) -- selisihnya akan diparkir di sana.",
-                    kode="SUSPENSE_REQUIRED",
-                )
-            penampung = _akun_klien(session, ob.client_id, ob.suspense_coa_id)
-            baris.append({
-                "account_code": penampung.acc_no, "account_name": penampung.account_name,
-                "description": f"{label}: selisih saldo awal (penampung)",
-                "debit": -selisih if selisih < 0 else NOL, "credit": selisih if selisih > 0 else NOL,
-            })
-
-        je = _tulis_jurnal(
-            session, ob, je_number=_no_jurnal(ob), baris=baris, user=current_user,
-            description=f"{label} per {ob.as_of_date.isoformat()}" + (f" ({ob.reference})" if ob.reference else ""),
-        )
-        ob.journal_entry_id = je.id
-        ob.status = "posted"
-        ob.posted_at, ob.posted_by = datetime.now(), current_user.get("id")
-        session.flush()
-        return _detail(session, ob)
-
     try:
-        return sukses(data=_jalankan(aksi), message="Opening balance di-post.")
+        return sukses(data=_jalankan(lambda s: _post(s, ob_id, current_user)), message="Opening balance di-post.")
     except _Gagal as e:
         return _respon_gagal(e)
 

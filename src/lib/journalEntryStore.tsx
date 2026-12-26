@@ -334,14 +334,26 @@ export interface UploadJeSourceFileResult extends Partial<BackendJeSourceFile> {
  * dropdown "Switch Company"), BUKAN client_id akun yang login (pola sama
  * seperti uploadSalesSourceFile() di salesStore.tsx).
  */
-export async function uploadJeSourceFile(file: File, managementClientId: string): Promise<UploadJeSourceFileResult> {
+export interface JeSheetOption { sheet: string; rows: number; debit: number; credit: number }
+
+/** File tanpa sheet GL / ADJ dengan lebih dari satu sheet berisi jurnal: pengguna memilih sheet-nya. */
+export class JeChooseSheetsError extends Error {
+  constructor(message: string, public sheets: JeSheetOption[]) { super(message); }
+}
+
+export async function uploadJeSourceFile(file: File, managementClientId: string, sheets?: string[]): Promise<UploadJeSourceFileResult> {
   const form = new FormData();
   form.append('file', file);
   form.append('management_client_id', managementClientId);
+  if (sheets?.length) form.append('sheets', JSON.stringify(sheets));
   const res = await authenticatedFetch(`${JE_BASE_URL}/import/upload`, {
     method: 'POST',
     body: form, // JANGAN set Content-Type manual -- browser yang mengisi boundary multipart-nya
   });
+  if (res.status === 409) {
+    const j = await res.clone().json().catch(() => null) as { message?: string; errors?: { code?: string; sheets?: JeSheetOption[] } } | null;
+    if (j?.errors?.code === 'CHOOSE_SHEETS') throw new JeChooseSheetsError(j.message ?? 'Choose the sheets that hold the journals.', j.errors.sheets ?? []);
+  }
   const row = await baca<UploadJeSourceFileResult>(res);
   notifyJeChanged(); // file baru muncul di daftar Source Data walau belum ada draft yang dibuat
   return row;
@@ -546,6 +558,32 @@ export interface JeCoaMapResult {
 export async function getJeCoaCheck(sourceFileId: string): Promise<JeCoaCheckResult> {
   const res = await authenticatedFetch(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/coa-check`);
   return baca<JeCoaCheckResult>(res);
+}
+
+// ── Sheet COA dan TB di file yang sama (backend: je_companion_v1.py) ──
+export interface JeCompanionLine { acc_no: string; name: string; net: number }
+export interface JeCompanionDiff { code: string; name: string; file: number; app: number; difference?: number }
+export type JeOpeningStatus = 'ready' | 'matched' | 'different' | 'draft' | 'has_history' | 'mid_year' | 'accounts_missing' | 'no_retained_earnings' | 'not_balanced';
+export interface JeCompanion {
+  accounts: { sheet: string; total: number; missing: { code: string; name: string; type: string; classification: string; used: boolean }[]; no_type: string[] } | null;
+  opening: { sheet: string; label: string | null; fiscal_year: number; as_of: string; status: JeOpeningStatus; lines: JeCompanionLine[]; moved: number; difference: number; total_debit: number;
+    unknown: { code: string; name: string; amount: number }[]; existing: { id: string; status: string; fiscal_year: number; as_of: string } | null; differences: JeCompanionDiff[] } | null;
+  check: { sheet: string; period: string; as_of: string; matched: number; differences: JeCompanionDiff[]; not_posted: number; undecided: number; with_opening: boolean } | null;
+}
+
+export async function getJeCompanion(sourceFileId: string, signal?: AbortSignal): Promise<JeCompanion> {
+  return baca<JeCompanion>(await authenticatedFetch(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/companion`, { signal }));
+}
+
+export async function addJeCompanionAccounts(sourceFileId: string, codes: string[]): Promise<{ added: number; rejected: string[] }> {
+  const r = await post<{ added: number; rejected: string[] }>(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/companion/accounts`, { codes });
+  notifyJeChanged();
+  return r;
+}
+
+export async function postJeCompanionOpening(sourceFileId: string): Promise<void> {
+  await post(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/companion/opening-balance`, {});
+  notifyJeChanged();
 }
 
 /** Petakan kode akun file -> acc_no COA, lalu backend memvalidasi ulang baris file. mappings kosong = cek ulang saja. */

@@ -1,17 +1,17 @@
 {
  "ringkas": {
-  "dibuat": "2026-12-26T19:38:33",
+  "dibuat": "2026-12-26T21:17:03",
   "jumlah_halaman": 106,
   "jumlah_menu": 0,
   "jumlah_grup_menu": 0,
-  "jumlah_file_tsx": 466,
-  "jumlah_tag_button": 1601,
+  "jumlah_file_tsx": 468,
+  "jumlah_tag_button": 1607,
   "total": {
-   "tombol": 2500,
-   "tanpa_label": 117,
-   "link": 396,
+   "tombol": 2596,
+   "tanpa_label": 123,
+   "link": 403,
    "tab": 353,
-   "field": 1923
+   "field": 1999
   }
  },
  "menu": [],
@@ -20098,11 +20098,12 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/journal-entry/page.tsx",
-   "jumlah_file_komponen": 14,
+   "jumlah_file_komponen": 20,
    "komponen": [
     "JournalEntryTabs",
     "JournalEntryOverview",
     "JeUploadContext",
+    "SheetChoiceDialog",
     "ZafebSelect",
     "InteractiveDonutChart",
     "SalesLoading",
@@ -20111,9 +20112,14 @@
     "JeNotice",
     "JeTrendCard",
     "jeOverviewUi",
+    "JournalItemDialogs",
+    "arapSalesUi",
     "JeBulkDialog",
     "SalesChartCrosshair",
-    "SalesCandleLayer"
+    "SalesCandleLayer",
+    "JournalDocDrawer",
+    "RegisterCheckCard",
+    "ControlCard"
    ],
    "judul": [
     "Journal Entry",
@@ -20183,6 +20189,14 @@
     },
     {
      "label": "Uploading… / Choose file",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Read sheet / sheets",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
@@ -20265,6 +20279,118 @@
      "label": "Close",
      "tipe": "button",
      "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Combine",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Not the same",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Separate",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "file / Reading the file… / Read names from the original file",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Choose the file myself",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Save",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Set for",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Match",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Automatic",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "Same amount first, then the oldest",
+     "dinamis": false
+    },
+    {
+     "label": "Check for a different spelling",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: children]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "Cancel",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Reverse",
+     "tipe": "button",
+     "tujuan": "",
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
@@ -20286,7 +20412,23 @@
      "dinamis": false
     },
     {
-     "label": "Cancel",
+     "label": "post / Post / Approve and post / Approve",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Remove",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide / See what causes it",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
@@ -20294,15 +20436,15 @@
      "dinamis": false
     },
     {
-     "label": "post / Post / Approve and post / Approve",
+     "label": "[label dari data: n.action.label]",
      "tipe": "button",
      "tujuan": "",
-     "nonaktif": true,
+     "nonaktif": false,
      "tooltip": "",
-     "dinamis": false
+     "dinamis": true
     }
    ],
-   "tombol_tanpa_label": 0,
+   "tombol_tanpa_label": 1,
    "link": [
     {
      "label": "Add Journal Entry",
@@ -20325,6 +20467,18 @@
      "href": "…/transactions?status=…"
     },
     {
+     "label": "⟨cfg.party⟩ Statement",
+     "href": "…?tab=statements&party=…"
+    },
+    {
+     "label": "Record ⟨cfg.settle⟩",
+     "href": "…?party=…&invoice=…"
+    },
+    {
+     "label": "Open in Cash & Bank",
+     "href": "/transactions/bank-cash/posted"
+    },
+    {
      "label": "Settings, Company",
      "href": "/settings/company"
     }
@@ -20333,10 +20487,27 @@
     "file",
     "input:Search JE number, description, user...",
     "label:Rows per page 10 25 50",
+    "checkbox",
+    "label:⟨s.sheet⟩ id-ID rows, debit , credit",
     "select",
     "input:Search...",
-    "checkbox",
-    "label:Month All months ( )"
+    "radio",
+    "input:… name for …",
+    "input",
+    "label:⟨n⟩",
+    "label:Change this name Choose a name",
+    "label:to Choose a name",
+    "label:⟨cfg.party⟩ All without a due date",
+    "label:Days after the journal date",
+    "date",
+    "textarea:e.g. Recorded against the wrong customer",
+    "label:Rows per page:",
+    "label:Reversal date",
+    "label:Reason",
+    "label:⟨label⟩ ⟨children⟩",
+    "label:Month All months ( )",
+    "label:⟨cfg.party⟩ name Save",
+    "label:Due date Save"
    ],
    "navigasi": [
     "/transactions/journal-entry/source-data"
@@ -20449,7 +20620,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/journal-entry/exceptions/page.tsx",
-   "jumlah_file_komponen": 20,
+   "jumlah_file_komponen": 26,
    "komponen": [
     "JournalVoucherValue",
     "ZafebSelect",
@@ -20465,12 +20636,18 @@
     "JeEvidence",
     "JeLinesTable",
     "JeUploadContext",
+    "SheetChoiceDialog",
     "JournalVoucherField",
     "DimensionFields",
     "TransactionFormLayout",
     "arapUi",
     "AccountNameAutocomplete",
-    "JeAmountInput"
+    "JeAmountInput",
+    "JournalItemDialogs",
+    "arapSalesUi",
+    "JournalDocDrawer",
+    "RegisterCheckCard",
+    "ControlCard"
    ],
    "judul": [
     "Check before posting",
@@ -20818,6 +20995,14 @@
      "dinamis": false
     },
     {
+     "label": "Read sheet / sheets",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "[label dari data: back]",
      "tipe": "button",
      "tujuan": "",
@@ -20848,9 +21033,113 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "Combine",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Not the same",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Separate",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "file / Reading the file… / Read names from the original file",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Choose the file myself",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Save",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Set for",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Match",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Automatic",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "Same amount first, then the oldest",
+     "dinamis": false
+    },
+    {
+     "label": "Check for a different spelling",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Remove",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide / See what causes it",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: n.action.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
-   "tombol_tanpa_label": 1,
+   "tombol_tanpa_label": 2,
    "link": [
     {
      "label": "Add Journal Entry",
@@ -20908,13 +21197,24 @@
     "label:Source Type",
     "label:Notes",
     "label:Let me continue this unsaved journal on another device",
+    "label:⟨s.sheet⟩ id-ID rows, debit , credit",
     "text:AUTO",
     "label:Journal No.",
     "label:⟨DIMENSION_LABEL[k]⟩",
     "textarea:e.g. Recorded against the wrong customer",
     "label:Rows per page:",
     "label:Reason",
-    "text"
+    "text",
+    "radio",
+    "input:… name for …",
+    "label:⟨n⟩",
+    "label:Change this name Choose a name",
+    "label:to Choose a name",
+    "label:⟨cfg.party⟩ All without a due date",
+    "label:Days after the journal date",
+    "label:⟨label⟩ ⟨children⟩",
+    "label:⟨cfg.party⟩ name Save",
+    "label:Due date Save"
    ],
    "navigasi": [
     "/transactions/journal-entry/source-data"
@@ -21176,7 +21476,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/journal-entry/posted/page.tsx",
-   "jumlah_file_komponen": 10,
+   "jumlah_file_komponen": 16,
    "komponen": [
     "ZafebSelect",
     "JeDetailPanel",
@@ -21187,7 +21487,13 @@
     "JeEvidence",
     "JeLinesTable",
     "JeUploadContext",
-    "SimpleKpiCard"
+    "SheetChoiceDialog",
+    "SimpleKpiCard",
+    "JournalItemDialogs",
+    "arapSalesUi",
+    "JournalDocDrawer",
+    "RegisterCheckCard",
+    "ControlCard"
    ],
    "judul": [
     "Posted Journal Entries",
@@ -21450,7 +21756,151 @@
      "dinamis": false
     },
     {
+     "label": "Read sheet / sheets",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "Combine",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Not the same",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Separate",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "file / Reading the file… / Read names from the original file",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Choose the file myself",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Save",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Set for",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Match",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Automatic",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "Same amount first, then the oldest",
+     "dinamis": false
+    },
+    {
+     "label": "Check for a different spelling",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: children]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "Cancel",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Reverse",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Remove",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide / See what causes it",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: n.action.label]",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
@@ -21458,7 +21908,7 @@
      "dinamis": true
     }
    ],
-   "tombol_tanpa_label": 0,
+   "tombol_tanpa_label": 1,
    "link": [
     {
      "label": "Add Journal Entry",
@@ -21467,6 +21917,18 @@
     {
      "label": "Enter one manually",
      "href": "/transactions/journal-entry/new"
+    },
+    {
+     "label": "⟨cfg.party⟩ Statement",
+     "href": "…?tab=statements&party=…"
+    },
+    {
+     "label": "Record ⟨cfg.settle⟩",
+     "href": "…?party=…&invoice=…"
+    },
+    {
+     "label": "Open in Cash & Bank",
+     "href": "/transactions/bank-cash/posted"
     }
    ],
    "field": [
@@ -21479,7 +21941,22 @@
     "file",
     "date",
     "label:Adjustment category — No category —",
-    "label:Reversal date"
+    "label:Reversal date",
+    "label:⟨s.sheet⟩ id-ID rows, debit , credit",
+    "radio",
+    "input:… name for …",
+    "input",
+    "label:⟨n⟩",
+    "label:Change this name Choose a name",
+    "label:to Choose a name",
+    "label:⟨cfg.party⟩ All without a due date",
+    "label:Days after the journal date",
+    "textarea:e.g. Recorded against the wrong customer",
+    "label:Rows per page:",
+    "label:Reason",
+    "label:⟨label⟩ ⟨children⟩",
+    "label:⟨cfg.party⟩ name Save",
+    "label:Due date Save"
    ],
    "navigasi": [
     "/transactions/journal-entry/source-data"
@@ -21494,7 +21971,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/journal-entry/preview/page.tsx",
-   "jumlah_file_komponen": 20,
+   "jumlah_file_komponen": 26,
    "komponen": [
     "JeEvidence",
     "JeRiskReview",
@@ -21509,13 +21986,19 @@
     "JeAdjBadge",
     "NewJournalEntryModal",
     "JeBulkDialog",
+    "SheetChoiceDialog",
     "ZafebSelect",
     "JournalVoucherField",
     "DimensionFields",
     "TransactionFormLayout",
     "arapUi",
     "AccountNameAutocomplete",
-    "JeAmountInput"
+    "JeAmountInput",
+    "JournalItemDialogs",
+    "arapSalesUi",
+    "JournalDocDrawer",
+    "RegisterCheckCard",
+    "ControlCard"
    ],
    "judul": [
     "Journal Entry",
@@ -21925,6 +22408,14 @@
      "dinamis": false
     },
     {
+     "label": "Read sheet / sheets",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "[label dari data: back]",
      "tipe": "button",
      "tujuan": "",
@@ -21955,9 +22446,113 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "Combine",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Not the same",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Separate",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "file / Reading the file… / Read names from the original file",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Choose the file myself",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Save",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Set for",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Match",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Automatic",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "Same amount first, then the oldest",
+     "dinamis": false
+    },
+    {
+     "label": "Check for a different spelling",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Remove",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide / See what causes it",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: n.action.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
-   "tombol_tanpa_label": 3,
+   "tombol_tanpa_label": 4,
    "link": [
     {
      "label": "Create journals",
@@ -22026,6 +22621,7 @@
     "label:Let me continue this unsaved journal on another device",
     "select",
     "label:Month All months ( )",
+    "label:⟨s.sheet⟩ id-ID rows, debit , credit",
     "input:Search...",
     "text:AUTO",
     "label:Journal No.",
@@ -22033,7 +22629,17 @@
     "textarea:e.g. Recorded against the wrong customer",
     "label:Rows per page:",
     "label:Reason",
-    "text"
+    "text",
+    "radio",
+    "input:… name for …",
+    "label:⟨n⟩",
+    "label:Change this name Choose a name",
+    "label:to Choose a name",
+    "label:⟨cfg.party⟩ All without a due date",
+    "label:Days after the journal date",
+    "label:⟨label⟩ ⟨children⟩",
+    "label:⟨cfg.party⟩ name Save",
+    "label:Due date Save"
    ],
    "navigasi": [
     "/transactions/journal-entry/source-data"
@@ -22048,7 +22654,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/journal-entry/source-data/page.tsx",
-   "jumlah_file_komponen": 17,
+   "jumlah_file_komponen": 24,
    "komponen": [
     "ZafebSelect",
     "JournalEntryTabs",
@@ -22057,16 +22663,23 @@
     "AssetMatchModal",
     "ImportJournalModal",
     "MappingRulesModal",
+    "WorkbookCheckPanel",
     "JeProgress",
     "JeUploadContext",
     "JeNotice",
+    "SheetChoiceDialog",
     "JournalVoucherField",
     "DimensionFields",
     "TransactionFormLayout",
     "arapUi",
     "AccountNameAutocomplete",
     "JeAmountInput",
-    "JeBulkDialog"
+    "arapSalesUi",
+    "JeBulkDialog",
+    "JournalItemDialogs",
+    "JournalDocDrawer",
+    "RegisterCheckCard",
+    "ControlCard"
    ],
    "judul": [
     "Journal Source File List",
@@ -22075,6 +22688,7 @@
     "Match Journal Lines to Fixed Assets",
     "Import Journal",
     "Mapping Rules",
+    "Checked against this file",
     "Finished with notes / Please check these first"
    ],
    "tab": [
@@ -22509,6 +23123,46 @@
      "dinamis": false
     },
     {
+     "label": "Hide",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Try again",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "akun Add account",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "Only a Supervisor or above can add accounts.",
+     "dinamis": false
+    },
+    {
+     "label": "awal Post opening balance",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "Only a Supervisor or above can post it.",
+     "dinamis": false
+    },
+    {
+     "label": "Show journal",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "Create journals",
      "tipe": "button",
      "tujuan": "",
@@ -22561,6 +23215,14 @@
      "tipe": "",
      "tujuan": "",
      "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Read sheet / sheets",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
      "tooltip": "",
      "dinamis": false
     },
@@ -22619,9 +23281,113 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "Combine",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Not the same",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Separate",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "file / Reading the file… / Read names from the original file",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Choose the file myself",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Save",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Set for",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Match",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Automatic",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "Same amount first, then the oldest",
+     "dinamis": false
+    },
+    {
+     "label": "Check for a different spelling",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Remove",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide / See what causes it",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: n.action.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
-   "tombol_tanpa_label": 3,
+   "tombol_tanpa_label": 4,
    "link": [
     {
      "label": "Add Journal Entry",
@@ -22634,6 +23400,10 @@
     {
      "label": "Open Fixed Assets",
      "href": "/assets"
+    },
+    {
+     "label": "Opening Balances",
+     "href": "/coa/opening-balances"
     },
     {
      "label": "Create journals",
@@ -22699,6 +23469,7 @@
     "label:Account name",
     "label:Classification",
     "label:Same report group as Choose an account",
+    "label:⟨s.sheet⟩ id-ID rows, debit , credit",
     "text:AUTO",
     "label:Journal No.",
     "label:⟨DIMENSION_LABEL[k]⟩",
@@ -22707,7 +23478,17 @@
     "label:Reversal date",
     "label:Reason",
     "text",
-    "label:Month All months ( )"
+    "label:⟨label⟩ ⟨children⟩",
+    "label:Month All months ( )",
+    "radio",
+    "input:… name for …",
+    "label:⟨n⟩",
+    "label:Change this name Choose a name",
+    "label:to Choose a name",
+    "label:⟨cfg.party⟩ All without a due date",
+    "label:Days after the journal date",
+    "label:⟨cfg.party⟩ name Save",
+    "label:Due date Save"
    ],
    "navigasi": [
     "/transactions/journal-entry/source-data"
@@ -22720,7 +23501,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/journal-entry/transactions/page.tsx",
-   "jumlah_file_komponen": 22,
+   "jumlah_file_komponen": 28,
    "komponen": [
     "JournalVoucherValue",
     "JeDetailPanel",
@@ -22737,13 +23518,19 @@
     "PrintMenu",
     "JeEvidence",
     "JeLinesTable",
+    "SheetChoiceDialog",
     "ZafebSelect",
     "JournalVoucherField",
     "DimensionFields",
     "TransactionFormLayout",
     "arapUi",
     "AccountNameAutocomplete",
-    "JeAmountInput"
+    "JeAmountInput",
+    "JournalItemDialogs",
+    "arapSalesUi",
+    "JournalDocDrawer",
+    "RegisterCheckCard",
+    "ControlCard"
    ],
    "judul": [
     "Journal Entry Transactions",
@@ -23224,6 +24011,14 @@
      "dinamis": false
     },
     {
+     "label": "Read sheet / sheets",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "[label dari data: back]",
      "tipe": "button",
      "tujuan": "",
@@ -23254,9 +24049,113 @@
      "nonaktif": true,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "Combine",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Not the same",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Separate",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "file / Reading the file… / Read names from the original file",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Choose the file myself",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Save",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Set for",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Match",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Automatic",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "Same amount first, then the oldest",
+     "dinamis": false
+    },
+    {
+     "label": "Check for a different spelling",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Remove",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide / See what causes it",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: n.action.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     }
    ],
-   "tombol_tanpa_label": 1,
+   "tombol_tanpa_label": 2,
    "link": [
     {
      "label": "Create journals",
@@ -23329,6 +24228,7 @@
     "label:Source Type",
     "label:Notes",
     "label:Let me continue this unsaved journal on another device",
+    "label:⟨s.sheet⟩ id-ID rows, debit , credit",
     "input:Search...",
     "text:AUTO",
     "label:Journal No.",
@@ -23336,7 +24236,17 @@
     "textarea:e.g. Recorded against the wrong customer",
     "label:Rows per page:",
     "label:Reason",
-    "text"
+    "text",
+    "radio",
+    "input:… name for …",
+    "label:⟨n⟩",
+    "label:Change this name Choose a name",
+    "label:to Choose a name",
+    "label:⟨cfg.party⟩ All without a due date",
+    "label:Days after the journal date",
+    "label:⟨label⟩ ⟨children⟩",
+    "label:⟨cfg.party⟩ name Save",
+    "label:Due date Save"
    ],
    "navigasi": [
     "/transactions/journal-entry/source-data"

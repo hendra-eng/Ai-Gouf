@@ -23,6 +23,7 @@ import { formatTanggalWaktu, formatTanggalSingkat } from '@/lib/salesStore';
 import { HEADER_ALIASES, JE_REQUIRED_COLUMNS } from '@/app/transactions/journal-entry/components/ImportJournalModal';
 import MappingRulesModal from '@/app/transactions/components/MappingRulesModal';
 import { downloadBlob } from '@/app/transactions/components/exportTemplates/exportExcelShared';
+import WorkbookCheckPanel from '@/app/transactions/journal-entry/components/WorkbookCheckPanel';
 import JeProgress from '@/app/transactions/journal-entry/components/JeProgress';
 import { JeEmptyState } from '@/app/transactions/journal-entry/components/JeUploadContext';
 import { useAuth } from '@/lib/auth';
@@ -557,8 +558,14 @@ export default function SourceDataPage() {
           </div>
         </div>
 
+        {/* Sheet COA dan TB di file yang sama: akun baru, saldo awal, pencocokan */}
+        {selectedFile && sheets && (
+          <WorkbookCheckPanel key={selectedFile.id} fileId={selectedFile.id} version={previewRows} canEdit={bolehPutuskan}
+            onShowUndecided={problemRows.length > 0 ? () => { setOnlyProblems(true); setPreviewPage(1); document.getElementById('je-file-preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } : undefined} />
+        )}
+
         {/* Bottom Section */}
-        <div className="grid grid-cols-1 items-start xl:grid-cols-3 gap-4">
+        <div id="je-file-preview" className="grid grid-cols-1 items-start xl:grid-cols-3 gap-4 scroll-mt-4">
           {/* File Preview */}
           <SourcePanel
             title="File Preview"
@@ -754,7 +761,7 @@ export default function SourceDataPage() {
                     Model: <span className="ml-1 rounded-full border border-neutral-300 bg-neutral-100 px-2 py-0.5 font-semibold text-neutral-700">{selectedFile.ai_model_version}</span>
                   </p>
                 ) : (
-                  <p className="mb-3 text-xs text-neutral-500">{sheets ? 'Read automatically from the sheets in this file.' : 'No automatic extraction result for this file yet.'}</p>
+                  <p className="mb-3 text-xs text-neutral-500">{sheets ? 'Journals come from the GL and ADJ sheets only.' : 'No automatic extraction result for this file yet.'}</p>
                 )}
                 {(() => {
                   const totalRows = selectedFile.rows_detected || 0;
@@ -872,7 +879,7 @@ export default function SourceDataPage() {
                 ))}
               </ul>
               {sheets.some(s => !s.used && !s.rows) && (
-                <p className="mt-2 text-[11px] text-neutral-500">{sheets.filter(s => !s.used && !s.rows).length} other sheets hold reports, lists or hidden data, so they were left out.</p>
+                <p className="mt-2 text-[11px] text-neutral-500">{sheets.filter(s => !s.used && !s.rows).length} other sheets are reports, lists or hidden, so they do not become journals.</p>
               )}
               {(rules?.already_uploaded ?? 0) > 0 && (
                 <p className="mt-2 text-[11px] text-neutral-500">{rules!.already_uploaded!.toLocaleString('id-ID')} journals were already uploaded before and were skipped.</p>

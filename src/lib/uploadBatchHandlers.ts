@@ -6,7 +6,8 @@
 import { toast } from 'sonner';
 import { uploadSalesSourceFile } from '@/lib/salesStore';
 import { uploadPurchaseSourceFile } from '@/lib/purchaseStore';
-import { uploadJeSourceFile } from '@/lib/journalEntryStore';
+import { JeChooseSheetsError, uploadJeSourceFile } from '@/lib/journalEntryStore';
+import { mintaPilihSheet } from '@/lib/jeSheetChoice';
 import type { BatchHandler, HasilFile, RingkasanBatch } from '@/lib/uploadBatch';
 
 function peringatanTerputus(r: RingkasanBatch, pesan: (nama: string) => string) {
@@ -58,13 +59,13 @@ export function buatHandlerSales(clientId: string, t: (text: string) => string):
   };
 }
 
-export function buatHandlerJournal(clientId: string): BatchHandler {
+export function buatHandlerJournal(clientId: string, sheets?: string[]): BatchHandler {
   return {
     // Sama seperti Sales: kirim ulang bisa menghasilkan file dobel di Source Data -> yang terputus tidak diulang otomatis.
     ulangiYangTerputus: false,
     proses: async (file): Promise<HasilFile> => {
       try {
-        const hasil = await uploadJeSourceFile(file, clientId);
+        const hasil = await uploadJeSourceFile(file, clientId, sheets);
         // Template cocok tapi ekstraksi gagal (mis. nama file memuat bulan yang tidak ada di isi file) -> backend
         // menyimpan file sbg 'Failed' + note; jangan tampil sebagai sukses.
         if (hasil.template_matched && hasil.groups_detected === 0 && hasil.note) {
@@ -89,6 +90,10 @@ export function buatHandlerJournal(clientId: string): BatchHandler {
         });
         return { ok: false, stats: { butuhReview: 1 } };
       } catch (err) {
+        if (err instanceof JeChooseSheetsError) {   // dialognya ada di halaman Journal Entry
+          mintaPilihSheet({ file, clientId, sheets: err.sheets });
+          return { ok: false, stats: { butuhReview: 1 } };
+        }
         return tampilkanGagal(file, err, 'Failed to upload file');
       }
     },
