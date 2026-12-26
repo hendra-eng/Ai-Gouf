@@ -85,7 +85,7 @@ def backlog(s,r,module,now):
 def evidence_expr(s,cid,r,module):
     branches=[]
     try:rules={x.module:category_set(x.required) for x in s.query(Rule).filter(Rule.client_id==cid,Rule.module.in_(modules(module))).all()}
-    except ValueError:fail("Evidence policy contains invalid categories; review V9 rules before analytics.",409)
+    except ValueError:fail("Evidence policy contains invalid categories; review the evidence rules before opening analytics.",409)
     for mod,required in sorted(rules.items()):
         if not required:continue
         miss=[];unverified=[]
@@ -96,7 +96,8 @@ def evidence_expr(s,cid,r,module):
             verified=select(File.id).where(base,File.status=="verified").correlate(r).exists()
             miss.append(~usable);unverified.append(~verified)
         branches.append((r.c.module==mod,case((or_(*miss),"missing"),(or_(*unverified),"awaiting_review"),else_="complete")))
-    return case(*branches,else_="not_configured") if branches else literal("not_configured")
+    # Bukan konstanta: PostgreSQL menolak GROUP BY atas konstanta (halaman Analytics error 500 kalau aturan bukti belum dibuat).
+    return case(*(branches or [(r.c.module.is_(None),"not_configured")]),else_="not_configured")
 def evidence_summary(s,cid,r,start,end,module):
     expr=evidence_expr(s,cid,r,module).label("coverage")
     # Same document cohort as overview, including all native statuses. Current V9 rules.

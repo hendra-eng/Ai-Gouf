@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy import func
 
 import db_client as dbc
-from . import fs_cache, fs_snapshot, mapped, saldo_bulanan
+from . import coa_guess, fs_cache, fs_snapshot, mapped, saldo_bulanan
 from .sumber_jurnal import termasuk_belum_posted
 
 KOLOM_MAPPING = ("fs_section", "fs_line", "equity_component", "cash_flow_category", "cash_flow_line", "cash_flow_direct", "note_key")
@@ -162,17 +162,18 @@ def terapkan_default(client_id: str, timpa: bool, user: Dict[str, Any]) -> Dict[
     user_id = user.get("id")
     coa = dbc.list_management_client_coa(client_id)
     aturan = daftar_aturan()
+    awalan = coa_guess.awalan_kas((c.get("acc_no"), c.get("account_name")) for c in coa)
     session = dbc.SessionLocal()
     dibuat = diperbarui = dilewati = tanpa_aturan = 0
     try:
         M = dbc.ManagementClientFsMapping
         ada = {r.coa_id: r for r in session.query(M).filter(M.client_id == client_id).all()}
         for c in coa:
-            a = mapped.cocokkan_aturan(c.get("standard_account_code"), aturan)
+            a = mapped.cocokkan_aturan(c.get("standard_account_code") or coa_guess.tebak(c, awalan), aturan)
             if not a:
                 tanpa_aturan += 1
                 continue
-            info = mapped.info_akun_coa(c, None, aturan)
+            info = mapped.info_akun_coa(c, None, aturan, awalan)
             nilai = {
                 "equity_component": a.get("equity_component") if info["section"] == "equity" else None,
                 "cash_flow_category": a.get("cash_flow_category") if info["jenis"] == "BS" else None,

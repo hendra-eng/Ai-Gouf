@@ -2,7 +2,7 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import Icon from '@/components/ui/AppIcon';
-import { formatIDR } from '@/lib/financialData';
+import { rupiahShort } from '@/lib/receivablesPayablesStore';
 import { useCurrency } from '@/lib/currency';
 import { useAnalyticsData } from '../lib/useAnalyticsData';
 
@@ -11,7 +11,7 @@ const COLORS = ['bg-chart-2', 'bg-chart-4', 'bg-chart-5', 'bg-negative', 'bg-pos
 export default function ExpenseDrivers() {
   const router = useRouter();
   const { fx } = useCurrency();
-  const { expenseBreakdown, isSampleData } = useAnalyticsData();
+  const { expenseBreakdown, monthLabel, prevMonthLabel } = useAnalyticsData();
 
   const EXPENSES = expenseBreakdown.map((e, i) => ({
     id: e.id,
@@ -33,12 +33,12 @@ export default function ExpenseDrivers() {
         <div>
           <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-foreground">Expense Drivers</h3>
           <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mt-0.5">
-            {isSampleData ? 'Ranked by materiality · FY 2026 (sample data)' : 'Ranked by materiality · Connected to active client'}
+            {monthLabel} compared with {prevMonthLabel || 'the month before'}, largest first
           </p>
         </div>
         <div className="text-right">
-          <p className="text-2xs text-muted-foreground">Total Expenses</p>
-          <p className="text-base font-bold tabular-nums text-foreground">{fx(formatIDR(totalExpense, true))}</p>
+          <p className="text-2xs text-muted-foreground">Total in {monthLabel}</p>
+          <p className="text-base font-bold tabular-nums text-foreground">{fx(rupiahShort(totalExpense))}</p>
         </div>
       </div>
 
@@ -67,7 +67,7 @@ export default function ExpenseDrivers() {
             <div
               key={item?.id}
               className="group cursor-pointer rounded-xl p-3 hover:bg-muted/40 transition-colors"
-              onClick={() => router?.push('/transactions/journal-entry')}
+              onClick={() => router?.push('/reports/general-ledger')}
             >
               <div className="flex items-center gap-3 mb-1.5">
                 <div className={`w-2 h-2 rounded-sm flex-shrink-0 ${item?.color}`} />
@@ -76,7 +76,7 @@ export default function ExpenseDrivers() {
                   {isGrowing ? '+' : ''}{item?.growth?.toFixed(1)}%
                 </span>
                 <span className="text-xs text-muted-foreground tabular-nums flex-shrink-0 w-10 text-right">{item?.contribution?.toFixed(1)}%</span>
-                <span className="text-sm font-semibold tabular-nums text-foreground flex-shrink-0 w-20 text-right">{fx(formatIDR(item?.current, true))}</span>
+                <span className="text-sm font-semibold tabular-nums text-foreground flex-shrink-0 w-20 text-right">{fx(rupiahShort(item?.current))}</span>
               </div>
               <div className="h-1.5 bg-muted rounded-full overflow-hidden">
                 <div

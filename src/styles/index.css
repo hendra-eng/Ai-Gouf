@@ -1,1 +1,10 @@
 @import './tailwind.css';
+
+/* Tombol chat tidak boleh menutupi tombol Submit / Save di bilah bawah: naik kalau halaman punya bilah itu, dan hilang
+   selama dialog atau panel samping terbuka. */
+body:has(main .sticky[class*='bottom-']) .zafeb-chat-bubble,
+body:has(.fixed.inset-x-0.bottom-0) .zafeb-chat-bubble { bottom: 5.75rem; }
+body:has([role='dialog'][aria-modal='true']) .zafeb-chat-bubble { display: none; }
+/* Isi terakhir halaman tetap bisa digulir melewati tombol chat. */
+main .zafeb-workspace { padding-bottom: 6rem; }
+main:has(.sticky[class*='bottom-']) .zafeb-workspace { padding-bottom: 1.5rem; }

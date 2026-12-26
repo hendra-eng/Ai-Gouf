@@ -414,6 +414,8 @@ def _ringkas_pihak(docs: List[rp.Dok], per: date) -> Dict[str, Dict[str, Any]]:
         if bayar and (p["last_payment"] is None or bayar > p["last_payment"]):
             p["last_payment"] = bayar
         s = d.sisa(per)
+        if s < 0:                 # pembayaran dari jurnal yang belum punya tagihan
+            p["outstanding"] += s
         if s <= 0:
             continue
         p["outstanding"] += s
@@ -608,7 +610,7 @@ def _router_statement(sisi: rp.Sisi, prefix: str, tag: str) -> APIRouter:
             if payload.currency.upper() != "IDR":
                 raise _Gagal("Only IDR is supported for now (the ledger is kept in IDR).")
             party = rp._norm_pihak(payload.party)
-            docs = [d for d in rp._muat_dokumen(session, kid, sisi) if d.pihak == party]
+            docs = [d for d in rp.muat_lengkap(session, kid, sisi) if d.pihak == party]
             if not docs:
                 raise _Gagal(f"No posted {sisi.dokumen}s found for {party}.", kode="NOT_FOUND", status_code=404)
             s = ST(client_id=kid, side=sisi.kode, party=party, date_from=payload.date_from, date_to=payload.date_to,
@@ -704,7 +706,7 @@ def daftar_customer(client_id: UUID = Query(...), _u: Dict[str, Any] = Depends(g
     def aksi(session):
         peta = _peta_customer(session, kid)
         per = rp._hari_ini()
-        ring = _ringkas_pihak(rp._muat_dokumen(session, kid, rp.AR), per)
+        ring = _ringkas_pihak(rp.muat_lengkap(session, kid, rp.AR), per)
         hasil = []
         for nama, c in peta.items():
             r = ring.get(nama)
@@ -887,7 +889,7 @@ def collections(client_id: UUID = Query(...), as_of: Optional[date] = Query(None
         awal_lalu = rp._geser_bulan(awal, -1)
         akhir_lalu = awal - timedelta(days=1)
 
-        docs = rp._muat_dokumen(session, kid, rp.AR)
+        docs = rp.muat_lengkap(session, kid, rp.AR)
         ring = _ringkas_pihak(docs, per)
         akun = {a.party: a for a in session.query(CA).filter(CA.client_id == kid).all()}
         peta = _peta_customer(session, kid)
@@ -942,7 +944,7 @@ def ubah_akun_tagih(payload: CollectionAccountRequest, current_user: Dict[str, A
             a.notes = _teks(payload.notes)
         a.edited_at, a.edited_by = bc._sekarang(), current_user.get("id")
         session.flush()
-        ring = _ringkas_pihak([d for d in rp._muat_dokumen(session, kid, rp.AR) if d.pihak == party], rp._hari_ini())
+        ring = _ringkas_pihak([d for d in rp.muat_lengkap(session, kid, rp.AR) if d.pihak == party], rp._hari_ini())
         return _akun_tagih_dict(party, ring.get(party), a, _peta_customer(session, kid).get(party))
     return bc._respon(aksi, "Collection status updated.")
 
@@ -995,7 +997,7 @@ def catat_tagih(payload: CollectionActivityRequest, current_user: Dict[str, Any]
             a.collector_name = bc._nama(current_user) or None
         a.edited_at, a.edited_by = bc._sekarang(), current_user.get("id")
         session.flush()
-        ring = _ringkas_pihak([d for d in rp._muat_dokumen(session, kid, rp.AR) if d.pihak == party], rp._hari_ini())
+        ring = _ringkas_pihak([d for d in rp.muat_lengkap(session, kid, rp.AR) if d.pihak == party], rp._hari_ini())
         return _akun_tagih_dict(party, ring.get(party), a, _peta_customer(session, kid).get(party))
     try:
         data = bc._jalankan(aksi)

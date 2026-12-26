@@ -1,9 +1,9 @@
 'use client';
 import React, { useMemo } from 'react';
-import { formatIDR } from '@/lib/financialData';
+import { rupiahShort } from '@/lib/receivablesPayablesStore';
 import { useCurrency } from '@/lib/currency';
 import { useAnalyticsData } from '../lib/useAnalyticsData';
-import { useBudgetData } from '@/app/budget-forecast/lib/budgetBridge';
+import { scale, useBudget } from '@/app/budget-forecast/lib/budgetBridge';
 
 interface MatrixRow {
   id: string;
@@ -32,7 +32,7 @@ interface MatrixRow {
 // karangan, sampai ada modul budget neraca.
 function useMatrixData(): { rows: MatrixRow[]; isSampleData: boolean; previousLabel: string; growthLabel: string } {
   const analytics = useAnalyticsData();
-  const budget = useBudgetData();
+  const { plan } = useBudget();
 
   return useMemo(() => {
     if (analytics.isSampleData) {
@@ -56,33 +56,31 @@ function useMatrixData(): { rows: MatrixRow[]; isSampleData: boolean; previousLa
     const growthPct = (curr: number, prev: number) => (prev !== 0 ? ((curr - prev) / Math.abs(prev)) * 100 : 0);
     const { absolutes } = analytics;
 
-    const withPLBudget = (id: string, metric: string, abs: { current: number; previous: number }, line: { actual: number; budget: number } | null): MatrixRow => {
+    const bulanan = plan ? scale(plan, 1 / 12) : null;   // anggaran setahun dibagi 12, dibandingkan dengan satu bulan yang sama
+    const withPLBudget = (id: string, metric: string, abs: { current: number; previous: number }, anggaran: number | null): MatrixRow => {
       const current = abs.current * RP_JUTA;
-      const previous = abs.previous * RP_JUTA;
-      const budgetVal = line ? line.budget : null;
-      const variance = budgetVal !== null ? line!.actual - budgetVal : null;
-      return { id, metric, current, previous, budget: budgetVal, variance, growth: growthPct(abs.current, abs.previous), isCurrency: true };
+      return { id, metric, current, previous: abs.previous * RP_JUTA, budget: anggaran, variance: anggaran === null ? null : current - anggaran, growth: growthPct(abs.current, abs.previous), isCurrency: true };
     };
 
     const rows: MatrixRow[] = [
-      withPLBudget('mx-rev', 'Revenue', absolutes.revenue, budget.isSampleData ? null : budget.lines.revenue),
-      withPLBudget('mx-gp', 'Gross Profit', absolutes.grossProfit, budget.isSampleData ? null : budget.lines.grossProfit),
-      withPLBudget('mx-ebitda', 'EBITDA', absolutes.ebitda, budget.isSampleData ? null : budget.lines.ebitda),
-      withPLBudget('mx-np', 'Net Profit', absolutes.netProfit, budget.isSampleData ? null : budget.lines.netProfit),
+      withPLBudget('mx-rev', 'Revenue', absolutes.revenue, bulanan?.revenue ?? null),
+      withPLBudget('mx-gp', 'Gross Profit', absolutes.grossProfit, bulanan?.grossProfit ?? null),
+      withPLBudget('mx-ebitda', 'EBITDA', absolutes.ebitda, bulanan?.ebitda ?? null),
+      withPLBudget('mx-np', 'Net Profit', absolutes.netProfit, bulanan?.netProfit ?? null),
       { id: 'mx-cash', metric: 'Cash', current: absolutes.cash.current * RP_JUTA, previous: absolutes.cash.previous * RP_JUTA, budget: null, variance: null, growth: growthPct(absolutes.cash.current, absolutes.cash.previous), isCurrency: true },
       { id: 'mx-ar', metric: 'Accounts Receivable', current: absolutes.ar.current * RP_JUTA, previous: absolutes.ar.previous * RP_JUTA, budget: null, variance: null, growth: growthPct(absolutes.ar.current, absolutes.ar.previous), isCurrency: true },
       { id: 'mx-ap', metric: 'Accounts Payable', current: absolutes.ap.current * RP_JUTA, previous: absolutes.ap.previous * RP_JUTA, budget: null, variance: null, growth: growthPct(absolutes.ap.current, absolutes.ap.previous), isCurrency: true },
     ];
 
     return { isSampleData: false, previousLabel: 'Previous Month', growthLabel: 'MoM Growth', rows };
-  }, [analytics, budget]);
+  }, [analytics, plan]);
 }
 
 function CellValue({ value, isCurrency, className = '' }: { value: number | string | null; isCurrency: boolean; className?: string }) {
   const { fx } = useCurrency();
   const display = value === null
     ? '–'
-    : typeof value === 'number' && isCurrency ? fx(formatIDR(value as number, true)) : String(value);
+    : typeof value === 'number' && isCurrency ? fx(rupiahShort(value as number)) : String(value);
   return (
     <td className={`px-4 py-3 text-right text-sm font-semibold tabular-nums ${className}`}>
       {display}
@@ -92,7 +90,7 @@ function CellValue({ value, isCurrency, className = '' }: { value: number | stri
 
 export default function PerformanceMatrix() {
   const { fx } = useCurrency();
-  const { rows, isSampleData, previousLabel, growthLabel } = useMatrixData();
+  const { rows, previousLabel, growthLabel } = useMatrixData();
 
   return (
     <div className="card-base">
@@ -100,7 +98,7 @@ export default function PerformanceMatrix() {
         <div>
           <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-foreground">Financial Performance Matrix</h3>
           <p data-zafeb-type="section-description" className="text-xs text-muted-foreground mt-0.5">
-            Key metrics with conditional formatting · {isSampleData ? 'FY 2026 YTD (sample)' : 'Current Month'}
+            The latest month against the month before and the monthly budget
           </p>
         </div>
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -117,7 +115,7 @@ export default function PerformanceMatrix() {
               <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Metric</th>
               <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Current</th>
               <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">{previousLabel}</th>
-              <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">{isSampleData ? 'FY Budget' : 'FY Budget (Target)'}</th>
+              <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Monthly budget</th>
               <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Budget Variance</th>
               <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">{growthLabel}</th>
             </tr>
@@ -132,7 +130,7 @@ export default function PerformanceMatrix() {
               const varBg = isFavorable === null ? '' : isFavorable ? 'bg-positive-subtle' : 'bg-negative-subtle';
 
               return (
-                <tr key={row.id} className="border-b border-border hover:bg-muted/30 transition-colors cursor-pointer">
+                <tr key={row.id} className="border-b border-border hover:bg-muted/30 transition-colors">
                   <td className="px-4 py-3 text-sm font-semibold text-foreground">{row.metric}</td>
                   <CellValue value={row.current} isCurrency={row.isCurrency} className="text-foreground" />
                   <CellValue value={row.previous} isCurrency={row.isCurrency} className="text-muted-foreground" />
@@ -142,7 +140,7 @@ export default function PerformanceMatrix() {
                       <span className="text-muted-foreground">–</span>
                     ) : (
                       <span className={`px-2 py-0.5 rounded-md ${varBg}`}>
-                        {varNum >= 0 ? '+' : ''}{fx(formatIDR(varNum, true))}
+                        {varNum >= 0 ? '+' : ''}{fx(rupiahShort(varNum))}
                       </span>
                     )}
                   </td>

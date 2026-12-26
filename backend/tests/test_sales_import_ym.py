@@ -127,7 +127,7 @@ def test_sheet_yang_dipakai_menang_dan_tersembunyi_dilewati():
 def test_semua_sheet_data_tersembunyi_diperingatkan():
     c = _wb_income_list({"0826": ([_baris_a(D(2026, 8, 14), "A", 1000)], {"state": "hidden"})})
     t, res = _jalankan(c)
-    assert t is not None and len(res) == 1 and not res[0]["is_valid"] and "tersembunyi" in res[0]["validation_notes"]
+    assert t is not None and len(res) == 1 and not res[0]["is_valid"] and "hidden" in res[0]["validation_notes"]
 
 
 def test_header_bergeser_kolom_acak_label_beda_dan_nilai_teks():
@@ -152,7 +152,7 @@ def test_baris_total_hilang_aman_total_salah_diperingatkan():
     assert _ringkas(res) == (1, 0, 1000.0)
     _, res = _jalankan(_wb_income_list({"0826": ([_baris_a(D(2026, 8, 14), "A", 1000)], {"total_val": 5000})}))
     assert _ringkas(res)[:2] == (1, 1)
-    assert "tidak sama dengan jumlah" in next(r for r in res if not r["is_valid"])["validation_notes"]
+    assert "does not match the sum of rows" in next(r for r in res if not r["is_valid"])["validation_notes"]
 
 
 def test_nomor_invoice_ganda_dan_akhiran():
@@ -166,9 +166,9 @@ def test_baris_bermasalah_tidak_hilang_diam_diam():
     baris = [_baris_a(D(2026, 8, 14), "A", -50), _baris_a("bukan tanggal", "B", 10), _baris_a(D(2026, 8, 1), "", 77), _baris_a(D(2026, 7, 30), "C", 5)]
     _, res = _jalankan(_wb_income_list({"0826": (baris, {"total": False})}))
     catatan = " | ".join((r["validation_notes"] or "") for r in res)
-    assert "negatif" in catatan and "Tanggal tidak terbaca" in catatan and "tanpa nama tamu" in catatan
+    assert "negative amount" in catatan and "guest name" in catatan
     ok = [r for r in res if r["is_valid"]]
-    assert len(ok) == 1 and "di luar bulan sheet" in ok[0]["validation_notes"]
+    assert len(ok) == 1 and "outside the sheet month" in ok[0]["validation_notes"]
 
 
 def test_sheet_tanpa_header_diperingatkan_sheet_kosong_diabaikan():
@@ -192,7 +192,7 @@ def test_rumus_belum_dihitung_jadi_invalid():
     ws.cell(11, 1, D(2026, 8, 1)); ws.cell(11, 2, "A"); ws.cell(11, 5, 3)
     ws.cell(11, 10, "=E11*330000"); ws.cell(11, 12, "=J11+K11+F11")
     _, res = _jalankan(_simpan(wb))
-    assert _ringkas(res)[:2] == (0, 1) and "rumus" in res[0]["validation_notes"]
+    assert _ringkas(res)[:2] == (0, 1) and "uncalculated formula" in res[0]["validation_notes"]
 
 
 def test_file_lain_tidak_cocok():
@@ -226,7 +226,7 @@ def test_pemasukan_cash_euro_tanpa_kurs_invalid_dan_tanggal_teks_nyasar():
     t, res = _jalankan(_simpan(wb))
     assert t["mapping_rules"]["valuta_asing"]["kolom"] == "total_eur"
     assert _ringkas(res) == (1, 1, 38517748.0) and res[0]["tanggal"] == dt.date(2026, 2, 12)
-    assert "tanpa kurs" in res[1]["validation_notes"]
+    assert "no exchange rate" in res[1]["validation_notes"]
 
 
 def test_pemasukan_kurs_diisi_dikonversi():

@@ -162,9 +162,9 @@ def test_jumlah_baris_pendapatan_usaha_menyesuaikan_jumlah_akun():
          "sub_kategori": None, "saldo_akhir": 0}
     )
     hasil = lapkeu.susun_laba_rugi_rekonsiliasi_fiskal_lampiran_spt_baku(laba_rugi, 2025)
-    baris_p = [b for b in hasil["baris"] if b["tipe"] == "akun" and b.get("kode", "").startswith("P0")]
+    baris_p = [b for b in hasil["baris"] if b["tipe"] == "akun" and (b.get("kode") or "").startswith("41")]
     assert len(baris_p) == 3
-    assert _cari_baris(hasil["baris"], kode="P03")["uraian"] == "Pendapatan Mobilisasi/Demobilisasi"
+    assert _cari_baris(hasil["baris"], kode="4103")["uraian"] == "Pendapatan Mobilisasi/Demobilisasi"
 
 
 def test_client_tanpa_beban_penyusutan_tetap_tampil_1_baris_placeholder():
@@ -189,7 +189,7 @@ def test_akun_pendapatan_lain_lain_masuk_seksi_terpisah():
          "sub_kategori": "Lain-lain", "saldo_akhir": 5_000_000}
     )
     hasil = lapkeu.susun_laba_rugi_rekonsiliasi_fiskal_lampiran_spt_baku(laba_rugi, 2025)
-    pl01 = _cari_baris(hasil["baris"], kode="PL01")
+    pl01 = _cari_baris(hasil["baris"], kode="6101")
     assert pl01["uraian"] == "Pendapatan Bunga Bank"
     assert pl01["komersial"] == 5_000_000
     # Tidak ikut ke JUMLAH PENDAPATAN USAHA (itu cuma pendapatan usaha)

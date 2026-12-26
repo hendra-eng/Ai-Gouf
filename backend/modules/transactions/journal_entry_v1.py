@@ -179,6 +179,7 @@ class JeDraftLineInput(BaseModel):
     description: Optional[str] = None
     debit: float = 0
     credit: float = 0
+    party: Optional[str] = Field(None, max_length=200)  # vendor / customer, untuk rincian AR / AP
     cost_center: Optional[str] = Field(None, max_length=100)
     branch: Optional[str] = Field(None, max_length=150)
     department: Optional[str] = Field(None, max_length=150)
@@ -248,6 +249,7 @@ class JeDraftLineCreateRequest(BaseModel):
     description: Optional[str] = None
     debit: float = 0
     credit: float = 0
+    party: Optional[str] = Field(None, max_length=200)  # vendor / customer, untuk rincian AR / AP
     cost_center: Optional[str] = Field(None, max_length=100)
     branch: Optional[str] = Field(None, max_length=150)
     department: Optional[str] = Field(None, max_length=150)
@@ -262,6 +264,7 @@ class JeDraftLineUpdateRequest(BaseModel):
     description: Optional[str] = None
     debit: Optional[float] = None
     credit: Optional[float] = None
+    party: Optional[str] = Field(None, max_length=200)  # vendor / customer, untuk rincian AR / AP
     cost_center: Optional[str] = Field(None, max_length=100)
     branch: Optional[str] = Field(None, max_length=150)
     department: Optional[str] = Field(None, max_length=150)

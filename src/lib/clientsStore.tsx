@@ -149,11 +149,11 @@ function petakanDariBackend(row: BackendManagementClient): Client {
     // status_pkp (PKP/bukan) dipakai sebagai proxy tax-status yang paling
     // dekat maknanya, sisanya masih placeholder sampai modul laporan
     // keuangan/health-score disambungkan ke tabel ini.
-    taxStatus: row.status_pkp ? 'Compliant' : 'Pending',
-    accountingStatus: 'Pending Review',
+    taxStatus: (row.status_pkp ? 'PKP' : 'Non-PKP') as Client['taxStatus'],
+    accountingStatus: 'Checking…' as Client['accountingStatus'],
     assignedAccountant: row.akuntan_penanggung_jawab || '-',
     financials: { revenue: 0, netProfit: 0, cash: 0, ar: 0, ap: 0, grossMargin: 0, revenueGrowth: 0, trendData: [0, 0, 0, 0, 0, 0, 0, 0] },
-    healthScore: { overall: 50, liquidity: 50, profitability: 50, cashFlow: 50, solvency: 50, compliance: 50 },
+    healthScore: { overall: -1, liquidity: -1, profitability: -1, cashFlow: -1, solvency: -1, compliance: -1 },
     joinDate: formatTanggal(row.tanggal_mulai_kerjasama || row.created_at),
     lastActivity: formatTanggal(row.edited_at || row.created_at),
     contactName: row.nama_pic || '-',
@@ -162,7 +162,7 @@ function petakanDariBackend(row: BackendManagementClient): Client {
     npwp: row.npwp || '-',
     address: row.alamat || '-',
     logo: row.logo || null,
-    aiInsight: 'New client — insufficient data for AI assessment yet.',
+    aiInsight: 'The figures are still loading.',
   };
 }
 

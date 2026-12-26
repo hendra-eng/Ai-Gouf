@@ -104,6 +104,9 @@ class Pelunasan:
     reversal_date: Optional[date]
     journal_voucher_no: Optional[str] = None
     reversal_voucher_no: Optional[str] = None
+    item_id: Optional[str] = None            # pasangan dari jurnal: id baris lawannya (journal_items)
+    manual: bool = False
+    tanggal_asal: Optional[date] = None
 
 
 @dataclass
@@ -128,6 +131,9 @@ class Dok:
     pending: Decimal = NOL                   # alokasi draft/approved (belum mengubah saldo)
     fx: Optional[Tuple[str, Decimal, Decimal]] = None      # (mata uang, kurs pencatatan, total valas) kalau dokumen valas
     asing: Dict[str, Decimal] = field(default_factory=dict)  # alokasi valas {'posted', 'pending'}
+    sumber: str = ""                         # '' = invoice / bill; 'journal_entry' / 'cash_bank' = baris jurnal (journal_items)
+    sumber_id: str = ""
+    kredit: bool = False                     # pembayaran dari jurnal: total & sisa negatif (mengurangi saldo pihak)
 
     def dibayar(self, per: date) -> Decimal:
         n = self.lain if self.tanggal <= per else NOL
@@ -145,9 +151,13 @@ class Dok:
         if self.tanggal > per:
             return NOL
         s = self.effective_total(per) - self.dibayar(per)
+        if self.kredit:
+            return s if s < -TOL else NOL
         return s if s > TOL else NOL
 
     def telat(self, per: date) -> int:
+        if self.sumber and self.tempo_perkiraan:      # jurnal tidak punya jatuh tempo: umurnya tidak diketahui, jangan ditebak
+            return 0
         return (per - self.jatuh_tempo).days
 
     def bayar_terakhir(self, per: date) -> Optional[date]:
@@ -168,6 +178,8 @@ def _bucket(hari: int) -> str:
 
 
 def _status(d: Dok, per: date) -> str:
+    if d.kredit:
+        return "unapplied" if d.sisa(per) else "applied"
     if d.sisa(per) <= NOL:
         return "paid"
     if d.telat(per) > 0:
@@ -306,10 +318,23 @@ def _muat_dokumen(session, kid: str, sisi: Sisi, kecuali_tx: Optional[str] = Non
                 d.lain = d.total - via_kas
             if bayar_awal.get(d.id, NOL) > d.lain:
                 d.lain = min(bayar_awal[d.id], d.total)
+    from . import journal_items
+    sebut = journal_items.alias(session, kid, sisi.kode)    # nama yang sudah digabung orang di halaman AR / AP
+    for d in hasil.values():
+        d.pihak = sebut.get(d.pihak, d.pihak)
     from ..transactions.settlement_balances import history
     for ident,events in history(session,kid,"sales" if sisi.kode=="ar" else "purchase",list(hasil)).items():
         if ident in hasil:hasil[ident].adjustments=events
     return sorted(hasil.values(), key=lambda d: (d.tanggal, d.no))
+
+
+def muat_lengkap(session, kid: str, sisi: Sisi, docs: Optional[List[Dok]] = None) -> List[Dok]:
+    """Invoice / bill DAN tagihan yang dicatat lewat jurnal. Dipakai tampilan; Record Receipt / Payment, Settlement, dan FX tetap
+    memakai _muat_dokumen, karena jurnal tidak bisa dilunasi dari sana."""
+    from . import journal_items as ji
+    docs = _muat_dokumen(session, kid, sisi) if docs is None else docs
+    jurnal = ji.ke_dokumen(ji.muat(session, kid, sisi.kode, {d.pihak for d in docs}, {d.akun_kode for d in docs}))
+    return sorted([*docs, *jurnal], key=lambda d: (d.tanggal, d.no)) if jurnal else docs
 
 
 # ============================================================
@@ -320,14 +345,17 @@ def _dok_dict(d: Dok, per: date) -> Dict[str, Any]:
     sisa = d.sisa(per)
     hari = d.telat(per)
     return {
-        "id": d.id, "no": d.no, "ref_no": d.ref_no,
+        "id": d.id, "no": d.no, "ref_no": d.ref_no, "source": d.sumber or "document", "source_id": d.sumber_id or d.id,
+        "no_due_date": bool(d.sumber and d.tempo_perkiraan),
         "journal_voucher_no": d.journal_voucher_no, "is_opening_balance": d.is_opening_balance, "party": d.pihak, "party_tax_id": d.npwp,
         "date": d.tanggal, "due_date": d.jatuh_tempo, "due_date_estimated": d.tempo_perkiraan,
-        "original_total": bc._f(d.total), "adjustment": bc._f(d.effective_total(per)-d.total), "total": bc._f(d.effective_total(per)), "paid": bc._f(min(d.dibayar(per), d.effective_total(per))), "outstanding": bc._f(sisa),
-        "in_process": bc._f(d.pending), "available": bc._f(max(sisa - d.pending, NOL)),
+        "original_total": bc._f(d.total), "adjustment": bc._f(d.effective_total(per)-d.total), "total": bc._f(d.effective_total(per)), "paid": bc._f(d.dibayar(per) if d.kredit else min(d.dibayar(per), d.effective_total(per))), "outstanding": bc._f(sisa),
+        "in_process": bc._f(d.pending), "available": 0.0 if d.sumber else bc._f(max(sisa - d.pending, NOL)),
         "days_overdue": max(hari, 0) if sisa > 0 else 0, "bucket": _bucket(hari) if sisa > 0 else None,
         "status": _status(d, per), "account_code": d.akun_kode, "account_name": d.akun_nama,
         "description": d.keterangan, "last_payment_date": d.bayar_terakhir(per),
+        **({"matches": [{"id": p.item_id, "no": p.tx_number, "journal_voucher_no": p.journal_voucher_no, "date": p.tanggal_asal,
+                         "amount": bc._f(abs(p.nilai)), "manual": p.manual} for p in d.pelunasan if p.tanggal <= per]} if d.sumber else {}),
         **bc._info_fx_dict(d.fx, d.asing, d.effective_total(per), d.dibayar(per), d.pending),
     }
 
@@ -342,10 +370,16 @@ def _rekap_pihak(docs: List[Dok], per: date, termasuk_nol: bool, dengan_detail: 
         if d.tanggal > per:
             continue
         p = pihak.setdefault(d.pihak, {"party": d.pihak, "party_tax_id": d.npwp, "buckets": _ember_kosong(),
-                                        "total": NOL, "invoice_count": 0, "open_count": 0, "invoices": []})
+                                        "total": NOL, "unapplied": NOL, "invoice_count": 0, "open_count": 0, "invoices": []})
         p["party_tax_id"] = p["party_tax_id"] or d.npwp
-        p["invoice_count"] += 1
         sisa = d.sisa(per)
+        if d.kredit:
+            p["unapplied"] += sisa
+            p["total"] += sisa
+            if sisa and dengan_detail:
+                p["invoices"].append(_dok_dict(d, per))
+            continue
+        p["invoice_count"] += 1
         if sisa <= 0:
             continue
         p["buckets"][_bucket(d.telat(per))] += sisa
@@ -353,7 +387,7 @@ def _rekap_pihak(docs: List[Dok], per: date, termasuk_nol: bool, dengan_detail: 
         p["open_count"] += 1
         if dengan_detail:
             p["invoices"].append(_dok_dict(d, per))
-    baris = [p for p in pihak.values() if termasuk_nol or p["total"] > 0]
+    baris = [p for p in pihak.values() if termasuk_nol or p["total"] or p["unapplied"]]
     baris.sort(key=lambda p: (-p["total"], p["party"]))
     total = _ember_kosong()
     for p in baris:
@@ -361,10 +395,11 @@ def _rekap_pihak(docs: List[Dok], per: date, termasuk_nol: bool, dengan_detail: 
             total[b] += p["buckets"][b]
     for p in baris:
         p["buckets"] = {b: bc._f(v) for b, v in p["buckets"].items()}
-        p["total"] = bc._f(p["total"])
+        p["total"], p["unapplied"] = bc._f(p["total"]), bc._f(p["unapplied"])
+    lebih = sum((Decimal(str(p["unapplied"])) for p in baris), NOL)
     return {
         "as_of": per, "rows": baris,
-        "totals": {"buckets": {b: bc._f(v) for b, v in total.items()}, "total": bc._f(sum(total.values(), NOL))},
+        "totals": {"buckets": {b: bc._f(v) for b, v in total.items()}, "unapplied": bc._f(lebih), "total": bc._f(sum(total.values(), NOL) + lebih)},
     }
 
 
@@ -410,13 +445,20 @@ def _total_telat(docs: List[Dok], per: date) -> Decimal:
 
 
 def _jumlah_pihak(docs: List[Dok], per: date) -> int:
-    return len({d.pihak for d in docs if d.sisa(per) > 0})
+    saldo: Dict[str, Decimal] = {}
+    for d in docs:
+        saldo[d.pihak] = saldo.get(d.pihak, NOL) + d.sisa(per)
+    return sum(1 for v in saldo.values() if abs(v) > TOL)
 
 
 def _terkumpul(docs: List[Dok], awal: date, akhir: date) -> Decimal:
     """Pelunasan bersih lewat Cash & Bank di [awal, akhir] (pembalik mengurangi di tanggal pembaliknya)."""
     n = NOL
     for d in docs:
+        if d.sumber:      # dari jurnal: pembayarannya sendiri, di tanggal jurnalnya
+            if d.kredit and awal <= d.tanggal <= akhir:
+                n -= d.total
+            continue
         for p in d.pelunasan:
             if awal <= p.tanggal <= akhir:
                 n += p.nilai
@@ -549,7 +591,7 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
         def aksi(session):
             per = as_of or _hari_ini()
             lalu = _akhir_bulan_lalu(per)
-            docs = _muat_dokumen(session, kid, sisi)
+            docs = muat_lengkap(session, kid, sisi)
             awal_bulan = per.replace(day=1)
             awal_bulan_lalu = lalu.replace(day=1)
 
@@ -574,7 +616,7 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
                 akhir = min(_geser_bulan(per, i + 1) - timedelta(days=1), per)
                 tren.append({
                     "month": f"{awal:%Y-%m}",
-                    "invoiced": bc._f(sum((d.total for d in docs if awal <= d.tanggal <= akhir), NOL)),
+                    "invoiced": bc._f(sum((d.total for d in docs if not d.kredit and awal <= d.tanggal <= akhir), NOL)),
                     "collected": bc._f(_terkumpul(docs, awal, akhir)),
                     "balance": bc._f(_total_sisa(docs, akhir)),
                 })
@@ -592,6 +634,9 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
                     "avg_days_to_settle_prev": _rata_hari_tagih(docs, awal_bulan_lalu, lalu),
                     "parties_with_balance": _jumlah_pihak(docs, per), "parties_with_balance_prev": _jumlah_pihak(docs, lalu),
                     "open_count": sum(1 for d in docs if d.sisa(per) > 0),
+                    "unapplied": bc._f(sum((d.sisa(per) for d in docs if d.kredit), NOL)),
+                    "unapplied_count": sum(1 for d in docs if d.kredit and d.sisa(per)),
+                    "no_due_date_count": sum(1 for d in docs if d.sumber and not d.kredit and d.tempo_perkiraan and d.sisa(per) > 0),
                     "overdue_count": sum(1 for d in docs if d.sisa(per) > 0 and d.telat(per) > 0),
                 },
                 "aging": [{"bucket": b, "amount": bc._f(ember[b]["amount"]), "count": ember[b]["count"]} for b in BUCKETS],
@@ -611,7 +656,7 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
         from . import control_check
         company_access(_u, kid)
         return bc._respon(lambda session: control_check.periksa(
-            session, kid, sisi.kode, _muat_dokumen(session, kid, sisi), as_of or _hari_ini(), detail))
+            session, kid, sisi.kode, muat_lengkap(session, kid, sisi), as_of or _hari_ini(), detail))
 
     @router.get("/invoices", summary=f"Daftar {D} posted + saldo, aging & status per tanggal (as_of)")
     def daftar_dokumen(
@@ -619,6 +664,7 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
         as_of: Optional[date] = Query(None),
         party: Optional[str] = Query(None),
         only_open: bool = Query(False),
+        include_journals: bool = Query(False, description="Sertakan tagihan & pembayaran yang dicatat lewat jurnal (tidak bisa dilunasi dari sini)"),
         exclude_settlement: Optional[UUID] = Query(None, description="Abaikan alokasi pending transaksi ini (form edit)"),
         _u: Dict[str, Any] = Depends(get_current_user_v1),
     ):
@@ -629,12 +675,14 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
         def aksi(session):
             per = as_of or _hari_ini()
             docs = _muat_dokumen(session, kid, sisi, str(exclude_settlement) if exclude_settlement else None)
+            if include_journals:
+                docs = muat_lengkap(session, kid, sisi, docs)
             target = _norm_pihak(party) if party else None
             hasil = []
             for d in docs:
                 if d.tanggal > per or (target and d.pihak != target):
                     continue
-                if only_open and d.sisa(per) <= 0:
+                if not d.sisa(per) and (only_open or d.kredit):    # pembayaran jurnal yang sudah terpasang tampil di tagihannya
                     continue
                 hasil.append(_dok_dict(d, per))
             hasil.sort(key=lambda r: (r["date"], r["no"]), reverse=True)
@@ -651,7 +699,7 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
 
         def aksi(session):
             per = as_of or _hari_ini()
-            return _rekap_pihak(_muat_dokumen(session, kid, sisi), per, include_zero, include_details)
+            return _rekap_pihak(muat_lengkap(session, kid, sisi), per, include_zero, include_details)
         return bc._respon(aksi)
 
     @router.get("/parties", summary=f"Daftar {P} (dari {D} posted) + saldo hari ini")
@@ -663,12 +711,14 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
         def aksi(session):
             per = _hari_ini()
             hasil: Dict[str, Dict[str, Any]] = {}
-            for d in _muat_dokumen(session, kid, sisi):
+            for d in muat_lengkap(session, kid, sisi):
                 p = hasil.setdefault(d.pihak, {"name": d.pihak, "tax_id": d.npwp, "invoice_count": 0,
                                                "open_count": 0, "outstanding": NOL, "overdue": NOL})
                 p["tax_id"] = p["tax_id"] or d.npwp
-                p["invoice_count"] += 1
+                p["invoice_count"] += 0 if d.kredit else 1
                 s = d.sisa(per)
+                if s < 0:
+                    p["outstanding"] += s
                 if s > 0:
                     p["open_count"] += 1
                     p["outstanding"] += s
@@ -691,7 +741,7 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
             if date_to < date_from:
                 raise _Gagal("The end date cannot be earlier than the start date.")
             target = _norm_pihak(party)
-            docs = [d for d in _muat_dokumen(session, kid, sisi) if d.pihak == target]
+            docs = [d for d in muat_lengkap(session, kid, sisi) if d.pihak == target]
             sebelum = date_from - timedelta(days=1)
             awal = _total_sisa(docs, sebelum)
             baris: List[Dict[str, Any]] = []
@@ -709,15 +759,20 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
             correction_vouchers = {(str(e.id), rev): je_vouchers.get(str(j)) for e in events
                                    for rev, j in ((False, e.journal_id), (True, e.reversal_journal_id)) if j}
             for d in docs:
+                if d.sumber and d.kredit:
+                    if date_from <= d.tanggal <= date_to:
+                        baris.append({"date": d.tanggal, "type": "settlement", "number": d.no, "journal_voucher_no": d.journal_voucher_no,
+                                      "description": d.keterangan or sisi.aksi, "due_date": None, "charge": NOL, "settlement": -d.total})
+                    continue
                 if date_from <= d.tanggal <= date_to:
                     baris.append({"date": d.tanggal, "type": D, "number": d.no, "journal_voucher_no": d.journal_voucher_no,
                                   "is_opening_balance": d.is_opening_balance, "description": d.keterangan or "",
-                                  "due_date": d.jatuh_tempo, "charge": d.total, "settlement": NOL})
+                                  "due_date": None if d.sumber and d.tempo_perkiraan else d.jatuh_tempo, "charge": d.total, "settlement": NOL})
                     if d.lain > 0:
                         baris.append({"date": d.tanggal, "type": "settled_outside", "number": d.no,
                                       "description": f"Settled outside Cash & Bank ({d.no})", "due_date": None,
                                       "charge": NOL, "settlement": d.lain})
-                for p in d.pelunasan:
+                for p in ([] if d.sumber else d.pelunasan):   # pembayaran jurnal sudah ditulis sebagai barisnya sendiri
                     if date_from <= p.tanggal <= date_to:
                         baris.append({"date": p.tanggal, "type": "settlement", "number": p.tx_number, "journal_voucher_no": p.journal_voucher_no,
                                       "description": f"{sisi.aksi} for {d.no}", "due_date": None,

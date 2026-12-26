@@ -86,7 +86,7 @@ export default function RetainedEarningsAnalysis({ isSampleData, steps, periodLa
           {/* Summary note */}
           {ending && (
             <div className="mt-4 bg-muted/50 rounded-lg px-4 py-3 text-[11px] text-muted-foreground">
-              Retained earnings of <span className="font-semibold text-foreground">{fx(formatMoney(ending.amount, 'IDR'))}</span> represents accumulated undistributed profits. This connects directly to the Balance Sheet equity section and is reconciled with the Profit &amp; Loss statement.
+              Retained earnings of <span className="font-semibold text-foreground">{fx(formatMoney(ending.amount, 'IDR'))}</span> is the profit kept in the company, including this year's profit.
             </div>
           )}
         </>

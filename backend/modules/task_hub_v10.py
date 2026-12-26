@@ -160,7 +160,7 @@ def batch_candidates(batch_id:UUID,management_client_id:UUID,kind:Kind,page:int=
         if not batch:fail("Import batch not found in this company.",404)
         if batch.status!="committed":fail("Only a committed import batch has native task sources.",409)
         targets=s.query(ImportTarget.module,ImportTarget.resource_id,ImportTarget.row_numbers).filter(ImportTarget.client_id==cid,ImportTarget.batch_id==str(batch_id),ImportTarget.module==batch.module).order_by(ImportTarget.number,ImportTarget.resource_id).limit(301).all()
-        if len(targets)>300:fail("Batch exceeds the V8 source limit; use ordinary source search.",409)
+        if len(targets)>300:fail("Batch exceeds the import batch limit; use ordinary source search.",409)
         ids=[x.resource_id for x in targets];r=records(cid)
         native={str(x.id):dictrow(x) for x in s.execute(select(r).where(r.c.module==batch.module,r.c.id.in_(ids))).all()} if ids else {}
         active={str(x.resource_id):dict(id=x.id,status=x.status) for x in s.query(T.resource_id,T.id,T.status).filter(T.client_id==cid,T.module==batch.module,T.kind==kind,T.status.in_(p.ACTIVE),T.resource_id.in_(ids)).all()} if ids else {}

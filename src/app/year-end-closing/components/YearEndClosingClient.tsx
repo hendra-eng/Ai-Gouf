@@ -1,9 +1,9 @@
 'use client';
 
 // Management > Year-End Closing (layout mengikuti dataset/picture/Template UI/
-// Year closing/1.jpeg): KPI semua klien, Daftar Tahun Buku (semua klien),
+// Year closing/1.jpeg): KPI semua klien, Fiscal years (semua klien),
 // Detail Tahun yang Sudah Ditutup (snapshot, jurnal penutup, audit trail),
-// Dampak ke Modul Lain, dan drawer Pre-Closing Checklist di kanan.
+// What closing changes elsewhere, dan drawer Pre-Closing Checklist di kanan.
 // Backend: modules/management/year_end_closing_v1.py.
 
 import ZafebSelect from '@/components/shared/ZafebSelect';
@@ -88,7 +88,7 @@ export default function YearEndClosingClient() {
         <div data-zafeb-header="true" className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Year-End Closing</h1>
-            <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">Kelola proses penutupan tahun buku, snapshot saldo akhir, dan audit trail closing per klien.</p>
+            <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">Close a fiscal year, keep its final balances, and see who closed it.</p>
           </div>
           <button onClick={reload} disabled={loading}
             className="inline-flex w-fit items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-medium text-neutral-700 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:opacity-50">
@@ -99,23 +99,23 @@ export default function YearEndClosingClient() {
         {error && <div className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <KpiCard icon={CalendarDays} tone="sky" label="Open Fiscal Years" value={kpi?.open} hint="Tahun buku belum ditutup" />
-          <KpiCard icon={CheckCircle2} tone="green" label="Closed Fiscal Years" value={kpi?.closed} hint="Tahun buku sudah ditutup" />
-          <KpiCard icon={RotateCcw} tone="orange" label="Re-opened Cases" value={kpi?.reopened} hint="Pernah dibuka kembali" />
-          <KpiCard icon={Hourglass} tone="amber" label="Pending Pre-Closing Checks" value={kpi?.pending_checks} hint="Menunggu pengecekan" />
+          <KpiCard icon={CalendarDays} tone="sky" label="Open Fiscal Years" value={kpi?.open} hint="Not closed yet" />
+          <KpiCard icon={CheckCircle2} tone="green" label="Closed Fiscal Years" value={kpi?.closed} hint="Closed" />
+          <KpiCard icon={RotateCcw} tone="orange" label="Re-opened Cases" value={kpi?.reopened} hint="Opened again after closing" />
+          <KpiCard icon={Hourglass} tone="amber" label="Pending Pre-Closing Checks" value={kpi?.pending_checks} hint="Waiting to be checked" />
         </div>
 
-        {/* ---------------- Daftar Tahun Buku ---------------- */}
+        {/* ---------------- Fiscal years ---------------- */}
         <section className="card-elevated-md rounded-xl">
           <div className="flex flex-col gap-3 px-5 pb-3 pt-5 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Daftar Tahun Buku</h2>
-              <p className="mt-0.5 text-xs text-neutral-500">Daftar tahun buku per klien beserta status penutupan.</p>
+              <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Fiscal years</h2>
+              <p className="mt-0.5 text-xs text-neutral-500">Every company and year, with its closing status.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <label className="flex w-full items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 shadow-sm focus-within:border-neutral-700 focus-within:ring-2 focus-within:ring-neutral-300 sm:w-72">
                 <Search size={14} className="text-neutral-500" />
-                <input value={q} onChange={e => setQ(e.target.value)} placeholder="Cari klien atau tahun buku..."
+                <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search company or year…"
                   className="w-full bg-transparent text-sm placeholder:text-neutral-500 focus:outline-none" />
               </label>
               <FilterMenu status={statusFilter} onStatus={setStatusFilter} activeOnly={activeOnly} onActiveOnly={setActiveOnly} hasActive={!!activeClientId} />
@@ -126,7 +126,7 @@ export default function YearEndClosingClient() {
             <table className="w-full min-w-[980px] select-text border-separate border-spacing-0 text-sm">
               <thead>
                 <tr className="bg-neutral-300 text-left">
-                  <th className="whitespace-nowrap border-b border-t border-neutral-800 px-3 py-2.5 text-xs font-bold text-black">Klien</th>
+                  <th className="whitespace-nowrap border-b border-t border-neutral-800 px-3 py-2.5 text-xs font-bold text-black">Company</th>
                   <th className="whitespace-nowrap border-b border-t border-neutral-800 px-3 py-2.5 text-xs font-bold text-black">Fiscal Year</th>
                   <th className="whitespace-nowrap border-b border-t border-neutral-800 px-3 py-2.5 text-xs font-bold text-black">Start Date</th>
                   <th className="whitespace-nowrap border-b border-t border-neutral-800 px-3 py-2.5 text-xs font-bold text-black">End Date</th>
@@ -141,7 +141,7 @@ export default function YearEndClosingClient() {
                 {loading && !data ? (
                   [0, 1, 2, 3].map(i => <tr key={i}><td colSpan={9} className="px-3 py-3"><div className="h-5 animate-pulse rounded bg-neutral-100" /></td></tr>)
                 ) : halaman.length === 0 ? (
-                  <tr><td colSpan={9} className="px-3 py-10 text-center text-xs text-neutral-500">Tidak ada tahun buku yang cocok.</td></tr>
+                  <tr><td colSpan={9} className="px-3 py-10 text-center text-xs text-neutral-500">No fiscal year matches.</td></tr>
                 ) : halaman.map(y => (
                   <YearRow key={kunci(y)} y={y} selected={kunci(y) === detailKey}
                     onClose={() => setDrawer({ year: y, mode: 'close' })}
@@ -156,7 +156,7 @@ export default function YearEndClosingClient() {
           </div>
           {filtered.length > PER_HALAMAN && (
             <div className="flex items-center justify-between border-t border-neutral-200 bg-neutral-50 px-5 py-3 text-xs font-medium text-neutral-500">
-              <span>{page * PER_HALAMAN + 1}–{Math.min(filtered.length, (page + 1) * PER_HALAMAN)} dari {filtered.length}</span>
+              <span>{page * PER_HALAMAN + 1}–{Math.min(filtered.length, (page + 1) * PER_HALAMAN)} of {filtered.length}</span>
               <div className="flex gap-1.5">
                 <button disabled={page === 0} onClick={() => setPage(p => p - 1)} className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-neutral-700 shadow-sm hover:border-neutral-700 hover:bg-neutral-50 disabled:opacity-40">Prev</button>
                 <button disabled={page >= jumlahHalaman - 1} onClick={() => setPage(p => p + 1)} className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-neutral-700 shadow-sm hover:border-neutral-700 hover:bg-neutral-50 disabled:opacity-40">Next</button>
@@ -336,8 +336,8 @@ function ClosedDetail({ options, selectedKey, onSelect, tick, onGl }: {
     <section className="card-elevated-md rounded-xl">
       <div className="flex flex-col gap-3 px-5 pb-3 pt-5 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Detail Tahun yang Sudah Ditutup</h2>
-          <p className="mt-0.5 text-xs text-neutral-500">Informasi detail dan snapshot keuangan untuk tahun buku yang telah ditutup.</p>
+          <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Closed year details</h2>
+          <p className="mt-0.5 text-xs text-neutral-500">The figures exactly as they stood at closing.</p>
         </div>
         {options.length > 0 && (
           <label className="relative flex w-full items-center rounded-lg border border-neutral-300 bg-white shadow-sm sm:w-80">
@@ -356,8 +356,8 @@ function ClosedDetail({ options, selectedKey, onSelect, tick, onGl }: {
         {options.length === 0 ? (
           <div className="flex flex-col items-center rounded-[10px] border border-dashed border-neutral-300 px-6 py-12 text-center">
             <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 ring-1 ring-neutral-200"><CalendarDays size={20} /></span>
-            <p className="text-sm font-semibold text-neutral-900">Belum ada tahun buku yang ditutup</p>
-            <p className="mt-1 max-w-md text-xs text-neutral-500">Klik &quot;Close FY&quot; pada tahun buku yang sudah berakhir untuk menjalankan checklist dan menutupnya.</p>
+            <p className="text-sm font-semibold text-neutral-900">No year has been closed yet</p>
+            <p className="mt-1 max-w-md text-xs text-neutral-500">Use Close FY on a year that has ended. The app runs the checks first.</p>
           </div>
         ) : err ? (
           <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>
@@ -406,7 +406,7 @@ function ClosedDetail({ options, selectedKey, onSelect, tick, onGl }: {
                   <dd>
                     <Link href={glLink(d.period_end)} onClick={() => onGl(d)}
                       className="inline-flex items-center gap-1 rounded-md bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-800 ring-1 ring-neutral-200 hover:underline">
-                      <FileText size={11} /> Lihat di General Ledger
+                      <FileText size={11} /> Open the General Ledger
                     </Link>
                   </dd>
                   <dt className="text-neutral-500">Retained Earnings</dt>
@@ -415,7 +415,7 @@ function ClosedDetail({ options, selectedKey, onSelect, tick, onGl }: {
                   <dd className="text-neutral-900">{d.closed_by_name || '—'}</dd>
                   <dt className="text-neutral-500">Closed At</dt>
                   <dd className="text-neutral-900">{formatDateTime(d.closed_at)}</dd>
-                  <dt className="text-neutral-500">Catatan</dt>
+                  <dt className="text-neutral-500">Notes</dt>
                   <dd className="text-neutral-900">{d.notes || '—'}</dd>
                   {d.status === 'reopened' && (
                     <>
@@ -442,7 +442,7 @@ function ClosedDetail({ options, selectedKey, onSelect, tick, onGl }: {
                         </div>
                         <div className="shrink-0 text-right text-[11px] text-neutral-500">
                           <p>{formatDateTime(s.at)}</p>
-                          <p>oleh {s.by || '—'}</p>
+                          <p>by {s.by || '—'}</p>
                         </div>
                       </li>
                     );
@@ -453,7 +453,7 @@ function ClosedDetail({ options, selectedKey, onSelect, tick, onGl }: {
 
             {d.in_sync === false && (
               <p className="mt-4 flex items-center gap-1.5 text-[11px] text-amber-700">
-                <AlertTriangle size={12} /> Angka laba sekarang berbeda dari saat ditutup karena jurnal di tahun itu berubah. Lihat akunnya di Financial Statements &gt; Closed Years; Re-open lalu close ulang untuk memperbarui jurnal penutup.
+                <AlertTriangle size={12} /> The profit is now different from when the year was closed, because its journals changed. See the accounts in Financial Statements &gt; Closed Years, then re-open and close the year again.
               </p>
             )}
           </div>
@@ -474,13 +474,13 @@ function SnapRow({ label, value }: { label: string; value: number | null | undef
 
 function ImpactPanel() {
   const items = [
-    { icon: Building2, t: 'Transactions', d: 'Posting atau edit jurnal bertanggal di FY yang sudah ditutup akan ditolak dengan pesan "falls in a closed period" (Sales, Purchase, Journal Entry, Cash & Bank).', href: '/transactions/journal-entry' },
-    { icon: FileText, t: 'Financial Statements', d: 'Label kecil "FY 2025 closed" muncul di Balance Sheet, Profit & Loss, Cash Flow dan Changes in Equity.', href: '/financial-statements/balance-sheet' },
-    { icon: Settings2, t: 'Settings > Account Mapping', d: 'Akun Retained Earnings dipakai sebagai default tujuan laba tahun berjalan saat closing.', href: '/settings' },
+    { icon: Building2, t: 'Transactions', d: 'Journals dated in a closed year can no longer be posted or changed.', href: '/transactions/journal-entry' },
+    { icon: FileText, t: 'Financial Statements', d: 'The statements show a label for each closed year.', href: '/financial-statements/balance-sheet' },
+    { icon: Settings2, t: 'Settings > Account Mapping', d: 'The Retained Earnings account receives the profit at closing.', href: '/settings' },
   ];
   return (
     <section className="rounded-[10px] border border-neutral-300 border-l-[3px] border-l-neutral-800 bg-neutral-50 p-5">
-      <h2 data-zafeb-type="card-title" className="mb-3 flex items-center gap-2 text-sm font-semibold text-neutral-900"><Info size={16} /> Dampak ke Modul Lain</h2>
+      <h2 data-zafeb-type="card-title" className="mb-3 flex items-center gap-2 text-sm font-semibold text-neutral-900"><Info size={16} /> What closing changes elsewhere</h2>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {items.map(({ icon: Icon, t, d, href }) => (
           <Link key={t} href={href} className="group flex items-start gap-3">
@@ -591,8 +591,8 @@ function ChecklistDrawer({ year, mode, onCancel, onDone }: { year: WorkspaceYear
             <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-neutral-900">Pre-Closing Checklist – FY {year.fiscal_year}</h3>
             <p data-zafeb-type="section-description" className="mt-1 text-xs text-neutral-500">
               {mode === 'view'
-                ? `Hasil checklist saat FY ${year.fiscal_year} ditutup${snapshot?.snapshot.checked_at ? ` (${formatDateTime(snapshot.snapshot.checked_at)})` : ''}.`
-                : 'Pastikan semua persyaratan terpenuhi sebelum melakukan penutupan tahun buku.'}
+                ? `Checks when FY ${year.fiscal_year} was closed${snapshot?.snapshot.checked_at ? ` (${formatDateTime(snapshot.snapshot.checked_at)})` : ''}.`
+                : 'Every check must pass before the year can be closed.'}
             </p>
           </div>
           <button onClick={onCancel} disabled={saving} className="rounded-lg p-1 text-neutral-500 hover:bg-neutral-100"><X size={18} /></button>
@@ -600,9 +600,9 @@ function ChecklistDrawer({ year, mode, onCancel, onDone }: { year: WorkspaceYear
 
         <div className="flex-1 space-y-4 overflow-y-auto px-5 pb-4">
           <div className="rounded-[10px] border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs">
-            <p className="text-neutral-500">Klien</p>
+            <p className="text-neutral-500">Company</p>
             <p className="mb-2 text-sm font-semibold uppercase text-neutral-900">{year.client_name}</p>
-            <p className="text-neutral-500">Periode</p>
+            <p className="text-neutral-500">Period</p>
             <p className="text-sm text-neutral-900">{formatDate(year.period_start)} – {formatDate(year.period_end)}</p>
           </div>
 
@@ -637,7 +637,7 @@ function ChecklistDrawer({ year, mode, onCancel, onDone }: { year: WorkspaceYear
                 <p className="text-xs font-medium text-neutral-900">{mode === 'view' ? 'Profit Closed to Retained Earnings' : 'Estimated Profit to Retained Earnings'}</p>
                 <p className={`text-xl font-semibold tabular-nums tracking-tight ${profit < 0 ? 'text-red-600' : 'text-neutral-900'}`}>{rupiah(profit)}</p>
               </div>
-              <span title="Pendapatan dikurangi beban tahun ini; dipindahkan ke akun Retained Earnings lewat jurnal penutup."><Info size={15} className="text-neutral-500" /></span>
+              <span title="Income less costs for the year, moved to Retained Earnings by the closing journal."><Info size={15} className="text-neutral-500" /></span>
             </div>
           )}
 
@@ -651,7 +651,7 @@ function ChecklistDrawer({ year, mode, onCancel, onDone }: { year: WorkspaceYear
                 {showJournal && (
                   p.journal_preview.lines.length === 0 ? (
                     <p className="border-t border-neutral-200 px-4 py-3 text-[11px] text-neutral-500">
-                      {accountId ? 'Tidak ada saldo laba rugi — periode hanya dikunci.' : 'Pilih akun Retained Earnings untuk melihat jurnal.'}
+                      {accountId ? 'There is no profit or loss to move. The period is only locked.' : 'Choose the Retained Earnings account to see the journal.'}
                     </p>
                   ) : (
                     <table data-zafeb-table="data" className="w-full border-t border-neutral-200 text-[11px]">
@@ -674,13 +674,13 @@ function ChecklistDrawer({ year, mode, onCancel, onDone }: { year: WorkspaceYear
                 )}
               </div>
 
-              <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={2000} placeholder="Catatan (opsional), mis. sesuai hasil review audit internal"
+              <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} maxLength={2000} placeholder="Notes (optional)"
                 className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs shadow-sm focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300" />
 
               <label className="flex items-start gap-2.5 rounded-[10px] border border-orange-200 bg-orange-50 px-4 py-3 text-[11px] leading-relaxed text-orange-900">
                 <AlertTriangle size={16} className="mt-0.5 shrink-0 text-orange-500" />
                 <span className="flex-1">
-                  Proses closing akan menghasilkan jurnal penutup akhir dan mengunci periode tahun buku. Setelah ditutup, transaksi tidak dapat diubah atau ditambahkan.
+                  Closing posts the closing journal and locks the year. After that, transactions in the year cannot be added or changed.
                   <span className="mt-1.5 flex items-center gap-2 font-medium">
                     <input type="checkbox" checked={confirm} disabled={!p.can_close} onChange={e => setConfirm(e.target.checked)} /> Saya mengerti
                   </span>
@@ -696,7 +696,7 @@ function ChecklistDrawer({ year, mode, onCancel, onDone }: { year: WorkspaceYear
           </button>
           {mode === 'close' && (
             <button onClick={submit} disabled={!p?.can_close || !confirm || saving || loading}
-              title={p && !p.can_close ? 'Selesaikan checklist yang gagal terlebih dahulu.' : undefined}
+              title={p && !p.can_close ? 'Fix the failed checks first.' : undefined}
               className="inline-flex flex-[1.4] items-center justify-center gap-2 rounded-lg border border-neutral-800 bg-neutral-800 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-neutral-700 disabled:opacity-40">
               {saving ? <Loader2 size={15} className="animate-spin" /> : <Play size={14} />} Run Closing
             </button>
@@ -734,16 +734,16 @@ function ReopenDialog({ year, onCancel, onDone }: { year: WorkspaceYear; onCance
               <h3 data-zafeb-type="section-heading" className="text-lg font-semibold text-neutral-900">Re-open FY {year.fiscal_year}?</h3>
               <p data-zafeb-type="section-description" className="mt-0.5 text-xs uppercase text-neutral-500">{year.client_name}</p>
               <p className="mt-2 text-sm text-neutral-500">
-                Transaksi bertanggal di FY {year.fiscal_year} bisa diubah lagi
-                {year.journal_number ? <> dan jurnal penutup <span className="font-mono">{year.journal_number}</span> dibalik dengan <span className="font-mono">RV-{year.journal_number}</span></> : null}.
-                Tutup kembali setelah koreksi selesai di-posting.
+                Transactions dated in FY {year.fiscal_year} can be changed again
+                {year.journal_number ? <> and the closing journal <span className="font-mono">{year.journal_number}</span> is reversed by <span className="font-mono">RV-{year.journal_number}</span></> : null}.
+                Close the year again after the corrections are posted.
               </p>
             </div>
           </div>
-          <label className="mb-1.5 mt-5 block text-xs font-semibold text-neutral-900">Alasan (wajib)</label>
+          <label className="mb-1.5 mt-5 block text-xs font-semibold text-neutral-900">Reason (required)</label>
           <textarea value={reason} onChange={e => setReason(e.target.value)} rows={3} maxLength={2000} autoFocus placeholder="mis. Penyesuaian audit untuk beban akrual"
             className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300" />
-          <p className="mt-1 text-[11px] text-neutral-500">Tercatat di audit trail. Butuh akses Partner / Direktur.</p>
+          <p className="mt-1 text-[11px] text-neutral-500">Saved in the audit trail. Needs Partner or Director access.</p>
         </div>
         <div className="flex justify-end gap-2 border-t border-neutral-200 px-6 py-4">
           <button onClick={onCancel} disabled={saving} className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-700 shadow-sm hover:border-neutral-700 hover:bg-neutral-50">Cancel</button>

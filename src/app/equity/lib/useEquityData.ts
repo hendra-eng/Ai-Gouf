@@ -125,27 +125,27 @@ export function useEquityData(): EquityData {
     const kpiCards: EquityKpiCard[] = [
       {
         label: 'TOTAL EQUITY', value: rp(totalNow), subValue: `Jan\u2013${NAMA_BULAN[lastIdx]} ${tahun} YTD`,
-        change: equityGrowthPct, changeLabel: 'vs prev period',
+        change: equityGrowthPct, changeLabel: 'vs last month',
         sparkData: sparkline((i) => sumAt(ekuitas, i) + (labaBersihYtd[i] || 0)), status: 'neutral',
       },
       {
-        label: 'PAID-IN CAPITAL', value: rp(paidInNow), subValue: 'Authorized share capital',
-        change: pctChange(paidInNow, paidInPrev), changeLabel: 'vs prev period', sparkData: sparkline((i) => sumAt(paidInAccounts, i)), status: 'neutral',
+        label: 'PAID-IN CAPITAL', value: rp(paidInNow), subValue: 'Money put in by owners',
+        change: pctChange(paidInNow, paidInPrev), changeLabel: 'vs last month', sparkData: sparkline((i) => sumAt(paidInAccounts, i)), status: 'neutral',
       },
       {
-        label: 'RETAINED EARNINGS', value: rp(retainedNow), subValue: 'Accumulated prior years',
-        change: pctChange(retainedNow, retainedPrev), changeLabel: 'vs prev period', sparkData: sparkline((i) => sumAt(retainedAccounts, i)), status: 'neutral',
+        label: 'RETAINED EARNINGS', value: rp(retainedNow), subValue: 'Before this year\'s profit',
+        change: pctChange(retainedNow, retainedPrev), changeLabel: 'vs last month', sparkData: sparkline((i) => sumAt(retainedAccounts, i)), status: 'neutral',
       },
       {
         label: 'CURRENT YEAR PROFIT', value: rp(netProfitNow), subValue: `Net profit YTD ${tahun}`,
-        change: pctChange(netProfitNow, netProfitPrev), changeLabel: 'vs prev period', sparkData: sparkline((i) => labaBersihYtd[i] || 0), status: 'neutral',
+        change: pctChange(netProfitNow, netProfitPrev), changeLabel: 'vs last month', sparkData: sparkline((i) => labaBersihYtd[i] || 0), status: 'neutral',
       },
       {
-        label: 'OTHER EQUITY', value: rp(otherNow), subValue: 'OCI + Revaluation Reserve',
-        change: pctChange(otherNow, otherPrev), changeLabel: 'vs prev period', sparkData: sparkline((i) => sumAt(otherAccounts, i)), status: 'neutral',
+        label: 'OTHER EQUITY', value: rp(otherNow), subValue: 'Everything else in equity',
+        change: pctChange(otherNow, otherPrev), changeLabel: 'vs last month', sparkData: sparkline((i) => sumAt(otherAccounts, i)), status: 'neutral',
       },
       {
-        label: 'EQUITY GROWTH', value: pctStr(equityGrowthPct), subValue: 'vs prior period',
+        label: 'EQUITY GROWTH', value: pctStr(equityGrowthPct), subValue: 'Compared with last month',
         change: equityGrowthPct, changeLabel: `YTD ${tahun}`,
         sparkData: sparkline((i) => {
           const prevBase = i > 0 ? sumAt(ekuitas, i - 1) + (labaBersihYtd[i - 1] || 0) : 0;
@@ -160,17 +160,17 @@ export function useEquityData(): EquityData {
       trendData.push({
         month: NAMA_BULAN[i],
         total: bulatkanJuta(sumAt(ekuitas, i) + (labaBersihYtd[i] || 0)),
-        retained: bulatkanJuta(sumAt(retainedAccounts, i) + (labaBersihYtd[i] || 0)),
+        retained: bulatkanJuta(sumAt(retainedAccounts, i)),
         capital: bulatkanJuta(sumAt(paidInAccounts, i)),
       });
     }
 
     const otherMovement = (totalNow - totalPrev) - (netProfitNow - netProfitPrev);
     const waterfall: EquityWaterfallStep[] = [
-      { name: `Beginning Equity (${prevIdx >= 0 ? NAMA_BULAN[prevIdx] : NAMA_BULAN[0]})`, value: bulatkanJuta(totalPrev), type: 'base' },
-      { name: 'Net Profit (YTD movement)', value: bulatkanJuta(netProfitNow - netProfitPrev), type: (netProfitNow - netProfitPrev) >= 0 ? 'positive' : 'negative' },
-      { name: 'Other Equity Movements', value: bulatkanJuta(otherMovement), type: otherMovement >= 0 ? 'positive' : 'negative' },
-      { name: `Ending Equity (${NAMA_BULAN[lastIdx]})`, value: bulatkanJuta(totalNow), type: 'base' },
+      { name: prevIdx >= 0 ? `Equity at end of ${NAMA_BULAN[prevIdx]}` : 'Opening equity', value: bulatkanJuta(totalPrev), type: 'base' },
+      { name: `Net profit in ${NAMA_BULAN[lastIdx]}`, value: bulatkanJuta(netProfitNow - netProfitPrev), type: (netProfitNow - netProfitPrev) >= 0 ? 'positive' : 'negative' },
+      { name: 'Other changes', value: bulatkanJuta(otherMovement), type: otherMovement >= 0 ? 'positive' : 'negative' },
+      { name: `Equity at end of ${NAMA_BULAN[lastIdx]}`, value: bulatkanJuta(totalNow), type: 'base' },
     ];
 
     const periodLabel = `Jan\u2013${NAMA_BULAN[lastIdx]} ${tahun}`;

@@ -18,6 +18,7 @@ import { btnOutline, btnPrimary, InvDatePeriod } from './invUi';
 import { elegantTabBarCls, elegantTabCls, elegantTabNavCls } from '@/components/shared/moduleUi';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import PageHeading from '@/components/shared/PageHeading';
+import RegisterCheckCard from '@/components/control/RegisterCheckCard';
 import OverviewTab from './OverviewTab';
 import ItemListTab from './ItemListTab';
 import MovementTab from './MovementTab';
@@ -136,6 +137,7 @@ function InventoryWorkspace() {
           </nav>
         </div>
 
+        {kid && (tab === 'overview' || tab === 'items') && <RegisterCheckCard key={kid} module="inventory" clientId={kid} asOf={asOf} />}
         {kid && tab === 'overview' && <OverviewTab clientId={kid} asOf={asOf} actions={actions} />}
         {kid && tab === 'items' && <ItemListTab clientId={kid} clientName={activeClientName ?? ''} asOf={asOf} actions={actions} />}
         {kid && tab === 'movement' && <MovementTab clientId={kid} clientName={activeClientName ?? ''} asOf={asOf} actions={actions} />}

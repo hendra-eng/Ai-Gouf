@@ -43,7 +43,7 @@ export default function FinancialHealthHero() {
           <span className={`mt-2 px-2.5 py-1 rounded-full text-xs font-semibold border ${
             overallHealthScore >= 70 ? 'bg-positive-subtle text-positive border-positive/20' : overallHealthScore >= 50 ? 'bg-warning-subtle text-warning border-warning/20' : 'bg-negative-subtle text-negative border-negative/20'
           }`}>
-            {overallHealthScore >= 70 ? '✓ Healthy' : overallHealthScore >= 50 ? '⚠ Watch' : '⚠ At Risk'}
+            {overallHealthScore >= 70 ? 'Healthy' : overallHealthScore >= 50 ? 'Watch' : 'At risk'}
           </span>
         </div>
 

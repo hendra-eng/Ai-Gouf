@@ -24,8 +24,8 @@ export default function SolvencyEfficiencyAnalytics() {
   const SOLVENCY = [
     { label: 'Debt-to-Equity', icon: ArrowRightLeft, value: solvency.debtToEquity.current.toFixed(2), sub: solvency.debtToEquity.current < 0.5 ? 'Low leverage' : solvency.debtToEquity.current < 1 ? 'Moderate leverage' : 'High leverage' },
     { label: 'Debt Ratio', icon: Percent, value: solvency.debtRatio.current.toFixed(3), sub: 'Assets financed by debt' },
-    { label: 'Interest Coverage', icon: ShieldCheck, value: `${solvency.interestCoverage.current.toFixed(1)}x`, sub: 'EBITDA / Interest' },
-    { label: 'Total Liabilities', icon: FileText, value: formatIDRFull(solvency.totalDebt.current), sub: isSampleData ? 'Rp 1.80M' : 'Current + Non-Current' },
+    { label: 'Interest Coverage', icon: ShieldCheck, value: Number.isFinite(solvency.interestCoverage.current) ? `${solvency.interestCoverage.current.toFixed(1)}x` : '—', sub: Number.isFinite(solvency.interestCoverage.current) ? 'EBITDA / Interest' : 'No interest expense' },
+    { label: 'Total Liabilities', icon: FileText, value: formatIDRFull(solvency.totalDebt.current), sub: 'Current + Non-Current' },
   ];
 
   const EFFICIENCY = [

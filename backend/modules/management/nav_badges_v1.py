@@ -24,6 +24,8 @@ Aturan:
 - Satu sinyal gagal dihitung (mis. tabel belum dimigrasi) tidak menggagalkan yang lain: sinyal itu
   dilewati dan dicatat di log.
 - Baca saja (tidak mengubah data); cukup token valid seperti endpoint overview lainnya.
+- nav-ar, nav-ap, nav-assets, nav-inventory bertambah 1 kalau totalnya tidak sama dengan Trial Balance atau belum
+  punya rincian (control_check.semua).
 - severity: "warning" (perlu dicek) atau "negative" (mendesak: AR/AP telat > 60 hari, temuan pajak High).
 """
 
@@ -38,7 +40,7 @@ from sqlalchemy import func
 
 import db_client as dbc
 from ..auth.v1 import get_current_user_v1
-from ..finance import receivables_payables_v1 as rp
+from ..finance import control_check, receivables_payables_v1 as rp
 from ..logging_config import get_module_logger
 from ..transactions import bank_cash_willi as bc
 
@@ -103,7 +105,7 @@ def _other(session, kid: str) -> Optional[Dict[str, Any]]:
 
 def _jatuh_tempo(session, kid: str, sisi: "rp.Sisi") -> Optional[Dict[str, Any]]:
     per = date.today()
-    telat = [d for d in rp._muat_dokumen(session, kid, sisi) if d.sisa(per) > 0 and d.telat(per) > 0]
+    telat = [d for d in rp.muat_lengkap(session, kid, sisi) if d.sisa(per) > 0 and d.telat(per) > 0]
     n = len(telat)
     if n == 0:
         return None
@@ -179,6 +181,22 @@ INDUK = {
 }
 
 
+_MENU_MODUL = {"ar": "nav-ar", "ap": "nav-ap", "fixed_assets": "nav-assets", "inventory": "nav-inventory"}
+
+
+def _tambah_selisih(session, kid: str, hasil: Dict[str, Dict[str, Any]]) -> None:
+    """Halaman yang totalnya belum sama dengan Trial Balance ikut diberi tanda."""
+    for c in control_check.semua(session, kid, date.today()):
+        if c["status"] not in ("difference", "no_details"):
+            continue
+        n = f"Rp {abs(c['difference'] if c['status'] == 'difference' else c['ledger']):,.0f}".replace(",", ".")
+        pesan = f"{n} different from the Trial Balance" if c["status"] == "difference" else f"{n} in the Trial Balance has no details here"
+        kunci = _MENU_MODUL[c["module"]]
+        lama = hasil.get(kunci)
+        hasil[kunci] = {"count": (lama["count"] if lama else 0) + 1, "severity": lama["severity"] if lama else "warning",
+                        "label": f"{lama['label']}. {pesan}" if lama else pesan}
+
+
 def hitung_badges(session, kid: str) -> Dict[str, Dict[str, Any]]:
     hasil: Dict[str, Dict[str, Any]] = {}
     for kunci, fn in SINYAL.items():
@@ -191,6 +209,11 @@ def hitung_badges(session, kid: str) -> Dict[str, Dict[str, Any]]:
             continue
         if b:
             hasil[kunci] = b
+    try:
+        _tambah_selisih(session, kid, hasil)
+    except Exception:
+        session.rollback()
+        logger.exception("Gagal menghitung selisih dengan Trial Balance")
     for induk, anak in INDUK.items():
         ada = [hasil[a] for a in anak if a in hasil]
         if ada:

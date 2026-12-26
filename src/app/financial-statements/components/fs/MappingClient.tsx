@@ -25,6 +25,7 @@ import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 // override disimpan di management_client_fs_mappings.
 
 const SOURCE: Record<MappedAccount['mapping_source'], { label: string; cls: string }> = {
+  name: { label: 'From name', cls: 'bg-sky-50 text-sky-700' },
   client: { label: 'Client', cls: 'bg-emerald-50 text-emerald-700' },
   default: { label: 'Default', cls: 'bg-neutral-100 text-neutral-700' },
   none: { label: 'Unmapped', cls: 'bg-amber-50 text-amber-800' },
@@ -266,7 +267,7 @@ export default function MappingClient() {
                               {a.cash_flow_direct && <div className="text-[11px] font-medium text-neutral-500">Direct method: {a.cash_flow_direct_effective?.label}</div>}
                             </td>
                             <td className="px-3 py-2 text-neutral-700">{label(o?.notes, a.note_key)}</td>
-                            <td className="px-3 py-2"><span className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${SOURCE[a.mapping_source].cls}`}>{SOURCE[a.mapping_source].label}</span></td>
+                            <td className="px-3 py-2"><span className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium ${SOURCE[a.mapping_source].cls}`}>{SOURCE[a.mapping_source].label}</span></td>
                             <td className="px-3 py-2 text-right">
                               {a.coa_id && (
                                 <button type="button" onClick={() => setEditing(editing === k ? null : k)} className={`${btnGhost} !h-7 !px-2.5`}>

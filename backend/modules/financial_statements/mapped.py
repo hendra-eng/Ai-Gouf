@@ -44,6 +44,8 @@ from collections import defaultdict
 from datetime import date, timedelta
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
+from . import coa_guess
+
 # ============================================================
 # KATALOG
 # ============================================================
@@ -91,6 +93,9 @@ LABEL_DEFAULT_ARUS_KAS = {
     "INVESTING": "Other investing activities",
     "FINANCING": "Other financing activities",
 }
+
+LABEL_DIVIDEN = "Owner drawings and dividends paid"
+_RE_DIVIDEN = re.compile(r"dividend|dividen", re.I)
 
 _HEAD_KE_SEKSI = {
     "CURRENT ASSET": "current_assets", "CURRENT ASSETS": "current_assets",
@@ -188,12 +193,18 @@ def jenis_seksi(seksi: str) -> str:
     return "PL" if seksi in dict(SEKSI_LABA_RUGI) else "BS"
 
 
-def info_akun_coa(c: Dict[str, Any], mapping: Optional[Dict[str, Any]], aturan: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Mapping efektif 1 akun COA: override klien > COA > aturan default."""
+def info_akun_coa(c: Dict[str, Any], mapping: Optional[Dict[str, Any]], aturan: List[Dict[str, Any]], awalan_kas: Iterable[str] = ()) -> Dict[str, Any]:
+    """Mapping efektif 1 akun COA: override klien > COA > aturan default > tebakan dari nama akun (coa_guess.py, hanya kalau
+    akunnya tidak punya kode standar)."""
+    tebakan = coa_guess.tebak(c, awalan_kas)
+    if tebakan:
+        c = {**c, "standard_account_code": tebakan}
     kode = str(c.get("acc_no") or "").strip()
     m = mapping or {}
     aturan_cocok = cocokkan_aturan(c.get("standard_account_code"), aturan) or {}
     seksi, peringatan = _seksi_default(c)
+    if tebakan:   # bagiannya ikut nama akun; ditandai lewat mapping_source "name", bukan sebagai peringatan
+        peringatan = [p for p in peringatan if p != "section_from_classification"]
     if seksi is None:
         seksi = _DIGIT_KE_SEKSI.get(_digit_pertama(kode), "current_assets")
     if m.get("fs_section") in SEMUA_SEKSI:
@@ -218,6 +229,9 @@ def info_akun_coa(c: Dict[str, Any], mapping: Optional[Dict[str, Any]], aturan: 
             peringatan.append("no_cash_flow_mapping")
         elif not cash_line:
             cash_line = LABEL_DEFAULT_ARUS_KAS.get(kategori_kas)
+        # Utang dividen = pendanaan, bukan modal kerja operasi, kecuali klien memetakannya sendiri.
+        if seksi in SEKSI_LIABILITAS and not m.get("cash_flow_category") and _RE_DIVIDEN.search(c.get("account_name") or ""):
+            kategori_kas, cash_line = "FINANCING", LABEL_DIVIDEN
 
     return {
         "coa_id": c.get("id"),
@@ -235,7 +249,7 @@ def info_akun_coa(c: Dict[str, Any], mapping: Optional[Dict[str, Any]], aturan: 
         "cash_flow_line": cash_line,
         "cash_flow_direct": m.get("cash_flow_direct") or None,
         "note_key": m.get("note_key") or aturan_cocok.get("note_key"),
-        "mapping_source": "client" if mapping else ("default" if aturan_cocok else "none"),
+        "mapping_source": "client" if mapping else ("name" if tebakan else "default") if aturan_cocok else "none",
         "warnings": peringatan,
     }
 
@@ -257,10 +271,11 @@ def info_akun_luar_coa(kode: str, nama: Optional[str]) -> Dict[str, Any]:
 def susun_peta_akun(coa: List[Dict[str, Any]], mapping_klien: Dict[str, Dict[str, Any]], aturan: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
     """kode akun -> info mapping efektif. mapping_klien di-key coa_id."""
     peta: Dict[str, Dict[str, Any]] = {}
+    awalan = coa_guess.awalan_kas((c.get("acc_no"), c.get("account_name")) for c in coa)
     for c in coa:
         kode = str(c.get("acc_no") or "").strip()
         if kode:
-            peta[kode] = info_akun_coa(c, mapping_klien.get(c.get("id")), aturan)
+            peta[kode] = info_akun_coa(c, mapping_klien.get(c.get("id")), aturan, awalan)
     return peta
 
 
@@ -764,6 +779,24 @@ def _arus_kas_cocok(buku: Buku, selisih: float, ada_akun_kas: bool) -> bool:
     return abs(selisih) < 1 and (ada_akun_kas or not buku.ada_data)
 
 
+def _dividen_diumumkan(buku: Buku, dari: date, sampai: date) -> Dict[str, float]:
+    """Bagian mutasi saldo laba (debit - kredit) yang berasal dari jurnal pengumuman dividen, per akun. Pasangannya utang
+    dividen di pendanaan; kalau dibiarkan di operasi, arus kas operasi tampak lebih kecil sebesar dividennya."""
+    utang = {k for k, i in buku.akun("BS") if i["section"] in SEKSI_LIABILITAS and i["cash_flow_category"] == "FINANCING" and _RE_DIVIDEN.search(i["name"] or "")}
+    kunci = lambda b: (b.get("sumber"), b.get("jurnal_id") or b.get("nomor"))
+    jurnal = {kunci(b) for k in utang for b in buku.baris.get(k, []) if dari <= b["tanggal"] <= sampai}
+    if not jurnal:
+        return {}
+    hasil: Dict[str, float] = {}
+    for k, i in buku.akun("BS"):
+        if i["equity_component"] == "retained_earnings" and i["cash_flow_category"] == "NON_CASH":
+            n = sum(float(b.get("debit") or 0) - float(b.get("kredit") or b.get("credit") or 0)
+                    for b in buku.baris.get(k, []) if dari <= b["tanggal"] <= sampai and kunci(b) in jurnal)
+            if abs(n) >= 0.005:
+                hasil[k] = n
+    return hasil
+
+
 def susun_arus_kas(buku: Buku, dari: date, sampai: date) -> Dict[str, Any]:
     kemarin = dari - timedelta(days=1)
     akun_kas = [(k, i) for k, i in buku.akun("BS") if i["cash_flow_category"] == "CASH"]
@@ -771,6 +804,7 @@ def susun_arus_kas(buku: Buku, dari: date, sampai: date) -> Dict[str, Any]:
     kas_akhir = sum(buku.saldo(k, sampai) for k, _ in akun_kas)
     laba = buku.laba(dari, sampai)
 
+    dividen = _dividen_diumumkan(buku, dari, sampai)
     grup: Dict[str, Dict[str, Dict[str, Any]]] = {g: {} for g in ("NON_CASH", "OPERATING", "UNMAPPED", "INVESTING", "FINANCING")}
     for kode, info in buku.akun("BS"):
         kategori = info["cash_flow_category"]
@@ -783,13 +817,19 @@ def susun_arus_kas(buku: Buku, dari: date, sampai: date) -> Dict[str, Any]:
         efek = -delta  # aset naik = kas keluar; liabilitas/ekuitas naik = kas masuk
         g = kategori if kategori in grup else "UNMAPPED"
         label = "Accounts without cash flow mapping" if g == "UNMAPPED" else (info["cash_flow_line"] or LABEL_DEFAULT_ARUS_KAS[g])
-        line = grup[g].setdefault(label, {"key": _slug(label), "label": label, "amount": 0.0, "accounts": [], "_urut": kode})
-        line["amount"] += efek
-        line["accounts"].append({
-            "code": kode, "name": info["name"], "coa_id": info["coa_id"], "section": info["section"],
-            "opening": _r(tampil(info, awal)), "closing": _r(tampil(info, akhir)), "amount": _r(efek),
-            "warnings": info["warnings"],
-        })
+        bagian = [(g, label, efek)]
+        if kode in dividen:
+            bagian = [(g, label, efek + dividen[kode]), ("FINANCING", LABEL_DIVIDEN, -dividen[kode])]
+        for g, label, nilai in bagian:
+            if abs(nilai) < 0.005:
+                continue
+            line = grup[g].setdefault(label, {"key": _slug(label), "label": label, "amount": 0.0, "accounts": [], "_urut": kode})
+            line["amount"] += nilai
+            line["accounts"].append({
+                "code": kode, "name": info["name"], "coa_id": info["coa_id"], "section": info["section"],
+                "opening": _r(tampil(info, awal)), "closing": _r(tampil(info, akhir)), "amount": _r(nilai),
+                "warnings": info["warnings"],
+            })
 
     def daftar(g):
         hasil = sorted(grup[g].values(), key=lambda l: l.pop("_urut"))

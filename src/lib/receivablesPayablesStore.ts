@@ -25,7 +25,8 @@ const BASE: Record<ArApSide, string> = {
 
 export type ArApSide = 'ar' | 'ap';
 export type AgingBucket = 'current' | '1_30' | '31_60' | '61_90' | '91_plus';
-export type DocStatus = 'open' | 'partial' | 'overdue' | 'paid';
+/** unapplied / applied = pembayaran yang dicatat lewat jurnal: belum / sudah punya tagihan. */
+export type DocStatus = 'open' | 'partial' | 'overdue' | 'paid' | 'unapplied' | 'applied';
 export type SettlementStatus = 'draft' | 'approved' | 'posted' | 'reversed';
 export type PaymentMethod = 'bank_transfer' | 'cash' | 'cheque' | 'giro' | 'virtual_account' | 'credit_card' | 'other';
 
@@ -34,6 +35,13 @@ export const BUCKETS: AgingBucket[] = ['current', '1_30', '31_60', '61_90', '91_
 export interface ArApDoc {
   journal_voucher_no?: string | null;
   is_opening_balance?: boolean;
+  /** document = invoice / bill; lainnya = baris jurnal di akun AR / AP (tidak bisa dilunasi dari halaman ini). */
+  source?: 'document' | 'journal_entry' | 'cash_bank';
+  source_id?: string;
+  /** Jurnal tidak punya jatuh tempo, jadi umurnya belum diketahui. */
+  no_due_date?: boolean;
+  /** Pembayaran jurnal yang mengurangi tagihan ini (atau tagihan yang dikurangi pembayaran ini). */
+  matches?: { id: string; no: string; journal_voucher_no: string | null; date: string; amount: number; manual: boolean }[];
   id: string;
   /** AR: nomor invoice Sales. AP: nomor invoice vendor (fallback nomor purchase). */
   no: string;
@@ -81,6 +89,10 @@ export interface ArApKpi {
   parties_with_balance_prev: number;
   open_count: number;
   overdue_count: number;
+  /** Dari jurnal: pembayaran tanpa tagihan (negatif) dan tagihan tanpa jatuh tempo. */
+  unapplied?: number;
+  unapplied_count?: number;
+  no_due_date_count?: number;
 }
 
 export interface ArApOverview {
@@ -97,6 +109,8 @@ export interface AgingRow {
   party: string;
   party_tax_id: string | null;
   buckets: Record<AgingBucket, number>;
+  /** Pembayaran jurnal yang belum punya tagihan (nol atau negatif), sudah ikut di `total`. */
+  unapplied?: number;
   total: number;
   invoice_count: number;
   open_count: number;
@@ -106,7 +120,7 @@ export interface AgingRow {
 export interface AgingReport {
   as_of: string;
   rows: AgingRow[];
-  totals: { buckets: Record<AgingBucket, number>; total: number };
+  totals: { buckets: Record<AgingBucket, number>; unapplied?: number; total: number };
 }
 
 export interface ArApParty {
@@ -294,6 +308,9 @@ export type LedgerCheckReason = 'direct_journal' | 'fx_revaluation' | 'opening_b
 /** AR / AP dibanding akun kontrolnya di Balance Sheet. `items` hanya ada kalau detail diminta. */
 export interface LedgerCheck {
   as_of: string; ledger: number; subledger: number; difference: number; matched: boolean;
+  status: 'not_set' | 'empty' | 'matched' | 'no_details' | 'difference'; confirmed: boolean;
+  /** Baris jurnal di akun AR / AP; `unnamed_*` = yang belum punya nama vendor / customer. */
+  journal_lines: number; unnamed_lines: number; unnamed_amount: number;
   accounts: { code: string; name: string; balance: number }[];
   items?: {
     source_kind: string; source_id: string; reason: LedgerCheckReason; date: string | null; document_no: string | null; party: string | null;
@@ -305,7 +322,7 @@ export const fetchLedgerCheck = (side: ArApSide, clientId: string, asOf: string,
   ambil<LedgerCheck>(side, '/ledger-check', { client_id: clientId, as_of: asOf, detail }, signal);
 export const fetchArApDocs = (
   side: ArApSide, clientId: string,
-  f: { as_of?: string; party?: string; only_open?: boolean; exclude_settlement?: string } = {}, signal?: AbortSignal,
+  f: { as_of?: string; party?: string; only_open?: boolean; exclude_settlement?: string; include_journals?: boolean } = {}, signal?: AbortSignal,
 ) => ambil<ArApDoc[]>(side, '/invoices', { client_id: clientId, ...f }, signal);
 export const fetchArApAging = (
   side: ArApSide, clientId: string, f: { as_of?: string; include_zero?: boolean; include_details?: boolean } = {}, signal?: AbortSignal,
@@ -806,15 +823,15 @@ export const BUCKET_COLOR: Record<AgingBucket, string> = {
 };
 
 export const DOC_STATUS_LABEL: Record<DocStatus, string> = {
-  open: 'Open', partial: 'Partially Paid', overdue: 'Overdue', paid: 'Paid',
+  open: 'Open', partial: 'Partially Paid', overdue: 'Overdue', paid: 'Paid', unapplied: 'Not Matched', applied: 'Matched',
 };
 
 export const DOC_STATUS_DOT: Record<DocStatus, string> = {
-  open: 'bg-sky-500', partial: 'bg-violet-500', overdue: 'bg-rose-500', paid: 'bg-emerald-500',
+  open: 'bg-sky-500', partial: 'bg-violet-500', overdue: 'bg-rose-500', paid: 'bg-emerald-500', unapplied: 'bg-amber-500', applied: 'bg-emerald-500',
 };
 
 export const DOC_STATUS_TEXT: Record<DocStatus, string> = {
-  open: 'text-sky-700', partial: 'text-violet-700', overdue: 'text-rose-600', paid: 'text-emerald-700',
+  open: 'text-sky-700', partial: 'text-violet-700', overdue: 'text-rose-600', paid: 'text-emerald-700', unapplied: 'text-amber-700', applied: 'text-emerald-700',
 };
 
 export const SETTLEMENT_STATUS_LABEL: Record<SettlementStatus, string> = {

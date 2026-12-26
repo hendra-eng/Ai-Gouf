@@ -402,8 +402,10 @@ export default function OverviewCharts({ viewMode = 'Actual', branchId }: { view
 
   const presetWindow = useMemo<TimeRange>(() => {
     const months = period === '6M' ? 6 : period === '12M' ? 12 : period === '3Y' ? 36 : anchorMonthIdx + 1; // YTD
-    return { from: addGran(anchorMonthStart, 'month', -(Math.max(months, 2) - 1)), to: anchorMonthStart };
-  }, [period, anchorMonthStart, anchorMonthIdx]);
+    // Berhenti di bulan terakhir yang ada datanya, supaya garis tidak jatuh ke nol di bulan yang belum dicatat.
+    const akhir = MONTHLY_PL.length ? utc(anchorYear, Math.min(MONTHLY_PL.length - 1, anchorMonthIdx), 1) : anchorMonthStart;
+    return { from: addGran(anchorMonthStart, 'month', -(Math.max(months, 2) - 1)), to: akhir > addGran(anchorMonthStart, 'month', -(Math.max(months, 2) - 1)) ? akhir : anchorMonthStart };
+  }, [period, anchorMonthStart, anchorMonthIdx, anchorYear, MONTHLY_PL.length]);
   const intervalWindow = useMemo<TimeRange | null>(() => {
     if (!intervalDef) return null;
     const to = intervalStart(anchorMonthStart, intervalDef);

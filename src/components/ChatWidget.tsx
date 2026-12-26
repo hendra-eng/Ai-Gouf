@@ -1003,9 +1003,9 @@ export default function ChatWidget() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        aria-label={open ? 'Tutup chat' : 'Buka chat'}
+        aria-label={open ? 'Close chat' : 'Open chat'}
         className={[
-          'fixed z-[60] right-6 bottom-6 h-14 w-14 rounded-full bg-neutral-950 text-white',
+          'zafeb-chat-bubble fixed z-[60] right-6 bottom-6 h-14 w-14 rounded-full bg-neutral-950 text-white',
           'border border-neutral-700 shadow-[0_10px_30px_-6px_rgba(0,0,0,0.6)]',
           'flex items-center justify-center transition-all duration-200 hover:scale-105 hover:border-neutral-500 active:scale-95',
           open ? 'max-sm:hidden' : '',

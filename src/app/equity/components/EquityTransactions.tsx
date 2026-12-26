@@ -1,10 +1,9 @@
 'use client';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
-import { toast } from 'sonner';
+import Link from 'next/link';
 import { ArrowLeftRight } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
-import FinancialStatusBadge from '@/components/ui/FinancialStatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
 import { useCurrency, formatMoney } from '@/lib/currency';
 import type { EquityTxRow } from '../lib/equityBridge';
@@ -80,7 +79,7 @@ export default function EquityTransactions({ isSampleData, rows }: EquityTransac
           <table className="w-full text-[12px]">
             <thead>
               <tr className="border-b border-border bg-muted/40">
-                {['Date', 'Transaction ID', 'Account', 'Type', 'Description', 'Debit', 'Credit', 'Net Amount', 'Reference', 'Status', ''].map(col => (
+                {['Date', 'Journal', 'Account', 'Type', 'Description', 'Debit', 'Credit', 'Change', ''].map(col => (
                   <th key={`eqtxn-col-${col}`} className="text-left px-4 py-3 font-semibold text-muted-foreground whitespace-nowrap">{col}</th>
                 ))}
               </tr>
@@ -106,24 +105,16 @@ export default function EquityTransactions({ isSampleData, rows }: EquityTransac
                   <td className={`px-4 py-3 font-semibold financial-value whitespace-nowrap ${txn.amount < 0 ? 'text-negative' : 'text-positive'}`}>
                     {fx(formatMoney(txn.amount, 'IDR'))}
                   </td>
-                  <td className="px-4 py-3 text-primary whitespace-nowrap">{txn.reference}</td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    <FinancialStatusBadge variant={txn.variant} />
-                  </td>
                   <td className="px-4 py-3">
-                    <button
-                      onClick={() => toast.info(`Membuka journal entry ${txn.jeId}`)}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-muted"
-                      title="View journal entry"
-                    >
+                    <Link href={`/transactions/journal-entry/posted?search=${encodeURIComponent(txn.jeId)}`} title="Open the journal" className="inline-flex rounded p-1 hover:bg-muted">
                       <Icon name="ArrowTopRightOnSquareIcon" size={13} className="text-muted-foreground" />
-                    </button>
+                    </Link>
                   </td>
                 </tr>
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={11} className="px-4 py-8 text-center text-muted-foreground">No transactions match your search.</td>
+                  <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">No transactions match your search.</td>
                 </tr>
               )}
             </tbody>

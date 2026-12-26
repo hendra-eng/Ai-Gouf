@@ -76,6 +76,8 @@ interface AnalyticsData {
     currentRatio: AnalyticsMetric; quickRatio: AnalyticsMetric; cashRatio: AnalyticsMetric;
     workingCapital: AnalyticsMetric; cashRunwayMonths: AnalyticsMetric;
   };
+  /** Bulan terakhir yang ada datanya dan bulan sebelumnya, mis. "Nov" dan "Oct". */
+  monthLabel: string; prevMonthLabel: string;
   solvency: {
     debtToEquity: AnalyticsMetric; debtRatio: AnalyticsMetric; interestCoverage: AnalyticsMetric; totalDebt: AnalyticsMetric;
   };
@@ -310,7 +312,8 @@ function hitungAnalytics(hasil: any, tahun: number) {
   const solvency = {
     debtToEquity: metric(bs.totalEquity ? bs.totalLiabilities / bs.totalEquity : 0, bsPrev?.totalEquity ? bsPrev.totalLiabilities / bsPrev.totalEquity : null),
     debtRatio: metric(bs.totalAssets ? bs.totalLiabilities / bs.totalAssets : 0, bsPrev?.totalAssets ? bsPrev.totalLiabilities / bsPrev.totalAssets : null),
-    interestCoverage: metric(pl.interest > 0.01 ? pl.ebitda / pl.interest : (pl.ebitda > 0 ? 99 : 0), plPrev && plPrev.interest > 0.01 ? plPrev.ebitda / plPrev.interest : null),
+    // NaN = perusahaan tidak punya beban bunga, jadi rasionya tidak berlaku (bukan 99x).
+    interestCoverage: metric(pl.interest > 0.01 ? pl.ebitda / pl.interest : NaN, plPrev && plPrev.interest > 0.01 ? plPrev.ebitda / plPrev.interest : null),
     totalDebt: metric(bulatkanJuta(bs.totalLiabilities), bsPrev ? bulatkanJuta(bsPrev.totalLiabilities) : null),
   };
 
@@ -371,12 +374,13 @@ function hitungAnalytics(hasil: any, tahun: number) {
     const petaPrev: Record<string, number> = {};
     for (const a of akunList) {
       const key = labelKategori(a.subKategori, a.namaAkun);
-      petaCurrent[key] = (petaCurrent[key] || 0) + (a.perBulan[lastIdx] || 0);
-      petaPrev[key] = (petaPrev[key] || 0) + (prevIdx >= 0 ? (a.perBulan[prevIdx] || 0) : 0);
+      // Nilai bulan itu saja. Dulu saldo kumulatif Jan–Nov dibandingkan dengan Jan–Okt, jadi semua akun selalu "naik".
+      petaCurrent[key] = (petaCurrent[key] || 0) + deltaBulan(a.perBulan, lastIdx);
+      petaPrev[key] = (petaPrev[key] || 0) + (prevIdx >= 0 ? deltaBulan(a.perBulan, prevIdx) : 0);
     }
     const total = Object.values(petaCurrent).reduce((s, v) => s + v, 0);
     return Object.keys(petaCurrent)
-      .filter((k) => Math.abs(petaCurrent[k]) > 1)
+      .filter((k) => Math.abs(petaCurrent[k]) > 1 || Math.abs(petaPrev[k]) > 1)
       .map((k) => ({
         id: k, name: k,
         current: bulatkanJuta(petaCurrent[k]), previous: bulatkanJuta(petaPrev[k]),
@@ -402,6 +406,7 @@ function hitungAnalytics(hasil: any, tahun: number) {
   };
 
   return {
+    monthLabel: NAMA_BULAN[lastIdx], prevMonthLabel: prevIdx >= 0 ? NAMA_BULAN[prevIdx] : '',
     periodLabel, margins, liquidity, solvency, efficiency, growth, absolutes, monthlyTrend, monthlyAbsoluteTrend, revenueByCategory, expenseBreakdown,
   };
 }
@@ -409,15 +414,18 @@ function hitungAnalytics(hasil: any, tahun: number) {
 function buildHealthDimensions(computed: NonNullable<ReturnType<typeof hitungAnalytics>>): { dims: HealthDimension[]; overall: number } {
   const { margins, liquidity, solvency, efficiency, growth } = computed;
   const profitabilityScore = Math.round((scoreHigherBetter(margins.net.current, 15) + scoreHigherBetter(margins.ebitda.current, 20)) / 2);
-  const liquidityScore = scoreHigherBetter(liquidity.currentRatio.current, 2.0);
-  const solvencyScore = Math.round((scoreLowerBetter(solvency.debtToEquity.current, 0.5) + scoreHigherBetter(solvency.interestCoverage.current, 5)) / 2);
+  // Kas yang cukup untuk 3 bulan beban = nilai penuh; dulu runway 0 bulan tetap dapat skor 100.
+  const liquidityScore = Math.round((scoreHigherBetter(liquidity.currentRatio.current, 2.0) + scoreHigherBetter(liquidity.cashRunwayMonths.current, 3)) / 2);
+  const de = scoreLowerBetter(solvency.debtToEquity.current, 0.5);
+  const adaBunga = Number.isFinite(solvency.interestCoverage.current);
+  const solvencyScore = adaBunga ? Math.round((de + scoreHigherBetter(solvency.interestCoverage.current, 5)) / 2) : de;
   const efficiencyScore = Math.round((scoreLowerBetter(efficiency.cashConversionCycle.current, 30) + scoreHigherBetter(efficiency.assetTurnover.current, 1.0)) / 2);
   const growthScore = scoreHigherBetter(growth.revenue, 2);
 
   const dims: HealthDimension[] = [
     { label: 'Profitability', score: profitabilityScore, icon: 'ChartBarIcon', color: 'text-positive', detail: `Net Margin ${margins.net.current.toFixed(1)}%, EBITDA ${margins.ebitda.current.toFixed(1)}%` },
     { label: 'Liquidity', score: liquidityScore, icon: 'BanknotesIcon', color: 'text-chart-2', detail: `Current Ratio ${liquidity.currentRatio.current.toFixed(2)}, Cash Runway ${liquidity.cashRunwayMonths.current.toFixed(1)}mo` },
-    { label: 'Solvency', score: solvencyScore, icon: 'ScaleIcon', color: 'text-chart-3', detail: `D/E ${solvency.debtToEquity.current.toFixed(2)}, Interest Coverage ${solvency.interestCoverage.current.toFixed(1)}x` },
+    { label: 'Solvency', score: solvencyScore, icon: 'ScaleIcon', color: 'text-chart-3', detail: `D/E ${solvency.debtToEquity.current.toFixed(2)}, ${adaBunga ? `Interest Coverage ${solvency.interestCoverage.current.toFixed(1)}x` : 'no interest expense'}` },
     { label: 'Efficiency', score: efficiencyScore, icon: 'ArrowPathIcon', color: 'text-chart-4', detail: `DSO ${efficiency.dso.current.toFixed(1)}d, DPO ${efficiency.dpo.current.toFixed(1)}d` },
     { label: 'Growth', score: growthScore, icon: 'ArrowTrendingUpIcon', color: 'text-chart-5', detail: `Revenue ${growth.revenue >= 0 ? '+' : ''}${growth.revenue.toFixed(1)}%, NP ${growth.netProfit >= 0 ? '+' : ''}${growth.netProfit.toFixed(1)}%` },
   ];
@@ -431,6 +439,7 @@ function buildHealthDimensions(computed: NonNullable<ReturnType<typeof hitungAna
 const ZERO_METRIC: AnalyticsMetric = { current: 0, previous: 0 };
 const EMPTY: Omit<AnalyticsData, 'loading' | 'isSampleData' | 'companyName'> = {
   periodLabel: '',
+  monthLabel: '', prevMonthLabel: '',
   comparisonLabel: 'vs Previous Month',
   margins: {
     gross: ZERO_METRIC, ebitda: ZERO_METRIC, ebit: ZERO_METRIC, net: ZERO_METRIC,

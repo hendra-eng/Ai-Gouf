@@ -6,8 +6,15 @@ buku besar, yaitu angka yang tampil di Balance Sheet. Hanya membaca; tidak ada y
 
     difference = saldo buku besar - saldo buku pembantu
 
-Akun yang diperiksa: akun yang dipakai dokumen + semua akun yang perannya piutang / utang usaha menurut Statement
-Mapping. Jadi jurnal langsung ke akun piutang tetap ketahuan walau klien belum punya satu invoice pun.
+Akun yang diperiksa: pilihan di Settings > Control Accounts (control_accounts.py) + akun yang dipakai dokumennya sendiri.
+
+`status`:
+    not_set      belum ada akun yang dipilih / diusulkan
+    empty        akunnya ada, tetapi saldo dan rinciannya sama-sama nol
+    matched      saldo buku besar = jumlah rincian
+    no_details   buku besar bersaldo, tetapi rinciannya kosong atau semuanya tanpa nama
+    difference   keduanya ada dan jumlahnya berbeda
+`confirmed` = False berarti akunnya masih usulan aplikasi, belum disetujui orang.
 
 Rincian memasangkan setiap dokumen dengan jurnalnya; jumlah semua selisih per baris = `difference`.
 """
@@ -23,19 +30,19 @@ from sqlalchemy import text
 
 import db_client as dbc
 from ..financial_statements import gl_ledger, mapped
+from . import control_accounts
 
 NOL = Decimal("0")
 BATAS = Decimal("1")      # di bawah Rp 1 dianggap cocok
 MAKS_BARIS = 100
-_PERAN = {"ar": ("current_assets", "receivable", 1), "ap": ("current_liabilities", "payable", -1)}
+_TANDA = {"ar": 1, "ap": -1}
 _DOKUMEN = {"ar": "sales", "ap": "purchase"}
 Kunci = Tuple[str, str]
 PEMBUKA: Kunci = ("opening", "")
 
 
-def akun_kontrol(buku: mapped.Buku, docs: List[Any], sisi: str) -> List[Dict[str, str]]:
-    seksi, peran, _ = _PERAN[sisi]
-    akun = {k: i.get("name") or "" for k, i in buku.akun() if i["section"] == seksi and mapped.peran_akun(i) == peran}
+def akun_kontrol(pilihan: Dict[str, str], docs: List[Any]) -> List[Dict[str, str]]:
+    akun = dict(pilihan)
     for d in docs:
         if d.akun_kode:
             akun.setdefault(d.akun_kode, d.akun_nama)
@@ -77,7 +84,7 @@ def _asal_jurnal(session, ids: List[str]) -> Dict[str, Tuple[str, Optional[str]]
 def pasangkan(docs: List[Any], per: date, sisi: str, jurnal: Dict[Kunci, Dict[str, Any]], asal: Dict[str, Tuple[str, Optional[str]]],
               asal_pembuka: str) -> List[Dict[str, Any]]:
     """Murni Python: baris yang nilainya berbeda antara buku besar dan buku pembantu, terbesar dulu."""
-    tanda, jenis_dok = _PERAN[sisi][2], _DOKUMEN[sisi]
+    tanda, jenis_dok = _TANDA[sisi], _DOKUMEN[sisi]
     besar: Dict[Kunci, Decimal] = defaultdict(lambda: NOL)
     bantu: Dict[Kunci, Decimal] = defaultdict(lambda: NOL)
     info: Dict[Kunci, Dict[str, Any]] = {}
@@ -96,6 +103,12 @@ def pasangkan(docs: List[Any], per: date, sisi: str, jurnal: Dict[Kunci, Dict[st
         info.setdefault(kunci, j)
 
     for d in docs:
+        if d.sumber:     # baris jurnal yang tampil sebagai tagihan / pembayaran: pasangannya jurnal itu sendiri
+            kunci = (d.sumber, d.sumber_id)
+            info.setdefault(kunci, {"date": d.tanggal, "document_no": d.no, "party": d.pihak, "description": d.keterangan})
+            if d.tanggal <= per:
+                bantu[kunci] += d.total
+            continue
         kunci = PEMBUKA if d.is_opening_balance else (jenis_dok, d.id)
         info.setdefault(kunci, {"date": d.tanggal, "document_no": d.no, "party": d.pihak, "description": d.keterangan})
         if d.tanggal > per:
@@ -145,20 +158,43 @@ def pasangkan(docs: List[Any], per: date, sisi: str, jurnal: Dict[Kunci, Dict[st
     return sorted(hasil, key=lambda b: (-abs(b["difference"]), b["date"] or "", b["source_id"]))
 
 
-def periksa(session, kid: str, sisi: str, docs: List[Any], per: date, rinci: bool = False) -> Dict[str, Any]:
+def tentukan_status(besar: Decimal, bantu: Decimal, ada_akun: bool, ada_rincian: bool) -> str:
+    if not ada_akun:
+        return "not_set"
+    if abs(besar) < BATAS and abs(bantu) < BATAS:
+        return "matched" if ada_rincian else "empty"
+    if not ada_rincian:
+        return "no_details"
+    return "matched" if abs(besar - bantu) < BATAS else "difference"
+
+
+def _saldo_akun(kid: str, akun: List[Dict[str, Any]], per: date, tanda: int) -> Decimal:
     from ..financial_statements import fs_store
-    from ..management.opening_balance_v1 import SOURCE_TYPE_JURNAL
     buku = fs_store.buat_buku(kid, pakai_cache=True)
-    akun, tanda = akun_kontrol(buku, docs, sisi), _PERAN[sisi][2]
     for a in akun:
-        a["balance"] = round(buku.saldo(a["code"], per) * tanda, 2)
-    besar = Decimal(str(round(sum(a["balance"] for a in akun), 2)))
-    bantu = sum((d.sisa(per) for d in docs), NOL)
-    selisih = besar - bantu
-    hasil: Dict[str, Any] = {
-        "as_of": per, "ledger": float(besar), "subledger": float(bantu), "difference": float(selisih),
-        "matched": abs(selisih) < BATAS, "accounts": akun,
-    }
+        a["balance"] = round(buku.saldo(a["code"], per) * tanda, 2) + 0.0
+    return Decimal(str(round(sum(a["balance"] for a in akun), 2)))
+
+
+def _hasil(per: date, besar: Decimal, bantu: Decimal, akun: List[Dict[str, Any]], ada_rincian: bool, confirmed: bool) -> Dict[str, Any]:
+    st = tentukan_status(besar, bantu, bool(akun), ada_rincian)
+    return {"as_of": per, "ledger": float(besar), "subledger": float(bantu), "difference": float(besar - bantu), "status": st,
+            "matched": st in ("matched", "empty"), "confirmed": confirmed, "accounts": akun}
+
+
+def periksa(session, kid: str, sisi: str, docs: List[Any], per: date, rinci: bool = False, pilihan: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    from ..management.opening_balance_v1 import SOURCE_TYPE_JURNAL
+    from .journal_items import TANPA_NAMA
+    pilihan = pilihan or control_accounts.peta(session, kid)
+    akun = akun_kontrol(pilihan["roles"][sisi], docs)
+    besar = _saldo_akun(kid, akun, per, _TANDA[sisi])
+    aktif = [d for d in docs if d.tanggal <= per]
+    bantu = sum((d.sisa(per) for d in aktif), NOL)
+    tanpa_nama = [d for d in aktif if d.sumber and d.pihak == TANPA_NAMA]
+    hasil = _hasil(per, besar, bantu, akun, len(aktif) > len(tanpa_nama), pilihan["confirmed"])
+    hasil["unnamed_lines"] = len(tanpa_nama)
+    hasil["unnamed_amount"] = float(sum((d.sisa(per) for d in tanpa_nama), NOL))
+    hasil["journal_lines"] = sum(1 for d in aktif if d.sumber)
     if rinci:
         kode = {a["code"] for a in akun}
         jurnal = _dari_buku_permanen(session, kid, per, kode) if kode else {}
@@ -168,4 +204,141 @@ def periksa(session, kid: str, sisi: str, docs: List[Any], per: date, rinci: boo
         baris = pasangkan(docs, per, sisi, jurnal, asal, SOURCE_TYPE_JURNAL)
         hasil.update(items=baris[:MAKS_BARIS], item_count=len(baris),
                      items_total=round(sum(b["difference"] for b in baris), 2))
+    return hasil
+
+
+# ============================================================
+# FIXED ASSETS & INVENTORY
+# ============================================================
+
+def buang_yang_sama(kiri: List[Dict[str, Any]], kanan: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Murni Python: pasangkan nominal yang sama (tanggal terdekat dulu), kembalikan yang tersisa di kedua sisi, terbesar dulu."""
+    sisa = list(kanan)
+    tinggal = []
+    for k in sorted(kiri, key=lambda x: (x["date"] or "", x["document_no"] or "")):
+        calon = [r for r in sisa if abs(r["amount"] - k["amount"]) < 1 and (r["part"] == k["part"])]
+        if not calon:
+            tinggal.append(k)
+            continue
+        sisa.remove(min(calon, key=lambda r: abs((date.fromisoformat(r["date"]) - date.fromisoformat(k["date"])).days) if r["date"] and k["date"] else 9999))
+    besar = lambda x: (-abs(x["amount"]), x["date"] or "")  # noqa: E731
+    return sorted(tinggal, key=besar), sorted(sisa, key=besar)
+
+
+def _baris_buku(session, kid: str, per: date, kode: Set[str], tanda: int, part: str, kecuali: str) -> List[Dict[str, Any]]:
+    """Dokumen di buku besar pada akun itu yang BUKAN berasal dari modulnya sendiri."""
+    if not kode:
+        return []
+    jurnal = _dari_buku_permanen(session, kid, per, kode)
+    if jurnal is None:
+        jurnal = _dari_modul(session, kid, per, kode)
+    return [{"part": part, "source_kind": k, "source_id": i, "date": j["date"].isoformat() if j["date"] else None, "document_no": j["document_no"],
+             "description": j["description"] or j["party"], "amount": float(j["net"] * tanda)}
+            for (k, i), j in jurnal.items() if k != kecuali and abs(j["net"]) >= Decimal("0.01")]
+
+
+def _bagian(kid: str, per: date, daftar: Dict[str, str], tanda: int, key: str, label: str, bantu: Decimal) -> Dict[str, Any]:
+    akun = [{"code": k, "name": v} for k, v in sorted(daftar.items())]
+    besar = _saldo_akun(kid, akun, per, tanda)
+    return {"key": key, "label": label, "ledger": float(besar), "subledger": float(bantu), "difference": float(besar - bantu), "accounts": akun}
+
+
+def periksa_aset(session, kid: str, per: date, rinci: bool = False, pilihan: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Register aset (biaya & akumulasi) vs akun aset tetap & akumulasi penyusutan."""
+    from ..assets_and_equity import fixed_assets_v1 as fa
+    pilihan = pilihan or control_accounts.peta(session, kid)
+    buku = fa._muat(session, kid)
+    ada = [a for a in buku.aset if a.ada(per) and not a.dilepas(per)]
+    biaya = sum((a.biaya(per) for a in ada), NOL)
+    akum = sum((a.akumulasi(per) for a in ada), NOL)
+    bagian = [_bagian(kid, per, pilihan["roles"]["fa_cost"], 1, "cost", "Asset cost", biaya),
+              _bagian(kid, per, pilihan["roles"]["fa_accum"], -1, "accum", "Accumulated depreciation", akum)]
+    besar = Decimal(str(bagian[0]["ledger"])) - Decimal(str(bagian[1]["ledger"]))
+    hasil = _hasil(per, besar, biaya - akum, bagian[0]["accounts"] + bagian[1]["accounts"], bool(ada), pilihan["confirmed"])
+    # Biaya dan akumulasi bisa salah dengan selisih yang saling menutup, jadi keduanya harus cocok sendiri-sendiri.
+    if hasil["status"] in ("matched", "empty") and any(abs(b["difference"]) >= 1 for b in bagian):
+        hasil["status"], hasil["matched"] = ("difference" if ada else "no_details"), False
+    hasil["parts"] = bagian
+    if rinci:
+        kiri = _baris_buku(session, kid, per, set(pilihan["roles"]["fa_cost"]), 1, "cost", "fixed_asset") \
+            + _baris_buku(session, kid, per, set(pilihan["roles"]["fa_accum"]), -1, "accum", "fixed_asset")
+        kanan = []
+        for a in ada:
+            tgl = a.row.purchase_date.isoformat() if a.row.purchase_date else None
+            dasar = {"source_kind": "asset", "source_id": a.id, "date": tgl, "document_no": a.row.asset_code, "description": a.row.name}
+            if not any(j.jenis == "acquisition" and j.efektif(per) for j in a.jurnal) and a.row.cost:
+                kanan.append({**dasar, "part": "cost", "amount": float(a.row.cost)})
+            if a.row.opening_accumulated_depreciation:
+                kanan.append({**dasar, "part": "accum", "amount": float(a.row.opening_accumulated_depreciation)})
+        _isi_rincian(hasil, kiri, kanan)
+    return hasil
+
+
+def periksa_stok(session, kid: str, per: date, rinci: bool = False, pilihan: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Nilai kartu stok vs akun persediaan."""
+    from ..assets_and_equity import inventory_v1 as inv
+    pilihan = pilihan or control_accounts.peta(session, kid)
+    mvs = inv._muat_mv(session, kid, per)
+    nilai = sum((m.vin - m.vout for m in mvs), NOL)
+    bagian = _bagian(kid, per, pilihan["roles"]["inventory"], 1, "stock", "Stock value", nilai)
+    hasil = _hasil(per, Decimal(str(bagian["ledger"])), nilai, bagian["accounts"], bool(mvs), pilihan["confirmed"])
+    hasil["parts"] = [bagian]
+    if rinci:
+        kiri = _baris_buku(session, kid, per, set(pilihan["roles"]["inventory"]), 1, "stock", "inventory")
+        per_dok: Dict[str, Decimal] = defaultdict(lambda: NOL)
+        for m in mvs:
+            per_dok[m.doc_id] += m.vin - m.vout
+        DOC = dbc.InventoryDocument
+        dok = {d.id: d for d in session.query(DOC).filter(DOC.client_id == kid).all()}
+        kanan, dari_beli = [], {}
+        for i, n in per_dok.items():
+            d = dok.get(i)
+            if d is None or d.journal_id or abs(n) < Decimal("0.01"):   # dokumen yang punya jurnal sendiri sudah sama dengan buku besar
+                continue
+            if d.source_type == "purchase" and d.source_id:             # penerimaan barang dari Purchase: pasangannya pasti
+                dari_beli[str(d.source_id)] = dari_beli.get(str(d.source_id), NOL) + n
+                continue
+            kanan.append({"part": "stock", "source_kind": "inventory", "source_id": i, "date": d.doc_date.isoformat(), "document_no": d.doc_no,
+                          "description": d.notes or d.doc_type.capitalize(), "amount": float(n)})
+        sisa = []
+        for b in kiri:
+            n = dari_beli.pop(b["source_id"], None) if b["source_kind"] == "purchase" else None
+            if n is not None:
+                b = {**b, "amount": round(b["amount"] - float(n), 2)}
+            if abs(b["amount"]) >= 0.01:
+                sisa.append(b)
+        for sid, n in dari_beli.items():
+            kanan.append({"part": "stock", "source_kind": "purchase", "source_id": sid, "date": None, "document_no": None,
+                          "description": "Goods received, but its purchase is not in the inventory account", "amount": float(n)})
+        _isi_rincian(hasil, sisa, kanan)
+    return hasil
+
+
+def _isi_rincian(hasil: Dict[str, Any], kiri: List[Dict[str, Any]], kanan: List[Dict[str, Any]]) -> None:
+    a, b = buang_yang_sama(kiri, kanan)
+    hasil.update(ledger_only=a[:MAKS_BARIS], ledger_only_count=len(a), register_only=b[:MAKS_BARIS], register_only_count=len(b))
+
+
+# ============================================================
+# SEMUA MODUL
+# ============================================================
+
+MODUL = {
+    "ar": ("Accounts Receivable", "/accounts-receivable"), "ap": ("Accounts Payable", "/accounts-payable"),
+    "fixed_assets": ("Fixed Assets", "/assets"), "inventory": ("Inventory", "/inventory"),
+}
+
+
+def semua(session, kid: str, per: date) -> List[Dict[str, Any]]:
+    """Ringkasan keempat modul, untuk Trial Balance dan badge menu samping."""
+    from . import receivables_payables_v1 as rp
+    pilihan = control_accounts.peta(session, kid)
+    hasil = []
+    for kunci, (label, href) in MODUL.items():
+        if kunci in _TANDA:
+            c = periksa(session, kid, kunci, rp.muat_lengkap(session, kid, rp.AR if kunci == "ar" else rp.AP), per, pilihan=pilihan)
+        else:
+            c = (periksa_aset if kunci == "fixed_assets" else periksa_stok)(session, kid, per, pilihan=pilihan)
+        hasil.append({"module": kunci, "label": label, "href": href,
+                      **{k: c[k] for k in ("status", "matched", "confirmed", "ledger", "subledger", "difference")}, "unnamed_lines": c.get("unnamed_lines", 0)})
     return hasil

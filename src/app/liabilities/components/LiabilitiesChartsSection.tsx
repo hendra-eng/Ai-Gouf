@@ -331,7 +331,7 @@ export default function LiabilitiesChartsSection({ trendData, compositionData, c
           <div
             onMouseDown={handleTrendAxisMouseDown}
             onDoubleClick={resetTrendZoom}
-            title="Tarik untuk zoom skala harga · klik dua kali untuk reset"
+            title="Drag to zoom, double-click to reset"
             className="absolute top-0 left-0 h-full cursor-ns-resize"
             style={{ width: 52 }}
           />

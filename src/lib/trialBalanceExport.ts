@@ -17,6 +17,8 @@ export const hasAdj = (a: TbAccount) => Math.abs(a.range.adj_debit) >= 0.005 || 
 export const PRIOR_LABEL = 'Profit from earlier years, not closed';
 export const PROFIT_LABEL = 'Profit or loss this year';
 
+const YTD = 'Year to date';
+
 /** Satu kolom angka. */
 export interface TbCol {
   key: string; head: string; group?: string; month?: number;
@@ -30,7 +32,8 @@ export interface TbCol {
   prior?: boolean;
 }
 
-export function tbColumns(tb: TrialBalance, view: TbView, detail: boolean): TbCol[] {
+/** `full` = kolom bulan selalu mulai Januari, walau periode yang dipilih mulai di tengah tahun. */
+export function tbColumns(tb: TrialBalance, view: TbView, detail: boolean, full = false): TbCol[] {
   if (view === 'summary') return [
     { key: 'opening', head: 'Opening', balance: true, account: a => a.range.opening, total: g => g.total.range.opening, profit: t => t.range.profit_opening, prior: true },
     { key: 'debit', head: 'Debit', account: a => a.range.debit, total: g => g.total.range.debit },
@@ -43,7 +46,7 @@ export function tbColumns(tb: TrialBalance, view: TbView, detail: boolean): TbCo
     { key: 'adj_credit', head: 'Adjustment credit', account: a => a.range.adj_kredit, total: g => g.total.range.adj_kredit },
     { key: 'after', head: 'After adjustments', balance: true, account: a => a.range.ending, total: g => g.total.range.ending },
   ];
-  const first = Number(tb.periode.range_start.slice(5, 7));
+  const first = full ? 1 : Number(tb.periode.range_start.slice(5, 7));
   const cols: TbCol[] = [{ key: 'opening', head: first > 1 ? 'Opening (1 Jan)' : 'Opening', balance: true, account: a => a.opening_balance, total: g => g.total.opening_balance, prior: true }];
   tb.periode.months.forEach((m, i) => {
     if (i + 1 < first) return;
@@ -54,7 +57,11 @@ export function tbColumns(tb: TrialBalance, view: TbView, detail: boolean): TbCo
     cols.push({ key: `b${i}`, head: detail ? 'Balance' : m, group: detail ? m : undefined, month: i, balance: true, account: a => a.months[i].balance, total: g => g.total.months[i].balance,
       profit: t => t.current_year_profit.cumulative[i], prior: true });
   });
-  cols.push({ key: 'ytd', head: 'Year to date', balance: true, account: a => a.ytd, total: g => g.total.ytd, profit: t => t.current_year_profit.ytd, prior: true });
+  if (detail) {
+    cols.push({ key: 'ytd_d', head: 'Debit', group: YTD, account: a => a.total_debit, total: g => g.accounts.reduce((s, a) => s + a.total_debit, 0) });
+    cols.push({ key: 'ytd_k', head: 'Credit', group: YTD, account: a => a.total_kredit, total: g => g.accounts.reduce((s, a) => s + a.total_kredit, 0) });
+  }
+  cols.push({ key: 'ytd', head: detail ? 'Balance' : YTD, group: detail ? YTD : undefined, balance: true, account: a => a.ytd, total: g => g.total.ytd, profit: t => t.current_year_profit.ytd, prior: true });
   return cols;
 }
 
@@ -69,15 +76,19 @@ export const groupTotal = (tb: TrialBalance, g: TbGroup, c: TbCol) =>
 
 const NOTE = 'Balance is on the opposite side';
 
-function buildModel(tb: TrialBalance, view: TbView, displayCode: (c: string) => string): Model {
-  const cols = tbColumns(tb, view, view === 'monthly');
+function buildModel(tb: TrialBalance, view: TbView, displayCode: (c: string) => string, full: boolean): Model {
+  const monthly = view === 'monthly';
+  const cols = tbColumns(tb, view, monthly, full);
+  const months = cols.filter(c => c.balance && c.month !== undefined).map(c => c.month!);
+  const fromJan = months[0] === 0; // semua bulan ada di file, jadi saldo bisa dihitung berantai
   const summary = view === 'summary', adj = view === 'adjustments';
   const HEAD: Record<string, string> = { opening: 'Opening Balance', closing: 'Closing Balance', before: 'Before Adjustments', adj_debit: 'Adjustment Debit', adj_credit: 'Adjustment Credit', after: 'After Adjustments', ytd: 'Year to Date' };
   const flagged = summary && tb.groups.some(g => g.accounts.some(a => a.unusual));
   const columns: Column[] = [
     { key: 'account_code', header: 'Account Code', type: 'code', width: 16 }, { key: 'name', header: 'Account Name', type: 'text', width: 38 },
     ...(summary || adj ? [{ key: 'place', header: 'Goes To', type: 'text', width: 46 } as Column] : []),
-    ...cols.map(c => ({ key: c.key, header: c.group ? `${c.group} ${c.head}` : HEAD[c.key] ?? c.head, type: 'money', width: 20, fileOnly: view === 'monthly' && !c.balance } as Column)),
+    ...cols.map(c => ({ key: c.key, header: c.group ? `${c.group} ${c.head}` : HEAD[c.key] ?? c.head, type: 'money', width: monthly ? 17 : 20, fileOnly: monthly && !c.balance,
+      ...(c.group ? { band: c.month === undefined ? c.group : `${c.group} ${tb.periode.year}`, short: c.head } : {}) } as Column)),
     ...(summary ? [{ key: 'closing_debit', header: 'Closing Debit', type: 'money', width: 20 } as Column, { key: 'closing_credit', header: 'Closing Credit', type: 'money', width: 20 } as Column] : []),
     ...(flagged ? [{ key: 'note', header: 'Note', type: 'text', width: 32, fileOnly: true } as Column] : []),
   ];
@@ -103,6 +114,18 @@ function buildModel(tb: TrialBalance, view: TbView, displayCode: (c: string) => 
       const move = (o: string, d: string, k: string) => `ROUND(${L[o]}{r}${debitNormal ? '+' : '-'}${L[d]}{r}${debitNormal ? '-' : '+'}${L[k]}{r},2)`;
       if (summary) { cells.closing.f = move('opening', 'debit', 'credit'); Object.assign(cells, sideCells(cells.closing.v as number, debitNormal)); }
       if (adj) cells.after.f = move('before', 'adj_debit', 'adj_credit');
+      if (monthly) {
+        // Neraca: saldo bulan lalu + mutasi. Laba rugi: angka bulan itu saja, dijumlah di Year to date.
+        const pnl = g.tipe === 'pnl', net = (d: string, k: string) => (debitNormal ? `${L[d]}{r}-${L[k]}{r}` : `${L[k]}{r}-${L[d]}{r}`);
+        const sum = (p: string) => `ROUND(${months.map(i => `${L[p + i]}{r}`).join('+')},2)`;
+        months.forEach((i, x) => {
+          if (pnl) cells[`b${i}`].f = `ROUND(${net(`d${i}`, `k${i}`)},2)`;
+          else if (x || fromJan) cells[`b${i}`].f = move(x ? `b${i - 1}` : 'opening', `d${i}`, `k${i}`);
+        });
+        if (fromJan) { cells.ytd_d.f = sum('d'); cells.ytd_k.f = sum('k'); }
+        if (!pnl) cells.ytd.f = `${L[`b${months[months.length - 1]}`]}{r}`;
+        else if (fromJan) cells.ytd.f = sum('b');
+      }
       if (a.unusual) cells.note = { v: NOTE };
       rows.push({ kind: 'account', cells, flagged: a.unusual });
     });
@@ -134,6 +157,15 @@ function buildModel(tb: TrialBalance, view: TbView, displayCode: (c: string) => 
     if (parts) profitRow.cells[k].f = parts.replace(/^\+/, '');
   });
 
+  if (monthly && profitRow && fromJan) {
+    const pnl = tb.groups.filter(g => g.tipe === 'pnl' && totalRow[g.key]);
+    months.forEach((i, x) => {
+      const parts = pnl.map(g => `${g.normal_balance === 'CREDIT' ? '+' : '-'}${L[`b${i}`]}${totalRow[g.key]}`).join('');
+      if (parts) profitRow.cells[`b${i}`].f = `ROUND(${x ? `${L[`b${i - 1}`]}{r}` : '0'}${parts},2)`;
+    });
+    profitRow.cells.ytd.f = `${L[`b${months[months.length - 1]}`]}{r}`;
+  }
+
   const sumRows = (keys: string[], label: string) => {
     const cells: Record<string, Cell> = { name: { v: label } };
     const src = adj ? rows.filter(r => r.kind === 'account') : rows.filter(r => r.kind === 'total');
@@ -146,6 +178,7 @@ function buildModel(tb: TrialBalance, view: TbView, displayCode: (c: string) => 
   if (adj) rows.push({ kind: 'grand', cells: sumRows(['adj_debit', 'adj_credit'], 'Total adjustments') });
   else {
     if (summary) rows.push({ kind: 'grand', cells: sumRows(['debit', 'credit', 'closing_debit', 'closing_credit'], 'Total debit and credit') });
+    if (monthly) rows.push({ kind: 'grand', fileOnly: true, cells: sumRows(cols.filter(c => !c.balance).map(c => c.key), 'Total debit and credit') });
     const get = (key: string, c: TbCol) => { const g = tb.groups.find(x => x.key === key); return g ? groupTotal(tb, g, c) : 0; };
     const line = (label: string, keys: string[]) => {
       const cells: Record<string, Cell> = { name: { v: label } };
@@ -166,13 +199,14 @@ function buildModel(tb: TrialBalance, view: TbView, displayCode: (c: string) => 
 
 const NAME = (view: TbView) => (view === 'summary' ? 'Trial Balance' : view === 'monthly' ? 'Trial Balance by Month' : 'Trial Balance Adjustments');
 
-/** Laporan untuk tombol Download: Excel & PDF bergaya General Ledger, CSV berisi baris yang sama. */
-export function buildTrialBalanceReport(tb: TrialBalance, view: TbView, companyName: string, printedBy: string | undefined, displayCode: (c: string) => string): PrintReport {
-  const m = buildModel(tb, view, displayCode);
-  const { range_start: s, end_date: e } = tb.periode;
+/** Laporan untuk tombol Download: Excel & PDF bergaya General Ledger, CSV berisi baris yang sama. `full` = per bulan, Januari sampai akhir periode. */
+export function buildTrialBalanceReport(tb: TrialBalance, view: TbView, companyName: string, printedBy: string | undefined, displayCode: (c: string) => string, full = false): PrintReport {
+  const m = buildModel(tb, view, displayCode, full);
+  const { start_date, range_start, end_date: e } = tb.periode;
+  const s = full ? start_date : range_start;
   const report: PrintReport = {
     title: NAME(view), companyName, printedBy, orientation: 'landscape', fileBase: `${NAME(view).replace(/ /g, '-')}-${s}_to_${e}`,
-    subtitle: `Period ${s} – ${e} · ${tb.filter.status_filter === 'all' ? 'Working (includes unposted)' : 'Actual (posted only)'} · IDR · Contra accounts such as accumulated depreciation are negative`,
+    subtitle: `Period ${s} – ${e} · ${tb.filter.status_filter === 'all' ? 'Working (includes unposted)' : 'Actual (posted only)'} · IDR · ${view === 'monthly' ? 'Contra accounts are negative · Revenue and expenses are for that month only' : 'Contra accounts such as accumulated depreciation are negative'}`,
     table: ledgerTable(m),
   };
   report.render = ledgerRender(m, report);

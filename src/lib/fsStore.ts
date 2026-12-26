@@ -409,7 +409,8 @@ export interface MappedAccount {
   /** Baris metode langsung yang dipakai sekarang (pilihan klien atau otomatis); null = akun kas. */
   cash_flow_direct_effective: { activity: 'operating' | 'investing' | 'financing'; key: string; label: string } | null;
   note_key: string | null;
-  mapping_source: 'client' | 'default' | 'none';
+  /** name = ditebak dari nama akun karena COA-nya tanpa kode standar. */
+  mapping_source: 'client' | 'default' | 'name' | 'none';
   warnings: string[];
   account_head: string | null;
   account_sub: string | null;

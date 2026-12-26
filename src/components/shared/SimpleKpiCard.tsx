@@ -55,7 +55,7 @@ export default function SimpleKpiCard({ label, value, icon, note, danger, loadin
     <>
       <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
       <span className="flex items-start justify-between gap-2">
-        <span className="block min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-neutral-600" title={label}>{label}</span>
+        <span className="line-clamp-2 min-w-0 break-words text-xs font-semibold uppercase leading-4 tracking-wide text-neutral-600" title={label}>{label}</span>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200"><Icon size={16} /></span>
       </span>
       {loading ? <span className="mt-2 block h-6 w-28 animate-pulse rounded bg-neutral-100" /> : (
@@ -64,7 +64,7 @@ export default function SimpleKpiCard({ label, value, icon, note, danger, loadin
           title={typeof teks === 'string' ? teks : undefined}
         >{teks}</span>
       )}
-      <span className="mt-1 block h-5 truncate text-[11px] leading-5 text-neutral-500" title={typeof catatan === 'string' ? catatan : undefined}>{catatan}</span>
+      <span className="mt-1 line-clamp-2 min-h-5 text-[11px] leading-[1.35] text-neutral-500" title={typeof catatan === 'string' ? catatan : undefined}>{catatan}</span>
     </>
   );
   if (href) return <Link href={href} title={title} className={`${cls} ${CLICKABLE}`}>{isi}</Link>;

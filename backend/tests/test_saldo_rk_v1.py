@@ -22,7 +22,7 @@ def test_akhir_periode_hari_terakhir_bulan():
 
 def test_bentuk_baris_saldo_angka_dan_tanggal_iso():
     b = rk.bentuk_baris({"kode": "1110", "kode_sistem": "1-1110", "nama": "Bank BCA", "saldo": Decimal("1234567.50"),
-                         "periode_akhir": date(2026, 10, 31), "nama_file": "bca_okt.pdf"})
+                         "periode_akhir": date(2026, 10, 31), "nama_file": "bca_okt.pdf"}, date(2026, 10, 31))
     assert b["saldo"] == 1234567.5 and isinstance(b["saldo"], float)
     assert b["periode_akhir"] == "2026-10-31"
     assert b["kode"] == "1110" and b["kode_sistem"] == "1-1110"

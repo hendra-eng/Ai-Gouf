@@ -311,7 +311,7 @@ def _jadi(j: Dict[str, Any], sheet: str, adj_sheet: bool) -> Dict[str, Any]:
         je_number="", auto_number=True, entry_date=max(tgl) if tgl else None, description=" - ".join(uraian)[:500] or judul or sheet, source_type="Import",
         reference=(nomor or [None])[0], is_adjustment=adj, adjustment_category=next((x for x, pola in _KATEGORI if re.search(pola, teks, re.I)), "Other") if adj else None,
         lines=[dict(account_code=r["account"], account_name=r["name"] or None, description=" - ".join(OrderedDict.fromkeys(x for x in (r["desc"].strip(" -"), r["party"]) if x)) or None,
-                    debit=float(r["d"]), credit=float(r["c"]), cost_center=r["dim"].get("cost_center"), **{x: r["dim"][x] for x in ("branch", "department", "project") if x in r["dim"]}) for r in baris],
+                    debit=float(r["d"]), credit=float(r["c"]), **({"party": r["party"][:200]} if r["party"] else {}), cost_center=r["dim"].get("cost_center"), **{x: r["dim"][x] for x in ("branch", "department", "project") if x in r["dim"]}) for r in baris],
         total_debit=float(d), total_credit=float(c), balanced=not galat, errors=galat, month_blank=_rentang([r["row"] for r in rs if not r["bulan"]]) or None, notes=" | ".join(catatan), sheet=sheet, first_row=rs[0]["row"], how=j["how"])
 
 

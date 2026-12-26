@@ -30,6 +30,8 @@
 
 import { teksAkun, type AkunNeraca } from '@/lib/neracaBridge';
 import type { Transaction } from '@/app/transactions/components/transactionData';
+import type { Invoice } from '@/lib/mockData';
+import { todayIso } from '@/lib/receivablesPayablesStore';
 
 export interface LiabAccountInfo {
   namaAkun: string;
@@ -47,7 +49,7 @@ function daysBetween(fromISO: string, toISO: string): number {
 /** Klasifikasi jenis kewajiban dari teks nama akun/sub_kategori — best-effort, konsisten dgn useLiabilitiesData.ts. */
 export function classifyLiabilityType(text: string): string {
   const t = (text || '').toLowerCase();
-  if (/(hutang usaha|utang usaha|hutang dagang|utang dagang|accounts? payable)/.test(t)) return 'Accounts Payable';
+  if (/(hutang usaha|utang usaha|hutang dagang|utang dagang|accounts? payable|vendor payable)/.test(t)) return 'Accounts Payable';
   if (/(hutang pajak|utang pajak|pajak terutang|tax payable|\bppn\b|\bpph\b)/.test(t)) return 'Tax Payable';
   if (/(sewa|lease)/.test(t)) return 'Lease Liability';
   if (/(akrual|accrued)/.test(t)) return 'Accrued Expense';
@@ -128,45 +130,16 @@ export interface LiabilityObligation {
   reference: string;
 }
 
-/**
- * Daftar kewajiban yang masih outstanding (belum lunas penuh), dihitung dari
- * sisi KREDIT akun liabilitas (kredit = pengakuan kewajiban baru). Dipakai
- * untuk tabel "Upcoming Liability Obligations" & profil jatuh tempo.
- */
-export function liabilityObligations(
-  transactions: Transaction[],
-  liabMap: Map<string, LiabAccountInfo>,
-  refDateISO: string = new Date().toISOString().slice(0, 10),
-): LiabilityObligation[] {
-  const out: LiabilityObligation[] = [];
-  for (const tx of transactions) {
-    if (tx.status === 'Voided') continue;
-    const info = liabMap.get(tx.accountCode);
-    if (!info) continue;
-    if (!((tx.credit || 0) > 0)) continue;
-    const paid = tx.paymentStatus === 'Lunas'
-      ? tx.credit
-      : tx.paymentStatus === 'Sebagian Dibayar'
-        ? Math.max(0, tx.paidAmount || 0)
-        : 0;
-    const outstanding = Math.max(0, (tx.credit || 0) - paid);
-    if (outstanding <= 0.01) continue;
-    const dueDate = tx.dueDate || tx.date;
-    const daysRemaining = daysBetween(refDateISO, dueDate);
-    const status: LiabilityObligation['status'] = daysRemaining < 0 ? 'overdue' : daysRemaining <= 14 ? 'due-soon' : 'scheduled';
-    out.push({
-      id: tx.txId,
-      liability: tx.description || info.namaAkun,
-      type: info.type,
-      creditor: tx.party || info.namaAkun,
-      dueDate,
-      amount: outstanding,
-      daysRemaining,
-      status,
-      reference: tx.reference || tx.jeId,
-    });
-  }
-  return out.sort((a, b) => a.daysRemaining - b.daysRemaining);
+/** Tagihan yang masih terbuka dari buku pembantu AP, sama dengan halaman Accounts Payable. Tagihan tanpa jatuh tempo
+ *  tidak bisa dijadwalkan, jadi dihitung terpisah (lihat `unscheduled` di LiabilitiesContent). */
+export function obligationsFromBills(bills: Invoice[], refDateISO: string = todayIso()): LiabilityObligation[] {
+  return bills.filter((b) => b.outstanding > 0.01 && b.dueDate).map((b): LiabilityObligation => {
+    const daysRemaining = daysBetween(refDateISO, b.dueDate);
+    return {
+      id: b.number, liability: `Bill ${b.number}`, type: 'Accounts Payable', creditor: b.customerName, dueDate: b.dueDate, amount: b.outstanding,
+      daysRemaining, status: daysRemaining < 0 ? 'overdue' : daysRemaining <= 14 ? 'due-soon' : 'scheduled', reference: b.number,
+    };
+  }).sort((a, b) => a.daysRemaining - b.daysRemaining);
 }
 
 export interface MaturityBucket { bucket: string; amount: number; color: string }
@@ -222,7 +195,7 @@ export function computeDebtMetrics(params: {
 
 /** Total beban bunga tahun berjalan, dicari dari SELURUH transaksi (bukan hanya leg liabilitas -- beban bunga ada di akun P&L). */
 export function interestExpenseFromTransactions(transactions: Transaction[], tahun: number): number | null {
-  const re = /(beban bunga|biaya bunga|interest expense)/i;
+  const re = /(beban bunga|biaya bunga|interest expense|loan interest|bank interest expense)/i;
   let found = false;
   let total = 0;
   for (const tx of transactions) {

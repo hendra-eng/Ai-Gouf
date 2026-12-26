@@ -5,15 +5,6 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 interface GrowthShape { revenue: number; grossProfit: number; ebitda: number; netProfit: number; assets: number; equity: number; }
 interface Props { growth?: GrowthShape; }
 
-const SAMPLE_DATA = [
-  { metric: 'Revenue', current: 12.8, previous: 9.4 },
-  { metric: 'Gross Profit', current: 15.2, previous: 11.8 },
-  { metric: 'EBITDA', current: 18.4, previous: 14.2 },
-  { metric: 'Net Profit', current: 16.2, previous: 12.6 },
-  { metric: 'Assets', current: 8.4, previous: 6.2 },
-  { metric: 'Equity', current: 11.6, previous: 9.8 },
-];
-
 const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?: Array<{ name: string; value: number; color: string }>; label?: string }) => {
   if (!active || !payload?.length) return null;
   return (
@@ -39,7 +30,7 @@ export default function GrowthChartInner({ growth }: Props) {
         { metric: 'Assets', current: growth.assets },
         { metric: 'Equity', current: growth.equity },
       ]
-    : SAMPLE_DATA;
+    : [];
 
   return (
     <ResponsiveContainer width="100%" height={160}>

@@ -9,7 +9,7 @@ import ZafebSelect from '@/components/shared/ZafebSelect';
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Building2, ChevronRight, Package, Settings, ShoppingBag, Users, Waypoints } from 'lucide-react';
+import { Building2, ChevronRight, Package, Scale, Settings, ShoppingBag, Users, Waypoints } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import PageHeading from '@/components/shared/PageHeading';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
@@ -20,6 +20,7 @@ const MENU = [
   { href: '/settings/purchase', label: 'Purchase', hint: 'Purchase preferences', icon: ShoppingBag },
   { href: '/settings/product', label: 'Product', hint: 'Categories, units & subfeatures', icon: Package },
   { href: '/settings/account-mapping', label: 'Account Mapping', hint: 'Default posting accounts', icon: Waypoints },
+  { href: '/settings/control-accounts', label: 'Control Accounts', hint: 'Accounts behind AR, AP, assets & stock', icon: Scale },
 ] as const;
 
 export default function SettingsShell({ children }: { children: React.ReactNode }) {

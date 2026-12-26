@@ -409,7 +409,7 @@ export default function JournalPreviewPage() {
                     <tr key={l.id} className="text-xs [&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200">
                       <td className="px-4 py-2.5 text-neutral-600">{i + 1}</td>
                       <td className="whitespace-nowrap px-4 py-2.5 font-mono font-semibold text-neutral-900">{l.accountCode ? kodeAkun(l.accountCode) : '—'}</td>
-                      <td className="px-4 py-2.5 font-medium text-neutral-900">{l.accountName || '—'}</td>
+                      <td className="px-4 py-2.5 font-medium text-neutral-900">{l.accountName || '—'}{l.party && <span className="block text-[11px] font-normal text-neutral-500">{l.party}</span>}</td>
                       <td className="px-4 py-2.5 text-neutral-700">{l.description || '—'}</td>
                       <td className="whitespace-nowrap px-4 py-2.5 text-neutral-700">{jeLineSegments(l) || '—'}</td>
                       <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums">{l.debit !== 0 ? fmtAngka(l.debit) : '—'}</td>

@@ -6,20 +6,16 @@ import { toast } from 'sonner';
 import Link from 'next/link';
 import Icon from '@/components/ui/AppIcon';
 import dynamic from 'next/dynamic';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '@/lib/language';
 import { CURRENCIES, useCurrency, formatMoneyKpi } from '@/lib/currency';
 import { useActiveClient } from '@/lib/activeClient';
 import { COMPANY } from '@/lib/financialData';
-import { useTransactions } from '@/app/transactions/context/TransactionsContext';
+import ExportMenu from '@/components/shared/ExportMenu';
+import { useMonthlyFigures } from '@/lib/monthlyFigures';
 import { dueWithinWeek, useOfficialInvoices } from '@/lib/officialInvoices';
 import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
-// [BARU] Import file (rekening koran/Excel) langsung dari Financial Overview,
-// tanpa perlu pindah ke halaman Transaksi. Pakai modal yang sama persis
-// dengan yang dipakai halaman Transaksi & 5 sub halamannya, mode "append"
-// supaya data yang sudah ada di seluruh dashboard TIDAK terhapus — hasil
-// import hanya ditambahkan (sama seperti pola di TransactionsGroupPanel).
-import ImportRekeningKoranModal from '@/app/transactions/components/ImportRekeningKoranModal';
-import type { Transaction } from '@/app/transactions/components/transactionData';
+
 // [BARU] KPI grid sekarang REAL: KPIBentoGrid.tsx sudah lengkap ambil data
 // dari backend (GET /api/client/{id}/kpi-bento, lihat ambilKpiBento() di
 // zafeb-ai/lib/api.js) untuk client yang lagi aktif (useActiveClient) --
@@ -41,36 +37,6 @@ import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import { daftarBranches } from '@/app/zafeb-ai/lib/api';
 import { useProfitLossData } from '@/app/financial-statements/lib/useProfitLossData';
 import { kodeAkun } from '@/lib/accountCode';
-
-const formatDateForFilename = () => new Date().toISOString().slice(0, 10);
-
-function toCsvValue(v: string | number): string {
-  const s = String(v ?? '');
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-// [BARU] Export tombol "Export" di header Financial Overview sekarang
-// benar-benar mengunduh file, bukan cuma toast — mengikuti pola
-// exportGroupToCsv() di TransactionsGroupPanel.tsx (project ini belum
-// pakai library xlsx apa pun, jadi format CSV dipilih: bisa langsung dibuka
-// di Excel/Google Sheets tanpa dependency tambahan). Isinya seluruh
-// transaksi yang sedang jadi sumber data dashboard ini (sama seperti yang
-// dipakai KPIBentoGrid/OverviewCharts/AR/AP di atas), bukan cuma yang
-// tampil di layar (dashboard ini tidak punya tabel baris-per-baris sendiri).
-function exportOverviewToCsv(transactions: Transaction[], companyName: string) {
-  const header = ['Tanggal', 'TX ID', 'No. Jurnal', 'No. Voucher', 'Kode Akun', 'Nama Akun', 'Deskripsi', 'Pihak', 'Kategori', 'Debit', 'Kredit', 'Status'];
-  const rows = transactions.map((t) => [
-    t.date, t.txId, t.jeId, t.voucherNo, kodeAkun(t.accountCode), t.accountName, t.description, t.party, t.category, t.debit, t.credit, t.status,
-  ]);
-  const csv = [header, ...rows].map((r) => r.map(toCsvValue).join(',')).join('\n');
-  const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `Financial-Overview-${companyName.replace(/[^a-z0-9]+/gi, '-')}-${formatDateForFilename()}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 const OverviewCharts = dynamic(() => import('./OverviewCharts'), { ssr: false });
 
@@ -100,24 +66,9 @@ export default function OverviewContent() {
   }, [activeClientId]);
   const branchId = branchOptions.find((b) => b.nama_cabang === branch)?.id;
 
-  // [BARU] Kartu "Accounts Receivable"/"Accounts Payable" di bawah SEBELUMNYA
-  // teks hardcoded ("Rp 1.24M", "Rp 320M overdue", dst) -- sekarang dihitung
-  // dari transaksi client aktif (TransactionsContext, SAMA PERSIS dgn sumber
-  // AR Aging Donut di OverviewCharts.tsx & halaman AR/AP), jadi ikut
-  // ter-update otomatis begitu Zafeb AI selesai upload (TransactionsContext
-  // sudah dengarkan listenClientDataChanged).
-  const { transactions, addTransactions, refetch: refetchTransactions, loading: transactionsLoading } = useTransactions();
-  // [BARU] State modal import di Financial Overview. Toast konfirmasi sudah
-  // ditampilkan oleh ImportRekeningKoranModal sendiri (lihat handleConfirm
-  // di dalamnya) -- tidak perlu toast tambahan di sini, sama seperti pola
-  // handleImported() di TransactionsContent.tsx & TransactionsGroupPanel.tsx.
-  const [showImportModal, setShowImportModal] = useState(false);
-  const handleImported = (newTx: Transaction[]) => {
-    addTransactions(newTx);
-    setShowImportModal(false);
-  };
+  const figures = useMonthlyFigures();
 
-  // [BARU] Tombol reload (ikon ArrowPathIcon) sekarang benar-benar memuat
+  // Tombol reload (ikon ArrowPathIcon) sekarang benar-benar memuat
   // ulang data, bukan cuma toast kosong:
   // 1. refetchTransactions() -> tarik ulang transaksi dari backend (lihat
   //    refetch di TransactionsContext, sumber AR/AP card & OverviewCharts).
@@ -127,31 +78,22 @@ export default function OverviewContent() {
   //    komponen itu sebelumnya hanya fetch saat activeClientId/branch
   //    berubah, tidak ada cara lain memicu refetch dari luar.
   const [refreshKey, setRefreshKey] = useState(0);
+  const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   // Set sekali di client saat mount (bukan saat render server) supaya tidak
   // ada mismatch hydration antara waktu server & waktu browser.
   useEffect(() => { setLastUpdated(new Date()); }, []);
-  const wasLoadingRef = useRef(false);
-  useEffect(() => {
-    if (isRefreshing && wasLoadingRef.current && !transactionsLoading) {
-      setIsRefreshing(false);
-      setLastUpdated(new Date());
-      toast.success(t('Data dashboard diperbarui'));
-    }
-    wasLoadingRef.current = transactionsLoading;
-  }, [transactionsLoading, isRefreshing, t]);
   const handleRefresh = () => {
     if (isRefreshing) return;
     setIsRefreshing(true);
-    toast.info(t('Memperbarui data dashboard...'));
-    refetchTransactions();
     ar.refresh();
     ap.refresh();
     setRefreshKey((k) => k + 1);
+    void queryClient.invalidateQueries().then(() => setLastUpdated(new Date())).finally(() => setIsRefreshing(false));
   };
   const formatLastUpdated = (d: Date) =>
-    `${d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}, ${d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB`;
+    `${d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 
   // Piutang & utang dari buku pembantu resmi, sama dengan halaman Accounts Receivable / Payable.
   const ar = useOfficialInvoices('ar');
@@ -207,27 +149,21 @@ export default function OverviewContent() {
               </button>
             ))}
           </div>
-          <button
-            onClick={() => setShowImportModal(true)}
-            className="flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50"
-          >
+          <Link href="/transactions/import-center" className="flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">
             <Icon name="ArrowUpTrayIcon" size={14} className="text-neutral-500" />
             {t('Import')}
-          </button>
-          <button
-            onClick={() => {
-              if (transactions.length === 0) {
-                toast.error(t('Tidak ada data untuk diekspor'));
-                return;
-              }
-              exportOverviewToCsv(transactions, companyName);
-              toast.success(t('Export dimulai'), { description: `${transactions.length} transaksi diunduh sebagai CSV` });
-            }}
-            className="flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50"
-          >
-            <Icon name="ArrowDownTrayIcon" size={14} className="text-neutral-500" />
-            {t('Export')}
-          </button>
+          </Link>
+          {figures.data && (
+            <ExportMenu spec={() => ({
+              title: 'Financial Overview', subtitle: `${figures.data!.periodLabel}, rupiah`, clientName: companyName, fileName: `Overview-${figures.year}`, orientation: 'landscape',
+              columns: [
+                { header: 'Month', value: (r) => r.month, width: 10 }, { header: 'Revenue', type: 'money', value: (r) => r.revenue }, { header: 'Gross profit', type: 'money', value: (r) => r.grossProfit },
+                { header: 'Operating expenses', type: 'money', value: (r) => r.opex }, { header: 'EBITDA', type: 'money', value: (r) => r.ebitda }, { header: 'Net profit', type: 'money', value: (r) => r.netProfit },
+                { header: 'Closing cash', type: 'money', value: (r) => r.endingCash },
+              ],
+              rows: figures.data!.months,
+            })} />
+          )}
           <button
             onClick={handleRefresh}
             disabled={isRefreshing}
@@ -271,19 +207,12 @@ export default function OverviewContent() {
             <span className="text-xs font-semibold uppercase tracking-wide text-neutral-600">AI Financial Analyst</span>
             <Icon name="ArrowRightIcon" size={14} className="text-neutral-500 transition-colors group-hover:text-neutral-900" />
           </div>
-          <p className="text-lg font-semibold tabular-nums tracking-tight text-neutral-900">0 analyses ready</p>
-          <p className="mt-0.5 text-[11px] font-medium text-neutral-500">Ask a financial question →</p>
+          <p className="text-lg font-semibold tabular-nums tracking-tight text-neutral-900">Profit, costs, cash, and debts</p>
+          <p className="mt-0.5 text-[11px] font-medium text-neutral-500">Open the analysis</p>
         </Link>
       </div>
       </div>
 
-      {showImportModal && (
-        <ImportRekeningKoranModal
-          mode="append"
-          onClose={() => setShowImportModal(false)}
-          onImported={handleImported}
-        />
-      )}
     </div>
   );
 }

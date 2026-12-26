@@ -933,6 +933,7 @@ class JournalEntryDraftLine(Base):
     description = Column(Text, nullable=True)
     debit = Column(Numeric(24, 2), nullable=False, default=0)
     credit = Column(Numeric(24, 2), nullable=False, default=0)
+    party = Column(String(200), nullable=True)  # [migration 87] vendor / customer baris ini
     cost_center = Column(String(100), nullable=True)
     branch = Column(String(150), nullable=True)
     department = Column(String(150), nullable=True)
@@ -6896,7 +6897,7 @@ def soft_delete_je_draft(draft_id: str, deleted_by: Optional[str] = None) -> boo
 
 CRUD_FIELDS_JE_DRAFT_LINE = [
     "draft_id", "client_id", "line_no", "account_code", "account_name",
-    "description", "debit", "credit", "cost_center", "branch", "department", "project",
+    "description", "debit", "credit", "party", "cost_center", "branch", "department", "project",
 ]
 
 def create_je_draft_line(data: Dict[str, Any], created_by: Optional[str] = None) -> Optional[Dict[str, Any]]:

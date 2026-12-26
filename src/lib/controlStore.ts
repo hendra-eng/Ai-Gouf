@@ -1,0 +1,84 @@
+// AR, AP, Fixed Assets, dan Inventory dibandingkan dengan Trial Balance, serta rincian AR / AP yang berasal dari jurnal.
+// Backend: modules/finance/control_v1.py (/api/v1/finance/control). Tidak ada yang mengubah jurnal atau saldo.
+
+import { refreshNavBadges } from './navBadges';
+import { ARAP_EVENT, type ArApSide } from './receivablesPayablesStore';
+
+const URL_CONTROL = `${process.env.NEXT_PUBLIC_API_BASE_URL || ''}/api/v1/finance/control`;
+/** Akun kontrol berubah: semua perbandingan dimuat ulang. */
+export const CONTROL_EVENT = 'gouf-control-changed';
+
+export type ControlModule = 'ar' | 'ap' | 'fixed_assets' | 'inventory';
+export type ControlRole = 'ar' | 'ap' | 'fa_cost' | 'fa_accum' | 'inventory';
+export type ControlStatus = 'not_set' | 'empty' | 'matched' | 'no_details' | 'difference';
+
+export interface ControlSummary {
+  module: ControlModule; label: string; href: string; status: ControlStatus; matched: boolean; confirmed: boolean;
+  ledger: number; subledger: number; difference: number; unnamed_lines: number;
+}
+export interface ControlAccount {
+  id: string; account_code: string; source_acc_no: string | null; account_name: string; account_classification: 'ASSET' | 'LIABILITY';
+  suggested: ControlRole | null; role: ControlRole | null; balance?: number;
+}
+export interface ControlAccounts { accounts: ControlAccount[]; confirmed: { at: string; by: string | null } | null }
+
+export interface ControlEntry { part: string; source_kind: string; source_id: string; date: string | null; document_no: string | null; description: string | null; amount: number }
+export interface ControlPart { key: string; label: string; ledger: number; subledger: number; difference: number; accounts: { code: string; name: string; balance: number }[] }
+/** Fixed Assets / Inventory vs Trial Balance. Daftar penyebab hanya ada kalau `detail` diminta. */
+export interface RegisterCheck {
+  as_of: string; status: ControlStatus; matched: boolean; confirmed: boolean; ledger: number; subledger: number; difference: number;
+  accounts: { code: string; name: string; balance: number }[]; parts: ControlPart[];
+  ledger_only?: ControlEntry[]; ledger_only_count?: number; register_only?: ControlEntry[]; register_only_count?: number;
+}
+
+export interface PartyNames {
+  parties: { name: string; documents: number; balance: number }[];
+  merged: { name: string; party: string }[];
+  suggestions: { names: [string, string]; suggested: string }[];
+}
+export interface NameFile { id: string; file_name: string; uploaded_at: string; lines: number; available: boolean }
+export interface NameResult { lines: number; filled: number; missing_files: string[]; failed_files: string[] }
+
+async function baca<T>(res: Response): Promise<{ data: T; message: string }> {
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json || json.status !== 'success') {
+    const d = json?.detail;
+    throw new Error(json?.message || (typeof d === 'string' ? d : '') || (res.status === 403 ? 'Your account does not have access to do this.' : `Request failed (${res.status})`));
+  }
+  return { data: json.data as T, message: json.message };
+}
+const ambil = async <T,>(path: string, params: Record<string, string>, signal?: AbortSignal) =>
+  (await baca<T>(await fetch(`${URL_CONTROL}${path}?${new URLSearchParams(params)}`, { cache: 'no-store', signal }))).data;
+
+async function kirim<T>(method: 'POST' | 'PUT', path: string, body: unknown) {
+  const form = typeof FormData !== 'undefined' && body instanceof FormData;
+  const r = await baca<T>(await fetch(`${URL_CONTROL}${path}`, { method, headers: form ? undefined : { 'Content-Type': 'application/json' }, body: form ? body : JSON.stringify(body) }));
+  window.dispatchEvent(new Event(CONTROL_EVENT));
+  window.dispatchEvent(new Event(ARAP_EVENT));
+  refreshNavBadges();
+  return r;
+}
+
+export const fetchControlStatus = (clientId: string, asOf: string, signal?: AbortSignal) => ambil<ControlSummary[]>('/status', { client_id: clientId, as_of: asOf }, signal);
+export const fetchControlAccounts = (clientId: string, signal?: AbortSignal) => ambil<ControlAccounts>('/accounts', { client_id: clientId }, signal);
+export const saveControlAccounts = (clientId: string, roles: Record<string, ControlRole>) => kirim<ControlAccounts>('PUT', '/accounts', { client_id: clientId, roles });
+export const fetchRegisterCheck = (module: 'fixed_assets' | 'inventory', clientId: string, asOf: string, detail: boolean, signal?: AbortSignal) =>
+  ambil<RegisterCheck>(module === 'fixed_assets' ? '/fixed-assets' : '/inventory', { client_id: clientId, as_of: asOf, detail: String(detail) }, signal);
+
+export const fetchPartyNames = (side: ArApSide, clientId: string, signal?: AbortSignal) => ambil<PartyNames>('/parties', { client_id: clientId, side }, signal);
+export const mergeNames = (side: ArApSide, clientId: string, names: string[], party: string) => kirim<PartyNames>('PUT', '/parties/merge', { client_id: clientId, side, names, party });
+export const splitName = (side: ArApSide, clientId: string, name: string) => kirim<PartyNames>('POST', '/parties/split', { client_id: clientId, side, name });
+export const keepNamesApart = (side: ArApSide, clientId: string, names: string[]) => kirim<PartyNames>('POST', '/parties/not-same', { client_id: clientId, side, names });
+
+export const updateJournalItems = (side: ArApSide, clientId: string, ids: string[], change: { party?: string; due_date?: string; due_days?: number; clear_due_date?: boolean }) =>
+  kirim<{ updated: number }>('PUT', '/items', { client_id: clientId, side, ids, ...change });
+export const matchJournalPayment = (side: ArApSide, clientId: string, paymentId: string, mode: 'bill' | 'auto' | 'none', billId?: string) =>
+  kirim<{ updated: number }>('PUT', '/items/match', { client_id: clientId, side, payment_id: paymentId, bill_id: billId ?? null, mode });
+
+export const fetchNameFiles = (clientId: string, signal?: AbortSignal) => ambil<NameFile[]>('/names/files', { client_id: clientId }, signal);
+export const readNamesFromFiles = (clientId: string, file?: File) => {
+  const f = new FormData();
+  f.set('client_id', clientId);
+  if (file) f.set('file', file);
+  return kirim<NameResult>('POST', '/names/read', f);
+};

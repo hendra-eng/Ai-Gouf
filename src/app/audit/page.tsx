@@ -5,11 +5,13 @@ import { useTabSuara } from '@/lib/tabSuara';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { BarChart3, Search, TriangleAlert, Paperclip, Scale, ShieldCheck } from 'lucide-react';
+import { useActiveClient } from '@/lib/activeClient';
 import PageHeading from '@/components/shared/PageHeading';
-import { btnOutline, btnPrimary } from '@/components/arap/arapSalesUi';
+import { btnPrimary } from '@/components/arap/arapSalesUi';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
-import { CheckCircleIcon, PlusIcon, ArrowDownTrayIcon, FunnelIcon, MagnifyingGlassIcon, XMarkIcon, PaperClipIcon, TrashIcon, ArrowUpTrayIcon } from '@heroicons/react/24/outline';
-import { formatIDR } from '@/lib/financialData';
+import { CheckCircleIcon, PlusIcon, FunnelIcon, MagnifyingGlassIcon, XMarkIcon, PaperClipIcon, TrashIcon, ArrowUpTrayIcon } from '@heroicons/react/24/outline';
+import { rupiah } from '@/lib/receivablesPayablesStore';
+import ExportMenu from '@/components/shared/ExportMenu';
 import { useCurrency } from '@/lib/currency';
 import { useAuditTrail } from './lib/useAuditTrail';
 import { useAuditData, type AuditFinding, type FindingRisk, type FindingStatus, type AuditEvidenceItem } from './lib/auditBridge';
@@ -98,10 +100,10 @@ function FindingDrawer({ finding, onClose, evidence, clientId, onChanged }: Find
         setActiveAction(null);
         return;
       }
-      toast.success(`${action} berhasil disimpan`);
+      toast.success(`${action} saved`);
       onChanged();
     } catch (err: any) {
-      toast.error(err?.message || `Gagal menyimpan ${action}`);
+      toast.error(err?.message || `${action} could not be saved`);
     } finally {
       setTimeout(() => setActiveAction(null), 1200);
     }
@@ -114,10 +116,10 @@ function FindingDrawer({ finding, onClose, evidence, clientId, onChanged }: Find
     setUploading(true);
     try {
       await tambahAuditEvidence(clientId, finding.dbId, file);
-      toast.success('Bukti berhasil dilampirkan');
+      toast.success('Evidence attached');
       onChanged();
     } catch (err: any) {
-      toast.error(err?.message || 'Gagal mengunggah bukti');
+      toast.error(err?.message || 'The file could not be uploaded');
     } finally {
       setUploading(false);
     }
@@ -126,15 +128,15 @@ function FindingDrawer({ finding, onClose, evidence, clientId, onChanged }: Find
   async function handleDeleteEvidence(evidenceId: string) {
     try {
       await hapusAuditEvidence(clientId, evidenceId);
-      toast.success('Bukti dihapus');
+      toast.success('Evidence removed');
       onChanged();
     } catch (err: any) {
-      toast.error(err?.message || 'Gagal menghapus bukti');
+      toast.error(err?.message || 'The file could not be removed');
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/20 backdrop-blur-sm flex items-start justify-end" onClick={onClose}>
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/20 backdrop-blur-sm flex items-start justify-end" onClick={onClose}>
       <div
         className="h-full w-full max-w-lg bg-white shadow-2xl flex flex-col overflow-hidden animate-slide-in-right"
         onClick={e => e.stopPropagation()}
@@ -163,7 +165,7 @@ function FindingDrawer({ finding, onClose, evidence, clientId, onChanged }: Find
           <div className="grid grid-cols-3 gap-3">
             <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-300">
               <p className="text-[10px] text-neutral-500 mb-1">Financial Impact</p>
-              <p className="text-sm font-bold font-mono text-negative">{fx(formatIDR(finding.amount))}</p>
+              <p className="text-sm font-bold font-mono text-negative">{fx(rupiah(finding.amount))}</p>
             </div>
             <div className="p-3 bg-neutral-50 rounded-lg border border-neutral-300">
               <p className="text-[10px] text-neutral-500 mb-1">Assigned To</p>
@@ -251,7 +253,7 @@ function FindingDrawer({ finding, onClose, evidence, clientId, onChanged }: Find
                   <p className="text-xs text-neutral-500">No evidence attached</p>
                 </div>
               )}
-              {uploading && <p className="text-[10px] text-neutral-500">Mengunggah...</p>}
+              {uploading && <p className="text-[10px] text-neutral-500">Uploading…</p>}
             </div>
           </div>
         </div>
@@ -271,7 +273,7 @@ function FindingDrawer({ finding, onClose, evidence, clientId, onChanged }: Find
                 onClick={() => handleAction(label)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border shadow-sm transition-colors ${color} ${activeAction === label ? 'opacity-60' : ''}`}
               >
-                {activeAction === label ? '✓ Done' : label}
+                {activeAction === label ? 'Done' : label}
               </button>
             ))}
           </div>
@@ -379,7 +381,9 @@ export default function AuditPage() {
   const [activeStage, setActiveStage] = useState<string | null>(null);
   const [trailFilter, setTrailFilter] = useState('');
   const [showNewFinding, setShowNewFinding] = useState(false);
-  const { trail: auditTrail, isSampleData: isTrailSample } = useAuditTrail();
+  const { trail: auditTrail, error: trailError } = useAuditTrail();
+  const { activeClientName } = useActiveClient();
+  const year = new Date().getFullYear();
   const { findings, stages: auditStages, activities: auditActivities, evidence, kpis: kpiData, activeClientId, refetch } = useAuditData();
 
   // Sinkronkan selectedFinding (dipakai FindingDrawer) dgn versi terbaru findings
@@ -405,14 +409,10 @@ export default function AuditPage() {
     const stage = auditStages.find(s => s.id === stageId);
     if (!stage) return;
     try {
-      // Klik stage yang belum selesai -> tandai selesai & jadikan current.
-      // Klik stage yang sudah current -> tidak ada perubahan status (cuma highlight lokal).
-      if (!stage.done) {
-        await ubahAuditStage(activeClientId, stageId, { done: true, current: true });
-        refetch();
-      }
+      await ubahAuditStage(activeClientId, stageId, { done: !stage.done });
+      refetch();
     } catch (err: any) {
-      toast.error(err?.message || 'Gagal memperbarui tahapan audit');
+      toast.error(err?.message || 'The stage could not be updated');
     }
   }
 
@@ -421,8 +421,8 @@ export default function AuditPage() {
     { label: 'Open Findings', value: String(kpiData.openFindings), icon: Search, sub: `${findings.length} total findings` },
     { label: 'High Risk', value: String(kpiData.highRisk), icon: TriangleAlert, sub: 'High + Critical' },
     { label: 'Pending Evidence', value: String(kpiData.pendingEvidence), icon: Paperclip, sub: `${evidence.length} files attached` },
-    { label: 'Adjustments', value: formatIDR(kpiData.totalAdjustments), icon: Scale, sub: 'Total financial impact' },
-    { label: 'Controls Tested', value: `${kpiData.controlsTestedPct}%`, icon: ShieldCheck, sub: 'Control testing' },
+    { label: 'Adjustments', value: rupiah(kpiData.totalAdjustments), icon: Scale, sub: 'Total financial impact' },
+    { label: 'Findings Reviewed', value: `${kpiData.controlsTestedPct}%`, icon: ShieldCheck, sub: 'Findings already reviewed' },
   ];
 
   return (
@@ -434,7 +434,7 @@ export default function AuditPage() {
           description="Monitor audit procedures, findings, risks, and supporting evidence."
           actions={<>
             <div className="flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 shadow-sm">
-              <span className="text-xs font-medium text-neutral-500">FY 2026</span>
+              <span className="text-xs font-medium text-neutral-500">FY {year}</span>
               <span className="h-1 w-1 rounded-full bg-neutral-300" />
               <span className="text-xs font-semibold text-neutral-900">{kpiData.completionPct}% Complete</span>
               <span className="h-1 w-1 rounded-full bg-neutral-300" />
@@ -445,9 +445,15 @@ export default function AuditPage() {
             <button onClick={() => setShowNewFinding(true)} className={btnPrimary}>
               <PlusIcon style={{ width: 13, height: 13 }} /> New Finding
             </button>
-            <button onClick={() => toast.success('Audit report diekspor')} className={btnOutline}>
-              <ArrowDownTrayIcon style={{ width: 13, height: 13 }} /> Export
-            </button>
+            <ExportMenu spec={() => ({
+              title: 'Audit findings', subtitle: `Fiscal year ${year}`, clientName: activeClientName ?? '', fileName: `Audit-findings-${year}`, orientation: 'landscape',
+              columns: [
+                { header: 'ID', value: (f) => f.id, width: 10 }, { header: 'Area', value: (f) => f.area, width: 16 }, { header: 'Finding', value: (f) => f.description, width: 44 },
+                { header: 'Account', value: (f) => f.account, width: 20 }, { header: 'Amount', type: 'money', value: (f) => f.amount }, { header: 'Risk', value: (f) => f.risk, width: 10 },
+                { header: 'Status', value: (f) => f.status, width: 16 }, { header: 'Assigned to', value: (f) => f.assignedTo, width: 18 }, { header: 'Due', value: (f) => f.dueDate, width: 14 },
+              ],
+              rows: findings,
+            })} />
           </>}
         />
 
@@ -455,7 +461,7 @@ export default function AuditPage() {
         <div className="relative rounded-xl border border-neutral-300 bg-white shadow-sm panel-top-line p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Audit Progress</h2>
-            <span className="text-xs text-neutral-500">FY 2026 Annual Audit</span>
+            <span className="text-xs text-neutral-500">Click a stage to mark it finished or open it again</span>
           </div>
           <div className="relative">
             {/* Progress line */}
@@ -554,6 +560,7 @@ export default function AuditPage() {
                   </tr>
                 </thead>
                 <tbody>
+                  {filteredFindings.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-xs text-neutral-500">{findings.length ? 'No finding matches the filter.' : 'No findings yet. Use New Finding to record the first one.'}</td></tr>}
                   {filteredFindings.map(finding => (
                     <tr
                       key={finding.id}
@@ -563,7 +570,7 @@ export default function AuditPage() {
                       <td className="px-2 py-2 text-xs font-mono font-bold text-neutral-900">{finding.id}</td>
                       <td className="px-2 py-2 text-xs text-neutral-500 whitespace-nowrap">{finding.area}</td>
                       <td className="px-2 py-2 text-xs text-neutral-900 max-w-[160px] truncate">{finding.description}</td>
-                      <td className="px-2 py-2 text-xs font-mono text-negative">{fx(formatIDR(finding.amount))}</td>
+                      <td className="px-2 py-2 text-xs font-mono text-negative">{fx(rupiah(finding.amount))}</td>
                       <td className="px-2 py-2"><RiskBadge risk={finding.risk} /></td>
                       <td className="px-2 py-2 text-xs text-neutral-500">{finding.assignedTo}</td>
                       <td className="px-2 py-2"><StatusBadge status={finding.status} /></td>
@@ -584,6 +591,7 @@ export default function AuditPage() {
         <div className="relative rounded-xl border border-neutral-300 bg-white shadow-sm panel-top-line p-5">
           <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900 mb-4">Audit Activity Timeline</h2>
           <div className="space-y-0">
+            {auditActivities.length === 0 && <p className="text-xs text-neutral-500">Changes to findings, evidence, and stages appear here.</p>}
             {auditActivities.map((activity, i) => {
               const typeColors: Record<string, string> = {
                 finding: 'bg-neutral-800 text-white',
@@ -625,15 +633,15 @@ export default function AuditPage() {
               <div>
                 <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Audit Trail</h2>
                 <p className="text-[10px] text-neutral-500 mt-0.5">
-                  {isTrailSample ? 'Showing sample data' : 'Connected to active client · from posted journal entries'}
+                  {trailError ?? 'Who created or posted each journal, latest first'}
                 </p>
               </div>
               <button
-                onClick={() => { setTrailFilter(''); toast.info('Filter audit trail direset'); }}
+                onClick={() => setTrailFilter('')} disabled={!trailFilter}
                 className="flex items-center gap-1.5 text-xs text-neutral-500 hover:text-neutral-900"
               >
                 <FunnelIcon style={{ width: 13, height: 13 }} />
-                Filter
+                Clear filter
               </button>
             </div>
             <div className="relative">
@@ -651,7 +659,7 @@ export default function AuditPage() {
             <table className="w-full border-separate border-spacing-0">
               <thead>
                 <tr className="bg-neutral-300">
-                  {['User', 'Action', 'Module', 'Record', 'Timestamp', 'Previous Value', 'New Value'].map(h => (
+                  {['User', 'Action', 'Source', 'Journal', 'Amount', 'Time'].map(h => (
                     <th key={h} className={TH}>{h}</th>
                   ))}
                 </tr>
@@ -671,14 +679,13 @@ export default function AuditPage() {
                       </td>
                       <td className="px-2 py-2 text-xs text-neutral-500">{trail.module}</td>
                       <td className="px-2 py-2 text-xs font-mono text-neutral-900">{trail.record}</td>
+                      <td className="px-2 py-2 text-right text-xs tabular-nums text-neutral-900">{fx(rupiah(trail.amount))}</td>
                       <td className="px-2 py-2 text-xs text-neutral-500 whitespace-nowrap">{trail.timestamp}</td>
-                      <td className="px-2 py-2 text-xs font-mono text-neutral-500">{fx(trail.prevValue ?? '—')}</td>
-                      <td className="px-2 py-2 text-xs font-mono text-neutral-900">{fx(trail.newValue ?? '—')}</td>
                     </tr>
                   ))}
                 {auditTrail.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-2 py-6 text-center text-xs text-neutral-500">No journal activity yet for this client.</td>
+                    <td colSpan={6} className="px-2 py-6 text-center text-xs text-neutral-500">No journal activity yet for this client.</td>
                   </tr>
                 )}
               </tbody>
@@ -725,7 +732,7 @@ function NewFindingModal({ clientId, onClose, onCreated }: { clientId: string | 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.description.trim()) {
-      toast.error('Deskripsi temuan wajib diisi');
+      toast.error('Describe the finding first');
       return;
     }
     setSaving(true);
@@ -743,17 +750,17 @@ function NewFindingModal({ clientId, onClose, onCreated }: { clientId: string | 
         likelihood: form.likelihood,
         impact: form.impact,
       });
-      toast.success('Temuan audit baru berhasil ditambahkan');
+      toast.success('Finding added');
       onCreated();
     } catch (err: any) {
-      toast.error(err?.message || 'Gagal menyimpan temuan audit');
+      toast.error(err?.message || 'The finding could not be saved');
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/20 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/20 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
       <form
         onSubmit={handleSubmit}
         onClick={e => e.stopPropagation()}

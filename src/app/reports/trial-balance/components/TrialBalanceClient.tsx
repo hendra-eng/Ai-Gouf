@@ -80,7 +80,13 @@ export default function TrialBalanceClient() {
   const tb = tbQuery.data ?? null;
   const loading = tbQuery.isFetching;
   const company = activeClientName ?? '';
-  const build = () => buildTrialBalanceReport(tb!, view, company, user?.nama || user?.username, code);
+  const report = (v: View, full = false) => buildTrialBalanceReport(tb!, v, company, user?.nama || user?.username, code, full);
+  const build = () => report(view);
+  // Unduhan per bulan selalu lengkap dari Januari, apa pun tampilan dan tanggal mulai yang sedang dipilih.
+  const months = tb?.periode.months ?? [];
+  const byMonth = { title: 'Every month', note: `${months.length > 1 ? `${months[0]} to ${months[months.length - 1]}` : months[0] ?? ''} ${tb?.periode.year ?? ''}, then year to date`, build: () => report('monthly', true), pdfNote: 'balances only' };
+  const thisView = { title: view === 'adjustments' ? 'Adjustments' : 'Summary', note: tb ? rangeLabel(tb) : undefined, build };
+  const sections = view === 'monthly' ? [byMonth] : [thisView, byMonth];
 
   return (
     <FsShell title="Trial Balance" subtitle="Every account balance behind the financial statements." actions={<Segmented value={view} onChange={setView} options={VIEWS} />}>
@@ -92,7 +98,7 @@ export default function TrialBalanceClient() {
           </PeriodFilter>
           <FsActions>
             <button type="button" onClick={() => window.print()} className={btnIcon} title="Print" aria-label="Print"><Printer size={15} /></button>
-            <DownloadMenu variant="mono" disabled={!tb?.has_data || loading} build={build} />
+            <DownloadMenu variant="mono" disabled={!tb?.has_data || loading} build={build} sections={sections} />
           </FsActions>
           {!period.valid && <ErrorBlock message="The start date must be on or before the end date." />}
           {tbQuery.error && <ErrorBlock message={(tbQuery.error as Error).message} />}
@@ -245,7 +251,7 @@ function columns(tb: TrialBalance, view: View, detail: boolean): Col[] {
       return { ...c, muted: !c.balance, line: c.key.startsWith('d'), href: c.balance ? gl(start, end) : undefined };
     }
     const last = ['closing', 'after', 'ytd'].includes(c.key);
-    return { ...c, muted: c.key === 'opening', bold: last, line: c.key === 'ytd', href: last && c.key !== 'ytd' ? gl(s, e) : undefined };
+    return { ...c, muted: c.key === 'opening' || c.key.startsWith('ytd_'), bold: last, line: c.key === (detail ? 'ytd_d' : 'ytd'), href: last && c.key !== 'ytd' ? gl(s, e) : undefined };
   });
 }
 
@@ -323,8 +329,7 @@ function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: Vie
               {view === 'monthly' && detail && (
                 <tr className={thRowCls}>
                   <th className={`${thCls} ${STICKY} !z-30 bg-neutral-300 border-b-0`} /><th className={`${thCls} border-b-0`} />
-                  {cols.filter(c => c.head === 'Debit').map(c => <th key={c.key} colSpan={3} className={`${thCls} border-l text-center`}>{c.group} {tb.periode.year}</th>)}
-                  <th className={`${thCls} border-b-0 border-l`} />
+                  {cols.filter(c => c.head === 'Debit').map(c => <th key={c.key} colSpan={3} className={`${thCls} border-l text-center`}>{c.group}{c.month === undefined ? '' : ` ${tb.periode.year}`}</th>)}
                 </tr>
               )}
               <tr className={thRowCls}>

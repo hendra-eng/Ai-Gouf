@@ -10,7 +10,7 @@ import {
 } from '@/lib/receivablesPayablesStore';
 import { REPORT_GROUPS } from './arapExport';
 import {
-  AgingBadge, btnSmall, Card, DocDrawer, DocStatusLabel, EmptyRow, Menu, MenuItem, Pager, sortRows, SortTh, useSort,
+  AgingBadge, btnSmall, Card, DocDrawer, DocStatusLabel, DueDate, JournalTag, EmptyRow, Menu, MenuItem, Pager, sortRows, SortTh, useSort,
 } from './arapSalesUi';
 import type { TabId } from './ArApWorkspace';
 import FilterSelect from '@/app/transactions/purchase/components/FilterSelect';
@@ -48,7 +48,7 @@ function niceMax(v: number): number {
 
 type Kunci = 'party' | 'no' | 'date' | 'due_date' | 'outstanding' | 'days_overdue' | 'status';
 
-export default function OverviewTab({ cfg, asOf, ov, docs, loading, settlements, trendMonths, onTrendMonths, goTab }: {
+export default function OverviewTab({ cfg, clientId, asOf, ov, docs, loading, settlements, trendMonths, onTrendMonths, goTab }: {
   cfg: SideConfig; clientId: string; asOf: string; ov: ArApOverview | null; docs: ArApDoc[]; loading: boolean;
   settlements: Settlement[]; trendMonths: number; onTrendMonths: (n: number) => void; goTab: (t: TabId, extra?: Record<string, string>) => void;
 }) {
@@ -59,7 +59,7 @@ export default function OverviewTab({ cfg, asOf, ov, docs, loading, settlements,
   const [lihat, setLihat] = useState<ArApDoc | null>(null);
   const { sort, onSort } = useSort<Kunci>('days_overdue');
 
-  const terbuka = useMemo(() => docs.filter(d => d.outstanding > 0), [docs]);
+  const terbuka = useMemo(() => docs.filter(d => d.outstanding !== 0), [docs]);
   const tersaring = useMemo(() => {
     const kata = q.trim().toLowerCase();
     const r = terbuka.filter(d => (status === 'all' || d.status === status)
@@ -135,7 +135,7 @@ export default function OverviewTab({ cfg, asOf, ov, docs, loading, settlements,
     <div className="space-y-5">
       <Card
         title={`${cfg.side === 'ar' ? 'Receivable' : 'Payable'} ${cfg.docs}`}
-        subtitle={`${cfg.sourceModule} ${cfg.docs.toLowerCase()} with an outstanding balance, their status and aging as of ${fmtDate(asOf)}.`}
+        subtitle={`${cfg.docs} with an outstanding balance, their status and aging as of ${fmtDate(asOf)}.`}
         action={<>
           <label className="flex w-full items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 sm:w-72">
             <Search size={14} className="text-neutral-500" />
@@ -153,6 +153,7 @@ export default function OverviewTab({ cfg, asOf, ov, docs, loading, settlements,
               { value: 'overdue', label: 'Overdue' },
               { value: 'partial', label: 'Partially paid' },
               { value: 'open', label: 'Not yet due' },
+              ...(terbuka.some(d => d.status === 'unapplied') ? [{ value: 'unapplied', label: `${cfg.settle}s not matched` }] : []),
             ]}
           />
         </>}
@@ -173,15 +174,15 @@ export default function OverviewTab({ cfg, asOf, ov, docs, loading, settlements,
             </thead>
             <tbody className="divide-y divide-neutral-300">
               {loading || halaman.length === 0 ? (
-                <EmptyRow cols={8} loading={loading} text={terbuka.length ? 'No matching items.' : `No outstanding ${cfg.docs.toLowerCase()} as of ${fmtDate(asOf)}. Only posted ${cfg.sourceModule} transactions appear here.`} />
+                <EmptyRow cols={8} loading={loading} text={terbuka.length ? 'No matching items.' : `No outstanding ${cfg.docs.toLowerCase()} as of ${fmtDate(asOf)}. Posted ${cfg.sourceModule} transactions and journals to the ${cfg.side === 'ar' ? 'receivable' : 'payable'} accounts appear here.`} />
               ) : halaman.map(d => (
                 <tr key={d.id} className="hover:bg-neutral-200">
                   <td className="max-w-[220px] truncate px-3 py-2.5 font-medium text-neutral-900" title={d.party}>{d.party}</td>
-                  <td className="px-3 py-2.5 text-neutral-900">{d.no}</td>
+                  <td className="px-3 py-2.5 text-neutral-900">{d.no}<JournalTag doc={d} /></td>
                   <td className="px-3 py-2.5 text-neutral-500">{fmtDate(d.date)}</td>
-                  <td className={`px-3 py-2.5 ${d.days_overdue > 0 ? 'text-rose-600' : 'text-neutral-500'}`}>{fmtDate(d.due_date)}</td>
+                  <td className={`px-3 py-2.5 ${d.days_overdue > 0 ? 'text-rose-600' : 'text-neutral-500'}`}><DueDate doc={d} /></td>
                   <td className="px-3 py-2.5 font-semibold text-neutral-900">{rupiah(d.outstanding)}</td>
-                  <td className="px-3 py-2.5"><AgingBadge bucket={d.bucket} /></td>
+                  <td className="px-3 py-2.5">{d.no_due_date ? <span className="text-xs text-neutral-500">Not known</span> : <AgingBadge bucket={d.bucket} />}</td>
                   <td className="px-3 py-2.5"><DocStatusLabel status={d.status} /></td>
                   <td className="px-3 py-2.5">
                     <div className="flex items-center gap-2">
@@ -354,7 +355,7 @@ export default function OverviewTab({ cfg, asOf, ov, docs, loading, settlements,
         </Card>
       </div>
 
-      <DocDrawer cfg={cfg} doc={lihat} settlements={settlements} onClose={() => setLihat(null)} />
+      <DocDrawer cfg={cfg} clientId={clientId} doc={lihat} docs={docs} settlements={settlements} onClose={() => setLihat(null)} />
     </div>
   );
 }

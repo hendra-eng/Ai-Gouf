@@ -1,167 +1,58 @@
 'use client';
-import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
-import AIConversationSidebar from './AIConversationSidebar';
-import AIAnalysisArea from './AIAnalysisArea';
-import AIContextPanel from './AIContextPanel';
-import NewAnalysisModal from './NewAnalysisModal';
-import { aiAnalyses, type AIAnalysis, type AIAnalysisTemplateType } from '@/lib/mockData';
 
-export type ActiveAnalysisType = AIAnalysisTemplateType | null;
+// AI Financial Analyst: pilih pertanyaan di kiri, jawabannya di kanan. Pilihan tersimpan di URL (?analysis=...), jadi
+// tautan dari halaman lain dan tombol kembali browser tetap jalan.
 
-// [RAPI] Label & tipe display ("Profitability Analysis", dst.) dipusatkan di
-// sini supaya entri baru dari "New Analysis" konsisten dengan seed data di
-// mockData.ts, tanpa duplikasi daftar template dari NewAnalysisModal.tsx.
-const TEMPLATE_LABELS: Record<Exclude<ActiveAnalysisType, null>, { title: string; type: string }> = {
-  'profit-decrease': { title: 'Why did net profit decrease?', type: 'Profitability Analysis' },
-  'ar-risk': { title: 'Analyze receivables risk', type: 'Receivables Risk' },
-  'ap-risk': { title: 'Review payables risk', type: 'Payables Risk' },
-  'cash-flow': { title: 'Explain cash flow', type: 'Cash Flow Analysis' },
-  'q-comparison': { title: 'Compare quarters', type: 'Quarter Comparison' },
-  'expense-anomaly': { title: 'Find unusual expenses', type: 'Anomaly Detection' },
-};
+import React from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Banknote, BarChart3, Columns3, FileText, ReceiptText, Wallet } from 'lucide-react';
+import ExportMenu from '@/components/shared/ExportMenu';
+import PageHeading from '@/components/shared/PageHeading';
+import { useMonthlyFigures } from '@/lib/monthlyFigures';
+import APRiskAnalysis from './analyses/APRiskAnalysis';
+import ARRiskAnalysis from './analyses/ARRiskAnalysis';
+import FigureAnalysis, { figureExport, type FigureKind } from './analyses/FigureAnalyses';
 
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+const PERTANYAAN: { id: string; label: string; hint: string; icon: React.ElementType; kind?: FigureKind }[] = [
+  { id: 'profit-decrease', label: 'Why did profit change?', hint: 'Latest month against the one before', icon: BarChart3, kind: 'profit' },
+  { id: 'expense-anomaly', label: 'Where does the money go?', hint: 'Largest costs and unusual entries', icon: ReceiptText, kind: 'expenses' },
+  { id: 'cash-flow', label: 'How healthy is our cash?', hint: 'Cash in, cash out, and how long it lasts', icon: Wallet, kind: 'cash' },
+  { id: 'q-comparison', label: 'How does this quarter compare?', hint: 'Current quarter against the previous one', icon: Columns3, kind: 'quarters' },
+  { id: 'ar-risk', label: 'Which customers are a risk?', hint: 'Late and large receivables', icon: Banknote },
+  { id: 'ap-risk', label: 'Who do we owe the most?', hint: 'Late and large payables', icon: FileText },
+];
 
 export default function AIAnalystLayout() {
-  const searchParams = useSearchParams();
-  const [aiSidebarCollapsed, setAiSidebarCollapsed] = useState(false);
-  const [contextPanelCollapsed, setContextPanelCollapsed] = useState(false);
-  const [activeAnalysis, setActiveAnalysis] = useState<ActiveAnalysisType>('profit-decrease');
-  const [showNewAnalysis, setShowNewAnalysis] = useState(false);
-  const [analyses, setAnalyses] = useState<AIAnalysis[]>(aiAnalyses);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-
-  useEffect(() => {
-    const analysisParam = searchParams.get('analysis') as ActiveAnalysisType;
-    if (analysisParam) {
-      setActiveAnalysis(analysisParam);
-    }
-  }, [searchParams]);
-
-  const handleSelectAnalysis = (type: ActiveAnalysisType) => {
-    setIsAnalyzing(true);
-    setActiveAnalysis(type);
-    setTimeout(() => setIsAnalyzing(false), 1200);
-  };
-
-  const handleNewAnalysis = (type: ActiveAnalysisType) => {
-    setShowNewAnalysis(false);
-    if (type) {
-      const label = TEMPLATE_LABELS[type];
-      const today = todayISO();
-      const newEntry: AIAnalysis = {
-        id: `ai-${Date.now()}`,
-        title: label.title,
-        type: label.type,
-        analysisType: type,
-        createdAt: today,
-        updatedAt: today,
-        period: 'Jan–Aug 2026',
-        risk: 'Medium',
-        isFavorite: false,
-        isArchived: false,
-      };
-      setAnalyses((prev) => [newEntry, ...prev]);
-    }
-    handleSelectAnalysis(type);
-  };
-
-  const handleToggleFavorite = (id: string) => {
-    setAnalyses((prev) => prev.map((a) => (a.id === id ? { ...a, isFavorite: !a.isFavorite } : a)));
-  };
-
-  const handleRenameAnalysis = (id: string, title: string) => {
-    setAnalyses((prev) => prev.map((a) => (a.id === id ? { ...a, title } : a)));
-  };
-
-  const handleDuplicateAnalysis = (id: string) => {
-    setAnalyses((prev) => {
-      const source = prev.find((a) => a.id === id);
-      if (!source) return prev;
-      const today = todayISO();
-      const copy: AIAnalysis = { ...source, id: `ai-${Date.now()}`, title: `${source.title} (Copy)`, createdAt: today, updatedAt: today };
-      return [copy, ...prev];
-    });
-  };
-
-  const handleArchiveAnalysis = (id: string) => {
-    setAnalyses((prev) => prev.map((a) => (a.id === id ? { ...a, isArchived: true } : a)));
-  };
-
+  const router = useRouter(); const path = usePathname(); const params = useSearchParams();
+  const aktif = PERTANYAAN.find(p => p.id === params.get('analysis')) ?? PERTANYAAN[0];
+  const { data, loading, error, companyName, clientId, refresh } = useMonthlyFigures();
   return (
-    <>
-      {/* -m-6 menghilangkan padding bawaan AppLayout (dari root layout.tsx) supaya panel AI full-bleed */}
-      <div className="flex -m-6 h-[calc(var(--app-vh)_-_4rem)] overflow-hidden">
-        {/* AI Conversation Sidebar */}
-        <div
-          className={`border-r border-border bg-card flex-shrink-0 sidebar-transition ${
-            aiSidebarCollapsed ? 'w-0 overflow-hidden' : 'w-64'
-          }`}
-        >
-          <AIConversationSidebar
-            analyses={analyses}
-            activeAnalysis={activeAnalysis}
-            onSelectAnalysis={handleSelectAnalysis}
-            onNewAnalysis={() => setShowNewAnalysis(true)}
-            onDeleteAnalysis={(id) => setAnalyses((prev) => prev.filter((a) => a.id !== id))}
-            onToggleFavorite={handleToggleFavorite}
-            onRenameAnalysis={handleRenameAnalysis}
-            onDuplicateAnalysis={handleDuplicateAnalysis}
-            onArchiveAnalysis={handleArchiveAnalysis}
-            onToggleCollapse={() => setAiSidebarCollapsed(true)}
-          />
-        </div>
-
-        {/* Expand AI sidebar button */}
-        {aiSidebarCollapsed && (
-          <button
-            onClick={() => setAiSidebarCollapsed(false)}
-            className="relative z-30 self-start mt-4 bg-card border border-border rounded-r-md p-1.5 hover:bg-secondary transition-colors shadow-card"
-          >
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path
-                d="M5 3l4 4-4 4"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="text-muted-foreground"
-              />
-            </svg>
-          </button>
-        )}
-
-        {/* Analysis area */}
-        <div className="flex-1 flex overflow-hidden">
-          <div className="flex-1 overflow-y-auto px-6 pb-6 pt-11 lg:px-8 xl:px-10">
-            <AIAnalysisArea
-              activeAnalysis={activeAnalysis}
-              isAnalyzing={isAnalyzing}
-              onNewAnalysis={() => setShowNewAnalysis(true)}
-            />
-          </div>
-
-          {/* Context Panel */}
-          <div
-            className={`border-l border-border bg-card flex-shrink-0 sidebar-transition ${
-              contextPanelCollapsed ? 'w-0 overflow-hidden' : 'w-72'
-            }`}
-          >
-            <AIContextPanel
-              activeAnalysis={activeAnalysis}
-              onCollapse={() => setContextPanelCollapsed(!contextPanelCollapsed)}
-              collapsed={contextPanelCollapsed}
-            />
-          </div>
+    <div className="mx-auto max-w-screen-2xl space-y-4 px-6 py-5 pb-24 lg:px-8 xl:px-10">
+      <PageHeading title="AI Financial Analyst" description={`${companyName}. Answers come from your posted journals.`}
+        actions={aktif.kind && data && <ExportMenu spec={() => figureExport(aktif.kind!, data, companyName)} />} />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <nav aria-label="Questions" className="panel-top-line relative h-fit rounded-lg border border-neutral-300 bg-white p-2 shadow-sm lg:sticky lg:top-20">
+          <ul className="flex gap-1 overflow-x-auto lg:block lg:space-y-1">
+            {PERTANYAAN.map(p => {
+              const on = p.id === aktif.id;
+              return (
+                <li key={p.id} className="shrink-0"><button type="button" aria-current={on ? 'page' : undefined} onClick={() => router.replace(`${path}?analysis=${p.id}`, { scroll: false })}
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors ${on ? 'bg-neutral-800 text-white' : 'text-neutral-800 hover:bg-neutral-100'}`}>
+                  <p.icon size={16} className="shrink-0" /><span><span className="block whitespace-nowrap text-[13px] font-semibold lg:whitespace-normal">{p.label}</span><span className={`hidden text-[11px] lg:block ${on ? 'text-neutral-300' : 'text-neutral-500'}`}>{p.hint}</span></span>
+                </button></li>
+              );
+            })}
+          </ul>
+        </nav>
+        <div className="min-w-0">
+          {!aktif.kind ? (aktif.id === 'ar-risk' ? <ARRiskAnalysis /> : <APRiskAnalysis />)
+            : loading ? <div className="space-y-4"><div className="h-24 animate-pulse rounded-lg bg-neutral-100" /><div className="h-64 animate-pulse rounded-lg bg-neutral-100" /></div>
+              : error ? <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">{error} <button type="button" onClick={refresh} className="font-semibold underline">Try again</button></p>
+                : !data ? <p className="rounded-lg border border-neutral-300 bg-white px-4 py-10 text-center text-sm text-neutral-600">{clientId ? <>No journal has been posted this year, so there is nothing to analyze yet. <Link href="/transactions/journal-entry" className="font-semibold text-neutral-900 underline underline-offset-2">Open Journal Entry</Link></> : 'Choose a company first.'}</p>
+                  : <FigureAnalysis key={`${clientId}-${aktif.id}`} kind={aktif.kind} f={data} />}
         </div>
       </div>
-
-      {showNewAnalysis && (
-        <NewAnalysisModal onClose={() => setShowNewAnalysis(false)} onStart={handleNewAnalysis} />
-      )}
-    </>
+    </div>
   );
 }

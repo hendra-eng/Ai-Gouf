@@ -9,6 +9,7 @@ import { currentPeriod, periodLabel, type PayrollStore } from '../lib/payrollSto
 import { buildJournal, runTotals } from '../lib/payrollCalc';
 import { exportBankTransferCsv, exportRunCsv, printPayslip, rupiah } from '../lib/payrollExport';
 import type { PayrollRun, RunStatus } from '../lib/payrollTypes';
+import PayrollJournalAction from './PayrollJournalAction';
 import SimpleKpiCard, { kpiGridClass } from '@/components/shared/SimpleKpiCard';
 
 const STATUS: Record<RunStatus, { label: string; variant: 'neutral' | 'warning' | 'positive' }> = {
@@ -237,7 +238,8 @@ export default function PayrollRunTab({ store }: { store: PayrollStore }) {
           </SectionCard>
 
           {showJournal && (
-            <SectionCard title="Pratinjau Jurnal Penggajian" subtitle="Belum diposting otomatis ke Journal Entry — nama akun dapat diatur di tab Settings">
+            <SectionCard title="Jurnal Penggajian" subtitle="Nama akun dapat diatur di tab Settings">
+              <div className="border-b border-border"><PayrollJournalAction key={selected.id} run={selected} journal={journal} /></div>
               <div className="overflow-x-auto">
                 <table className="w-full text-[12px]">
                   <thead><tr className="border-b border-border bg-muted/40">{['Akun', 'Keterangan', 'Debit', 'Kredit'].map(c => <th key={c} className={TH}>{c}</th>)}</tr></thead>

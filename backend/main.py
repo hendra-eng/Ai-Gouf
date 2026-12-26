@@ -105,6 +105,9 @@ from modules.assets_and_equity import inventory_v1 as asset_inventory_v1  # /api
 from modules.assets_and_equity import other_transactions_v1 as asset_other_transactions_v1  # /api/v1/asset/other-transactions/... (Transactions > Other, migration 48)
 from modules.planning import tax_compliance_v1 as planning_tax_compliance_v1  # /api/v1/planning/tax/... (halaman Tax Compliance, migration 41)
 from modules.finance import bank_cash_exceptions_v1 as finance_bank_cash_exceptions_v1  # [BARU] /api/v1/finance/bank-cash/exceptions (GET|POST|/upsert|/{id} GET/PUT/DELETE) -- catatan penanganan tab Exceptions Cash & Bank
+from modules.planning import budget_v1 as planning_budget_v1  # /api/v1/planning/... anggaran & skenario halaman Budget & Forecast (migration 88)
+from modules.management import audit_center_v1 as management_audit_center_v1  # /api/v1/intelligence/... halaman Audit (migration 88)
+from modules.finance import control_v1 as finance_control_v1  # [BARU] /api/v1/finance/control -- akun kontrol, selisih dengan Trial Balance, nama & pasangan dari jurnal
 from modules.finance import receivables_payables_v1 as finance_receivables_payables_v1  # [BARU] /api/v1/finance/receivables|payables -- Accounts Receivable & Accounts Payable
 from modules.finance import receivables_ar_v1 as finance_receivables_ar_v1  # [BARU] AR: customers, Create Invoice, Collections + log statement AR/AP
 from modules.management import opening_balance_import_v1 as management_opening_balance_import_v1  # [BARU] import saldo awal AR/AP/COA
@@ -423,6 +426,10 @@ app.include_router(asset_inventory_v1.router)  # /api/v1/asset/inventory/... ite
 app.include_router(asset_other_transactions_v1.router)  # /api/v1/asset/other-transactions/... template, review, post, reverse, lampiran, import
 app.include_router(planning_tax_compliance_v1.router)  # /api/v1/planning/tax/... ledger pajak, PPh, PPN, setoran, SPT, rekonsiliasi, temuan
 app.include_router(finance_bank_cash_exceptions_v1.router)  # [BARU] /api/v1/finance/bank-cash/exceptions -- prefix sudah di router-nya sendiri
+app.include_router(finance_control_v1.router)
+app.include_router(planning_budget_v1.router)
+app.include_router(planning_budget_v1.overview_router)
+app.include_router(management_audit_center_v1.router)
 app.include_router(finance_receivables_payables_v1.router_ar)  # [BARU] /api/v1/finance/receivables -- Accounts Receivable (piutang atas Sales)
 app.include_router(finance_receivables_payables_v1.router_ap)  # [BARU] /api/v1/finance/payables -- Accounts Payable (hutang atas Purchase)
 app.include_router(finance_receivables_ar_v1.router_ar)  # [BARU] /api/v1/finance/receivables/customers|invoice-form|invoice-entries|collections

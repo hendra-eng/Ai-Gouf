@@ -41,6 +41,7 @@ export default function AgingTab({ cfg, clientId, asOf, ov, goTab }: {
       && (ember === 'all' || (ember === 'overdue' ? BUCKETS.some(b => b !== 'current' && r.buckets[b] > 0) : r.buckets[ember] > 0)));
   }, [data, q, ember]);
   const tot = data?.totals;
+  const lepas = (data?.rows ?? []).some(r => r.unapplied);       // pembayaran jurnal tanpa tagihan: kolom sendiri, hanya bila ada
   const total = tot?.total ?? 0;
   const telat = tot ? BUCKETS.filter(b => b !== 'current').reduce((n, b) => n + tot.buckets[b], 0) : 0;
   const toggle = (p: string) => setBuka(s => {
@@ -115,12 +116,13 @@ export default function AgingTab({ cfg, clientId, asOf, ov, goTab }: {
                     {BUCKET_LABEL[b]}
                   </th>
                 ))}
+                {lepas && <th className="px-2 py-2.5 text-center font-medium" title={`${cfg.settle}s from journals that have no ${cfg.doc.toLowerCase()} yet`}>{cfg.settle}s not matched</th>}
                 <th className="px-3 py-2.5" />
               </tr>
             </thead>
             <tbody>
               {(loading && !data) || baris.length === 0 ? (
-                <EmptyRow cols={9} loading={loading && !data} text={data?.rows.length ? 'No matching items.' : `No outstanding ${cfg.docs.toLowerCase()} as of ${fmtDate(asOf)}.`} />
+                <EmptyRow cols={lepas ? 10 : 9} loading={loading && !data} text={data?.rows.length ? 'No matching items.' : `No outstanding ${cfg.docs.toLowerCase()} as of ${fmtDate(asOf)}.`} />
               ) : baris.map(r => (
                 <React.Fragment key={r.party}>
                   <tr className="border-b border-neutral-300 hover:bg-neutral-200">
@@ -143,6 +145,7 @@ export default function AgingTab({ cfg, clientId, asOf, ov, goTab }: {
                         </div>
                       </td>
                     ))}
+                    {lepas && <td className="whitespace-nowrap px-2 py-2 text-center text-xs font-medium text-amber-700">{r.unapplied ? rupiah(r.unapplied) : <span className="text-neutral-300">—</span>}</td>}
                     <td className="px-3 py-2 text-right">
                       <button type="button" onClick={() => goTab('statements', { party: r.party })} className="text-xs font-medium text-blue-700 hover:underline">Statement</button>
                     </td>
@@ -150,9 +153,10 @@ export default function AgingTab({ cfg, clientId, asOf, ov, goTab }: {
                   {buka.has(r.party) && r.invoices.map(d => (
                     <tr key={d.id} className="border-b border-neutral-300 bg-neutral-50/50 text-xs text-neutral-500">
                       <td />
-                      <td className="px-3 py-1.5 pl-6">{d.no}{d.journal_voucher_no && <span className="ml-1 text-blue-700">· Journal: {d.journal_voucher_no}</span>} <span className="ml-1">· due {fmtDate(d.due_date)}{d.days_overdue ? ` (${d.days_overdue} days)` : ''}</span></td>
+                      <td className="px-3 py-1.5 pl-6">{d.no}{d.journal_voucher_no && <span className="ml-1 text-blue-700">· Journal: {d.journal_voucher_no}</span>} <span className="ml-1">{d.status === 'unapplied' ? `${cfg.settle}, ${fmtDate(d.date)}` : d.no_due_date ? `${fmtDate(d.date)}, no due date` : `· due ${fmtDate(d.due_date)}${d.days_overdue ? ` (${d.days_overdue} days)` : ''}`}</span></td>
                       <td className="px-3 py-1.5 text-right">{rupiah(d.outstanding)}</td>
                       {BUCKETS.map(b => <td key={b} className="px-3 py-1.5 text-center">{d.bucket === b ? rupiah(d.outstanding) : ''}</td>)}
+                      {lepas && <td className="px-2 py-1.5 text-center">{d.status === 'unapplied' ? rupiah(d.outstanding) : ''}</td>}
                       <td />
                     </tr>
                   ))}
@@ -166,6 +170,7 @@ export default function AgingTab({ cfg, clientId, asOf, ov, goTab }: {
                   <td className="px-3 py-3">Total{baris.length !== (data?.rows.length ?? 0) ? ` (${baris.length} shown)` : ''}</td>
                   <td className="px-3 py-3 text-right">{rupiah(baris.reduce((n, r) => n + r.total, 0))}</td>
                   {BUCKETS.map(b => <td key={b} className="px-2 py-3 text-center">{rupiah(baris.reduce((n, r) => n + r.buckets[b], 0))}</td>)}
+                  {lepas && <td className="px-2 py-3 text-center">{rupiah(baris.reduce((n, r) => n + (r.unapplied ?? 0), 0))}</td>}
                   <td />
                 </tr>
               </tfoot>

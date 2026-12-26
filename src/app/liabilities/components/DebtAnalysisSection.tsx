@@ -229,7 +229,7 @@ export default function DebtAnalysisSection({ isSampleData, companyName, metrics
     {
       label: 'Debt-to-Equity',
       value: m.debtToEquity !== null ? `${m.debtToEquity}x` : 'N/A',
-      sub: m.debtToEquity !== null ? (m.debtToEquity < 1 ? 'Healthy leverage' : 'Above 1.0x threshold') : 'Equity data unavailable',
+      sub: m.debtToEquity !== null ? (m.debtToEquity < 1 ? 'Healthy leverage' : 'Above 1.0x threshold') : 'Equity is zero or negative',
     },
     {
       label: 'Interest Coverage',
@@ -239,7 +239,7 @@ export default function DebtAnalysisSection({ isSampleData, companyName, metrics
     {
       label: 'Interest Expense',
       value: m.interestExpenseYtd !== null ? rp(m.interestExpenseYtd) : 'N/A',
-      sub: m.interestExpenseYtd !== null ? 'YTD, from posted journals' : 'No "Beban Bunga" account found',
+      sub: m.interestExpenseYtd !== null ? 'YTD, from posted journals' : 'No interest expense posted',
     },
   ];
 
@@ -273,7 +273,7 @@ export default function DebtAnalysisSection({ isSampleData, companyName, metrics
 
         {!isSampleData && !hasAnyDebt ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="text-[12px] text-muted-foreground">No outstanding liability obligations found for this client yet.</div>
+            <div className="text-[12px] text-muted-foreground">No open bill has a due date yet.</div>
           </div>
         ) : (
           <div className="relative">
@@ -308,7 +308,7 @@ export default function DebtAnalysisSection({ isSampleData, companyName, metrics
             <div
               onMouseDown={handleAxisMouseDown}
               onDoubleClick={resetZoom}
-              title="Tarik untuk zoom skala harga · klik dua kali untuk reset"
+              title="Drag to zoom, double-click to reset"
               className="absolute top-0 left-0 h-full cursor-ns-resize"
               style={{ width: 56 }}
             />

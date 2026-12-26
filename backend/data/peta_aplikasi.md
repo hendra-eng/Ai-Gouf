@@ -1,11 +1,11 @@
 # PETA APLIKASI DASHBOARDORI (dibuat otomatis dari kode)
-Dibuat: 2026-12-25T14:22:01. Jangan diedit manual; jalankan `python scripts/buat_peta_aplikasi.py`.
+Dibuat: 2026-12-26T19:38:33. Jangan diedit manual; jalankan `python scripts/buat_peta_aplikasi.py`.
 
 ## Ringkasan angka (dihitung dari kode)
-- Total halaman (URL): 105, terdiri dari 0 halaman yang ada di menu sidebar dan 105 halaman tambahan (form baru, pratinjau, exceptions, posted, dst.) yang dibuka dari tombol/tab di halaman lain.
+- Total halaman (URL): 106, terdiri dari 0 halaman yang ada di menu sidebar dan 106 halaman tambahan (form baru, pratinjau, exceptions, posted, dst.) yang dibuka dari tombol/tab di halaman lain.
 - Entri menu sidebar: 0 dalam 0 grup.
-- File komponen UI (.tsx): 472.
-- Tag <button> di source code: 1659. Entri tombol berlabel yang tercatat per halaman: 2206 (komponen bersama seperti tabel/modal dihitung di tiap halaman yang memakainya); link antarhalaman: 347.
+- File komponen UI (.tsx): 466.
+- Tag <button> di source code: 1601. Entri tombol berlabel yang tercatat per halaman: 2500 (komponen bersama seperti tabel/modal dihitung di tiap halaman yang memakainya); link antarhalaman: 396.
 
 ## Menu sidebar (urutan tampil)
 
@@ -23,48 +23,20 @@ Dibuat: 2026-12-25T14:22:01. Jangan diedit manual; jalankan `python scripts/buat
 - Aksi level 4+ (LEVEL_BALIK_JURNAL): membalik jurnal yang sudah diposting (Cash & Bank)
 
 ## Komponen global (ada di semua halaman)
-Tombol/aksi global: Tutup; Riwayat pesan; Perkecil / Perbesar; Obrolan baru; Coba lagi; [label dari data: judul]; Hapus?; Tanya sesuatu; [label dari data: teks]; Tersalin / Salin; Ke pesan terbaru; Hapus gambar; Lampirkan gambar; Stop; Kirim; Tutup chat / Buka chat; Company No clients yet; No clients yet Add your first client on the Clients page → /clients; [label dari data: badan, nama]; [label dari data: company]; [label dari data: c]; [label dari data: period]; [label dari data: p]; Ask AI; [ikon Question Mark Circle]; Transaction Center menu; Collapse submenu / Expand submenu; Collapse sidebar; Close menu; Expand sidebar; Open menu; Search pages Ctrl K; Period <period.label> · <period.range>; [label dari data: p.label]; Apply; Notifications, … need attention / Notifications; [label dari data: displayName]; Account settings → /settings; Log out
+Tombol/aksi global: Tutup; Riwayat pesan; Perkecil / Perbesar; Obrolan baru; Coba lagi; [label dari data: judul]; Hapus?; Tanya sesuatu; [label dari data: teks]; Tersalin / Salin; Ke pesan terbaru; Hapus gambar; Lampirkan gambar; Stop; Kirim; Close chat / Open chat; Company No clients yet; No clients yet Add your first client on the Clients page → /clients; [label dari data: badan, nama]; [label dari data: company]; [label dari data: c]; [label dari data: period]; [label dari data: p]; Ask AI; [ikon Question Mark Circle]; Transaction Center menu; Collapse submenu / Expand submenu; Collapse sidebar; Close menu; Expand sidebar; Open menu; Search pages Ctrl K; Period <period.label> · <period.range>; [label dari data: p.label]; Apply; Notifications, … need attention / Notifications; [label dari data: displayName]; Account settings → /settings; Log out
 
 ## Daftar halaman (satu per satu)
 
 ### `/` — Financial Overview
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Financial Overview; append replace-group / Ganti Transaksi … (PDF) replace / jurnal_penjualan_kasir / Import Jurnal Penj; Aktual vs Anggaran / Pendapatan: Tahun Ini vs Tahun Lalu / Revenue vs Expenses vs Net Profit
+Judul/seksi di halaman: Financial Overview; Aktual vs Anggaran / Pendapatan: Tahun Ini vs Tahun Lalu / Revenue vs Expenses vs Net Profit
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Area; Line; Column; Candle; OHLC Bar; Auto; 6M · 6 Months; YTD · Year to Date; 12M · 12 Months; 3Y · 3 Years
-Komponen (14): OverviewContent, ZafebSelect, AppIcon, TransactionsContext, SimpleKpiCard, ImportRekeningKoranModal, KPIBentoGrid, OverviewCharts, MetricCard, LoadingSkeleton, InteractiveDonutChart, salesStyleKit, SalesCandleLayer, SalesChartCrosshair
-Tombol/aksi (16):
-- Import
-- Export
+Komponen (18): OverviewContent, ZafebSelect, AppIcon, ExportMenu, SimpleKpiCard, KPIBentoGrid, OverviewCharts, arapSalesUi, MetricCard, LoadingSkeleton, InteractiveDonutChart, salesStyleKit, SalesCandleLayer, JournalDocDrawer, SalesChartCrosshair, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (26):
 - Muat ulang data dashboard (bisa nonaktif sesuai kondisi)
+- Preparing… / Export (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
-- [ikon X]
-- Rekening Koran Mutasi bank — Excel/PDF
-- Jurnal Penjualan Kasir Laporan penjualan detail — PDF
-- Coba File Lain
-- Lanjutkan Semua ( <hasil.draf_jurnal.length> transaksi)
-- Hanya Baris Baru ( <pendingImport.entriBaru.length> transaksi) (bisa nonaktif sesuai kondisi)
-- Batal, kembali ke pratinjau
-- Batal
-- append / Tambahkan … Transaksi Ini replace-group replace / Ganti Tabel dengan … Transaksi 
 - Reset
-- [ikon Chevron Down]
-- [label dari data: o.label]
-Link ke halaman lain: AI Financial Analyst 0 analyses ready Ask a financial question → → /ai-financial-analyst
-Isian/filter: select; input:Search...; file; checkbox; input:Cari...
-
-### `/accounts-payable` — Email Statement
-Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Email Statement; Edit … / Record …
-Tab di halaman (termasuk tab di panel detail): Overview; Aging; Posted
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Total Receivables; Collected This Month; Promise to Pay; High Priority Accounts; All open; Overdue; Partially paid; Not yet due; Last 6 months; Last 12 months; All statuses; All; Paid; IDR - Indonesian Rupiah; All deliveries; All priorities; Unassigned; Avg. Days to Collect; Estimated realized FX gain / (loss); Total Allocated; Unapplied Amount
-Komponen (18): ArApWorkspace, arapSalesUi, PageHeading, LedgerCheckBar, OverviewTab, InvoicesTab, AgingTab, SettlementsTab, StatementsTab, CollectionsTab, SimpleKpiCard, ZafebSelect, FilterSelect, InteractiveDonutChart, SettlementForm, arapUi, CurrencyRateFields, DimensionFields
-Pembatasan hak akses di halaman ini: level 3+ (LEVEL_INPUT): membuat/mengedit/menghapus draft dan mengirim (submit) dokumen; level 4+ (LEVEL_POST): posting ke buku besar, membatalkan/membalik (reverse) dokumen yang sudah posted
-Tombol/aksi (56):
-- Today
-- Refresh
-- Retry
-- [label dari data: t.label]
-- Export (bisa nonaktif sesuai kondisi)
 - [label dari data: label]
 - Previous page (bisa nonaktif sesuai kondisi)
 - Next page (bisa nonaktif sesuai kondisi)
@@ -72,7 +44,44 @@ Tombol/aksi (56):
 - Close
 - Cancel
 - Reverse (bisa nonaktif sesuai kondisi)
-- The Balance Sheet shows , but the here add up to . Difference: Hide / See what causes it
+- [ikon Chevron Down]
+- [label dari data: o.label]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
+Link ke halaman lain: Import → /transactions/import-center; AI Financial Analyst Profit, costs, cash, and debts Open the analysis → /ai-financial-analyst; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
+Isian/filter: select; input:Search...; date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; input:Cari...; input; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; file; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
+
+### `/accounts-payable` — Email Statement
+Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
+Judul/seksi di halaman: Email Statement; Edit … / Record …
+Tab di halaman (termasuk tab di panel detail): Overview; Aging; Posted
+Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Total Receivables; Collected This Month; Promise to Pay; High Priority Accounts; All open; Overdue; Partially paid; Not yet due; Last 6 months; Last 12 months; All statuses; All; Paid; IDR - Indonesian Rupiah; All deliveries; All priorities; Unassigned; Avg. Days to Collect; Estimated realized FX gain / (loss); Total Allocated; Unapplied Amount
+Komponen (22): ArApWorkspace, arapSalesUi, PageHeading, LedgerCheckBar, OverviewTab, InvoicesTab, AgingTab, SettlementsTab, StatementsTab, CollectionsTab, SimpleKpiCard, ZafebSelect, JournalDocDrawer, ControlCard, RegisterCheckCard, JournalItemDialogs, FilterSelect, InteractiveDonutChart, SettlementForm, arapUi, CurrencyRateFields, DimensionFields
+Pembatasan hak akses di halaman ini: level 3+ (LEVEL_INPUT): membuat/mengedit/menghapus draft dan mengirim (submit) dokumen; level 4+ (LEVEL_POST): posting ke buku besar, membatalkan/membalik (reverse) dokumen yang sudah posted
+Tombol/aksi (68):
+- Today
+- Refresh
+- Export (bisa nonaktif sesuai kondisi)
+- Retry
+- [label dari data: t.label]
+- [label dari data: label]
+- Previous page (bisa nonaktif sesuai kondisi)
+- Next page (bisa nonaktif sesuai kondisi)
+- [label dari data: children] (bisa nonaktif sesuai kondisi)
+- Close
+- Cancel
+- Reverse (bisa nonaktif sesuai kondisi)
 - View
 - More actions
 - Reset
@@ -109,6 +118,19 @@ Tombol/aksi (56):
 - Log Follow-up
 - Save Follow-up (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Hide / See what causes it
+- [label dari data: n.action.label]
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
 - [ikon Chevron Down] (bisa nonaktif sesuai kondisi)
 - [label dari data: o.label]
 - Use the next automatic number (bisa nonaktif sesuai kondisi)
@@ -123,8 +145,8 @@ Isian/filter: date; label:As of; textarea:e.g. Recorded against the wrong custom
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Export PDF / Print Preview; Export Settings; Email Statement
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): A4 (210 x 297 mm); Letter (216 x 279 mm); Legal (216 x 356 mm); IDR - Indonesian Rupiah; All deliveries
-Komponen (6): ExportPreview, arapUi, StatementsTab, FilterSelect, ZafebSelect, arapSalesUi
-Tombol/aksi (25):
+Komponen (10): ExportPreview, arapUi, StatementsTab, FilterSelect, ZafebSelect, arapSalesUi, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (38):
 - Export PDF (bisa nonaktif sesuai kondisi)
 - Download Excel (bisa nonaktif sesuai kondisi)
 - Email (bisa nonaktif sesuai kondisi)
@@ -150,6 +172,19 @@ Tombol/aksi (25):
 - Send Email (bisa nonaktif sesuai kondisi)
 - [ikon Chevron Down] (bisa nonaktif sesuai kondisi)
 - [label dari data: o.label]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
 Isian/filter: date:From; date:To; date; label:Report Type; label:Client / Company; label:Period; label:⟨cfg.party⟩ Group; label:Paper Size; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; date:Period start; date:Period end; input:Search …, period...; input:finance@customer.co.id; checkbox; input:Separate multiple addresses with commas; input; textarea; label:⟨cfg.party⟩ *; label:Statement Period *; label:Currency; label:To *; label:Save as this customer&apos;s email; label:Cc; label:Subject; label:Message; select; input:Search...
 
@@ -157,9 +192,9 @@ Isian/filter: date:From; date:To; date; label:Report Type; label:Client / Compan
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Edit … / Record …; Email Statement
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Estimated realized FX gain / (loss); Total Allocated; Unapplied Amount; IDR - Indonesian Rupiah; All deliveries
-Komponen (8): SettlementForm, arapUi, StatementsTab, CurrencyRateFields, FilterSelect, DimensionFields, ZafebSelect, arapSalesUi
+Komponen (12): SettlementForm, arapUi, StatementsTab, CurrencyRateFields, FilterSelect, DimensionFields, ZafebSelect, arapSalesUi, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
 Pembatasan hak akses di halaman ini: level 3+ (LEVEL_INPUT): membuat/mengedit/menghapus draft dan mengirim (submit) dokumen; level 4+ (LEVEL_POST): posting ke buku besar, membatalkan/membalik (reverse) dokumen yang sudah posted
-Tombol/aksi (26):
+Tombol/aksi (39):
 - Use the next automatic number (bisa nonaktif sesuai kondisi)
 - Overdue only / All open
 - Save Draft (bisa nonaktif sesuai kondisi)
@@ -186,6 +221,19 @@ Tombol/aksi (26):
 - Send Email (bisa nonaktif sesuai kondisi)
 - [ikon Chevron Down] (bisa nonaktif sesuai kondisi)
 - [label dari data: o.label]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
 Isian/filter: input:0; date; input; input:Transfer / cheque number; textarea:ar / e.g. Partial settlement of invoices / e.g. Payment for J; input:Search … number...; checkbox:Select all; checkbox:Select …; checkbox; label:⟨children⟩; label:Record an unapplied amount ⟨cfg.unappliedHint⟩; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; date:Period start; date:Period end; input:Search …, period...; input:finance@customer.co.id; input:Separate multiple addresses with commas; textarea; label:⟨cfg.party⟩ *; label:Statement Period *; label:Currency; label:To *; label:Save as this customer&apos;s email; label:Cc; label:Subject; label:Message; label:⟨DIMENSION_LABEL[k]⟩
 
@@ -194,14 +242,14 @@ Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Email Statement; Edit … / Record …
 Tab di halaman (termasuk tab di panel detail): Overview; Aging; Posted
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Total Receivables; Collected This Month; Promise to Pay; High Priority Accounts; All open; Overdue; Partially paid; Not yet due; Last 6 months; Last 12 months; All statuses; All; Paid; IDR - Indonesian Rupiah; All deliveries; All priorities; Unassigned; Avg. Days to Collect; Estimated realized FX gain / (loss); Total Allocated; Unapplied Amount
-Komponen (18): ArApWorkspace, arapSalesUi, PageHeading, LedgerCheckBar, OverviewTab, InvoicesTab, AgingTab, SettlementsTab, StatementsTab, CollectionsTab, SimpleKpiCard, ZafebSelect, FilterSelect, InteractiveDonutChart, SettlementForm, arapUi, CurrencyRateFields, DimensionFields
+Komponen (22): ArApWorkspace, arapSalesUi, PageHeading, LedgerCheckBar, OverviewTab, InvoicesTab, AgingTab, SettlementsTab, StatementsTab, CollectionsTab, SimpleKpiCard, ZafebSelect, JournalDocDrawer, ControlCard, RegisterCheckCard, JournalItemDialogs, FilterSelect, InteractiveDonutChart, SettlementForm, arapUi, CurrencyRateFields, DimensionFields
 Pembatasan hak akses di halaman ini: level 3+ (LEVEL_INPUT): membuat/mengedit/menghapus draft dan mengirim (submit) dokumen; level 4+ (LEVEL_POST): posting ke buku besar, membatalkan/membalik (reverse) dokumen yang sudah posted
-Tombol/aksi (56):
+Tombol/aksi (68):
 - Today
 - Refresh
+- Export (bisa nonaktif sesuai kondisi)
 - Retry
 - [label dari data: t.label]
-- Export (bisa nonaktif sesuai kondisi)
 - [label dari data: label]
 - Previous page (bisa nonaktif sesuai kondisi)
 - Next page (bisa nonaktif sesuai kondisi)
@@ -209,7 +257,6 @@ Tombol/aksi (56):
 - Close
 - Cancel
 - Reverse (bisa nonaktif sesuai kondisi)
-- The Balance Sheet shows , but the here add up to . Difference: Hide / See what causes it
 - View
 - More actions
 - Reset
@@ -246,6 +293,19 @@ Tombol/aksi (56):
 - Log Follow-up
 - Save Follow-up (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Hide / See what causes it
+- [label dari data: n.action.label]
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
 - [ikon Chevron Down] (bisa nonaktif sesuai kondisi)
 - [label dari data: o.label]
 - Use the next automatic number (bisa nonaktif sesuai kondisi)
@@ -260,8 +320,8 @@ Isian/filter: date; label:As of; textarea:e.g. Recorded against the wrong custom
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Export PDF / Print Preview; Export Settings; Email Statement
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): A4 (210 x 297 mm); Letter (216 x 279 mm); Legal (216 x 356 mm); IDR - Indonesian Rupiah; All deliveries
-Komponen (6): ExportPreview, arapUi, StatementsTab, FilterSelect, ZafebSelect, arapSalesUi
-Tombol/aksi (25):
+Komponen (10): ExportPreview, arapUi, StatementsTab, FilterSelect, ZafebSelect, arapSalesUi, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (38):
 - Export PDF (bisa nonaktif sesuai kondisi)
 - Download Excel (bisa nonaktif sesuai kondisi)
 - Email (bisa nonaktif sesuai kondisi)
@@ -287,6 +347,19 @@ Tombol/aksi (25):
 - Send Email (bisa nonaktif sesuai kondisi)
 - [ikon Chevron Down] (bisa nonaktif sesuai kondisi)
 - [label dari data: o.label]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
 Isian/filter: date:From; date:To; date; label:Report Type; label:Client / Company; label:Period; label:⟨cfg.party⟩ Group; label:Paper Size; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; date:Period start; date:Period end; input:Search …, period...; input:finance@customer.co.id; checkbox; input:Separate multiple addresses with commas; input; textarea; label:⟨cfg.party⟩ *; label:Statement Period *; label:Currency; label:To *; label:Save as this customer&apos;s email; label:Cc; label:Subject; label:Message; select; input:Search...
 
@@ -294,9 +367,9 @@ Isian/filter: date:From; date:To; date; label:Report Type; label:Client / Compan
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Import from Product; Invoice Preview; INVOICE; Edit … / Record …; Customer Details / New Customer; Email Statement
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Estimated realized FX gain / (loss); Total Allocated; Unapplied Amount; IDR - Indonesian Rupiah; All deliveries
-Komponen (12): CreateInvoiceForm, JournalVoucherField, TransactionFormLayout, arapUi, SettlementForm, CustomerModal, CurrencyRateFields, FilterSelect, ZafebSelect, StatementsTab, DimensionFields, arapSalesUi
+Komponen (16): CreateInvoiceForm, JournalVoucherField, TransactionFormLayout, arapUi, SettlementForm, CustomerModal, CurrencyRateFields, FilterSelect, ZafebSelect, StatementsTab, DimensionFields, arapSalesUi, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
 Pembatasan hak akses di halaman ini: level 3+ (LEVEL_INPUT): membuat/mengedit/menghapus draft dan mengirim (submit) dokumen; level 4+ (LEVEL_POST): posting ke buku besar, membatalkan/membalik (reverse) dokumen yang sudah posted
-Tombol/aksi (41):
+Tombol/aksi (54):
 - Select or type a customer... (bisa nonaktif sesuai kondisi)
 - <c.name> Not in customer master yet
 - New customer &quot; &quot;
@@ -338,6 +411,19 @@ Tombol/aksi (41):
 - More actions
 - Download the PDF and open my email app instead
 - Send Email (bisa nonaktif sesuai kondisi)
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: Open Journal Preview → /transactions/sales?tab=journal-preview; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
 Isian/filter: input:Search name or customer ID...; input:Search product or service...; checkbox; input:INV/YYYY/####; date; input:Head Office; input:e.g. PRJ-001 - ERP Implementation; textarea:Street, district, city, postal code, country; input:Select product/service...; input; number; input:unit; number:0; textarea:e.g. Payment by bank transfer to ...; text:AUTO; label:Journal No.; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; input:0; input:Transfer / cheque number; textarea:ar / e.g. Partial settlement of invoices / e.g. Payment for J; input:Search … number...; checkbox:Select all; checkbox:Select …; label:⟨children⟩; label:Record an unapplied amount ⟨cfg.unappliedHint⟩; input:Auto (CUST-###); input:01.234.567.8-901.000
 
@@ -345,9 +431,9 @@ Isian/filter: input:Search name or customer ID...; input:Search product or servi
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Edit … / Record …; Email Statement
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Estimated realized FX gain / (loss); Total Allocated; Unapplied Amount; IDR - Indonesian Rupiah; All deliveries
-Komponen (8): SettlementForm, arapUi, StatementsTab, CurrencyRateFields, FilterSelect, DimensionFields, ZafebSelect, arapSalesUi
+Komponen (12): SettlementForm, arapUi, StatementsTab, CurrencyRateFields, FilterSelect, DimensionFields, ZafebSelect, arapSalesUi, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
 Pembatasan hak akses di halaman ini: level 3+ (LEVEL_INPUT): membuat/mengedit/menghapus draft dan mengirim (submit) dokumen; level 4+ (LEVEL_POST): posting ke buku besar, membatalkan/membalik (reverse) dokumen yang sudah posted
-Tombol/aksi (26):
+Tombol/aksi (39):
 - Use the next automatic number (bisa nonaktif sesuai kondisi)
 - Overdue only / All open
 - Save Draft (bisa nonaktif sesuai kondisi)
@@ -374,6 +460,19 @@ Tombol/aksi (26):
 - Send Email (bisa nonaktif sesuai kondisi)
 - [ikon Chevron Down] (bisa nonaktif sesuai kondisi)
 - [label dari data: o.label]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
 Isian/filter: input:0; date; input; input:Transfer / cheque number; textarea:ar / e.g. Partial settlement of invoices / e.g. Payment for J; input:Search … number...; checkbox:Select all; checkbox:Select …; checkbox; label:⟨children⟩; label:Record an unapplied amount ⟨cfg.unappliedHint⟩; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; date:Period start; date:Period end; input:Search …, period...; input:finance@customer.co.id; input:Separate multiple addresses with commas; textarea; label:⟨cfg.party⟩ *; label:Statement Period *; label:Currency; label:To *; label:Save as this customer&apos;s email; label:Cc; label:Subject; label:Message; label:⟨DIMENSION_LABEL[k]⟩
 
@@ -385,52 +484,45 @@ Tombol/aksi (1):
 
 ### `/ai-financial-analyst` — AI Financial Analyst
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: AI Financial Analyst; New Financial Analysis; Executive Summary; Monthly P&L Trend; Performance Drivers; Investigation: Why is Opex Increasing?; AI Recommendations; AR Aging Distribution; Customer Concentration Risk; High Risk Customer Analysis; Critical Overdue Invoices; Monthly Cash Flow Components
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Why did profit change?; What is driving our expenses?; Which customers have the highest credit risk?; Where are we over budget?; How healthy is our cash position?; Forecast the next quarter.; What is causing margin pressure?; Which vendors have the largest exposure?; Are there unusual journal entries?; What are our biggest financial risks?; What should management focus on this month?; Company; Period; Currency; Branch; Last Updated; Journal Entry; GL Account; Cost Center; Approved By; Posted Date; Total AR; Overdue AR; 90+ Days; DSO; Collection Rate; Bad Debt Exposure; Current AR; Due This Week; Opening Cash (Jan); Operating CF; Investing CF; Financing CF; Net Cash Flow; Closing Cash (Aug); Cash Runway; AR Impact; Anomalies Detected; Total Variance; High Risk Items
-Komponen (17): AIAnalystLayout, AIConversationSidebar, AIAnalysisArea, AIContextPanel, NewAnalysisModal, AppIcon, ProfitAnalysis, ARRiskAnalysis, CashFlowAnalysis, QuarterComparison, ExpenseAnomalyAnalysis, APRiskAnalysis, SimpleKpiCard, StatusBadge, InteractiveDonutChart, ARAgingChartInner, TransactionsContext
-Tombol/aksi (33):
-- [ikon Chevron Left]
-- New Analysis
-- [ikon XMark]
-- [label dari data: q.label]
-- [label dari data: item.label]
-- Start New Analysis
-- Save
-- Export
-- Create Report (→ /reports)
-- [label dari data: action.label]
-- [ikon Chevron Right]
-- AI Confidence
-- Financial Health
-- Key Risks <keyRisks.length>
-- AI Insights <aiInsights.length>
-- Analysis Scope
-- Analyze
-- [label dari data: t.name, t.desc, t.recommended]
+Judul/seksi di halaman: AI Financial Analyst; Nothing to analyze yet; Summary; By days overdue; Largest; What to do next
+Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Why did profit change?; Where does the money go?; How healthy is our cash?; How does this quarter compare?; Which customers are a risk?; Who do we owe the most?; Overdue; Over 90 days late; Due within 7 days; No due date; Not due yet; Largest three
+Komponen (15): AIAnalystLayout, ExportMenu, PageHeading, APRiskAnalysis, ARRiskAnalysis, FigureAnalyses, arapSalesUi, ArApRiskAnalysis, SimpleKpiCard, ZafebSelect, JournalDocDrawer, InteractiveDonutChart, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (25):
+- [label dari data: p.label, p.hint] (→ ${path}?analysis=${p.id})
+- Try again
+- Preparing… / Export (bisa nonaktif sesuai kondisi)
+- [label dari data: label]
+- Previous page (bisa nonaktif sesuai kondisi)
+- Next page (bisa nonaktif sesuai kondisi)
+- [label dari data: children] (bisa nonaktif sesuai kondisi)
+- Close
 - Cancel
-- Operating Expenses
-- [label dari data: p]
-- View in Accounts Payable →
-- [label dari data: rec.action]
-- View All → (→ /accounts-receivable)
-- Collect → (→ /accounts-receivable)
-- View All Invoices → (→ /accounts-receivable)
-- View Transactions (→ /transactions/journal-entry)
-- View Vendor (→ /accounts-payable)
-- Investigate
-- View All → (→ /accounts-payable)
-- Pay → (→ /accounts-payable)
-- View All Bills → (→ /accounts-payable)
+- Reverse (bisa nonaktif sesuai kondisi)
+- [label dari data: d.name]
 - [label dari data: isi]
-Isian/filter: text:Search analyses...; text:e.g. What is causing our operating expenses to increase?; label:Custom Question
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
+Link ke halaman lain: Open Journal Entry → /transactions/journal-entry; Choose the cash accounts → /financial-statements/mapping; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted; All ⟨banyak⟩ → …?tab=invoices
+Isian/filter: date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; select; input:Search...; input; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; file; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
 
 ### `/assets` — Fixed Assets
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Fixed Assets; Asset Register; Draft Assets
 Tab di halaman (termasuk tab di panel detail): Overview; Asset Register; Draft; Depreciation; Disposal; Reports; Posted; Journal; Top assets; Categories
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Total Fixed Assets; Accumulated Depreciation; Net Book Value; Additions This Year; Total Assets; Active Assets; Under Construction; Assets Near End of Useful Life; Current Month Depreciation; YTD Depreciation; Pending Depreciation Batches; Posted Depreciation Entries; Pending Disposals; Disposed This Year; Disposal Proceeds; Gain / Loss on Disposal; PDF; Excel; CSV; Assets by Category; Monthly Depreciation; Disposals in Period; This Month; This Quarter; This Year; Reversed; Posted Entries; Posted This Month; Total Posted Depreciation; Total Posted Disposals; Column & Line; Line
-Komponen (34): FixedAssetsWorkspace, arapUi, moduleUi, PageHeading, OverviewTab, RegisterTab, DepreciationTab, DisposalTab, ReportsTab, PostedTab, DraftTab, AssetFormDrawer, CategoriesDrawer, AssetDetailDrawer, RunDepreciationModal, DisposalFormDrawer, ZafebSelect, SimpleKpiCard, FaKpi, FaTable, FaTrendChart, FaCategoryInsights, FaDonut, FilterSelect, DepreciationReviewPanel, NextRunPreview, FaReportArt, BsMono, InteractiveDonutChart, salesStyleKit, DownloadMenu, kit, BsToolbar, TbLink
-Tombol/aksi (70):
+Komponen (36): FixedAssetsWorkspace, arapUi, moduleUi, PageHeading, RegisterCheckCard, OverviewTab, RegisterTab, DepreciationTab, DisposalTab, ReportsTab, PostedTab, DraftTab, AssetFormDrawer, CategoriesDrawer, AssetDetailDrawer, RunDepreciationModal, DisposalFormDrawer, ZafebSelect, SimpleKpiCard, ControlCard, FaKpi, FaTable, FaTrendChart, FaCategoryInsights, FaDonut, FilterSelect, DepreciationReviewPanel, NextRunPreview, FaReportArt, BsMono, InteractiveDonutChart, salesStyleKit, DownloadMenu, kit, BsToolbar, TbLink
+Tombol/aksi (72):
 - Run Depreciation (bisa nonaktif sesuai kondisi)
 - New Disposal (bisa nonaktif sesuai kondisi)
 - Export PDF (bisa nonaktif sesuai kondisi)
@@ -484,6 +576,8 @@ Tombol/aksi (70):
 - Save Draft (bisa nonaktif sesuai kondisi)
 - Submit for Approval (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
+- Hide / See what causes it
+- [label dari data: n.action.label]
 - Halaman sebelumnya (bisa nonaktif sesuai kondisi)
 - Halaman berikutnya (bisa nonaktif sesuai kondisi)
 - [ikon Chevron Down] (bisa nonaktif sesuai kondisi)
@@ -507,15 +601,14 @@ Isian/filter: date; label:As of; textarea:e.g. Recorded against the wrong custom
 ### `/audit` — Risk Matrix
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Risk Matrix; Audit Progress; Audit Findings; Audit Activity Timeline; Audit Trail; New Audit Finding; Audit Center
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Audit Completion; Open Findings; High Risk; Pending Evidence; Adjustments; Controls Tested
-Komponen (4): ZafebSelect, PageHeading, arapSalesUi, SimpleKpiCard
-Tombol/aksi (15):
-- ✓ Done
+Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Audit Completion; Open Findings; High Risk; Pending Evidence; Adjustments; Findings Reviewed
+Komponen (9): ZafebSelect, PageHeading, arapSalesUi, ExportMenu, SimpleKpiCard, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (28):
+- Done
 - AUD-
 - New Finding
-- Export
 - [label dari data: stage.label, stage.date]
-- Filter
+- Clear filter (bisa nonaktif sesuai kondisi)
 - Cancel
 - Saving... / Create Finding (submit form; bisa nonaktif sesuai kondisi)
 - [label dari data: label]
@@ -524,42 +617,59 @@ Tombol/aksi (15):
 - [label dari data: children] (bisa nonaktif sesuai kondisi)
 - Close
 - Reverse (bisa nonaktif sesuai kondisi)
+- Preparing… / Export (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: file; text:Search findings...; text:Filter by user, module, or action...; textarea; input; number; date; label:Description *; label:Area; label:Account; label:Financial Impact; label:Risk; label:Assigned To; label:Due Date; label:Likelihood (1-5); label:Impact (1-5); label:Root Cause; label:Recommendation; select; input:Search...; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩
+Isian/filter: file; text:Search findings...; text:Filter by user, module, or action...; textarea; input; number; date; label:Description *; label:Area; label:Account; label:Financial Impact; label:Risk; label:Assigned To; label:Due Date; label:Likelihood (1-5); label:Impact (1-5); label:Root Cause; label:Recommendation; select; input:Search...; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; input:… name for …; label:⟨n⟩
 
 ### `/budget-forecast` — Budget & Forecast
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Budget & Forecast; Financial Plan; Financial Performance: Budget vs Actual vs Forecast; Monthly Budget Performance; Budget Variance Analysis; What Is Driving the Budget Variance?; Scenario Planning; Forecast Assumptions; Budget Allocation; Forecast Risks; AI Planning Insights
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Budget Achievement; Forecast vs Budget; Actual Revenue; Forecast Revenue; Forecast Confidence; Expected Collections; CapEx Budget; Revenue Budget; EBITDA Budget; Net Profit Budget; COGS Budget; OpEx Budget; Gross Profit Budget; Revenue Full-Year Forecast; Total Budget Variance; Revenue; EBITDA; Net Profit; Ending Cash; Revenue Growth; COGS %; Payroll Growth; OpEx Growth; Collection Rate; Tax Rate; CapEx (Rp M); Interest Expense
-Komponen (17): BudgetForecastPage, BudgetHeader, PlanningStatusHero, BudgetKPICards, BudgetVsActualChart, MonthlyBudgetTable, VarianceAnalysis, VarianceWaterfall, ScenarioPlanning, ForecastAssumptions, BudgetAllocation, ForecastRisks, BudgetAllInsights, AppIcon, SimpleKpiCard, BudgetChartInner, WaterfallChartInner
-Tombol/aksi (25):
-- [label dari data: branch]
-- [label dari data: b]
-- [label dari data: scenario]
-- [label dari data: s]
-- [label dari data: v]
-- Export Plan
-- [label dari data: m]
-- [label dari data: h]
-- Export
-- impact / By Impact / By Variance
-- Expand
-- [label dari data: item.label]
-- New Scenario
-- Menyimpan… / Simpan (bisa nonaktif sesuai kondisi)
-- Batal
-- <name> <s.description> Revenue Growth <s.revenueGrowth> % Confidence <s.confidence> %
-- Hapus skenario
-- department / By Department / By Category
-- View By Category
-- Less / Details
-- Analyze (→ /ai-financial-analyst?analysis=${risk.category.toLowerCase().replace(/\s+/g, )
-- Refresh Insights
-- Analyze (→ /ai-financial-analyst?analysis=budget-forecast)
-- View Data
+Judul/seksi di halaman: Budget & Forecast
+Komponen (11): BudgetForecastPage, BudgetWorkspace, ExportMenu, PageHeading, SimpleKpiCard, arapSalesUi, ZafebSelect, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
+Pembatasan hak akses di halaman ini: level 3+ (LEVEL_INPUT): membuat/mengedit/menghapus draft dan mengirim (submit) dokumen
+Tombol/aksi (27):
+- Undo changes
+- Saving… / Save budget (bisa nonaktif sesuai kondisi)
+- New scenario
+- Save scenario (submit form; bisa nonaktif sesuai kondisi)
+- Cancel
+- Delete … (bisa nonaktif sesuai kondisi)
+- Preparing… / Export (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
-Isian/filter: input:Filter month...; text:Nama skenario; number:Revenue growth %; number:COGS %; number:OpEx growth %; number:Tax rate %; number
+- [label dari data: label]
+- Previous page (bisa nonaktif sesuai kondisi)
+- Next page (bisa nonaktif sesuai kondisi)
+- [label dari data: children] (bisa nonaktif sesuai kondisi)
+- Close
+- Reverse (bisa nonaktif sesuai kondisi)
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
+Link ke halaman lain: Set the budget → #budget-form; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
+Isian/filter: select:Line to show; input; input:Slow season; number; label:⟨c.label⟩ ⟨c.hint⟩; label:Name; label:⟨l⟩; date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; select; input:Search...; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; file; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
 
 ### `/clients` — Edit Client / Add New Client
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
@@ -574,7 +684,7 @@ Tombol/aksi (22):
 - View Full Profile
 - Reports
 - Tax
-- Menu client
+- Client menu
 - Edit
 - Delete
 - Change logo / Upload logo (bisa nonaktif sesuai kondisi)
@@ -595,8 +705,8 @@ Isian/filter: file; input:PT Contoh Sejahtera; input; input:+62 21 5555 0000; em
 ### `/coa` — Chart of Accounts
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Chart of Accounts
-Komponen (5): CoaPageClient, PageHeading, arapSalesUi, SimpleKpiCard, ZafebSelect
-Tombol/aksi (20):
+Komponen (9): CoaPageClient, PageHeading, arapSalesUi, SimpleKpiCard, ZafebSelect, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (33):
 - [label dari data: label, n]
 - Refresh (bisa nonaktif sesuai kondisi)
 - Export (bisa nonaktif sesuai kondisi)
@@ -617,8 +727,21 @@ Tombol/aksi (20):
 - Cancel
 - Reverse (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: Opening Balances → /coa/opening-balances; New Account → /coa/new…; [ikon Pencil] → /coa/…/edit…; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: input:Search ACC No or account name…; checkbox:Select all; checkbox:Select …; date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; select; input:Search...
+Isian/filter: input:Search ACC No or account name…; checkbox:Select all; checkbox:Select …; date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; select; input:Search...; input; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; file; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
 
 ### `/coa/:id/edit` — Account not found
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
@@ -645,8 +768,8 @@ Isian/filter: input:Legacy code; input:11100001; input:KAS KASIR; input:CURRENT 
 ### `/coa/opening-balances` — Opening Balances
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Opening Balances
-Komponen (5): OpeningBalanceListClient, ZafebSelect, PageHeading, arapSalesUi, obUi
-Tombol/aksi (12):
+Komponen (9): OpeningBalanceListClient, ZafebSelect, PageHeading, arapSalesUi, obUi, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (25):
 - Refresh (bisa nonaktif sesuai kondisi)
 - all / All years / FY …
 - [label dari data: label]
@@ -659,14 +782,27 @@ Tombol/aksi (12):
 - — Choose a suspense account — (bisa nonaktif sesuai kondisi)
 - Clear selection
 - [label dari data: a.account_name]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: Chart of Accounts → /coa; New opening balance → /coa/opening-balances/new; As of · Start of year / Mid-year cut-off Debit Credit ⟨s.line_count⟩ account → /coa/opening-balances/…; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: label:Select client; select; input:Search...; date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; input:Search account code or name...
+Isian/filter: label:Select client; select; input:Search...; date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; input:Search account code or name...; input; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; file; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
 
 ### `/coa/opening-balances/:id` — Opening balance not found
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Opening balance not found; Opening Balance / Opening Balance FY …; Opening Balance; Setup required
-Komponen (8): OpeningBalanceEditorClient, ObClientSwitcher, OpeningBalanceImportTab, importUi, obUi, arapSalesUi, SimpleKpiCard, ZafebSelect
-Tombol/aksi (23):
+Komponen (12): OpeningBalanceEditorClient, ObClientSwitcher, OpeningBalanceImportTab, importUi, obUi, arapSalesUi, SimpleKpiCard, ZafebSelect, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (36):
 - Delete (bisa nonaktif sesuai kondisi)
 - Revise (bisa nonaktif sesuai kondisi)
 - Lock (bisa nonaktif sesuai kondisi)
@@ -690,14 +826,27 @@ Tombol/aksi (23):
 - Cancel
 - Reverse (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: Back to opening balances → /coa/opening-balances; Chart of Accounts → /coa; Opening balances → /coa/opening-balances; [ikon ArrowLeft] → /coa/opening-balances; Create opening balance → /coa/opening-balances/new; ⟨latest.file_name⟩ · ⟨latest.total_rows⟩ row · … error… → /coa/opening-balances/…/imports/…/…; Monitor → /coa/opening-balances/…/imports/…; ⟨s.module_label⟩ → /coa/opening-balances/…/imports/…; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: date; input:Audited balance sheet; input:Optional; input:Search ACC No, account name, head, or sub…; input:0; label:Cut-off date; label:Suspense account; label:Reference; label:Notes; file; input:Search account code or name...; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; select; input:Search...
+Isian/filter: date; input:Audited balance sheet; input:Optional; input:Search ACC No, account name, head, or sub…; input:0; label:Cut-off date; label:Suspense account; label:Reference; label:Notes; file; input:Search account code or name...; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; select; input:Search...; input; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
 
 ### `/coa/opening-balances/:id/imports/:module` — Import module not found
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Import module not found
-Komponen (6): ImportMonitorClient, importUi, obUi, arapSalesUi, SimpleKpiCard, ZafebSelect
-Tombol/aksi (13):
+Komponen (10): ImportMonitorClient, importUi, obUi, arapSalesUi, SimpleKpiCard, ZafebSelect, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (26):
 - Refresh (bisa nonaktif sesuai kondisi)
 - [label dari data: label]
 - Clear filter
@@ -711,8 +860,21 @@ Tombol/aksi (13):
 - Cancel
 - Reverse (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: Back to opening balance → /coa/opening-balances/…; Chart of Accounts → /coa; Opening balances → /coa/opening-balances; FY … · … → /coa/opening-balances/…; [ikon ArrowLeft] → /coa/opening-balances/…; ⟨s.module_label⟩ → /coa/opening-balances/…/imports/…; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: input:Search account code or name...; date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; select; input:Search...
+Isian/filter: input:Search account code or name...; date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; select; input:Search...; input; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; file; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
 
 ### `/coa/opening-balances/:id/imports/:module/:batchId` — Import batch not found
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
@@ -755,8 +917,8 @@ Isian/filter: date; input:e.g. OL; input:Audited balance sheet 2024; input:Optio
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Documents
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Type; Company; Related Record; Uploaded By; Date; File Size; Total Documents; Processed; Pending Review; Needs Attention
-Komponen (5): DocumentsPageClient, ZafebSelect, PageHeading, arapSalesUi, SimpleKpiCard
-Tombol/aksi (20):
+Komponen (9): DocumentsPageClient, ZafebSelect, PageHeading, arapSalesUi, SimpleKpiCard, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (33):
 - Close
 - Open Document
 - review / Reviewing… / Review
@@ -777,33 +939,66 @@ Tombol/aksi (20):
 - [label dari data: children] (bisa nonaktif sesuai kondisi)
 - Reverse (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: file; text:Search documents…; select; input:Search...; date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩
+Isian/filter: file; text:Search documents…; select; input:Search...; date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; input; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
 
 ### `/equity` — Equity
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Equity
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Branch; Currency; TOTAL EQUITY; PAID-IN CAPITAL; RETAINED EARNINGS; CURRENT YEAR PROFIT; OTHER EQUITY; EQUITY GROWTH
-Komponen (18): EquityContent, PageHeader, BalanceValidationCard, AppIcon, TransactionsContext, EquityKPIGrid, EquityMovementChart, EquityTrendChart, EquityClassification, EquityTransactions, RetainedEarningsAnalysis, EquityAllInsights, SimpleKpiCard, FinancialKPICard, ZafebSelect, FinancialStatusBadge, EmptyState, FinancialInsightCard
-Tombol/aksi (11):
-- Export
+Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): TOTAL EQUITY; PAID-IN CAPITAL; RETAINED EARNINGS; CURRENT YEAR PROFIT; OTHER EQUITY; EQUITY GROWTH
+Komponen (22): EquityContent, PageHeader, BalanceValidationCard, AppIcon, ExportMenu, EquityKPIGrid, EquityMovementChart, EquityTrendChart, EquityClassification, EquityTransactions, RetainedEarningsAnalysis, EquityAllInsights, arapSalesUi, SimpleKpiCard, FinancialKPICard, ZafebSelect, EmptyState, FinancialInsightCard, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (30):
 - Refresh
 - [label dari data: selectedPeriod]
 - [label dari data: p]
 - [label dari data: filterValues[f.key]]
 - [label dari data: opt]
 - [label dari data: v]
-- View journal entry
+- Preparing… / Export (bisa nonaktif sesuai kondisi)
+- [label dari data: label]
+- Previous page (bisa nonaktif sesuai kondisi)
+- Next page (bisa nonaktif sesuai kondisi)
+- [label dari data: children] (bisa nonaktif sesuai kondisi)
+- Close
+- Cancel
+- Reverse (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
 - [label dari data: action.label]
 - Analyze
-Isian/filter: input:Search transactions...; select; input:Search...
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
+Link ke halaman lain: [ikon ArrowTopRightOnSquareIcon] → /transactions/journal-entry/posted?search=…; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
+Isian/filter: input:Search transactions...; date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; select; input:Search...; input; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; file; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
 
 ### `/exchange-rates` — Rate history
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Rate history; Exchange Rates
-Komponen (7): ExchangeRatesClient, ZafebSelect, arapSalesUi, moduleUi, PageHeading, SimpleKpiCard, arapUi
-Tombol/aksi (21):
+Komponen (11): ExchangeRatesClient, ZafebSelect, arapSalesUi, moduleUi, PageHeading, SimpleKpiCard, JournalDocDrawer, arapUi, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (33):
 - Refresh
 - Fetch rates
 - Paste import
@@ -825,34 +1020,62 @@ Tombol/aksi (21):
 - Reverse (bisa nonaktif sesuai kondisi)
 - [label dari data: confirmLabel] (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: date:From date; date:To date; input; date; number; input:e.g. BI JISDOR, KMK 123/2026; textarea; textarea:USD\t2026-11-12\t16000\nSGD\t2026-11-12\t11750.5\nUSD\t2026-1; checkbox; label:⟨c.code⟩; select; input:Search...; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩
+Isian/filter: date:From date; date:To date; input; date; number; input:e.g. BI JISDOR, KMK 123/2026; textarea; textarea:USD\t2026-11-12\t16000\nSGD\t2026-11-12\t11750.5\nUSD\t2026-1; checkbox; label:⟨c.code⟩; select; input:Search...; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; file; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
 
 ### `/financial-analytics` — Financial Analytics
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Financial Analytics; Profitability Analysis; Liquidity Analysis; solvency / Solvency Analysis / Operational Efficiency; Growth Analysis; Revenue Drivers; Expense Drivers; Customer Financial Analysis; Financial Performance Matrix; Financial Trend Explorer; Financial Anomalies; AI Financial Insights
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Revenue Growth; Gross Margin; EBITDA Margin; Net Margin; Current Ratio; Quick Ratio; Debt-to-Equity; Return on Equity; Gross Profit Growth; EBITDA Growth; Net Profit Growth; Asset Growth; Equity Growth; Customer; Revenue; Growth; Outstanding AR; Collection Rate; Contribution %; DSO; Profitability
-Komponen (23): FinancialAnalyticsPage, AnalyticsHeader, FinancialHealthHero, AnalyticsKPICards, ProfitabilityAnalytics, LiquidityAnalytics, SolvencyEfficiencyAnalytics, GrowthAnalytics, RevenueDrivers, ExpenseDrivers, CustomerAnalytics, PerformanceMatrix, TrendExplorer, AnomalyDetection, FinancialAIInsights, AppIcon, HealthRadarInner, SimpleKpiCard, ProfitabilityChartInner, LiquidityChartInner, SolvencyChartInner, GrowthChartInner, TrendExplorerChartInner
-Tombol/aksi (18):
-- [label dari data: branch]
-- [label dari data: b]
-- vs <comparison>
-- [label dari data: c]
-- Export
+Judul/seksi di halaman: Financial Analytics; Profitability Analysis; Liquidity Analysis; solvency / Solvency Analysis / Operational Efficiency; Growth Analysis; Revenue Drivers; Expense Drivers; Financial Performance Matrix; Financial Trend Explorer; Financial Anomalies; AI Financial Insights
+Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Revenue Growth; Gross Margin; EBITDA Margin; Net Margin; Current Ratio; Quick Ratio; Debt-to-Equity; Return on Equity; Gross Profit Growth; EBITDA Growth; Net Profit Growth; Asset Growth; Equity Growth
+Komponen (31): FinancialAnalyticsPage, AnalyticsHeader, FinancialHealthHero, AnalyticsKPICards, ProfitabilityAnalytics, LiquidityAnalytics, SolvencyEfficiencyAnalytics, GrowthAnalytics, RevenueDrivers, ExpenseDrivers, CustomerAnalytics, PerformanceMatrix, TrendExplorer, AnomalyDetection, FinancialAIInsights, ExportMenu, PageHeading, AppIcon, HealthRadarInner, SimpleKpiCard, ProfitabilityChartInner, LiquidityChartInner, SolvencyChartInner, GrowthChartInner, arapSalesUi, TrendExplorerChartInner, ZafebSelect, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (33):
 - Drill Down
 - [label dari data: m]
 - solvency / Solvency / Efficiency
-- Drill Down →
+- Open ledger
 - [label dari data: p]
 - [label dari data: h]
 - Analyze
 - View Transactions
 - View Journal Entries
-- Refresh
 - Open AI Analyst
 - Open in P&L
+- Preparing… / Export (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
-Isian/filter: input:Search customers...
+- [label dari data: label]
+- Previous page (bisa nonaktif sesuai kondisi)
+- Next page (bisa nonaktif sesuai kondisi)
+- [label dari data: children] (bisa nonaktif sesuai kondisi)
+- Close
+- Cancel
+- Reverse (bisa nonaktif sesuai kondisi)
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
+Link ke halaman lain: Open Accounts Receivable → /accounts-receivable; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
+Isian/filter: date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; select; input:Search...; input; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; file; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
 
 ### `/financial-statements/balance-sheet` — /financial-statements/balance-sheet
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
@@ -1114,9 +1337,9 @@ Isian/filter: input:Find an account; label:Find an account; date; label:Start da
 ### `/fx-revaluation` — Open foreign-currency items
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Open foreign-currency items; Journal to post; Revaluation history; FX Revaluation
-Komponen (5): FxRevaluationClient, arapSalesUi, PageHeading, SimpleKpiCard, ZafebSelect
+Komponen (9): FxRevaluationClient, arapSalesUi, PageHeading, SimpleKpiCard, ZafebSelect, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
 Pembatasan hak akses di halaman ini: level 4+ (LEVEL_POST): posting ke buku besar, membatalkan/membalik (reverse) dokumen yang sudah posted
-Tombol/aksi (12):
+Tombol/aksi (25):
 - Preview (bisa nonaktif sesuai kondisi)
 - Retry (bisa nonaktif sesuai kondisi)
 - Post revaluation (bisa nonaktif sesuai kondisi)
@@ -1129,15 +1352,28 @@ Tombol/aksi (12):
 - Close
 - Reverse (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: date; input; input:e.g. November closing; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; select; input:Search...
+Isian/filter: date; input; input:e.g. November closing; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; select; input:Search...; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; file; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
 
 ### `/fx-transfers` — Cash and bank accounts
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Cash and bank accounts; Transactions without a foreign amount; New currency transfer; Transfer history; FX Transfers
-Komponen (4): FxTransfersClient, ZafebSelect, arapSalesUi, PageHeading
+Komponen (8): FxTransfersClient, ZafebSelect, arapSalesUi, PageHeading, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
 Pembatasan hak akses di halaman ini: level 4+ (LEVEL_POST): posting ke buku besar, membatalkan/membalik (reverse) dokumen yang sudah posted
-Tombol/aksi (15):
+Tombol/aksi (26):
 - Refresh accounts
 - Retry
 - Edit / Set as foreign
@@ -1153,16 +1389,27 @@ Tombol/aksi (15):
 - Next page (bisa nonaktif sesuai kondisi)
 - [label dari data: children] (bisa nonaktif sesuai kondisi)
 - Close
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: date; input; input:0.00; input:master rate; select; input:Search...; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩
+Isian/filter: date; input; input:0.00; input:master rate; select; input:Search...; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; file; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
 
 ### `/inventory` — Inventory
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Inventory
 Tab di halaman (termasuk tab di panel detail): Overview; Item List; Stock Movement; Adjustments; Transfer; Reports
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Total Items; Total Stock Value; Low Stock Items; Out of Stock; Column & Line; Line
-Komponen (33): InventoryWorkspace, arapUi, invUi, moduleUi, PageHeading, OverviewTab, ItemListTab, MovementTab, DocumentsTab, ReportsTab, ItemFormDrawer, ItemDetailDrawer, SetupDrawer, DocumentFormDrawer, DocumentDrawer, ZafebSelect, FilterSelect, SimpleKpiCard, FaTrendChart, FaDonut, InvKpi, InvCategoryInsights, InvTopTreemap, InvTable, DimensionFields, BsMono, InteractiveDonutChart, salesStyleKit, FaTable, DownloadMenu, kit, BsToolbar, TbLink
-Tombol/aksi (66):
+Komponen (35): InventoryWorkspace, arapUi, invUi, moduleUi, PageHeading, RegisterCheckCard, OverviewTab, ItemListTab, MovementTab, DocumentsTab, ReportsTab, ItemFormDrawer, ItemDetailDrawer, SetupDrawer, DocumentFormDrawer, DocumentDrawer, ZafebSelect, FilterSelect, SimpleKpiCard, ControlCard, FaTrendChart, FaDonut, InvKpi, InvCategoryInsights, InvTopTreemap, InvTable, DimensionFields, BsMono, InteractiveDonutChart, salesStyleKit, FaTable, DownloadMenu, kit, BsToolbar, TbLink
+Tombol/aksi (68):
 - Warehouses & Categories (bisa nonaktif sesuai kondisi)
 - Create transfer / Transfer / Adjustment (bisa nonaktif sesuai kondisi)
 - Record Stock (bisa nonaktif sesuai kondisi)
@@ -1221,6 +1468,8 @@ Tombol/aksi (66):
 - [ikon Chevron Down] (bisa nonaktif sesuai kondisi)
 - [label dari data: o.label]
 - [label dari data: isi]
+- Hide / See what causes it
+- [label dari data: n.action.label]
 - [label dari data: it.name]
 - [label dari data: current?.label]
 - Print
@@ -1235,25 +1484,44 @@ Isian/filter: date; textarea:e.g. Recorded against the wrong customer; label:Row
 ### `/liabilities` — Liabilities
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Liabilities; Liability Composition
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Branch; Currency; Liability Type; Status; Due Date; TOTAL LIABILITIES; CURRENT LIABILITIES; NON-CURRENT LIABILITIES; ACCOUNTS PAYABLE; TAX PAYABLE; SHORT-TERM DEBT; LONG-TERM DEBT; TOTAL DEBT; Total Debt; Short-Term Debt; Long-Term Debt; Debt-to-Equity; Interest Coverage; Interest Expense
-Komponen (17): LiabilitiesContent, PageHeader, BalanceValidationCard, AppIcon, TransactionsContext, LiabilitiesKPIGrid, LiabilitiesChartsSection, DebtAnalysisSection, LiabilityDueSchedule, LiabilityTransactions, LiabilitiesAllInsights, SimpleKpiCard, FinancialKPICard, InteractiveDonutChart, FinancialStatusBadge, EmptyState, FinancialInsightCard
-Tombol/aksi (15):
-- Export
+Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): TOTAL LIABILITIES; CURRENT LIABILITIES; NON-CURRENT LIABILITIES; ACCOUNTS PAYABLE; TAX PAYABLE; SHORT-TERM DEBT; LONG-TERM DEBT; TOTAL DEBT; Total Debt; Short-Term Debt; Long-Term Debt; Debt-to-Equity; Interest Coverage; Interest Expense
+Komponen (23): LiabilitiesContent, PageHeader, BalanceValidationCard, AppIcon, ExportMenu, LiabilitiesKPIGrid, LiabilitiesChartsSection, DebtAnalysisSection, LiabilityDueSchedule, LiabilityTransactions, LiabilitiesAllInsights, arapSalesUi, SimpleKpiCard, FinancialKPICard, InteractiveDonutChart, FinancialStatusBadge, EmptyState, FinancialInsightCard, ZafebSelect, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (33):
 - Refresh
 - [label dari data: selectedPeriod]
 - [label dari data: p]
 - [label dari data: filterValues[f.key]]
 - [label dari data: opt]
 - [label dari data: v]
+- Preparing… / Export (bisa nonaktif sesuai kondisi)
 - [label dari data: s]
-- View details
 - [ikon Chevron Left] (bisa nonaktif sesuai kondisi)
 - [ikon Chevron Right] (bisa nonaktif sesuai kondisi)
-- View journal entry
+- [label dari data: label]
+- Previous page (bisa nonaktif sesuai kondisi)
+- Next page (bisa nonaktif sesuai kondisi)
+- [label dari data: children] (bisa nonaktif sesuai kondisi)
+- Close
+- Cancel
+- Reverse (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
 - [label dari data: action.label]
 - Analyze
-Isian/filter: input:Search obligations...; input:Search transactions...
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
+Link ke halaman lain: [ikon ArrowTopRightOnSquareIcon] → /accounts-payable?tab=invoices; [ikon ArrowTopRightOnSquareIcon] → /transactions/journal-entry/posted?search=…; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
+Isian/filter: input:Search obligations...; input:Search transactions...; date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; select; input:Search...; input; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; file; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
 
 ### `/login` — Accounting that keeps your books clear and current.
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
@@ -1267,8 +1535,8 @@ Isian/filter: input:Enter your username; text / password:Enter your password; la
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Payroll
 Tab di halaman (termasuk tab di panel detail): Overview; Employees; Payroll Run; Tax & BPJS; Settings; PPh Pasal 21; BPJS; Rekap Tahunan (1721-A1)
-Komponen (15): PayrollContent, TabNav, PayrollOverview, EmployeesTab, PayrollRunTab, TaxBpjsTab, PayrollSettingsTab, KpiCard, EmptyState, payrollUi, PayrollCharts, ZafebSelect, StatusBadge, SimpleKpiCard, AppIcon
-Tombol/aksi (28):
+Komponen (23): PayrollContent, TabNav, PayrollOverview, EmployeesTab, PayrollRunTab, TaxBpjsTab, PayrollSettingsTab, KpiCard, EmptyState, payrollUi, PayrollCharts, ZafebSelect, StatusBadge, PayrollJournalAction, SimpleKpiCard, AppIcon, NewJournalEntryModal, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput
+Tombol/aksi (49):
 - Coba lagi
 - [label dari data: inner]
 - Muat data contoh
@@ -1296,16 +1564,38 @@ Tombol/aksi (28):
 - Simpan Pengaturan
 - [label dari data: action.label]
 - Close
+- Buat Draft Jurnal (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
-Isian/filter: input:Cari nama / NIP...; input; date; checkbox; label:⟨label⟩; textarea:Contoh: salah input nominal bonus Hendra; month; label:Alasan (wajib, minimal 5 karakter); label:Periode (bulan); label:Tanggal pembayaran; number; label:Tarif +20% untuk karyawan tanpa NPWP; label:⟨label⟩ ⟨children⟩; select; input:Search...
+- Continue it
+- Discard
+- Paste from Excel
+- Hide / Show branch and project
+- Add these rows (bisa nonaktif sesuai kondisi)
+- Remove line … (bisa nonaktif sesuai kondisi)
+- Save layout
+- Share with company
+- Remove favorite / Add favorite (bisa nonaktif sesuai kondisi)
+- Fill it in
+- Cancel
+- Generating… / Print PDF (bisa nonaktif sesuai kondisi)
+- Save and add another (bisa nonaktif sesuai kondisi)
+- Saving… / Save Changes / Save Draft (bisa nonaktif sesuai kondisi)
+- [label dari data: back]
+- [label dari data: label]
+- Previous page (bisa nonaktif sesuai kondisi)
+- Next page (bisa nonaktif sesuai kondisi)
+- [label dari data: children] (bisa nonaktif sesuai kondisi)
+- Reverse (bisa nonaktif sesuai kondisi)
+Link ke halaman lain: Buka di Journal Entry → /transactions/journal-entry/posted / /transactions/journal-entry/preview; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
+Isian/filter: input:Cari nama / NIP...; input; date; checkbox; label:⟨label⟩; textarea:Contoh: salah input nominal bonus Hendra; month; label:Alasan (wajib, minimal 5 karakter); label:Periode (bulan); label:Tanggal pembayaran; number; label:Tarif +20% untuk karyawan tanpa NPWP; label:⟨label⟩ ⟨children⟩; select; input:Search...; input:What is this journal for?; input:Example: INV-2026-1847; number:0; textarea:Rows copied from Excel; input:ar / Customer name / Vendor name; input:Description, line …; input:Template name; input:AUTO; textarea; label:Date; label:Description; label:Reference (optional); label:Template (optional); label:Category; label:Amount
 
 ### `/reports` — Reports
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Reports; General Ledger
 Tab di halaman (termasuk tab di panel detail): Business Overview; Sales; Purchases; Inventory; Fixed Assets; Banking; Tax; Production
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): This Month; Last Month; This Quarter; Last Quarter; This Year; Last Year; Custom; Accounts with transactions; Accounts with balance or transactions; All accounts; Selected accounts
-Komponen (7): ReportsCatalog, arapSalesUi, PageHeading, GeneralLedgerClient, ZafebSelect, PurchaseKpiTile, SimpleKpiCard
-Tombol/aksi (22):
+Komponen (11): ReportsCatalog, arapSalesUi, PageHeading, GeneralLedgerClient, ZafebSelect, JournalDocDrawer, PurchaseKpiTile, RegisterCheckCard, JournalItemDialogs, SimpleKpiCard, ControlCard
+Tombol/aksi (35):
 - Remove … from favorites / Add … to favorites
 - [label dari data: tab.label]
 - AI filling … / …… / Preparing… / Financial Statement (bisa nonaktif sesuai kondisi)
@@ -1327,9 +1617,22 @@ Tombol/aksi (22):
 - Reset
 - Apply Filter (submit form; bisa nonaktif sesuai kondisi)
 - Collapse all / Expand all (bisa nonaktif sesuai kondisi)
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
 - [label dari data: isi]
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted; Reports → /reports
-Isian/filter: date; label:Company; label:Period; label:Start Date; label:End Date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; input:Search code or name; input:Find account; label:Include Account; select; input:Search...
+Isian/filter: date; label:Company; label:Period; label:Start Date; label:End Date; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩; input:Search code or name; input:Find account; label:Include Account; select; input:Search...; input; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; file; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date; label:Days after the journal date
 
 ### `/reports/adjustment` — Adjustment
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
@@ -1421,6 +1724,17 @@ Tombol/aksi (6):
 - [label dari data: l]
 Isian/filter: file; textarea; date; email / text; label:⟨fld.label⟩; checkbox; select; input:Search...
 
+### `/settings/control-accounts` — Control accounts
+Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
+Judul/seksi di halaman: Control accounts
+Komponen (2): ControlAccountsSettings, ZafebSelect
+Pembatasan hak akses di halaman ini: level 4+ (LEVEL_POST): posting ke buku besar, membatalkan/membalik (reverse) dokumen yang sudah posted
+Tombol/aksi (2):
+- Save / Confirm and save (bisa nonaktif sesuai kondisi)
+- Remove … (bisa nonaktif sesuai kondisi)
+Link ke halaman lain: Chart of Accounts → /coa
+Isian/filter: select; input:Search...
+
 ### `/settings/product` — Goods & Services
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Goods & Services; Basic setting; Subfeature settings
@@ -1511,7 +1825,7 @@ Komponen (2): TransactionNavigation, SimpleKpiCard
 Tombol/aksi (2):
 - Refresh summary
 - [label dari data: isi]
-Link ke halaman lain: Open live V7 closing readiness checks → → /transactions/intelligence; Manage period lock → /transactions/journal-entry/controls
+Link ke halaman lain: Open the closing checks → /transactions/intelligence; Manage period lock → /transactions/journal-entry/controls
 Isian/filter: month:Reporting month
 
 ### `/transactions/action-center` — Daily Action Center
@@ -1537,7 +1851,7 @@ Isian/filter: date; input:Name this filter…; input; checkbox; checkbox:Select;
 
 ### `/transactions/analytics` — Transaction Analytics
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Transaction Analytics; Document volume & activity; Current lifecycle by module; Module performance; Posted document values; Backlog aging; Evidence coverage · V9; Bank feed · company-wide; Task workload · V10; Connected workflow registers; Month-end monitoring · company-wide; Transaction and work drilldown
+Judul/seksi di halaman: Transaction Analytics; Document volume & activity; Current lifecycle by module; Module performance; Posted document values; Backlog aging; Evidence coverage; Bank feed · company-wide; Task workload; Connected workflow registers; Month-end monitoring · company-wide; Transaction and work drilldown
 Komponen (3): ZafebSelect, OperationsUI, SimpleKpiCard
 Tombol/aksi (20):
 - Refresh data (bisa nonaktif sesuai kondisi)
@@ -1994,8 +2308,8 @@ Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Import Center; Files the app can read
 Tab di halaman (termasuk tab di panel detail): New Import; Import History
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): All Pages; All Statuses
-Komponen (10): JeTablePagination, moduleUi, importUi, UploadStep, CheckStep, ZafebSelect, arapUi, SimpleKpiCard, FilterSelect, arapSalesUi
-Tombol/aksi (37):
+Komponen (14): JeTablePagination, moduleUi, importUi, UploadStep, CheckStep, ZafebSelect, arapUi, SimpleKpiCard, FilterSelect, arapSalesUi, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
+Tombol/aksi (50):
 - Refresh
 - [label dari data: h.filename] (bisa nonaktif sesuai kondisi)
 - staged / Continue / Open (bisa nonaktif sesuai kondisi)
@@ -2033,8 +2347,21 @@ Tombol/aksi (37):
 - [label dari data: isi]
 - [ikon Chevron Down] (bisa nonaktif sesuai kondisi)
 - [label dari data: o.label]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: Assign Review → bank-feed / review; Chart of Accounts → /coa; bank-feed / Open Source Data / Open draft → bank-feed; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: file:Financial file; label:Rows per page; date; textarea; label:⟨label⟩ ⟨children⟩; text; date / text:Type the value; date:From date; date:To date; checkbox; label:Not in this file Same value for every row; checkbox:Include all listed documents; checkbox:Include …; input:For example: wrong month; label:Reason; select; input:Search...; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; input
+Isian/filter: file:Financial file; label:Rows per page; date; textarea; label:⟨label⟩ ⟨children⟩; text; date / text:Type the value; date:From date; date:To date; checkbox; label:Not in this file Same value for every row; checkbox:Include all listed documents; checkbox:Include …; input:For example: wrong month; label:Reason; select; input:Search...; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; input; label:⟨cfg.party⟩ name Save; label:Due date Save; radio; file; input:… name for …; label:⟨n⟩; label:Change this name Choose a name; label:to Choose a name; label:⟨cfg.party⟩ All without a due date
 
 ### `/transactions/integrity` — Accounting integrity
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
@@ -2050,7 +2377,7 @@ Tombol/aksi (9):
 - Cancel
 - Template
 - [label dari data: isi]
-Link ke halaman lain: General Ledger → /reports/general-ledger; Trial Balance → /financial-statements/trial-balance; Open Workbench → /transactions/workbench; Open V6 settlements → /transactions/settlement
+Link ke halaman lain: General Ledger → /reports/general-ledger; Trial Balance → /financial-statements/trial-balance; Open Workbench → /transactions/workbench; Open settlements → /transactions/settlement
 Isian/filter: month; input:Search posted document; date:Correction date; number:Proposed IDR amount; textarea:Reason, source evidence and tax treatment to review; textarea:Review note; input:Actual correction document / journal reference; file; checkbox; label:Through month (year-to-date); label:Choose CSV; label:Show issues only; select; input:Search...
 
 ### `/transactions/intelligence` — Smart Review & Closing
@@ -2076,7 +2403,7 @@ Tombol/aksi (17):
 - View saved evidence (bisa nonaktif sesuai kondisi)
 - All findings
 - [label dari data: isi]
-Link ke halaman lain: [ikon ArrowRight] → /transactions/workbench?; Task follow-up → /transactions/tasks? / review; Smart review → /transactions/smart-automation?; Open bank reconciliation → /transactions/bank-cash/reconciliation; Open settlement reconciliation → /transactions/settlement; Open V6 settlement → /transactions/settlement; Open V5 corrections → /transactions/integrity; Excel closing pack → &format=xlsx; Open Settlement → /transactions/settlement; Open Bank Reconciliation → /transactions/bank-cash/reconciliation; Open Integrity checks → /transactions/integrity; Management analytics → /transactions/analytics?month=; Tax period review → /transactions/tax-tracking?month=; Intercompany reconciliation → /transactions/intercompany?month=; Review supporting evidence in V9 → /transactions/evidence?month=; Assign transaction follow-up → /transactions/tasks?month=; Manage actual period lock → /transactions/journal-entry/controls; CSV → +path(; Excel → +path( / +s.id+
+Link ke halaman lain: [ikon ArrowRight] → /transactions/workbench?; Task follow-up → /transactions/tasks? / review; Smart review → /transactions/smart-automation?; Open bank reconciliation → /transactions/bank-cash/reconciliation; Open settlement reconciliation → /transactions/settlement; Open settlement → /transactions/settlement; Open corrections → /transactions/integrity; Excel closing pack → &format=xlsx; Open Settlement → /transactions/settlement; Open Bank Reconciliation → /transactions/bank-cash/reconciliation; Open Integrity checks → /transactions/integrity; Management analytics → /transactions/analytics?month=; Tax period review → /transactions/tax-tracking?month=; Intercompany reconciliation → /transactions/intercompany?month=; Review supporting evidence → /transactions/evidence?month=; Assign transaction follow-up → /transactions/tasks?month=; Manage actual period lock → /transactions/journal-entry/controls; CSV → +path(; Excel → +path( / +s.id+
 Isian/filter: month:Reporting month; input:Rule, reference, party; textarea:Evidence checked, reason or next action; checkbox; textarea:Reference / workpaper / review note; textarea:Reviewer note / closing workpaper reference; label:Severity; label:Review state; label:Source module All sources; label:Search; label:Mark reviewed; select; input:Search...
 
 ### `/transactions/intercompany` — Intercompany Reconciliation
@@ -2102,22 +2429,33 @@ Isian/filter: number; date; checkbox; textarea; label:Show unreserved account mo
 
 ### `/transactions/journal-entry` — Journal Entry
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Journal Entry; Recent Activity; Journal Entry Volume
+Judul/seksi di halaman: Journal Entry; Recent Activity; Journal Entry Volume; Finished with notes / Please check these first
 Tab di halaman (termasuk tab di panel detail): Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): All Activities; Auto; Area; Line; Column; Candle; OHLC Bar; All Entries
-Komponen (10): JournalEntryTabs, JournalEntryOverview, ZafebSelect, InteractiveDonutChart, SalesLoading, JeTrendCard, jeOverviewUi, SalesChartCrosshair, SalesCandleLayer, SimpleKpiCard
-Tombol/aksi (9):
+Komponen (14): JournalEntryTabs, JournalEntryOverview, JeUploadContext, ZafebSelect, InteractiveDonutChart, SalesLoading, SimpleKpiCard, JeProgress, JeNotice, JeTrendCard, jeOverviewUi, JeBulkDialog, SalesChartCrosshair, SalesCandleLayer
+Tombol/aksi (20):
 - Mengunggah / Mengunggah... (bisa nonaktif sesuai kondisi)
 - Add Journal Entry (bisa nonaktif sesuai kondisi)
 - Previous page (bisa nonaktif sesuai kondisi)
 - [label dari data: p]
 - Next page (bisa nonaktif sesuai kondisi)
+- Uploading… / Choose file (bisa nonaktif sesuai kondisi)
+- [label dari data: isi]
+- Create journals (bisa nonaktif sesuai kondisi)
+- Uploading… / Upload a file (bisa nonaktif sesuai kondisi)
+- Approve
+- Post to ledger
+- Retry
 - Reset
 - [ikon Chevron Down]
 - [label dari data: o.label]
-- [label dari data: isi]
-Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; View All Exceptions → → /transactions/journal-entry/exceptions
-Isian/filter: file; input:Search JE number, description, user...; label:Rows per page 10 25 50; select; input:Search...
+- Close (bisa nonaktif sesuai kondisi)
+- Stop here
+- Post anyway
+- Cancel
+- post / Post / Approve and post / Approve (bisa nonaktif sesuai kondisi)
+Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; View All Exceptions → → /transactions/journal-entry/exceptions; Enter one manually → /transactions/journal-entry/new; Create journals → …/source-data; ⟨isi⟩ → …/transactions?status=…; Settings, Company → /settings/company
+Isian/filter: file; input:Search JE number, description, user...; label:Rows per page 10 25 50; select; input:Search...; checkbox; label:Month All months ( )
 
 ### `/transactions/journal-entry/controls` — Journal automation & controls
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
@@ -2133,73 +2471,79 @@ Tombol/aksi (7):
 - Disable rule (bisa nonaktif sesuai kondisi)
 Isian/filter: month; input:e.g. VAT return filed; input:Monthly rent; date; label:Month; label:Reason; label:Reference journal Choose a posted journal; label:Schedule name; label:First occurrence; label:End date (inclusive); select; input:Search...; checkbox
 
-### `/transactions/journal-entry/exceptions` — Pre-post anomaly scan
+### `/transactions/journal-entry/exceptions` — Check before posting
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Pre-post anomaly scan; Exception List; Exception Detail; Journal Entry
+Judul/seksi di halaman: Check before posting; Exception List; Journal Entry
 Tab di halaman (termasuk tab di panel detail): Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): All (Exception Type); Marked as Exception; Rejected; Imbalanced; All (Source Type); All Types; Regular; Adjustment
-Komponen (15): JournalVoucherValue, ZafebSelect, JeRiskReview, JeFixActions, JournalEntryTabs, JeNotice, JeAdjBadge, SalesLoading, SimpleKpiCard, NewJournalEntryModal, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete
+Komponen (20): JournalVoucherValue, ZafebSelect, JeRiskReview, JeFixActions, JeDetailPanel, JournalEntryTabs, JeNotice, JeAdjBadge, SalesLoading, SimpleKpiCard, NewJournalEntryModal, JeEvidence, JeLinesTable, JeUploadContext, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput
 Pembatasan hak akses di halaman ini: level 3+ (JE_LEVEL_APPROVE): approve / reject / reopen / hapus jurnal (Journal Entry)
-Tombol/aksi (38):
+Tombol/aksi (44):
 - [label dari data: current?.label]
 - [label dari data: o.label]
-- Scanning… / Scan journals (bisa nonaktif sesuai kondisi)
+- Checking… / Check now (bisa nonaktif sesuai kondisi)
+- [label dari data: r.je_number]
 - Reset
 - Actions
 - View & Fix
 - Previous page (bisa nonaktif sesuai kondisi)
 - [label dari data: p]
 - Next page (bisa nonaktif sesuai kondisi)
-- Close
 - Checking… / Run check (bisa nonaktif sesuai kondisi)
-- Edit / Fix
+- Edit
 - Reopen
 - Reject
+- Previous journal (bisa nonaktif sesuai kondisi)
+- Next journal (bisa nonaktif sesuai kondisi)
+- Close
+- Try again
 - Mengunggah / Mengunggah... (bisa nonaktif sesuai kondisi)
 - Add Journal Entry (bisa nonaktif sesuai kondisi)
 - Retry
 - Saving… / Mark as Adjusting Entry / Remove Adjusting Mark (bisa nonaktif sesuai kondisi)
 - Creating… / Create Reversal (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
-- Restore unsaved draft
+- Continue it
 - Discard
-- Restore server draft
-- Discard server draft
-- Add Line
-- Hide / Show department & project
+- Paste from Excel
+- Hide / Show branch and project
+- Add these rows (bisa nonaktif sesuai kondisi)
+- Remove line … (bisa nonaktif sesuai kondisi)
 - Save layout
 - Share with company
-- Fill difference (bisa nonaktif sesuai kondisi)
 - Remove favorite / Add favorite (bisa nonaktif sesuai kondisi)
-- Append rows
+- Fill it in
 - Cancel
 - Generating… / Print PDF (bisa nonaktif sesuai kondisi)
+- Save and add another (bisa nonaktif sesuai kondisi)
 - Saving… / Save Changes / Save Draft (bisa nonaktif sesuai kondisi)
+- Uploading… / Attach file (bisa nonaktif sesuai kondisi)
+- Uploading… / Choose file (bisa nonaktif sesuai kondisi)
 - [label dari data: back]
 - [label dari data: label]
 - [label dari data: children] (bisa nonaktif sesuai kondisi)
 - Reverse (bisa nonaktif sesuai kondisi)
-Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: text:Search JE number or description...; label:Rows per page 10 25 50; select; input:Search...; file; date; label:Adjustment category — No category —; label:Reversal date; checkbox; input:AUTO = server assigned; input; input:Journal entry description; input:mis. INV-2026-1847; number:0; input:Template name; textarea; input:1100; number:0.00; label:Recover unsaved draft in this tab; label:JE Number; label:Entry Date; label:Period; label:Source Type; label:Description; label:Source Reference (optional); label:Template (optional); label:Category; label:Amount; label:Notes (optional); text:AUTO
+Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; Enter one manually → /transactions/journal-entry/new; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
+Isian/filter: text:Search JE number or description...; label:Rows per page 10 25 50; select; input:Search...; file; date; label:Adjustment category — No category —; label:Reversal date; input:What is this journal for?; input:Example: INV-2026-1847; checkbox; number:0; textarea:Rows copied from Excel; input:ar / Customer name / Vendor name; input:Description, line …; input:Template name; input:AUTO; input; textarea; label:Date; label:Description; label:Reference (optional); label:Template (optional); label:Category; label:Amount; label:JE Number; label:Period; label:Source Type; label:Notes; label:Let me continue this unsaved journal on another device
 
 ### `/transactions/journal-entry/new` — /transactions/journal-entry/new
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Komponen (7): TransactionFormLayout, NewJournalEntryModal, JournalVoucherField, ZafebSelect, DimensionFields, arapUi, AccountNameAutocomplete
+Komponen (8): TransactionFormLayout, NewJournalEntryModal, JournalVoucherField, ZafebSelect, DimensionFields, arapUi, AccountNameAutocomplete, JeAmountInput
 Tombol/aksi (21):
 - [label dari data: back]
-- Restore unsaved draft
+- Continue it
 - Discard
-- Restore server draft
-- Discard server draft
-- Add Line
-- Hide / Show department & project
+- Paste from Excel
+- Hide / Show branch and project
+- Add these rows (bisa nonaktif sesuai kondisi)
+- Remove line … (bisa nonaktif sesuai kondisi)
 - Save layout
 - Share with company
-- Fill difference (bisa nonaktif sesuai kondisi)
 - Remove favorite / Add favorite (bisa nonaktif sesuai kondisi)
-- Append rows
+- Fill it in
 - Cancel
 - Generating… / Print PDF (bisa nonaktif sesuai kondisi)
+- Save and add another (bisa nonaktif sesuai kondisi)
 - Saving… / Save Changes / Save Draft (bisa nonaktif sesuai kondisi)
 - [label dari data: label]
 - Previous page (bisa nonaktif sesuai kondisi)
@@ -2208,16 +2552,16 @@ Tombol/aksi (21):
 - Close
 - Reverse (bisa nonaktif sesuai kondisi)
 Link ke halaman lain: Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: checkbox; input:AUTO = server assigned; date; input; input:Journal entry description; input:mis. INV-2026-1847; number:0; input:Template name; textarea; input:1100; number:0.00; label:Recover unsaved draft in this tab; label:JE Number; label:Entry Date; label:Period; label:Source Type; label:Description; label:Source Reference (optional); label:Template (optional); label:Category; label:Amount; label:Notes (optional); text:AUTO; label:Journal No.; select; input:Search...; label:⟨DIMENSION_LABEL[k]⟩; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date
+Isian/filter: date; input:What is this journal for?; input:Example: INV-2026-1847; checkbox; number:0; textarea:Rows copied from Excel; input:ar / Customer name / Vendor name; input:Description, line …; input:Template name; input:AUTO; input; textarea; label:Date; label:Description; label:Reference (optional); label:Template (optional); label:Category; label:Amount; label:JE Number; label:Period; label:Source Type; label:Notes; label:Let me continue this unsaved journal on another device; text:AUTO; label:Journal No.; select; input:Search...; label:⟨DIMENSION_LABEL[k]⟩; textarea:e.g. Recorded against the wrong customer; label:Rows per page:
 
 ### `/transactions/journal-entry/posted` — Posted Journal Entries
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Posted Journal Entries; Journal Entry
-Tab di halaman (termasuk tab di panel detail): Posting Date; Journal No.; JE Number; Entry Date; Description; Source; Debit; Credit; Period; Approved By; Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): All Periods; All Sources; All Types; Regular; Adjustment
-Komponen (10): ZafebSelect, JeEvidence, JeWorkflow, PreviewLayout, JournalEntryTabs, JeLinesTable, JePostedKpiTile, JeAdjBadge, JePostedPanel, SimpleKpiCard
+Tab di halaman (termasuk tab di panel detail): Posting Date; Journal No.; JE Number; Description; Source; Amount; Approved By; Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
+Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): All Months; All Sources; All Types; Regular; Adjustment
+Komponen (10): ZafebSelect, JeDetailPanel, JournalEntryTabs, JePostedKpiTile, JeAdjBadge, JePostedPanel, JeEvidence, JeLinesTable, JeUploadContext, SimpleKpiCard
 Pembatasan hak akses di halaman ini: level 3+ (JE_LEVEL_APPROVE): approve / reject / reopen / hapus jurnal (Journal Entry)
-Tombol/aksi (29):
+Tombol/aksi (30):
 - [label dari data: current?.label]
 - [label dari data: o.label]
 - Export Excel
@@ -2225,8 +2569,6 @@ Tombol/aksi (29):
 - Export Selected ( <selectedRows.size> )
 - Retry
 - Reset
-- Posting Period All
-- Apply
 - [label dari data: col.label]
 - View
 - [ikon More Horizontal]
@@ -2236,42 +2578,51 @@ Tombol/aksi (29):
 - Previous page (bisa nonaktif sesuai kondisi)
 - [label dari data: p]
 - Next page (bisa nonaktif sesuai kondisi)
-- Close
-- Copy JE No.
 - Print (bisa nonaktif sesuai kondisi)
+- Copy number
 - Show Less / View All
-- Uploading… / Attach file (bisa nonaktif sesuai kondisi)
-- [label dari data: header]
+- Previous journal (bisa nonaktif sesuai kondisi)
+- Next journal (bisa nonaktif sesuai kondisi)
+- Close
+- Try again
 - Mengunggah / Mengunggah... (bisa nonaktif sesuai kondisi)
 - Add Journal Entry (bisa nonaktif sesuai kondisi)
 - Saving… / Mark as Adjusting Entry / Remove Adjusting Mark (bisa nonaktif sesuai kondisi)
 - Creating… / Create Reversal (bisa nonaktif sesuai kondisi)
+- Uploading… / Attach file (bisa nonaktif sesuai kondisi)
+- Uploading… / Choose file (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
-Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…
-Isian/filter: input:Search…; date; text:Search JE number, description, or source…; checkbox; label:From; label:To; label:Rows per page 5 10 25 50; select; input:Search...; file; label:Adjustment category — No category —; label:Reversal date
+Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; Enter one manually → /transactions/journal-entry/new
+Isian/filter: input:Search…; text:Search JE number, description, or source…; checkbox; label:Rows per page 5 10 25 50; select; input:Search...; file; date; label:Adjustment category — No category —; label:Reversal date
 
 ### `/transactions/journal-entry/preview` — Journal Entry
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Journal Entry
-Tab di halaman (termasuk tab di panel detail): Semua; Draft; Pending; Approved; Rejected; Exception; Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): All Types; Regular; Adjustment
-Komponen (18): JeEvidence, JeRiskReview, JeFixActions, JeWorkflow, JournalEntryTabs, PreviewLayout, JePagination, SalesLoading, JeNotice, JeAdjBadge, SimpleKpiCard, NewJournalEntryModal, ZafebSelect, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete
+Judul/seksi di halaman: Journal Entry; Finished with notes / Please check these first
+Tab di halaman (termasuk tab di panel detail): All; Draft; Pending; Approved; Rejected; Exception; Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
+Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Source; Reference; Type; Created by; Approved by; Period; All Types; Regular; Adjustment
+Komponen (20): JeEvidence, JeRiskReview, JeFixActions, JeProgress, JeUploadContext, JournalEntryTabs, PreviewLayout, JePagination, SalesLoading, JeNotice, JeAdjBadge, NewJournalEntryModal, JeBulkDialog, ZafebSelect, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput
 Pembatasan hak akses di halaman ini: level 3+ (JE_LEVEL_APPROVE): approve / reject / reopen / hapus jurnal (Journal Entry)
-Tombol/aksi (43):
-- Menyetujui... / Approve filtered ( <bisaDiapprove.length> ) (bisa nonaktif sesuai kondisi)
-- Memposting... / Post filtered ( <bisaDipost.length> ) (bisa nonaktif sesuai kondisi)
-- Clear search and filters
-- [label dari data: tab.count]
+Tombol/aksi (51):
+- Show all
+- id-ID
 - Adjusting <stats.adjusting>
 - JE <e.jeNumber> <e.description>
+- Previous journal (bisa nonaktif sesuai kondisi)
+- Next journal (bisa nonaktif sesuai kondisi)
 - Delete (bisa nonaktif sesuai kondisi)
-- Approve (bisa nonaktif sesuai kondisi)
-- Post to Ledger (bisa nonaktif sesuai kondisi)
+- approve / Approving… / Approve (bisa nonaktif sesuai kondisi)
+- post / Posting… / Post to ledger (bisa nonaktif sesuai kondisi)
 - Uploading… / Attach file (bisa nonaktif sesuai kondisi)
 - Checking… / Run check (bisa nonaktif sesuai kondisi)
-- Edit / Fix
+- Edit
 - Reopen
 - Reject
+- Create journals (bisa nonaktif sesuai kondisi)
+- Uploading… / Upload a file (bisa nonaktif sesuai kondisi)
+- Approve
+- Post to ledger
+- [label dari data: isi]
+- Uploading… / Choose file (bisa nonaktif sesuai kondisi)
 - Mengunggah / Mengunggah... (bisa nonaktif sesuai kondisi)
 - Add Journal Entry (bisa nonaktif sesuai kondisi)
 - [label dari data: header]
@@ -2281,58 +2632,80 @@ Tombol/aksi (43):
 - Retry
 - Saving… / Mark as Adjusting Entry / Remove Adjusting Mark (bisa nonaktif sesuai kondisi)
 - Creating… / Create Reversal (bisa nonaktif sesuai kondisi)
-- [label dari data: isi]
-- Restore unsaved draft
+- Continue it
 - Discard
-- Restore server draft
-- Discard server draft
-- Add Line
-- Hide / Show department & project
+- Paste from Excel
+- Hide / Show branch and project
+- Add these rows (bisa nonaktif sesuai kondisi)
+- Remove line … (bisa nonaktif sesuai kondisi)
 - Save layout
 - Share with company
-- Fill difference (bisa nonaktif sesuai kondisi)
 - Remove favorite / Add favorite (bisa nonaktif sesuai kondisi)
-- Append rows
+- Fill it in
 - Cancel
 - Generating… / Print PDF (bisa nonaktif sesuai kondisi)
+- Save and add another (bisa nonaktif sesuai kondisi)
 - Saving… / Save Changes / Save Draft (bisa nonaktif sesuai kondisi)
+- Close (bisa nonaktif sesuai kondisi)
+- Stop here
+- Post anyway
+- post / Post / Approve and post / Approve (bisa nonaktif sesuai kondisi)
 - [label dari data: back]
 - [label dari data: label]
 - [label dari data: children] (bisa nonaktif sesuai kondisi)
-- Close
 - Reverse (bisa nonaktif sesuai kondisi)
-Link ke halaman lain: Posted → /transactions/journal-entry/posted; Add Journal Entry → /transactions/journal-entry/new?from=…; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: text:Cari nomor JE atau deskripsi...; file; date; label:Adjustment category — No category —; label:Reversal date; checkbox; input:AUTO = server assigned; input; input:Journal entry description; input:mis. INV-2026-1847; number:0; input:Template name; textarea; input:1100; number:0.00; label:Recover unsaved draft in this tab; label:JE Number; label:Entry Date; label:Period; label:Source Type; label:Description; label:Source Reference (optional); label:Template (optional); label:Category; label:Amount; label:Notes (optional); select; input:Search...; text:AUTO; label:Journal No.
+Link ke halaman lain: Create journals → …/source-data; ⟨isi⟩ → …/transactions?status=…; Enter one manually → /transactions/journal-entry/new; Add Journal Entry → /transactions/journal-entry/new?from=…; Settings, Company → /settings/company; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
+Isian/filter: text:Search number or description; file; date; label:Adjustment category — No category —; label:Reversal date; input:What is this journal for?; input:Example: INV-2026-1847; checkbox; number:0; textarea:Rows copied from Excel; input:ar / Customer name / Vendor name; input:Description, line …; input:Template name; input:AUTO; input; textarea; label:Date; label:Description; label:Reference (optional); label:Template (optional); label:Category; label:Amount; label:JE Number; label:Period; label:Source Type; label:Notes; label:Let me continue this unsaved journal on another device; select; label:Month All months ( ); input:Search...
 
 ### `/transactions/journal-entry/source-data` — Journal Source File List
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Journal Source File List; Journal Entry; Match Accounts to Chart of Accounts; Match Journal Lines to Fixed Assets; Import Journal; Mapping Rules
+Judul/seksi di halaman: Journal Source File List; Journal Entry; Match Accounts to Chart of Accounts; Match Journal Lines to Fixed Assets; Import Journal; Mapping Rules; Finished with notes / Please check these first
 Tab di halaman (termasuk tab di panel detail): Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Total JE Detected; Valid JE; Invalid JE
-Komponen (8): ZafebSelect, JournalEntryTabs, CoaMatchModal, AssetMatchModal, ImportJournalModal, MappingRulesModal, JeNotice, SimpleKpiCard
-Tombol/aksi (34):
+Komponen (17): ZafebSelect, JournalEntryTabs, NewJournalEntryModal, CoaMatchModal, AssetMatchModal, ImportJournalModal, MappingRulesModal, JeProgress, JeUploadContext, JeNotice, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput, JeBulkDialog
+Tombol/aksi (66):
 - Excel Template
-- Export (bisa nonaktif sesuai kondisi)
 - Mapping Rules
+- Export List
 - Actions (bisa nonaktif sesuai kondisi)
 - Delete file
 - Previous page (bisa nonaktif sesuai kondisi)
 - [label dari data: p]
 - Next page (bisa nonaktif sesuai kondisi)
-- Processing... / Create Journal (bisa nonaktif sesuai kondisi)
-- Processing …/… / Create All Journals (bisa nonaktif sesuai kondisi)
+- id-ID / Processing... / Create Journal (bisa nonaktif sesuai kondisi)
 - Match Accounts
 - Review account mappings
 - Review asset matching
 - Match Assets
+- Show all / Show them
+- Put back (bisa nonaktif sesuai kondisi)
+- Create it (bisa nonaktif sesuai kondisi)
+- Fix in form (bisa nonaktif sesuai kondisi)
+- Leave out (bisa nonaktif sesuai kondisi)
 - [ikon Chevron Left] (bisa nonaktif sesuai kondisi)
 - [ikon Chevron Right] (bisa nonaktif sesuai kondisi)
 - Mengunggah / Mengunggah... (bisa nonaktif sesuai kondisi)
 - Add Journal Entry (bisa nonaktif sesuai kondisi)
+- Continue it
+- Discard
+- Paste from Excel
+- Hide / Show branch and project
+- Add these rows (bisa nonaktif sesuai kondisi)
+- Remove line … (bisa nonaktif sesuai kondisi)
+- Save layout
+- Share with company
+- Remove favorite / Add favorite (bisa nonaktif sesuai kondisi)
+- Fill it in
+- Cancel
+- Generating… / Print PDF (bisa nonaktif sesuai kondisi)
+- Save and add another (bisa nonaktif sesuai kondisi)
+- Saving… / Save Changes / Save Draft (bisa nonaktif sesuai kondisi)
 - Close
 - Reset (bisa nonaktif sesuai kondisi)
 - Re-check (bisa nonaktif sesuai kondisi)
 - Applying… (bisa nonaktif sesuai kondisi)
+- Add <u.code> to the Chart of Accounts (bisa nonaktif sesuai kondisi)
+- Adding… / Add account (bisa nonaktif sesuai kondisi)
 - Use suggestions for blanks
 - Create draft assets for blank acquisitions
 - Mark blanks as not a fixed asset
@@ -2343,39 +2716,62 @@ Tombol/aksi (34):
 - Importing… / Import … Journal Entries (bisa nonaktif sesuai kondisi)
 - Match accounts
 - Done
-- Retry
+- Create journals (bisa nonaktif sesuai kondisi)
+- Uploading… / Upload a file (bisa nonaktif sesuai kondisi)
+- Approve
+- Post to ledger
 - [label dari data: isi]
-Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; Open COA → /coa; Open Fixed Assets → /assets
-Isian/filter: label:Rows per page 10 25 50; select; input:Search...; file
+- Uploading… / Choose file (bisa nonaktif sesuai kondisi)
+- Retry
+- [label dari data: back]
+- [label dari data: label]
+- [label dari data: children] (bisa nonaktif sesuai kondisi)
+- Reverse (bisa nonaktif sesuai kondisi)
+- Stop here
+- Post anyway
+- post / Post / Approve and post / Approve (bisa nonaktif sesuai kondisi)
+Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; Open COA → /coa; Open Fixed Assets → /assets; Create journals → …/source-data; ⟨isi⟩ → …/transactions?status=…; Enter one manually → /transactions/journal-entry/new; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted; Settings, Company → /settings/company
+Isian/filter: label:Rows per page 10 25 50; select; input:Search...; file; date; input:What is this journal for?; input:Example: INV-2026-1847; checkbox; number:0; textarea:Rows copied from Excel; input:ar / Customer name / Vendor name; input:Description, line …; input:Template name; input:AUTO; input; textarea; label:Date; label:Description; label:Reference (optional); label:Template (optional); label:Category; label:Amount; label:JE Number; label:Period; label:Source Type; label:Notes; label:Let me continue this unsaved journal on another device; label:Account name; label:Classification; label:Same report group as Choose an account
 
 ### `/transactions/journal-entry/transactions` — Journal Entry Transactions
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Journal Entry Transactions; Journal Entry
-Tab di halaman (termasuk tab di panel detail): Date; JE Number; Description; Source; Debit; Credit; Period; Created By; Status; Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): All Status; All Sources; All Periods; Detail; Journal Lines; All Types; Regular; Adjustment
-Komponen (18): JournalVoucherValue, JeEvidence, JeFixActions, JournalEntryTabs, JeKpiTile, JeFilterSelect, JeTablePagination, JeLinesTable, JeAdjBadge, NewJournalEntryModal, PrintMenu, SimpleKpiCard, ZafebSelect, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete
+Judul/seksi di halaman: Journal Entry Transactions; Finished with notes / Please check these first; Journal Entry
+Tab di halaman (termasuk tab di panel detail): Date; JE Number; Description; Source; Amount; Status; Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
+Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): All Status; To approve; All Sources; All Months; All Types; Regular; Adjustment
+Komponen (22): JournalVoucherValue, JeDetailPanel, JeProgress, JeBulkDialog, JeNotice, JeUploadContext, JeFixActions, JournalEntryTabs, JeFilterSelect, JeTablePagination, JeAdjBadge, NewJournalEntryModal, PrintMenu, JeEvidence, JeLinesTable, ZafebSelect, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput
 Pembatasan hak akses di halaman ini: level 3+ (JE_LEVEL_APPROVE): approve / reject / reopen / hapus jurnal (Journal Entry)
-Tombol/aksi (50):
+Tombol/aksi (60):
 - Reset
+- Select all id-ID journal entries (bisa nonaktif sesuai kondisi)
 - Clear (bisa nonaktif sesuai kondisi)
 - approve / Approving… (bisa nonaktif sesuai kondisi)
 - post / Posting… / Post selected (…) (bisa nonaktif sesuai kondisi)
 - Reject (…) (bisa nonaktif sesuai kondisi)
 - bulk-delete / Deleting… / Delete (…) (bisa nonaktif sesuai kondisi)
 - [label dari data: col.label]
+- Approve (bisa nonaktif sesuai kondisi)
+- Post (bisa nonaktif sesuai kondisi)
 - Actions
 - View
 - Edit
-- Approve
-- Post
+- Copy as new
 - Reopen
 - Reject
 - Delete
+- Previous journal (bisa nonaktif sesuai kondisi)
+- Next journal (bisa nonaktif sesuai kondisi)
 - Close
-- [label dari data: dt.label]
-- Duplicate as new draft
-- Uploading… / Attach file (bisa nonaktif sesuai kondisi)
-- Edit / Fix
+- Try again
+- Create journals (bisa nonaktif sesuai kondisi)
+- Uploading… / Upload a file (bisa nonaktif sesuai kondisi)
+- Post to ledger
+- [label dari data: isi]
+- Stop here
+- Post anyway
+- Cancel
+- post / Post / Approve and post / Approve (bisa nonaktif sesuai kondisi)
+- Retry
+- Uploading… / Choose file (bisa nonaktif sesuai kondisi)
 - Mengunggah / Mengunggah... (bisa nonaktif sesuai kondisi)
 - Add Journal Entry (bisa nonaktif sesuai kondisi)
 - [label dari data: current?.label]
@@ -2385,29 +2781,28 @@ Tombol/aksi (50):
 - Next page (bisa nonaktif sesuai kondisi)
 - Saving… / Mark as Adjusting Entry / Remove Adjusting Mark (bisa nonaktif sesuai kondisi)
 - Creating… / Create Reversal (bisa nonaktif sesuai kondisi)
-- Restore unsaved draft
+- Continue it
 - Discard
-- Restore server draft
-- Discard server draft
-- Add Line
-- Hide / Show department & project
+- Paste from Excel
+- Hide / Show branch and project
+- Add these rows (bisa nonaktif sesuai kondisi)
+- Remove line … (bisa nonaktif sesuai kondisi)
 - Save layout
 - Share with company
-- Fill difference (bisa nonaktif sesuai kondisi)
 - Remove favorite / Add favorite (bisa nonaktif sesuai kondisi)
-- Append rows
-- Cancel
+- Fill it in
 - Generating… / Print PDF (bisa nonaktif sesuai kondisi)
+- Save and add another (bisa nonaktif sesuai kondisi)
 - Saving… / Save Changes / Save Draft (bisa nonaktif sesuai kondisi)
 - Preparing… (bisa nonaktif sesuai kondisi)
 - [label dari data: o.icon, o.label, o.hint]
-- [label dari data: isi]
+- Uploading… / Attach file (bisa nonaktif sesuai kondisi)
 - [label dari data: back]
 - [label dari data: label]
 - [label dari data: children] (bisa nonaktif sesuai kondisi)
 - Reverse (bisa nonaktif sesuai kondisi)
-Link ke halaman lain: Add Journal Entry → /transactions/journal-entry/new?from=…; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
-Isian/filter: date:From date; date:To date; text:Search JE number, description, or source…; checkbox:Select all on page; checkbox:Select …; file; input:Search…; label:Rows per page; date; label:Adjustment category — No category —; label:Reversal date; checkbox; input:AUTO = server assigned; input; input:Journal entry description; input:mis. INV-2026-1847; number:0; input:Template name; textarea; input:1100; number:0.00; label:Recover unsaved draft in this tab; label:JE Number; label:Entry Date; label:Period; label:Source Type; label:Description; label:Source Reference (optional); label:Template (optional); label:Category
+Link ke halaman lain: Create journals → …/source-data; ⟨isi⟩ → …/transactions?status=…; Settings, Company → /settings/company; Enter one manually → /transactions/journal-entry/new; Add Journal Entry → /transactions/journal-entry/new?from=…; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
+Isian/filter: text:Search JE number, description, or source…; checkbox:Select all on page; checkbox:Select …; select; checkbox; label:Month All months ( ); file; input:Search…; label:Rows per page; date; label:Adjustment category — No category —; label:Reversal date; input:What is this journal for?; input:Example: INV-2026-1847; number:0; textarea:Rows copied from Excel; input:ar / Customer name / Vendor name; input:Description, line …; input:Template name; input:AUTO; input; textarea; label:Date; label:Description; label:Reference (optional); label:Template (optional); label:Category; label:Amount; label:JE Number; label:Period
 
 ### `/transactions/other` — Other Transactions
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
@@ -2478,177 +2873,24 @@ Tombol/aksi (18):
 Link ke halaman lain: Cancel → /transactions/other; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
 Isian/filter: input:0; input; date; number; file; textarea; textarea:Add additional notes (optional)...; checkbox; text:AUTO; label:Journal No.; select; input:Search...; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; label:⟨label⟩ ⟨children⟩
 
-### `/transactions/other/exceptions` — Sebaran Jenis Temuan
+### `/transactions/other/exceptions` — /transactions/other/exceptions
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Sebaran Jenis Temuan; Other; Tambah Jurnal Baru / Edit Transaksi; Edit Jurnal Other / Jurnal Other Baru
-Tab di halaman (termasuk tab di panel detail): Overview; Source Data; Other Transaction; Journal Preview; Exceptions; Posted
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): High; Medium; Low; TX ID; No Voucher; Jurnal Entri; Journal No.; Tanggal; Kode Akun; Deskripsi; Referensi; Pihak; Kategori; Tipe; Saldo Akhir; Cek Rekonsiliasi
-Komponen (11): TransactionDrawer, OtherTabs, OtherJournalWorkspace, SimpleKpiCard, StatusBadge, TransactionsContext, TransactionEditModal, otherStore, OtherJournalModal, ZafebSelect, AccountNameAutocomplete
-Tombol/aksi (21):
-- [grup aksi OtherActionButtons]
-- Tandai Selesai (bisa nonaktif sesuai kondisi)
-- Lihat jurnal →
-- Jurnal Baru
-- Approve Semua Draft ( <approvable.length> ) (bisa nonaktif sesuai kondisi)
-- CSV
-- Ringkas / Tampilkan … lainnya
-- Tutup panel detail
-- [ikon Copy]
-- Cetak Voucher
-- Buka Jurnal
-- Tutup
-- Batal
-- Memproses… (bisa nonaktif sesuai kondisi)
-- [label dari data: isi]
-- [ikon X]
-- Pilih dari daftar
-- Simpan Jurnal Baru / Simpan Perubahan (submit form; bisa nonaktif sesuai kondisi)
-- Tambah Baris
-- Hapus baris (bisa nonaktif sesuai kondisi)
-- Menyimpan… / Simpan Perubahan / Simpan sebagai Draft (bisa nonaktif sesuai kondisi)
-Link ke halaman lain: Lihat status ini di Account Payable → /accounts-payable
-Isian/filter: date; textarea; label:Tanggal posting (opsional, default = tanggal jurnal); label:Alasan penolakan; text:mis. 5401; text:mis. Beban Sewa Kantor; text:mis. 1101; text:mis. Kas & Bank — BCA; number:0; text; number; textarea:Catatan tambahan...; label:Tanggal; label:Tipe; label:Kode Akun; label:Nama Akun; label:Deskripsi; label:Nominal (Rp); label:Debit (Rp); label:Kredit (Rp); label:Referensi; label:Pihak; label:Kategori; label:Status; label:Status Pembayaran; label:Tanggal Jatuh Tempo; label:Jumlah Sudah Dibayar (Rp); label:Catatan (opsional); input; input:mis. PT Sumber Makmur / INV-1847
 
-### `/transactions/other/legacy-overview` — Tren Other Bulanan
+### `/transactions/other/legacy-overview` — /transactions/other/legacy-overview
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Catatan: halaman lama (legacy) untuk Other Transaction
-Judul/seksi di halaman: Tren Other Bulanan; Other per Kategori; Top Pihak Terkait; Daftar Jurnal Other; Other; Tambah Jurnal Baru / Edit Transaksi; Edit Jurnal Other / Jurnal Other Baru
-Tab di halaman (termasuk tab di panel detail): Overview; Source Data; Other Transaction; Journal Preview; Exceptions; Posted
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): TX ID; No Voucher; Jurnal Entri; Journal No.; Tanggal; Kode Akun; Deskripsi; Referensi; Pihak; Kategori; Tipe; Saldo Akhir; Cek Rekonsiliasi; Transaction ID; Baris; Nilai; Status; Aksi
-Komponen (16): KpiCard, TransactionDrawer, OtherTabs, OtherJournalTable, OtherJournalWorkspace, AppIcon, SimpleKpiCard, StatusBadge, TransactionsContext, TransactionEditModal, ZafebSelect, DataTable, JePagination, otherStore, OtherJournalModal, AccountNameAutocomplete
-Tombol/aksi (20):
-- Jurnal Baru
-- Approve Draft ( <approvable.length> ) (bisa nonaktif sesuai kondisi)
-- Posting Disetujui ( <postable.length> ) (bisa nonaktif sesuai kondisi)
-- Ekspor CSV
-- [grup aksi OtherActionButtons]
-- Tutup panel detail
-- [ikon Copy]
-- Cetak Voucher
-- Buka Jurnal
-- Tutup
-- Batal
-- Memproses… (bisa nonaktif sesuai kondisi)
-- [label dari data: isi]
-- [ikon X]
-- Pilih dari daftar
-- Simpan Jurnal Baru / Simpan Perubahan (submit form; bisa nonaktif sesuai kondisi)
-- [label dari data: p]
-- Tambah Baris
-- Hapus baris (bisa nonaktif sesuai kondisi)
-- Menyimpan… / Simpan Perubahan / Simpan sebagai Draft (bisa nonaktif sesuai kondisi)
-Link ke halaman lain: Lihat status ini di Account Payable → /accounts-payable
-Isian/filter: input:Cari no. jurnal, pihak, deskripsi...; date; textarea; label:Tanggal posting (opsional, default = tanggal jurnal); label:Alasan penolakan; text:mis. 5401; text:mis. Beban Sewa Kantor; text:mis. 1101; text:mis. Kas & Bank — BCA; number:0; text; number; textarea:Catatan tambahan...; label:Tanggal; label:Tipe; label:Kode Akun; label:Nama Akun; label:Deskripsi; label:Nominal (Rp); label:Debit (Rp); label:Kredit (Rp); label:Referensi; label:Pihak; label:Kategori; label:Status; label:Status Pembayaran; label:Tanggal Jatuh Tempo; label:Jumlah Sudah Dibayar (Rp); label:Catatan (opsional); select
 
-### `/transactions/other/posted` — Nilai Posting per Bulan
+### `/transactions/other/posted` — /transactions/other/posted
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Nilai Posting per Bulan; Linimasa Posting; Other; Tambah Jurnal Baru / Edit Transaksi; Edit Jurnal Other / Jurnal Other Baru
-Tab di halaman (termasuk tab di panel detail): Overview; Source Data; Other Transaction; Journal Preview; Exceptions; Posted
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): TX ID; No Voucher; Jurnal Entri; Journal No.; Tanggal; Kode Akun; Deskripsi; Referensi; Pihak; Kategori; Tipe; Saldo Akhir; Cek Rekonsiliasi
-Komponen (11): StatusBadge, TransactionDrawer, OtherTabs, OtherJournalWorkspace, SimpleKpiCard, TransactionsContext, TransactionEditModal, otherStore, OtherJournalModal, ZafebSelect, AccountNameAutocomplete
-Tombol/aksi (18):
-- Jurnal Baru
-- Ekspor CSV
-- <m.items.length> jurnal
-- [label dari data: j.jeId, j.description]
-- Tutup panel detail
-- [ikon Copy]
-- Cetak Voucher
-- Buka Jurnal
-- Tutup
-- Batal
-- Memproses… (bisa nonaktif sesuai kondisi)
-- [label dari data: isi]
-- [ikon X]
-- Pilih dari daftar
-- Simpan Jurnal Baru / Simpan Perubahan (submit form; bisa nonaktif sesuai kondisi)
-- Tambah Baris
-- Hapus baris (bisa nonaktif sesuai kondisi)
-- Menyimpan… / Simpan Perubahan / Simpan sebagai Draft (bisa nonaktif sesuai kondisi)
-Link ke halaman lain: Lihat status ini di Account Payable → /accounts-payable
-Isian/filter: input:Cari jurnal terposting...; date; textarea; label:Tanggal posting (opsional, default = tanggal jurnal); label:Alasan penolakan; text:mis. 5401; text:mis. Beban Sewa Kantor; text:mis. 1101; text:mis. Kas & Bank — BCA; number:0; text; number; textarea:Catatan tambahan...; label:Tanggal; label:Tipe; label:Kode Akun; label:Nama Akun; label:Deskripsi; label:Nominal (Rp); label:Debit (Rp); label:Kredit (Rp); label:Referensi; label:Pihak; label:Kategori; label:Status; label:Status Pembayaran; label:Tanggal Jatuh Tempo; label:Jumlah Sudah Dibayar (Rp); label:Catatan (opsional); input
 
-### `/transactions/other/preview` — Other
+### `/transactions/other/preview` — /transactions/other/preview
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Other; Edit Jurnal Other / Jurnal Other Baru
-Tab di halaman (termasuk tab di panel detail): Overview; Source Data; Other Transaction; Journal Preview; Exceptions; Posted
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Draft; Perlu Perbaikan; Siap Diposting
-Komponen (7): StatusBadge, OtherTabs, OtherJournalWorkspace, SimpleKpiCard, otherStore, OtherJournalModal, AccountNameAutocomplete
-Tombol/aksi (13):
-- [grup aksi OtherActionButtons]
-- Jurnal Baru
-- Approve Semua Draft ( ) (bisa nonaktif sesuai kondisi)
-- Posting Semua Siap ( <grouped.ready.length> ) (bisa nonaktif sesuai kondisi)
-- CSV
-- Tampilkan voucher lagi
-- Batal
-- Memproses… (bisa nonaktif sesuai kondisi)
-- [label dari data: isi]
-- Tutup
-- Tambah Baris
-- Hapus baris (bisa nonaktif sesuai kondisi)
-- Menyimpan… / Simpan Perubahan / Simpan sebagai Draft (bisa nonaktif sesuai kondisi)
-Isian/filter: input:Cari no. jurnal, pihak, deskripsi...; date; textarea; label:Tanggal posting (opsional, default = tanggal jurnal); label:Alasan penolakan; input; input:mis. PT Sumber Makmur / INV-1847; input:Keterangan jurnal; input:1100; number:0; label:No. Jurnal; label:Tanggal; label:Pihak / Referensi (opsional); label:Deskripsi; label:Baris Jurnal; label:Catatan review (opsional)
 
-### `/transactions/other/source-data` — Kualitas Data Sumber
+### `/transactions/other/source-data` — /transactions/other/source-data
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Kualitas Data Sumber; Komposisi Sumber; Other; Tambah Jurnal Baru / Edit Transaksi; Edit Jurnal Other / Jurnal Other Baru
-Tab di halaman (termasuk tab di panel detail): Overview; Source Data; Other Transaction; Journal Preview; Exceptions; Posted
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Tanggal; Journal No.; TX ID; JE Number; Sumber; Akun; Akun Standar; Debit; Kredit; Kondisi; Aksi; No Voucher; Jurnal Entri; Kode Akun; Deskripsi; Referensi; Pihak; Kategori; Tipe; Saldo Akhir; Cek Rekonsiliasi
-Komponen (13): DataTable, TransactionDrawer, JePagination, OtherTabs, OtherJournalWorkspace, AppIcon, StatusBadge, TransactionsContext, TransactionEditModal, otherStore, OtherJournalModal, ZafebSelect, AccountNameAutocomplete
-Tombol/aksi (20):
-- Edit
-- <s.name> <s.rows> baris
-- [label dari data: label]
-- Jurnal Baru
-- Ekspor CSV
-- Sumber: <source> ✕
-- Tutup panel detail
-- [ikon Copy]
-- Cetak Voucher
-- Buka Jurnal
-- Tutup
-- [label dari data: p]
-- Batal
-- Memproses… (bisa nonaktif sesuai kondisi)
-- [ikon X]
-- Pilih dari daftar
-- Simpan Jurnal Baru / Simpan Perubahan (submit form; bisa nonaktif sesuai kondisi)
-- Tambah Baris
-- Hapus baris (bisa nonaktif sesuai kondisi)
-- Menyimpan… / Simpan Perubahan / Simpan sebagai Draft (bisa nonaktif sesuai kondisi)
-Link ke halaman lain: Lihat status ini di Account Payable → /accounts-payable
-Isian/filter: input:Cari TX ID, akun, pihak...; date; textarea; label:Tanggal posting (opsional, default = tanggal jurnal); label:Alasan penolakan; text:mis. 5401; text:mis. Beban Sewa Kantor; text:mis. 1101; text:mis. Kas & Bank — BCA; number:0; text; number; textarea:Catatan tambahan...; label:Tanggal; label:Tipe; label:Kode Akun; label:Nama Akun; label:Deskripsi; label:Nominal (Rp); label:Debit (Rp); label:Kredit (Rp); label:Referensi; label:Pihak; label:Kategori; label:Status; label:Status Pembayaran; label:Tanggal Jatuh Tempo; label:Jumlah Sudah Dibayar (Rp); label:Catatan (opsional); input
 
-### `/transactions/other/transaction` — Other
+### `/transactions/other/transaction` — /transactions/other/transaction
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Other; Tambah Jurnal Baru / Edit Transaksi; Edit Jurnal Other / Jurnal Other Baru
-Tab di halaman (termasuk tab di panel detail): Overview; Source Data; Other Transaction; Journal Preview; Exceptions; Posted
-Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): TX ID; No Voucher; Jurnal Entri; Journal No.; Tanggal; Kode Akun; Deskripsi; Referensi; Pihak; Kategori; Tipe; Saldo Akhir; Cek Rekonsiliasi
-Komponen (10): StatusBadge, TransactionDrawer, OtherTabs, OtherJournalWorkspace, TransactionsContext, TransactionEditModal, otherStore, OtherJournalModal, ZafebSelect, AccountNameAutocomplete
-Tombol/aksi (20):
-- Jurnal Baru
-- Ekspor CSV ( <list.length> )
-- [label dari data: FILTER_LABEL[f]]
-- Select journal …
-- Tampilkan lagi ( tersisa)
-- [grup aksi OtherActionButtons]
-- Detail baris
-- Tutup panel detail
-- [ikon Copy]
-- Cetak Voucher
-- Buka Jurnal
-- Tutup
-- Batal
-- Memproses… (bisa nonaktif sesuai kondisi)
-- [ikon X]
-- Pilih dari daftar
-- Simpan Jurnal Baru / Simpan Perubahan (submit form; bisa nonaktif sesuai kondisi)
-- Tambah Baris
-- Hapus baris (bisa nonaktif sesuai kondisi)
-- Menyimpan… / Simpan Perubahan / Simpan sebagai Draft (bisa nonaktif sesuai kondisi)
-Link ke halaman lain: Lihat status ini di Account Payable → /accounts-payable
-Isian/filter: input:Cari no. jurnal, pihak, deskripsi...; date; textarea; label:Tanggal posting (opsional, default = tanggal jurnal); label:Alasan penolakan; text:mis. 5401; text:mis. Beban Sewa Kantor; text:mis. 1101; text:mis. Kas & Bank — BCA; number:0; text; number; textarea:Catatan tambahan...; label:Tanggal; label:Tipe; label:Kode Akun; label:Nama Akun; label:Deskripsi; label:Nominal (Rp); label:Debit (Rp); label:Kredit (Rp); label:Referensi; label:Pihak; label:Kategori; label:Status; label:Status Pembayaran; label:Tanggal Jatuh Tempo; label:Jumlah Sudah Dibayar (Rp); label:Catatan (opsional); input
 
 ### `/transactions/purchase` — Purchase
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
@@ -2677,9 +2919,9 @@ Isian/filter: file; input:Cari...; date; textarea; label:⟨label⟩ ⟨children
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Bill Preview; VENDOR BILL; Edit … / Record …; Email Statement
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Vendor selected; Vendor invoice number filled; PO number filled for Purchase Order source; Every item has description, qty and unit price; Every item has a GL account; Accounts Payable account chosen; Input VAT account chosen (tax is charged); Due date is not before invoice date; Tax is charged on at least one item (Tax Mismatch); Estimated realized FX gain / (loss); Total Allocated; Unapplied Amount; IDR - Indonesian Rupiah; All deliveries
-Komponen (11): CreateBillForm, DimensionFields, JournalVoucherField, ZafebSelect, TransactionFormLayout, arapUi, SettlementForm, CurrencyRateFields, StatementsTab, FilterSelect, arapSalesUi
+Komponen (15): CreateBillForm, DimensionFields, JournalVoucherField, ZafebSelect, TransactionFormLayout, arapUi, SettlementForm, CurrencyRateFields, StatementsTab, FilterSelect, arapSalesUi, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
 Pembatasan hak akses di halaman ini: level 3+ (LEVEL_INPUT): membuat/mengedit/menghapus draft dan mengirim (submit) dokumen; level 4+ (LEVEL_POST): posting ke buku besar, membatalkan/membalik (reverse) dokumen yang sudah posted
-Tombol/aksi (37):
+Tombol/aksi (50):
 - Select or type a vendor... (bisa nonaktif sesuai kondisi)
 - <v.name> No vendor code · <v.bills> bill
 - New vendor &quot; &quot;
@@ -2717,6 +2959,19 @@ Tombol/aksi (37):
 - Send Email (bisa nonaktif sesuai kondisi)
 - [ikon Chevron Down] (bisa nonaktif sesuai kondisi)
 - [label dari data: o.label]
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: Open Journal Preview → /transactions/purchase/preview; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
 Isian/filter: input:Search vendor name or code...; input:Optional; input; input:Invoice number from vendor; input:e.g. PO-2026-0042; date; input:e.g. GR-2026-0105; input:Short summary of what was purchased; input:Code; input:Item or service description; number; input:unit; number:0; textarea:e.g. Pay by bank transfer before the due date; label:⟨DIMENSION_LABEL[k]⟩; text:AUTO; label:Journal No.; select; input:Search...; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; input:0; input:Transfer / cheque number; textarea:ar / e.g. Partial settlement of invoices / e.g. Payment for J; input:Search … number...; checkbox:Select all; checkbox:Select …; checkbox
 
@@ -2955,9 +3210,9 @@ Isian/filter: file; input:Cari...; input:Cari Invoice, deskripsi, customer, no. 
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Import from Product; Invoice Preview; INVOICE; Edit … / Record …; Customer Details / New Customer; Email Statement
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Estimated realized FX gain / (loss); Total Allocated; Unapplied Amount; IDR - Indonesian Rupiah; All deliveries
-Komponen (12): CreateInvoiceForm, JournalVoucherField, TransactionFormLayout, arapUi, SettlementForm, CustomerModal, CurrencyRateFields, FilterSelect, ZafebSelect, StatementsTab, DimensionFields, arapSalesUi
+Komponen (16): CreateInvoiceForm, JournalVoucherField, TransactionFormLayout, arapUi, SettlementForm, CustomerModal, CurrencyRateFields, FilterSelect, ZafebSelect, StatementsTab, DimensionFields, arapSalesUi, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
 Pembatasan hak akses di halaman ini: level 3+ (LEVEL_INPUT): membuat/mengedit/menghapus draft dan mengirim (submit) dokumen; level 4+ (LEVEL_POST): posting ke buku besar, membatalkan/membalik (reverse) dokumen yang sudah posted
-Tombol/aksi (41):
+Tombol/aksi (54):
 - Select or type a customer... (bisa nonaktif sesuai kondisi)
 - <c.name> Not in customer master yet
 - New customer &quot; &quot;
@@ -2999,6 +3254,19 @@ Tombol/aksi (41):
 - More actions
 - Download the PDF and open my email app instead
 - Send Email (bisa nonaktif sesuai kondisi)
+- Save (bisa nonaktif sesuai kondisi)
+- Remove (bisa nonaktif sesuai kondisi)
+- Combine (bisa nonaktif sesuai kondisi)
+- Not the same (bisa nonaktif sesuai kondisi)
+- Separate (bisa nonaktif sesuai kondisi)
+- file / Reading the file… / Read names from the original file (bisa nonaktif sesuai kondisi)
+- Choose the file myself (bisa nonaktif sesuai kondisi)
+- Set for (bisa nonaktif sesuai kondisi)
+- Match (bisa nonaktif sesuai kondisi)
+- Automatic (bisa nonaktif sesuai kondisi)
+- Check for a different spelling
+- Hide / See what causes it
+- [label dari data: n.action.label]
 Link ke halaman lain: Open Journal Preview → /transactions/sales?tab=journal-preview; Open Evidence & Audit (new tab) → /transactions/evidence; ⟨cfg.party⟩ Statement → …?tab=statements&party=…; Record ⟨cfg.settle⟩ → …?party=…&invoice=…; Open in Cash & Bank → /transactions/bank-cash/posted
 Isian/filter: input:Search name or customer ID...; input:Search product or service...; checkbox; input:INV/YYYY/####; date; input:Head Office; input:e.g. PRJ-001 - ERP Implementation; textarea:Street, district, city, postal code, country; input:Select product/service...; input; number; input:unit; number:0; textarea:e.g. Payment by bank transfer to ...; text:AUTO; label:Journal No.; textarea:e.g. Recorded against the wrong customer; label:Rows per page:; label:Reversal date; label:Reason; input:0; input:Transfer / cheque number; textarea:ar / e.g. Partial settlement of invoices / e.g. Payment for J; input:Search … number...; checkbox:Select all; checkbox:Select …; label:⟨children⟩; label:Record an unapplied amount ⟨cfg.unappliedHint⟩; input:Auto (CUST-###); input:01.234.567.8-901.000
 
@@ -3018,8 +3286,8 @@ Tombol/aksi (11):
 - Open history (bisa nonaktif sesuai kondisi)
 - Run check (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
-Link ke halaman lain: V5 correction requests → /transactions/integrity; Evidence: ⟨e.evidence_name⟩ → +api( / +e.id+
-Isian/filter: input:Find invoice or counterparty; checkbox; date; number; textarea; file; textarea:Independent review / reversal reason; input:Search document; label:Module Sales / AR Purchase / AP; label:Operation; label:Link approved V5 request (optional) Direct V6 draft; label:Source invoice / bill Select document; label:Destination invoice Select destination; label:Posted funding line Select funding; label:Write-off expense account Select account; label:Actual refund bank account Select bank; label:Financial-only; no physical inventory return.; label:Accounting date; label:Amount (IDR); label:Reason; label:Supporting evidence (required before posting, 5 MB); label:Attach / replace evidence; select; input:Search...
+Link ke halaman lain: Correction requests → /transactions/integrity; Evidence: ⟨e.evidence_name⟩ → +api( / +e.id+
+Isian/filter: input:Find invoice or counterparty; checkbox; date; number; textarea; file; textarea:Independent review / reversal reason; input:Search document; label:Module Sales / AR Purchase / AP; label:Operation; label:Link approved request (optional) Direct draft; label:Source invoice / bill Select document; label:Destination invoice Select destination; label:Posted funding line Select funding; label:Write-off expense account Select account; label:Actual refund bank account Select bank; label:Financial-only; no physical inventory return.; label:Accounting date; label:Amount (IDR); label:Reason; label:Supporting evidence (required before posting, 5 MB); label:Attach / replace evidence; select; input:Search...
 
 ### `/transactions/smart-automation` — Smart Transaction Automation
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
@@ -3035,13 +3303,13 @@ Tombol/aksi (15):
 - Record feedback (submit form; bisa nonaktif sesuai kondisi)
 - Convert to advisory rule
 - Preview journal (bisa nonaktif sesuai kondisi)
-- Confirm & export V8 CSV (bisa nonaktif sesuai kondisi)
-- Stage in V8 (bisa nonaktif sesuai kondisi)
+- Confirm & export CSV (bisa nonaktif sesuai kondisi)
+- Send to Import Center (bisa nonaktif sesuai kondisi)
 - Save advisory rule (submit form; bisa nonaktif sesuai kondisi)
 - Disable (bisa nonaktif sesuai kondisi)
 - Previous (bisa nonaktif sesuai kondisi)
 - Next (bisa nonaktif sesuai kondisi)
-Link ke halaman lain: Import Center → /transactions/import-center; Open native bank reconciliation → /transactions/bank-cash/reconciliation?mutation=; Open exact cross-module link → /transactions/workbench?module=bank-feed&id=; Review staged batch / Open V8 import → /transactions/import-center?batch= / /transactions/import-center; Source → /transactions/workbench?; Evidence → /transactions/evidence?; Task → /transactions/tasks? / &kind=
+Link ke halaman lain: Import Center → /transactions/import-center; Open native bank reconciliation → /transactions/bank-cash/reconciliation?mutation=; Open exact cross-module link → /transactions/workbench?module=bank-feed&id=; Review staged batch / Open import → /transactions/import-center?batch= / /transactions/import-center; Source → /transactions/workbench?; Evidence → /transactions/evidence?; Task → /transactions/tasks? / &kind=
 Isian/filter: input:Number, party or description; date; textarea; input; select; input:Search...; label:⟨label⟩ ⟨children⟩
 
 ### `/transactions/tasks` — Transaction Task & Review Hub
@@ -3079,7 +3347,7 @@ Tombol/aksi (29):
 - Confirm action (bisa nonaktif sesuai kondisi)
 - Cancel (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
-Link ke halaman lain: Workbench → /transactions/workbench; Open original receipt → /transactions/import-center?batch=; V8 original batch → /transactions/import-center?batch=
+Link ke halaman lain: Workbench → /transactions/workbench; Open original receipt → /transactions/import-center?batch=; Original batch → /transactions/import-center?batch=
 Isian/filter: input:Task, reference, assignee; date; input:Search transactions; checkbox; checkbox:Select; input:Default: work type and source number; textarea:Describe the issue, required action or source evidence to che; input; textarea; textarea:Work note, result or reason (required); label:Work status Active work All statuses; label:Due date; label:Module All modules; label:Type All task types; label:Priority All priorities; label:Assignee Any assignee; label:Search; label:From; label:To; label:Native status; label:Number / reference / party; label:Without active task of this type; label:Task title (optional); label:Priority; label:Assignee; label:Work instructions; label:New assignee Unassigned; label:Task title; label:Description; label:⟨c.label⟩
 
 ### `/transactions/tax-tracking` — Unified Tax Tracking
@@ -3098,7 +3366,7 @@ Isian/filter: month:Tax month; input:Reference, tax type, party…; checkbox; te
 
 ### `/transactions/workbench` — Transaction Workbench
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Transaction Workbench; Transaction detail; Supporting evidence; V8 import provenance; Effective open-item balance; Duplicate / recurring invoice; Recorded relationships; Exact bank-link candidates; Potential duplicates / references; Audit timeline; Recurring invoice schedules; Vendor payment proposal
+Judul/seksi di halaman: Transaction Workbench; Transaction detail; Supporting evidence; Import provenance; Effective open-item balance; Duplicate / recurring invoice; Recorded relationships; Exact bank-link candidates; Potential duplicates / references; Audit timeline; Recurring invoice schedules; Vendor payment proposal
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Sales; Purchase; Cash & Bank; Journal Entry; Other
 Komponen (2): ZafebSelect, TransactionNavigation
 Tombol/aksi (23):
@@ -3125,12 +3393,12 @@ Tombol/aksi (23):
 - Pause / Resume (bisa nonaktif sesuai kondisi)
 - Load proposal (bisa nonaktif sesuai kondisi)
 - Export selected proposal (bisa nonaktif sesuai kondisi)
-Link ke halaman lain: Smart suggestions → /transactions/smart-automation?; Tax period review → /transactions/tax-tracking?; Open evidence dossier → /transactions/evidence?; Open / create work task → /transactions/tasks? / review; Open original batch and source file → /transactions/import-center?batch=; View settlement history → /transactions/settlement; Journal recurring and reversal schedules → /transactions/journal-entry/controls; Open Cash Payment → /transactions/bank-cash/cash-payment; Open live transaction readiness → /transactions; Manage period lock → /transactions/journal-entry/controls; V8 Unified Excel / CSV Import Center → /transactions/import-center; Open import workspace → sales / /transactions/sales?tab=source-data / other / /transactions/other / /source-data
+Link ke halaman lain: Smart suggestions → /transactions/smart-automation?; Tax period review → /transactions/tax-tracking?; Open evidence dossier → /transactions/evidence?; Open / create work task → /transactions/tasks? / review; Open original batch and source file → /transactions/import-center?batch=; View settlement history → /transactions/settlement; Journal recurring and reversal schedules → /transactions/journal-entry/controls; Open Cash Payment → /transactions/bank-cash/cash-payment; Open live transaction readiness → /transactions; Manage period lock → /transactions/journal-entry/controls; Unified Excel / CSV Import Center → /transactions/import-center; Open import workspace → sales / /transactions/sales?tab=source-data / other / /transactions/other / /source-data
 Isian/filter: input:Number, reference, party, description; date:From; date:To; input:View name; checkbox; date; input:Monthly schedule name; month; label:⟨l⟩; label:Start; label:End; select; input:Search...
 
 ### `/year-end-closing` — Year-End Closing
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Year-End Closing; Daftar Tahun Buku; Detail Tahun yang Sudah Ditutup; Closing Snapshot; Closing Journal; Audit Trail; Dampak ke Modul Lain
+Judul/seksi di halaman: Year-End Closing; Fiscal years; Closed year details; Closing Snapshot; Closing Journal; Audit Trail; What closing changes elsewhere
 Komponen (3): YearEndClosingClient, ZafebSelect, SimpleKpiCard
 Tombol/aksi (17):
 - Refresh (bisa nonaktif sesuai kondisi)
@@ -3151,7 +3419,7 @@ Tombol/aksi (17):
 - Re-open (bisa nonaktif sesuai kondisi)
 - [label dari data: isi]
 Link ke halaman lain: Financial Statements → /financial-statements/balance-sheet; Open Statement Mapping → → /financial-statements/mapping; Review transactions → → /transactions/journal-entry
-Isian/filter: input:Cari klien atau tahun buku...; radio; checkbox; textarea:Catatan (opsional), mis. sesuai hasil review audit internal; textarea:mis. Penyesuaian audit untuk beban akrual; label:all / All statuses; label:Active client only; label:Retained earnings account; label:Alasan (wajib); select; input:Search...
+Isian/filter: input:Search company or year…; radio; checkbox; textarea:Notes (optional); textarea:mis. Penyesuaian audit untuk beban akrual; label:all / All statuses; label:Active client only; label:Retained earnings account; label:Reason (required); select; input:Search...
 
 ### `/zafeb-ai` — /zafeb-ai
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).

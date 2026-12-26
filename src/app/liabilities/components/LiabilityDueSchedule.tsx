@@ -1,6 +1,6 @@
 'use client';
 import React, { useMemo, useState } from 'react';
-import { toast } from 'sonner';
+import Link from 'next/link';
 import { ClipboardCheck } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
 import FinancialStatusBadge from '@/components/ui/FinancialStatusBadge';
@@ -15,9 +15,11 @@ const SAMPLE_OBLIGATIONS: LiabilityObligation[] = [];
 interface LiabilityDueScheduleProps {
   isSampleData: boolean;
   obligations: LiabilityObligation[];
+  /** Tagihan terbuka yang belum punya jatuh tempo. */
+  unscheduled?: number;
 }
 
-export default function LiabilityDueSchedule({ isSampleData, obligations }: LiabilityDueScheduleProps) {
+export default function LiabilityDueSchedule({ isSampleData, obligations, unscheduled = 0 }: LiabilityDueScheduleProps) {
   const { fx } = useCurrency();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -49,7 +51,7 @@ export default function LiabilityDueSchedule({ isSampleData, obligations }: Liab
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
             <div className="text-[14px] font-semibold text-foreground">Upcoming Liability Obligations</div>
-            <div className="text-[11px] text-muted-foreground">All scheduled payments, payables, and debt obligations</div>
+            <div className="text-[11px] text-muted-foreground">{unscheduled > 0 ? `Open vendor bills by due date. ${unscheduled} more ${unscheduled === 1 ? 'bill has' : 'bills have'} no due date.` : 'Open vendor bills by due date'}</div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <div className="relative">
@@ -79,8 +81,8 @@ export default function LiabilityDueSchedule({ isSampleData, obligations }: Liab
       {!isSampleData && source.length === 0 ? (
         <EmptyState
           icon={ClipboardCheck}
-          title="No outstanding obligations"
-          description="No liability transactions with an amount still outstanding were found for this client's posted journals."
+          title={unscheduled ? 'No bill has a due date yet' : 'No open bills'}
+          description={unscheduled ? `${unscheduled} open vendor ${unscheduled === 1 ? 'bill has' : 'bills have'} no due date. Set the due dates in Accounts Payable to see them here.` : 'Every vendor bill is paid.'}
         />
       ) : (
         <>
@@ -112,20 +114,16 @@ export default function LiabilityDueSchedule({ isSampleData, obligations }: Liab
                     <td className="px-4 py-3 font-semibold text-foreground financial-value whitespace-nowrap">{fx(formatMoney(o.amount, 'IDR'))}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span className={`text-[12px] font-semibold financial-value ${o.daysRemaining <= 0 ? 'text-negative' : o.daysRemaining <= 14 ? 'text-negative' : o.daysRemaining <= 30 ? 'text-warning' : 'text-muted-foreground'}`}>
-                        {o.daysRemaining <= 0 ? `${Math.abs(o.daysRemaining)}d overdue` : `${o.daysRemaining} days`}
+                        {o.daysRemaining < 0 ? `${Math.abs(o.daysRemaining)}d overdue` : o.daysRemaining === 0 ? 'Due today' : `${o.daysRemaining} days`}
                       </span>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <FinancialStatusBadge variant={o.status} />
                     </td>
                     <td className="px-4 py-3">
-                      <button
-                        onClick={() => toast.info(`Membuka detail kewajiban ${o.id}`)}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-muted"
-                        title="View details"
-                      >
+                      <Link href="/accounts-payable?tab=invoices" title="Open Accounts Payable" className="inline-flex rounded p-1 hover:bg-muted">
                         <Icon name="ArrowTopRightOnSquareIcon" size={13} className="text-muted-foreground" />
-                      </button>
+                      </Link>
                     </td>
                   </tr>
                 ))}

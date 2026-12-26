@@ -1,7 +1,6 @@
 'use client';
 import React, { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
 import Icon from '@/components/ui/AppIcon';
 import { useCurrency, formatMoney } from '@/lib/currency';
 import { useAnalyticsData } from '../lib/useAnalyticsData';
@@ -43,10 +42,6 @@ export default function FinancialAIInsights() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [analytics, customers]);
 
-  const handleRefresh = () => {
-    toast.success('Insights refreshed', { description: 'AI insights regenerated from the latest financial data' });
-  };
-
   const generatedLabel = analytics.isSampleData
     ? 'Sample data · select a client to generate real insights'
     : `Generated from ${analytics.periodLabel} data · ${analytics.companyName}`;
@@ -62,13 +57,6 @@ export default function FinancialAIInsights() {
           <p data-zafeb-type="section-description" className="text-xs text-muted-foreground">{generatedLabel}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <button
-            onClick={handleRefresh}
-            className="flex items-center gap-1.5 text-xs font-medium text-chart-4 hover:text-chart-4/80 transition-colors px-3 py-2 rounded-lg bg-chart-4/10 border border-chart-4/20"
-          >
-            <Icon name="ArrowPathIcon" size={12} />
-            Refresh
-          </button>
           <button
             onClick={() => router?.push('/ai-financial-analyst')}
             className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-3 py-2 rounded-lg bg-muted border border-border"

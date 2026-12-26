@@ -114,8 +114,9 @@ def test_penggolongan_ikut_mapping_bukan_nama():
     assert rc.ember_beban(peta["6301"]) == "da"
     assert rc.ember_beban(peta["6302"]) == "interest"
     assert mapped.peran_akun({**peta["2101"], "name": "Renovation Taxi"}) == "payable"  # standard code mengalahkan nama
-    assert mapped.peran_akun({**peta["2901"], "name": "Renovation"}) is None  # "vat" di tengah kata bukan pajak
-    assert mapped.peran_akun({**peta["2901"], "name": "Hutang PPN"}) == "tax_payable"
+    tanpa_kode = {**peta["2901"], "standard_account_code": None}
+    assert mapped.peran_akun({**tanpa_kode, "name": "Renovation"}) is None  # "vat" di tengah kata bukan pajak
+    assert mapped.peran_akun({**tanpa_kode, "name": "Hutang PPN"}) == "tax_payable"
 
 
 def test_tahun_kosong_dan_awal_tahun_tanpa_transaksi():

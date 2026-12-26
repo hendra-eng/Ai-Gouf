@@ -19,6 +19,7 @@ import { elegantTabBarCls, elegantTabCls, elegantTabNavCls } from '@/components/
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import PageHeading from '@/components/shared/PageHeading';
 import type { ExportFormat } from '@/lib/tableExport';
+import RegisterCheckCard from '@/components/control/RegisterCheckCard';
 import OverviewTab from './OverviewTab';
 import RegisterTab from './RegisterTab';
 import DepreciationTab from './DepreciationTab';
@@ -177,6 +178,7 @@ function FixedAssetsWorkspace() {
           </nav>
         </div>
 
+        {kid && (tab === 'overview' || tab === 'register') && <RegisterCheckCard key={kid} module="fixed_assets" clientId={kid} asOf={asOf} />}
         {kid && tab === 'overview' && <OverviewTab clientId={kid} asOf={asOf} actions={actions} />}
         {kid && tab === 'register' && <RegisterTab clientId={kid} clientName={activeClientName ?? ''} asOf={asOf} actions={actions} />}
         {kid && tab === 'draft' && <DraftTab clientId={kid} clientName={activeClientName ?? ''} actions={actions} />}

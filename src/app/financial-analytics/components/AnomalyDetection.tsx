@@ -2,7 +2,7 @@
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Icon from '@/components/ui/AppIcon';
-import { formatIDR } from '@/lib/financialData';
+import { rupiahShort } from '@/lib/receivablesPayablesStore';
 import { useCurrency, formatMoney } from '@/lib/currency';
 import { useAnalyticsData } from '../lib/useAnalyticsData';
 import { useOfficialInvoices } from '@/lib/officialInvoices';
@@ -118,16 +118,16 @@ export default function AnomalyDetection() {
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <div>
                         <p className="text-2xs text-muted-foreground">Current</p>
-                        <p className="text-sm font-semibold tabular-nums text-foreground">{fx(formatIDR(anomaly.currentValue, true))}</p>
+                        <p className="text-sm font-semibold tabular-nums text-foreground">{fx(rupiahShort(anomaly.currentValue))}</p>
                       </div>
                       <div>
                         <p className="text-2xs text-muted-foreground">Expected</p>
-                        <p className="text-sm font-semibold tabular-nums text-muted-foreground">{fx(formatIDR(anomaly.expectedValue, true))}</p>
+                        <p className="text-sm font-semibold tabular-nums text-muted-foreground">{fx(rupiahShort(anomaly.expectedValue))}</p>
                       </div>
                       <div>
                         <p className="text-2xs text-muted-foreground">Difference</p>
                         <p className={`text-sm font-semibold tabular-nums ${isPositiveDiff ? 'text-negative' : 'text-warning'}`}>
-                          {isPositiveDiff ? '+' : ''}{fx(formatIDR(anomaly.difference, true))}
+                          {isPositiveDiff ? '+' : ''}{fx(rupiahShort(anomaly.difference))}
                         </p>
                       </div>
                       <div>

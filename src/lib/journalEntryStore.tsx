@@ -236,6 +236,8 @@ export interface JeDraftLineInput {
   description?: string;
   debit: number;
   credit: number;
+  /** Vendor / customer baris ini, untuk rincian AR / AP. */
+  party?: string;
   cost_center?: string;
   branch?: string;
   department?: string;
@@ -482,7 +484,7 @@ export const jeRowLeftOut = (r: BackendJeSourceRow) => (r.validation_notes ?? ''
 export interface JeSourceRowDetail {
   id: string; tanggal: string | null; description: string | null; reference: string | null; notes: string | null;
   is_adjustment: boolean; adjustment_category: string | null;
-  lines: { account_code?: string; account_name?: string | null; description?: string | null; debit?: number; credit?: number; branch?: string; department?: string; project?: string; cost_center?: string | null }[];
+  lines: { account_code?: string; account_name?: string | null; description?: string | null; debit?: number; credit?: number; party?: string; branch?: string; department?: string; project?: string; cost_center?: string | null }[];
 }
 export async function getJeSourceRowDetail(sourceFileId: string, rowId: string): Promise<JeSourceRowDetail> {
   return baca<JeSourceRowDetail>(await authenticatedFetch(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/rows/${encodeURIComponent(rowId)}`));
@@ -791,6 +793,7 @@ export interface BackendJeDraftLine {
   description: string | null;
   debit: number;
   credit: number;
+  party?: string | null;
   cost_center: string | null;
   branch?: string | null;
   department?: string | null;
@@ -1017,6 +1020,7 @@ export interface JeUiLine {
   debit: number;
   credit: number;
   costCenter?: string;
+  party?: string;
   branch?: string;
   department?: string;
   project?: string;
@@ -1115,6 +1119,7 @@ export function mapJeDraftLineToUi(l: BackendJeDraftLine): JeUiLine {
     description: l.description || '',
     debit: l.debit,
     credit: l.credit,
+    party: l.party || undefined,
     costCenter: l.cost_center || undefined,
     branch: l.branch || undefined,
     department: l.department || undefined,

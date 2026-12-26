@@ -13,10 +13,10 @@ function fmtChange(delta: number, decimals = 1, suffix = 'pp'): string {
 export default function AnalyticsKPICards() {
   const router = useRouter();
   const data = useAnalyticsData();
-  const { margins, liquidity, solvency, growth, isSampleData } = data;
+  const { margins, liquidity, solvency, growth, isSampleData, monthLabel, prevMonthLabel } = data;
 
   const CARDS = [
-    { id: 'rev-growth', label: 'Revenue Growth', value: `${growth.revenue >= 0 ? '+' : ''}${growth.revenue.toFixed(1)}%`, prev: '\u2014', change: growth.revenue >= 0 ? 'Growing' : 'Declining', status: growth.revenue >= 0 ? 'positive' : 'negative', icon: TrendingUp, benchmark: '>10%', route: '/ai-financial-analyst?analysis=profit-decrease' },
+    { id: 'rev-growth', label: 'Revenue Growth', value: `${growth.revenue >= 0 ? '+' : ''}${growth.revenue.toFixed(1)}%`, prev: '', change: growth.revenue >= 0 ? 'Growing' : 'Declining', status: growth.revenue >= 0 ? 'positive' : 'negative', icon: TrendingUp, benchmark: '>10%', route: '/ai-financial-analyst?analysis=profit-decrease' },
     { id: 'gross-margin', label: 'Gross Margin', value: `${margins.gross.current.toFixed(1)}%`, prev: `${margins.gross.previous.toFixed(1)}%`, change: fmtChange(margins.gross.current - margins.gross.previous), status: margins.gross.current >= margins.gross.previous ? 'positive' : 'negative', icon: BarChart3, benchmark: '>40%', route: '/financial-statements/profit-loss' },
     { id: 'ebitda-margin', label: 'EBITDA Margin', value: `${margins.ebitda.current.toFixed(1)}%`, prev: `${margins.ebitda.previous.toFixed(1)}%`, change: fmtChange(margins.ebitda.current - margins.ebitda.previous), status: margins.ebitda.current >= margins.ebitda.previous ? 'positive' : 'negative', icon: Coins, benchmark: '>20%', route: '/financial-statements/profit-loss' },
     { id: 'net-margin', label: 'Net Margin', value: `${margins.net.current.toFixed(1)}%`, prev: `${margins.net.previous.toFixed(1)}%`, change: fmtChange(margins.net.current - margins.net.previous), status: margins.net.current >= margins.net.previous ? 'positive' : 'negative', icon: Banknote, benchmark: '>15%', route: '/financial-statements/profit-loss' },
@@ -34,8 +34,8 @@ export default function AnalyticsKPICards() {
       <div className={kpiGridClass(CARDS.length)}>
         {CARDS.map((card) => (
           <SimpleKpiCard
-            key={card.id} label={card.label} value={card.value} icon={card.icon} onClick={() => router?.push(card.route)}
-            note={<><b className={`font-semibold ${card.status === 'positive' ? 'text-emerald-600' : 'text-rose-600'}`}>{card.change}</b> · Prev {card.prev} · Target {card.benchmark}</>}
+            key={card.id} label={card.id === 'roe' || !monthLabel ? card.label : `${card.label}, ${monthLabel}`} value={card.value} icon={card.icon} onClick={() => router?.push(card.route)}
+            note={<><b className={`font-semibold ${card.status === 'positive' ? 'text-emerald-600' : 'text-rose-600'}`}>{card.change}</b> {card.prev ? `from ${card.prev} in ${prevMonthLabel || 'the month before'}` : prevMonthLabel ? `since ${prevMonthLabel}` : ''}. Target {card.benchmark}</>}
           />
         ))}
       </div>

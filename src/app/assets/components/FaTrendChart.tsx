@@ -367,7 +367,7 @@ export default function FaTrendChart({ title, clientId, asOf, series, build, cla
         ref={wrapRef}
         onPointerDown={e => startPan(e, true)}
         onDoubleClick={() => { setWinFrom(defFrom); resetY(); }}
-        title="Tarik kanan/kiri untuk geser bulan · klik dua kali untuk reset"
+        title="Drag left or right to move the months, double-click to reset"
         className={`relative h-72 select-none ${panning ? 'cursor-grabbing' : 'cursor-grab'}`}
         style={{ touchAction: 'pan-y' }}
       >
@@ -387,14 +387,14 @@ export default function FaTrendChart({ title, clientId, asOf, series, build, cla
         <div
           onPointerDown={e => { e.stopPropagation(); startPan(e, false); }}
           onDoubleClick={e => { e.stopPropagation(); setWinFrom(defFrom); }}
-          title="Tarik kanan/kiri untuk geser bulan · klik dua kali untuk reset"
+          title="Drag left or right to move the months, double-click to reset"
           className="absolute bottom-0 cursor-ew-resize"
           style={{ left: plotLeft, right: FA_PLOT_RIGHT, height: FA_XAXIS_H, touchAction: 'none' }}
         />
         <div
           onPointerDown={onAxisPointerDown}
           onDoubleClick={e => { e.stopPropagation(); resetY(); }}
-          title="Tarik naik/turun untuk zoom skala harga · klik dua kali untuk reset"
+          title="Drag up or down to zoom, double-click to reset"
           className="absolute top-0 left-0 h-full cursor-ns-resize"
           style={{ width: plotLeft, touchAction: 'none' }}
         />

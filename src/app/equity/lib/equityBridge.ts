@@ -59,6 +59,12 @@ export function buildEquityAccountMap(ekuitas: AkunNeraca[]): Map<string, EqAcco
   return map;
 }
 
+/** Dividen sering dicatat langsung ke Retained Earnings, jadi keterangan jurnal ikut dibaca. */
+function jenisMutasi(keterangan: string, jenisAkun: string, debit: boolean): string {
+  if (debit && /(dividen|dividend|prive|drawing)/i.test(keterangan || '')) return 'Dividend';
+  return jenisAkun;
+}
+
 export interface EquityTxRow {
   id: string;
   date: string;
@@ -96,7 +102,7 @@ export function equityTransactionRows(
       date: tx.date,
       txId: tx.txId,
       account: tx.accountName || info.namaAkun,
-      type: info.type,
+      type: jenisMutasi(tx.description, info.type, debit > 0),
       description: tx.description || '\u2014',
       debit,
       credit,
@@ -158,7 +164,7 @@ export function buildEquityClassificationTree(params: {
     retainedChildren.push({ id: 'current-year-profit', label: 'Current Year Profit (YTD)', amount: netIncomeYtd, pct: pct(netIncomeYtd) });
   }
   if (retained.length > 0 || Math.abs(retainedWithCurrentYear) > 0.01) {
-    tree.push({ id: 'retained-earnings', label: 'Retained Earnings', amount: retainedWithCurrentYear, pct: pct(retainedWithCurrentYear), children: retainedChildren });
+    tree.push({ id: 'retained-earnings', label: 'Retained Earnings and Profit', amount: retainedWithCurrentYear, pct: pct(retainedWithCurrentYear), children: retainedChildren });
   }
 
   if (other.length > 0 && Math.abs(otherTotal) > 0.01) {
@@ -192,8 +198,8 @@ export function retainedEarningsWaterfall(params: {
   return [
     { label: 'Beginning Retained Earnings', amount: retainedBeginning, description: beginLabel, type: 'base' },
     { label: 'Net Profit (period movement)', amount: netIncomeYtd, description: 'Net profit recognized this period, from posted journals', type: netIncomeYtd >= 0 ? 'positive' : 'negative' },
-    { label: 'Dividends Paid', amount: -dividendsPaid, description: dividendsPaid > 0 ? 'From posted dividend journal entries' : 'No dividend postings found', type: dividendsPaid > 0 ? 'negative' : 'neutral' },
-    { label: 'Prior Year Adjustments', amount: priorYearAdj, description: Math.abs(priorYearAdj) > 0.01 ? 'Residual movement (estimated)' : 'No retrospective adjustments', type: 'neutral' },
+    { label: 'Dividends Paid', amount: -dividendsPaid, description: dividendsPaid > 0 ? 'From posted dividend journal entries' : 'None posted', type: dividendsPaid > 0 ? 'negative' : 'neutral' },
+    { label: 'Other changes', amount: priorYearAdj, description: Math.abs(priorYearAdj) > 0.01 ? 'What the lines above do not explain' : 'None', type: 'neutral' },
     { label: 'Ending Retained Earnings', amount: retainedEnding, description: endLabel, type: 'result' },
   ];
 }

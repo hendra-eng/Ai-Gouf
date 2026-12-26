@@ -349,7 +349,7 @@ def run_due():
                     for i,x in enumerate(lines_for(s,d.id),1):
                         debit, credit = reversal_amounts(x.debit,x.credit) if rev else (x.debit,x.credit)
                         l=L(draft_id=new.id,client_id=new.client_id,line_no=i,account_code=x.account_code,account_name=x.account_name,
-                            description=x.description,cost_center=x.cost_center,
+                            description=x.description,party=x.party,cost_center=x.cost_center,
                             branch=x.branch,department=x.department,project=x.project,debit=debit,
                             credit=credit,created_by=r.created_by)
                         rows.append(l);s.add(l)

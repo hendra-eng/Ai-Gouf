@@ -61,13 +61,7 @@ const PAGES: Row[] = [
   ['/transactions/bank-cash/exceptions', 'Cash & Bank — Exceptions', 'Cash & Bank'],
   ['/transactions/bank-cash/posted', 'Cash & Bank — Posted', 'Cash & Bank'],
   ['/transactions/other', 'Other Transactions', 'Transactions'],
-  ['/transactions/other/source-data', 'Other Transactions — Source Data', 'Other Transactions'],
-  ['/transactions/other/transaction', 'Other Transaction', 'Other Transactions'],
-  ['/transactions/other/preview', 'Other Transactions — Journal Preview', 'Other Transactions'],
-  ['/transactions/other/exceptions', 'Other Transactions — Exceptions', 'Other Transactions'],
-  ['/transactions/other/posted', 'Other Transactions — Posted', 'Other Transactions'],
   ['/transactions/other/create', 'Create Other Transaction', 'Other Transactions'],
-  ['/transactions/other/legacy-overview', 'Other Transactions — Legacy Overview', 'Other Transactions'],
 
   // AR / AP / FX
   ['/accounts-receivable', 'Accounts Receivable', 'Financial'],
@@ -118,6 +112,7 @@ const PAGES: Row[] = [
   ['/settings/product', 'Product Settings', 'Settings'],
   ['/settings/purchase', 'Purchase Settings', 'Settings'],
   ['/settings/account-mapping', 'Account Mapping', 'Settings'],
+  ['/settings/control-accounts', 'Control Accounts', 'Settings'],
 ];
 
 export const pageEntries: PageEntry[] = PAGES.map(([href, title, context]) => ({

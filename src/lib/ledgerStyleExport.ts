@@ -21,8 +21,9 @@ export type Kind =
   | 'grand';    // total utama
 /** `f` = rumus Excel tanpa "="; {r} = nomor baris sendiri. `fmt` menggantikan format kolom. */
 export interface Cell { v: number | string | null; f?: string; fmt?: 'percent' | 'ratio' }
-export interface Row { kind: Kind; cells: Record<string, Cell>; flagged?: boolean; /** Rincian di bawah baris laporan: menjorok dan bisa dilipat. */ detail?: boolean }
-export interface Column { key: string; header: string; type: 'code' | 'text' | 'money' | 'percent'; width: number; /** Tidak ikut di PDF. */ fileOnly?: boolean }
+export interface Row { kind: Kind; cells: Record<string, Cell>; flagged?: boolean; /** Rincian di bawah baris laporan: menjorok dan bisa dilipat. */ detail?: boolean; /** Tidak ikut di PDF. */ fileOnly?: boolean }
+export interface Column { key: string; header: string; type: 'code' | 'text' | 'money' | 'percent'; width: number; /** Tidak ikut di PDF. */ fileOnly?: boolean;
+  /** Excel: judul bersama di atas beberapa kolom (mis. nama bulan), `short` = judul kolomnya di bawah itu. */ band?: string; short?: string }
 export interface Model {
   sheet: string; columns: Column[]; rows: Row[];
   /** Kolom yang diberi warna merah pada baris `flagged`. */
@@ -77,10 +78,29 @@ async function buildExcel(m: Model, r: PrintReport, printedAt: string): Promise<
   text(r.title, 12, 17, true);
   text(subtitleOf(r), 10, 15, false, false, true);
   text(`Printed: ${printedAt}${r.printedBy ? ` by ${r.printedBy}` : ''}`, 9, 13, false, true, true);
-  ws.addRow([]).height = 6;
+  // Baris kosong di atas judul kolom dipakai untuk judul bersama kalau ada.
+  const banded = m.columns.some(c => c.band), bandRow = ws.addRow([]);
+  bandRow.height = banded ? 20 : 6;
 
-  const header = ws.addRow(m.columns.map(c => c.header));
-  header.height = 28;
+  const header = ws.addRow(m.columns.map(c => (c.band && c.short) || c.header));
+  header.height = banded ? 20 : 28;
+  if (banded) {
+    m.columns.forEach((c, i) => {
+      const cell = bandRow.getCell(i + 1);
+      if (c.band && m.columns[i - 1]?.band !== c.band) {
+        let last = i;
+        while (m.columns[last + 1]?.band === c.band) last += 1;
+        cell.value = c.band;
+        if (last > i) ws.mergeCells(bandRow.number, i + 1, bandRow.number, last + 1);
+      }
+    });
+    for (let i = 1; i <= n; i++) {
+      const cell = bandRow.getCell(i);
+      cell.font = { name: GL_FONT, size: 11, bold: true, color: { argb: GL_COLORS.white } };
+      cell.fill = solid(GL_COLORS.header);
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    }
+  }
   header.eachCell(cell => {
     cell.font = { name: GL_FONT, size: 11, bold: true, color: { argb: GL_COLORS.white } };
     cell.fill = solid(GL_COLORS.header);
@@ -121,7 +141,9 @@ async function buildExcel(m: Model, r: PrintReport, printedAt: string): Promise<
       if (fmt === 'percent') cell.numFmt = PERCENT;
       else if (fmt === 'ratio') cell.numFmt = '0.00;-0.00;"-"';
       else if (c.type === 'money') cell.numFmt = x.kind === 'grand' ? GL_GRAND_TOTAL_MONEY_FORMAT : GL_MONEY_FORMAT;
-      if (x.kind === 'grand') cell.border = { top: { style: 'thin', color: { argb: GL_COLORS.border } } };
+      // Garis tipis di awal tiap blok kolom (tiap bulan) supaya mudah dibaca ke samping.
+      const edge = c.band && m.columns[i - 1]?.band !== c.band;
+      if (x.kind === 'grand' || edge) cell.border = { ...(x.kind === 'grand' ? { top: { style: 'thin', color: { argb: GL_COLORS.border } } } : {}), ...(edge ? { left: { style: 'thin', color: { argb: GL_COLORS.border } } } : {}) };
     });
   });
   // Total utama di akhir tabel tidak ikut tersaring.
@@ -134,7 +156,7 @@ async function buildExcel(m: Model, r: PrintReport, printedAt: string): Promise<
     ws.properties.outlineLevelRow = 1;
     ws.properties.outlineProperties = { summaryBelow: false, summaryRight: false }; // tombol lipat di baris laporannya
   }
-  ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: m.pagesWide ?? 1, fitToHeight: 0, printTitlesRow: `${HEADER_ROW}:${HEADER_ROW}`,
+  ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: m.pagesWide ?? 1, fitToHeight: 0, printTitlesRow: `${banded ? HEADER_ROW - 1 : HEADER_ROW}:${HEADER_ROW}`,
     ...(m.pagesWide && m.pagesWide > 1 ? { printTitlesColumn: 'A:B' } : {}) };
   const buffer = await fixSheetPr(await wb.xlsx.writeBuffer());
   return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -155,7 +177,7 @@ function buildPdf(m: Model, r: PrintReport, printedAt: string): jsPDF {
   line(`Printed: ${printedAt}${r.printedBy ? ` by ${r.printedBy}` : ''}`, 8, 28.5, 'italic', MUTED);
 
   // Kolom angka lebih dari 14 diteruskan di halaman berikutnya, kode & nama diulang.
-  const visible = m.columns.filter(c => !c.fileOnly);
+  const rows = m.rows.filter(x => !x.fileOnly), visible = m.columns.filter(c => !c.fileOnly);
   const texts = visible.filter(c => !isNumeric(c)), numbers = visible.filter(isNumeric);
   for (let part = 0; part < numbers.length; part += MAX_PDF_COLUMNS) {
     if (part) doc.addPage();
@@ -166,7 +188,7 @@ function buildPdf(m: Model, r: PrintReport, printedAt: string): jsPDF {
     const show = (v: number, c: Column, fmt?: Cell['fmt']) => (fmt === 'ratio' ? v.toFixed(2).replace('.', ',') : fmt === 'percent' || c.type === 'percent' ? `${(v * 100).toFixed(1).replace('.', ',')}%`
       : dense ? (Math.abs(v) < 0.5 ? '-' : Math.round(v).toLocaleString('id-ID')) : glPdfMoney(v));
     let stripe = 0;
-    const body: CellInput[][] = m.rows.map(x => {
+    const body: CellInput[][] = rows.map(x => {
       if (x.kind === 'section') { stripe = 0; return [{ content: String(x.cells[m.columns[0].key].v), colSpan: cols.length, styles: { fontStyle: 'bold', fillColor: SECTION, halign: 'left' } }]; }
       if (x.kind === 'line' || x.kind === 'sub') stripe = 0;
       const fill = strong(x.kind) ? TOTAL : stripe++ % 2 === 0 ? WHITE : STRIPE;
@@ -184,7 +206,7 @@ function buildPdf(m: Model, r: PrintReport, printedAt: string): jsPDF {
       headStyles: { fillColor: HEADER, textColor: WHITE, fontStyle: 'bold', halign: 'center', minCellHeight: 9 },
       columnStyles: Object.fromEntries(cols.map((c, i) => [i, { cellWidth: isNumeric(c) ? rest : m.pdfWidths[c.key] ?? 30, halign: isNumeric(c) ? 'right' : c.type === 'code' ? 'center' : 'left' }])),
       didDrawCell: hook => {
-        if (hook.section !== 'body' || m.rows[hook.row.index]?.kind !== 'grand') return;
+        if (hook.section !== 'body' || rows[hook.row.index]?.kind !== 'grand') return;
         doc.setDrawColor(...BORDER); doc.setLineWidth(0.2);
         doc.line(hook.cell.x, hook.cell.y, hook.cell.x + hook.cell.width, hook.cell.y);
       },

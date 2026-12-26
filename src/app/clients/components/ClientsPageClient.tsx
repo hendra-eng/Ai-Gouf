@@ -12,6 +12,9 @@ import {
   type ClientStatus,
 } from '@/lib/clientsMockData';
 import { useClientActivity } from '@/app/clients/lib/clientActivityBridge';
+import { useActiveClient } from '@/lib/activeClient';
+import { rupiahShort } from '@/lib/receivablesPayablesStore';
+import { useClientsWithFigures } from '@/app/clients/lib/clientFigures';
 import { useClientsList, addClient as addClientToStore, addImportedClients, updateClient as updateClientInStore, deleteClient as deleteClientFromStore, useCoaIndustries } from '@/lib/clientsStore';
 import {
   RadialBarChart, RadialBar, ResponsiveContainer,
@@ -93,7 +96,7 @@ function parseClientsCsv(text: string): Client[] {
         revenueGrowth: 0,
         trendData: [0, 0, 0, 0, 0, 0, 0, 0],
       },
-      healthScore: { overall: 50, liquidity: 50, profitability: 50, cashFlow: 50, solvency: 50, compliance: 50 },
+      healthScore: { overall: -1, liquidity: -1, profitability: -1, cashFlow: -1, solvency: -1, compliance: -1 },
       joinDate,
       lastActivity: joinDate,
       contactName: '',
@@ -109,16 +112,7 @@ function parseClientsCsv(text: string): Client[] {
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 // Canonical IDR structure: T (Triliun) > M (Milyar) > Jt (Juta) > Rb (Ribu).
-function formatIDR(n: number, compact = true): string {
-  if (compact) {
-    const abs = Math.abs(n);
-    if (abs >= 1_000_000_000_000) return `Rp ${(n / 1_000_000_000_000).toFixed(2).replace('.', ',')}T`;
-    if (abs >= 1_000_000_000) return `Rp ${(n / 1_000_000_000).toFixed(2).replace('.', ',')}M`;
-    if (abs >= 1_000_000) return `Rp ${(n / 1_000_000).toFixed(0)}Jt`;
-    if (abs >= 1_000) return `Rp ${(n / 1_000).toFixed(0)}Rb`;
-  }
-  return `Rp ${n.toLocaleString('id-ID')}`;
-}
+const formatIDR = (n: number) => rupiahShort(n);
 
 function StatusBadge({ status }: { status: ClientStatus }) {
   const dot: Record<ClientStatus, string> = {
@@ -159,7 +153,11 @@ function AccountingBadge({ status }: { status: string }) {
   return <span className={`text-xs font-semibold ${map[status] ?? 'text-neutral-500'}`}>{status}</span>;
 }
 
+/** Skor -1 = belum bisa dihitung. */
+const tulisSkor = (n: number) => (n < 0 ? '—' : String(n));
+
 function HealthScoreRing({ score }: { score: number }) {
+  if (score < 0) return <div title="Not enough data for a score" className="flex h-16 w-16 items-center justify-center text-sm font-semibold text-neutral-400">—</div>;
   const color = score >= 80 ? '#047857' : score >= 60 ? '#262626' : score >= 40 ? '#B45309' : '#B91C1C';
   const data = [{ value: score, fill: color }, { value: 100 - score, fill: '#E5E5E5' }];
   return (
@@ -201,23 +199,25 @@ function ClientDetailDrawer({ client, onClose }: { client: Client; onClose: () =
   const [activeTab, setActiveTab] = useState('overview');
   useTabSuara(['overview', 'financial', 'health', 'activity', 'ai'], setActiveTab); // perintah suara Neo (tab klien yang sedang dibuka)
 
+  const { setActiveClient } = useActiveClient();
+  /** Halaman lain membaca perusahaan aktif, jadi pindahkan dulu sebelum membukanya. */
+  function bukaDi(href: string) { setActiveClient(client.id, client.companyName); router.push(href); }
+
   function handleFullAIAnalysis() {
-    toast.info('Membuka analisis AI lengkap', { description: `Menganalisis data keuangan ${client.companyName}…` });
-    router.push(`/ai-financial-analyst?client=${client.id}`);
+    bukaDi('/ai-financial-analyst');
   }
 
   function handleGenerateReport() {
     downloadCsv([clientToRow(client)], `client-report-${client.id}.csv`);
-    toast.success('Laporan dibuat', { description: `Ringkasan keuangan ${client.companyName} berhasil diunduh.` });
+    toast.success('Report downloaded', { description: client.companyName });
   }
 
   function handleViewFullProfile() {
-    setActiveTab('overview');
-    toast.info('Menampilkan profil lengkap', { description: client.companyName });
+    bukaDi('/settings/company');
   }
 
   function handleGoToReports() {
-    router.push(`/reports?client=${client.id}`);
+    bukaDi('/reports');
   }
 
   function handleGoToTax() {
@@ -237,10 +237,9 @@ function ClientDetailDrawer({ client, onClose }: { client: Client; onClose: () =
     { label: 'Profitability', score: client.healthScore.profitability },
     { label: 'Cash Flow', score: client.healthScore.cashFlow },
     { label: 'Solvency', score: client.healthScore.solvency },
-    { label: 'Compliance', score: client.healthScore.compliance },
   ];
 
-  const { activity, loading: activityLoading } = useClientActivity(client.id);
+  const { activity, loading: activityLoading, error: activityError } = useClientActivity(client.id);
 
   function scoreColor(s: number) {
     if (s >= 80) return 'bg-emerald-500';
@@ -250,7 +249,7 @@ function ClientDetailDrawer({ client, onClose }: { client: Client; onClose: () =
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-900/30 backdrop-blur-sm flex items-start justify-end">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-neutral-900/30 backdrop-blur-sm flex items-start justify-end">
       <div className="h-full w-full max-w-2xl bg-white shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-6 py-5 border-b border-neutral-200 bg-neutral-50">
@@ -369,7 +368,7 @@ function ClientDetailDrawer({ client, onClose }: { client: Client; onClose: () =
                   <p className="text-xs font-semibold text-neutral-900">Revenue Trend</p>
                   <div className={`flex items-center gap-1 text-xs font-medium ${client.financials.revenueGrowth >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                     {client.financials.revenueGrowth >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-                    {client.financials.revenueGrowth >= 0 ? '+' : ''}{client.financials.revenueGrowth.toFixed(1)}% YoY
+                    {client.financials.revenueGrowth >= 0 ? '+' : ''}{client.financials.revenueGrowth.toFixed(1)}% vs the month before
                   </div>
                 </div>
                 <div className="h-20">
@@ -383,7 +382,7 @@ function ClientDetailDrawer({ client, onClose }: { client: Client; onClose: () =
                         dot={false}
                       />
                       <Tooltip
-                        formatter={(v: number) => [fx(`Rp ${v.toFixed(2).replace('.', ',')}M`), 'Revenue']}
+                        formatter={(v: number) => [fx(formatIDR(v)), 'Revenue']}
                         contentStyle={{ fontSize: 11, border: '1px solid #d4d4d4', borderRadius: 8 }}
                       />
                     </LineChart>
@@ -399,7 +398,7 @@ function ClientDetailDrawer({ client, onClose }: { client: Client; onClose: () =
                 <HealthScoreRing score={client.healthScore.overall} />
                 <div>
                   <p className="text-lg font-bold text-neutral-900">
-                    {client.healthScore.overall} / 100
+                    {client.healthScore.overall < 0 ? 'No score yet' : `${client.healthScore.overall} / 100`}
                   </p>
                   <p className="text-sm text-neutral-500">Overall Health Score</p>
                   <StatusBadge status={client.status} />
@@ -410,12 +409,12 @@ function ClientDetailDrawer({ client, onClose }: { client: Client; onClose: () =
                   <div key={`hi-${item.label}`}>
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-xs font-medium text-neutral-900">{item.label}</span>
-                      <span className="text-xs font-semibold tabular-nums tracking-tight text-neutral-900">{item.score}</span>
+                      <span className="text-xs font-semibold tabular-nums tracking-tight text-neutral-900">{tulisSkor(item.score)}</span>
                     </div>
                     <div className="h-2 bg-neutral-100 rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all ${scoreColor(item.score)}`}
-                        style={{ width: `${item.score}%` }}
+                        style={{ width: `${Math.max(0, item.score)}%` }}
                       />
                     </div>
                   </div>
@@ -428,12 +427,12 @@ function ClientDetailDrawer({ client, onClose }: { client: Client; onClose: () =
             <div className="space-y-3">
               {activityLoading ? (
                 <div className="text-center py-10">
-                  <p className="text-sm text-neutral-500">Memuat aktivitas…</p>
+                  <p className="text-sm text-neutral-500">Loading activity…</p>
                 </div>
               ) : activity.length === 0 ? (
                 <div className="text-center py-10">
                   <Activity size={24} className="text-neutral-500 mx-auto mb-2" />
-                  <p className="text-sm text-neutral-500">No recent activity for this client.</p>
+                  <p className="text-sm text-neutral-500">{activityError ?? 'No journal has been created for this client yet.'}</p>
                 </div>
               ) : (
                 activity.map(item => (
@@ -443,7 +442,7 @@ function ClientDetailDrawer({ client, onClose }: { client: Client; onClose: () =
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium text-neutral-900">{item.action}</p>
-                      <p className="text-[11px] text-neutral-500 mt-0.5">{item.user} · {item.date} {item.time}</p>
+                      <p className="text-[11px] text-neutral-500 mt-0.5">{item.user}, {item.date}</p>
                     </div>
                   </div>
                 ))
@@ -458,7 +457,7 @@ function ClientDetailDrawer({ client, onClose }: { client: Client; onClose: () =
                   <div className="w-6 h-6 rounded-md bg-neutral-800 flex items-center justify-center">
                     <Star size={12} className="text-white" />
                   </div>
-                  <p className="text-sm font-semibold text-neutral-900">AI Financial Assessment</p>
+                  <p className="text-sm font-semibold text-neutral-900">Financial assessment</p>
                 </div>
                 <p className="text-sm text-neutral-700 leading-relaxed">{client.aiInsight}</p>
               </div>
@@ -576,23 +575,23 @@ function ClientPortfolioCard({
       className="relative overflow-hidden rounded-[10px] border border-neutral-300 bg-white p-5 pt-6 shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-neutral-700 hover:ring-1 hover:ring-neutral-700 cursor-pointer group"
     >
       <span className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800" />
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-neutral-100 ring-1 ring-neutral-200 flex items-center justify-center">
+      <div className="flex items-start justify-between mb-4 gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="w-10 h-10 shrink-0 rounded-lg bg-neutral-100 ring-1 ring-neutral-200 flex items-center justify-center">
             <Building2 size={18} className="text-neutral-700" />
           </div>
           <div className="min-w-0">
-            <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900 leading-tight truncate max-w-[160px]">{client.companyName}</h3>
-            <p className="text-xs text-neutral-500">{client.industry}</p>
+            <h3 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900 leading-tight line-clamp-2" title={client.companyName}>{client.companyName}</h3>
+            {client.industry && client.industry !== '-' && <p className="mt-0.5 truncate text-xs text-neutral-500">{client.industry}</p>}
           </div>
         </div>
-        <div className="flex items-center gap-1">
-          <HealthScoreRing score={client.healthScore.overall} />
+        <div className="flex shrink-0 items-center gap-1">
+          {client.healthScore.overall >= 0 && <HealthScoreRing score={client.healthScore.overall} />}
           <div className="relative" ref={menuRef}>
             <button
               onClick={e => { e.stopPropagation(); setMenuOpen(o => !o); }}
               className="p-1 rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 transition-colors"
-              aria-label="Menu client"
+              aria-label="Client menu"
             >
               <MoreVertical size={16} />
             </button>
@@ -646,7 +645,7 @@ function ClientPortfolioCard({
         <StatusBadge status={client.status} />
         <div className="flex items-center gap-2">
           <MiniSparkline data={client.financials.trendData} positive={isPositive} />
-          <div className={`flex items-center gap-0.5 text-xs font-medium ${isPositive ? 'text-emerald-700' : 'text-red-600'}`}>
+          <div className={`items-center gap-0.5 text-xs font-medium ${client.financials.revenueGrowth ? 'flex' : 'hidden'} ${isPositive ? 'text-emerald-700' : 'text-red-600'}`}>
             {isPositive ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
             {Math.abs(client.financials.revenueGrowth).toFixed(1)}%
           </div>
@@ -721,7 +720,7 @@ function AddClientModal({
     e.preventDefault();
     if (isSubmitting) return; // [FIX] cegah submit ganda
     if (!isValid) {
-      toast.error('Lengkapi data wajib', { description: 'Nama perusahaan dan industri wajib diisi.' });
+      toast.error('Fill in the company name and industry');
       return;
     }
     setIsSubmitting(true);
@@ -749,7 +748,7 @@ function AddClientModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-900/30 backdrop-blur-sm flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-neutral-900/30 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
           <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">{isEditMode ? 'Edit Client' : 'Add New Client'}</h2>
@@ -925,7 +924,8 @@ export default function ClientsPageClient() {
   const { fx } = useCurrency();
   // Single shared source of truth: built-in mock clients + anything the user
   // has added, kept in sync with the header "Switch Company" dropdown.
-  const { clients: clientList, loading: clientsLoading, error: clientsError } = useClientsList();
+  const { clients: daftarKlien, loading: clientsLoading, error: clientsError } = useClientsList();
+  const { clients: clientList, loading: figuresLoading } = useClientsWithFigures(daftarKlien);
   const [viewMode, setViewMode] = useState<'table' | 'portfolio'>('portfolio');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -978,7 +978,7 @@ export default function ClientsPageClient() {
     attention: clientList.filter(c => c.status === 'Attention Required').length,
     critical: clientList.filter(c => c.status === 'Critical').length,
     totalRevenue: clientList.reduce((s, c) => s + c.financials.revenue, 0),
-    avgHealth: clientList.length ? Math.round(clientList.reduce((s, c) => s + c.healthScore.overall, 0) / clientList.length) : 0,
+    avgHealth: (() => { const ada = clientList.filter(c => c.healthScore.overall >= 0); return ada.length ? Math.round(ada.reduce((s, c) => s + c.healthScore.overall, 0) / ada.length) : null; })(),
   }), [clientList]);
 
   function toggleSort(col: string) {
@@ -988,7 +988,7 @@ export default function ClientsPageClient() {
 
   function handleExport() {
     downloadCsv(filtered.map(clientToRow), `clients-export-${Date.now()}.csv`);
-    toast.success('Export berhasil', { description: `${filtered.length} klien diunduh sebagai CSV.` });
+    toast.success('Export ready', { description: `${filtered.length} clients downloaded as CSV.` });
   }
 
   function handleImportClick() {
@@ -1003,18 +1003,18 @@ export default function ClientsPageClient() {
       try {
         const imported = parseClientsCsv(String(reader.result));
         if (imported.length === 0) {
-          toast.error('Import gagal', { description: 'File CSV tidak berisi data klien yang valid.' });
+          toast.error('Import failed', { description: 'The CSV file has no valid client rows.' });
           return;
         }
         addImportedClients(imported)
           .then(() => {
-            toast.success('Import berhasil', { description: `${imported.length} klien ditambahkan dari CSV.` });
+            toast.success('Import finished', { description: `${imported.length} clients added from the CSV file.` });
           })
           .catch((err) => {
-            toast.error('Import gagal', { description: err instanceof Error ? err.message : 'Terjadi kesalahan.' });
+            toast.error('Import failed', { description: err instanceof Error ? err.message : 'Something went wrong.' });
           });
       } catch {
-        toast.error('Import gagal', { description: 'Format file tidak dapat dibaca.' });
+        toast.error('Import failed', { description: 'The file could not be read.' });
       }
     };
     reader.readAsText(file);
@@ -1026,11 +1026,11 @@ export default function ClientsPageClient() {
       const client = await addClientToStore(newClient);
       setShowAddModal(false);
       const coa = client.coaTemplate?.created
-        ? ` ${client.coaTemplate.created} akun COA dibuat otomatis dari template ${client.coaTemplate.template}.`
+        ? ` ${client.coaTemplate.created} accounts created from the template ${client.coaTemplate.template}.`
         : '';
-      toast.success('Klien ditambahkan', { description: `${client.companyName} berhasil ditambahkan ke portfolio.${coa}` });
+      toast.success('Client added', { description: `${client.companyName}.${coa}` });
     } catch (err) {
-      toast.error('Gagal menambah klien', { description: err instanceof Error ? err.message : 'Terjadi kesalahan.' });
+      toast.error('The client could not be added', { description: err instanceof Error ? err.message : 'Something went wrong.' });
     }
   }
 
@@ -1039,21 +1039,21 @@ export default function ClientsPageClient() {
     try {
       await updateClientInStore(editingClient.id, updates);
       setEditingClient(null);
-      toast.success('Klien diperbarui', { description: `${updates.companyName} berhasil diperbarui.` });
+      toast.success('Client updated', { description: updates.companyName });
     } catch (err) {
-      toast.error('Gagal memperbarui klien', { description: err instanceof Error ? err.message : 'Terjadi kesalahan.' });
+      toast.error('The client could not be updated', { description: err instanceof Error ? err.message : 'Something went wrong.' });
     }
   }
 
   async function handleDeleteClient(client: Client) {
-    const konfirmasi = window.confirm(`Hapus client "${client.companyName}"? Tindakan ini tidak bisa dibatalkan.`);
+    const konfirmasi = window.confirm(`Delete "${client.companyName}"? This cannot be undone.`);
     if (!konfirmasi) return;
     try {
       await deleteClientFromStore(client.id);
       if (selectedClient?.id === client.id) setSelectedClient(null);
-      toast.success('Klien dihapus', { description: `${client.companyName} berhasil dihapus dari portfolio.` });
+      toast.success('Client deleted', { description: client.companyName });
     } catch (err) {
-      toast.error('Gagal menghapus klien', { description: err instanceof Error ? err.message : 'Terjadi kesalahan.' });
+      toast.error('The client could not be deleted', { description: err instanceof Error ? err.message : 'Something went wrong.' });
     }
   }
 
@@ -1108,11 +1108,11 @@ export default function ClientsPageClient() {
 
       <div className="pt-5 space-y-6">
         {clientsLoading && (
-          <div className="text-xs text-neutral-500 px-1">Memuat data klien...</div>
+          <div className="text-xs text-neutral-500 px-1">Loading clients…</div>
         )}
         {clientsError && (
           <div className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-            Gagal memuat data klien dari server: {clientsError}
+            The clients could not be loaded: {clientsError}
           </div>
         )}
         {/* Portfolio Summary */}
@@ -1122,14 +1122,14 @@ export default function ClientsPageClient() {
           <SimpleKpiCard label="Stable" value={portfolioSummary.stable} icon={Activity} />
           <SimpleKpiCard label="Needs Attention" value={portfolioSummary.attention} icon={AlertTriangle} />
           <SimpleKpiCard label="Critical" value={portfolioSummary.critical} icon={AlertCircle} danger={Number(portfolioSummary.critical) > 0} />
-          <SimpleKpiCard label="Avg Health Score" value={portfolioSummary.avgHealth} icon={HeartPulse} />
+          <SimpleKpiCard label="Avg Health Score" value={portfolioSummary.avgHealth ?? '—'} icon={HeartPulse} />
         </div>
 
         {/* Health Distribution Visual */}
         <div className="card-elevated-md rounded-xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 data-zafeb-type="card-title" className="text-sm font-semibold text-neutral-900">Portfolio Health Distribution</h2>
-            <p className="text-xs font-medium text-neutral-500">{clientList.length} clients · {fx(formatIDR(portfolioSummary.totalRevenue))} total revenue</p>
+            <p className="text-xs font-medium text-neutral-500">{clientList.length} clients · {figuresLoading ? 'reading the figures…' : `${fx(formatIDR(portfolioSummary.totalRevenue))} total revenue`}</p>
           </div>
           <div className="flex items-center gap-2 h-8">
             {[
@@ -1211,7 +1211,7 @@ export default function ClientsPageClient() {
 
         {/* Portfolio View */}
         {viewMode === 'portfolio' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
             {filtered.map(client => (
               <ClientPortfolioCard
                 key={client.id}
@@ -1329,11 +1329,11 @@ export default function ClientsPageClient() {
                                 client.healthScore.overall >= 60 ? 'bg-neutral-700' :
                                 client.healthScore.overall >= 40 ? 'bg-amber-500' : 'bg-red-500'
                               }`}
-                              style={{ width: `${client.healthScore.overall}%` }}
+                              style={{ width: `${Math.max(0, client.healthScore.overall)}%` }}
                             />
                           </div>
                           <span className="text-sm tabular-nums font-semibold text-neutral-900">
-                            {client.healthScore.overall}
+                            {tulisSkor(client.healthScore.overall)}
                           </span>
                         </div>
                       </td>

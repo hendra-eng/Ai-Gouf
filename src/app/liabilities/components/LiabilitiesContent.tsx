@@ -6,16 +6,13 @@ import BalanceValidationCard from '@/components/ui/BalanceValidationCard';
 import Icon from '@/components/ui/AppIcon';
 import { useCurrency, formatMoney } from '@/lib/currency';
 import { useLiabilitiesData } from '../lib/useLiabilitiesData';
-// [BARU] Transaksi liabilitas (Debt Analysis, Due Schedule, Transactions,
-// AI Insights) sekarang diturunkan dari SATU sumber transaksi tunggal
-// (TransactionsContext, yang sudah tersambung ke jurnal_posting backend)
-// lewat lib/liabilitiesBridge.ts -- pola identik dengan apBridge.ts di
-// halaman Account Payable.
-import { useTransactions } from '@/app/transactions/context/TransactionsContext';
+import ExportMenu from '@/components/shared/ExportMenu';
+import { toTransaction, useLedgerLines } from '@/lib/ledgerLines';
+import { useOfficialInvoices } from '@/lib/officialInvoices';
 import {
   buildLiabilityAccountMap,
   liabilityTransactionRows,
-  liabilityObligations,
+  obligationsFromBills,
   obligationMaturityBuckets,
   computeDebtMetrics,
   interestExpenseFromTransactions,
@@ -33,7 +30,11 @@ export default function LiabilitiesContent() {
   const { fx } = useCurrency();
   // [BARU] Sambungkan ke client aktif -- lihat lib/useLiabilitiesData.ts.
   const liabData = useLiabilitiesData();
-  const { transactions } = useTransactions();
+  const { lines } = useLedgerLines('liability');
+  const { lines: biaya } = useLedgerLines('expense', 5000);
+  const { invoices: bills } = useOfficialInvoices('ap');
+  const transactions = useMemo(() => lines.map(toTransaction), [lines]);
+  const transaksiBiaya = useMemo(() => biaya.map(toTransaction), [biaya]);
 
   const liabMap = useMemo(
     () => buildLiabilityAccountMap(liabData.liabilityAccounts),
@@ -41,9 +42,10 @@ export default function LiabilitiesContent() {
   );
 
   const obligations = useMemo(
-    () => liabilityObligations(transactions, liabMap),
-    [transactions, liabMap],
+    () => obligationsFromBills(bills),
+    [bills],
   );
+  const tanpaTempo = useMemo(() => bills.filter((b) => b.outstanding > 0.01 && !b.dueDate), [bills]);
 
   const txRows = useMemo(
     () => liabilityTransactionRows(transactions, liabMap),
@@ -56,8 +58,8 @@ export default function LiabilitiesContent() {
   );
 
   const interestExpenseYtd = useMemo(
-    () => interestExpenseFromTransactions(transactions, liabData.tahun),
-    [transactions, liabData.tahun],
+    () => interestExpenseFromTransactions(transaksiBiaya, liabData.tahun),
+    [transaksiBiaya, liabData.tahun],
   );
 
   const debtMetrics = useMemo(
@@ -96,19 +98,17 @@ export default function LiabilitiesContent() {
         subtitle="Monitor company obligations, debt, payables, and upcoming financial commitments"
         period={liabData.periodLabel || 'No posted data'}
         periodOptions={[liabData.periodLabel || 'No posted data']}
-        filters={[
-          { key: 'branch', label: 'Branch', options: ['All Branches','Jakarta HQ','Surabaya','Bandung','Medan'] },
-          { key: 'currency', label: 'Currency', options: ['IDR','USD','EUR'] },
-          { key: 'type', label: 'Liability Type', options: ['All Types','Current Liabilities','Non-Current Liabilities','Debt','Trade Payables','Tax Obligations'] },
-          { key: 'status', label: 'Status', options: ['All Status','Scheduled','Due Soon','Overdue','Paid'] },
-          { key: 'due', label: 'Due Date', options: ['All Dates','Due within 30 days','Due 31–90 days','Due 3–6 months','Due 6–12 months'] },
-        ]}
+        actions={<ExportMenu spec={() => ({
+          title: 'Liabilities', subtitle: liabData.periodLabel, clientName: liabData.companyName ?? '', fileName: 'Liabilities',
+          columns: [{ header: 'Code', value: (a) => a.noAkun, width: 12 }, { header: 'Account', value: (a) => a.namaAkun, width: 34 }, { header: 'Balance', type: 'money', value: (a) => a.perBulan[liabData.lastIdx] ?? 0 }],
+          rows: liabData.liabilityAccounts.filter((a) => Math.abs(a.perBulan[liabData.lastIdx] ?? 0) >= 0.01),
+        })} />}
       />
 
       {liabData.isSampleData && !liabData.loading && (
         <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-5">
           <Icon name="ExclamationTriangleIcon" size={16} className="flex-shrink-0" />
-          Showing sample data — select a client with posted journals to see real figures.
+          No journal has been posted for this company yet, so there are no figures to show.
         </div>
       )}
 
@@ -138,7 +138,7 @@ export default function LiabilitiesContent() {
         maturityBuckets={maturityBuckets}
         nearestObligation={obligations.find((o) => o.status !== 'scheduled') || obligations[0] || null}
       />
-      <LiabilityDueSchedule isSampleData={liabData.isSampleData} obligations={obligations} />
+      <LiabilityDueSchedule isSampleData={liabData.isSampleData} obligations={obligations} unscheduled={tanpaTempo.length} />
       <LiabilityTransactions isSampleData={liabData.isSampleData} rows={txRows} />
       <LiabilitiesAllInsights isSampleData={liabData.isSampleData} insights={insights} />
       </div>

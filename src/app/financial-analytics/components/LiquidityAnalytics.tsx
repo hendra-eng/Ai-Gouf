@@ -20,14 +20,14 @@ export default function LiquidityAnalytics() {
   const quickRatio = liquidity.quickRatio.current;
   const cashRatio = liquidity.cashRatio.current;
   const workingCapital = liquidity.workingCapital.current;
-  const cashRunway = Math.round(liquidity.cashRunwayMonths.current);
+  const cashRunway = liquidity.cashRunwayMonths.current;
 
   const METRICS = [
     { label: 'Current Ratio', icon: Scale, value: currentRatio.toFixed(2), status: currentRatio >= 2 ? 'Healthy' : currentRatio >= 1.5 ? 'Watch' : 'Risk' },
     { label: 'Quick Ratio', icon: Zap, value: quickRatio.toFixed(2), status: quickRatio >= 1 ? 'Healthy' : quickRatio >= 0.8 ? 'Watch' : 'Risk' },
     { label: 'Cash Ratio', icon: Coins, value: cashRatio.toFixed(2), status: cashRatio >= 0.5 ? 'Healthy' : 'Watch' },
     { label: 'Working Capital', icon: Wallet, value: formatIDRFull(workingCapital), status: workingCapital > 0 ? 'Healthy' : 'Risk' },
-    { label: 'Cash Runway', icon: Hourglass, value: `${cashRunway}mo`, status: cashRunway >= 6 ? 'Healthy' : 'Watch' },
+    { label: 'Cash Runway', icon: Hourglass, value: `${cashRunway.toFixed(1)} months`, status: cashRunway >= 6 ? 'Healthy' : 'Watch' },
   ];
 
   const overallHealthy = METRICS.every((m) => m.status === 'Healthy');
@@ -44,7 +44,7 @@ export default function LiquidityAnalytics() {
         <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
           overallHealthy ? 'text-positive bg-positive-subtle border-positive/20' : 'text-warning bg-warning-subtle border-warning/20'
         }`}>
-          {overallHealthy ? '✓ Healthy' : '⚠ Watch'}
+          {overallHealthy ? 'Healthy' : 'Watch'}
         </span>
       </div>
 

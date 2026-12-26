@@ -181,6 +181,8 @@ export default function JournalEntryPostedPage() {
 
   // Filters
   const [search, setSearch] = useState('');
+  // Tautan dari halaman lain (Equity, Liabilities) membawa nomor jurnal di ?search=.
+  useEffect(() => { const s = new URLSearchParams(window.location.search).get('search'); if (s) setSearch(s); }, []);
   const [periodFilter, setPeriodFilter] = useState('all');
   const [sourceFilter, setSourceFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('All');

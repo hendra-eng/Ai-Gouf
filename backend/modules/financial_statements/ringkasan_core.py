@@ -69,14 +69,26 @@ def ember_beban(info: Dict[str, Any]) -> Optional[str]:
     return None
 
 
-def _kata_kunci(info: Dict[str, Any]) -> str:
+_PERAN_KONTROL = {"ar": "receivable", "ap": "payable", "inventory": "inventory"}
+
+
+def _peran_neraca(kode: str, info: Dict[str, Any], kontrol: Optional[Dict[str, str]]) -> Optional[str]:
+    """Peran akun neraca. `kontrol` {kode: ar|ap|inventory|...} = pilihan di Settings > Control Accounts; kalau ada, piutang, utang,
+    dan persediaan mengikuti pilihan itu supaya sama dengan halaman AR, AP, dan Inventory, bukan ditebak dari nama akun."""
+    peran = mapped.peran_akun(info)
+    if kontrol is None or peran == "cash":
+        return peran
+    return _PERAN_KONTROL.get(kontrol.get(kode, "")) or (None if peran in _PERAN_KONTROL.values() else peran)
+
+
+def _kata_kunci(info: Dict[str, Any], kode: str = "", kontrol: Optional[Dict[str, str]] = None) -> str:
     seksi = info["section"]
     if seksi == "equity":
         return _KATA_KUNCI_EKUITAS.get(info.get("equity_component") or "", "ekuitas lainnya")
     if seksi == "non_current_assets":
         return "tidak lancar"
     if seksi in ("current_assets", "current_liabilities", "non_current_liabilities"):
-        peran = mapped.peran_akun(info)
+        peran = _peran_neraca(kode, info, kontrol)
         if seksi == "current_assets":
             return _KATA_KUNCI_PERAN.get(peran or "", "lancar") if peran in ("cash", "receivable", "inventory") else "lancar"
         panjang = seksi == "non_current_liabilities"
@@ -147,7 +159,7 @@ def _arus_kas(buku: mapped.Buku, tahun: int, n: int) -> Dict[str, Any]:
     return {"saldo_kas_awal_tahun": per_bulan[0]["begin_cash"], "per_bulan": per_bulan, "cash_accounts_mapped": bool(kas)}
 
 
-def susun_laporan_bulanan(buku: mapped.Buku, tahun: int, hari_ini: Optional[date] = None) -> Dict[str, Any]:
+def susun_laporan_bulanan(buku: mapped.Buku, tahun: int, hari_ini: Optional[date] = None, kontrol: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     n = bulan_terakhir(buku, tahun, hari_ini or date.today())
     ujung = [_akhir(tahun, b) for b in range(1, 13)]
     sisa = [0.0] * (12 - n)
@@ -170,8 +182,9 @@ def susun_laporan_bulanan(buku: mapped.Buku, tahun: int, hari_ini: Optional[date
         for i, v in enumerate(nilai):
             tujuan[i] += v
         tb[kode] = {
-            "nama_akun": info["name"], "kategori": kategori, "sub_kategori": info["line"],
-            "kata_kunci": _kata_kunci(info), "ember": ember, "per_bulan": [_r(v) for v in nilai] + sisa,
+            # "Other" berarti akunnya tidak punya sub di COA; None membuat halaman memakai nama akunnya.
+            "nama_akun": info["name"], "kategori": kategori, "sub_kategori": None if info["line"] == "Other" else info["line"],
+            "kata_kunci": _kata_kunci(info, kode, kontrol), "ember": ember, "per_bulan": [_r(v) for v in nilai] + sisa,
         }
 
     laba_lalu = [buku.laba_tahun_lalu(ujung[i]) for i in range(n)]
@@ -227,7 +240,8 @@ def _tahun_lalu(t: date) -> date:
     return date(t.year - 1, t.month, akhir_lalu if t.day == akhir else min(t.day, akhir_lalu))
 
 
-def susun_kpi(buku: mapped.Buku, tahun: Optional[int] = None, cabang: Optional[str] = None, hari_ini: Optional[date] = None) -> Dict[str, Any]:
+def susun_kpi(buku: mapped.Buku, tahun: Optional[int] = None, cabang: Optional[str] = None, hari_ini: Optional[date] = None,
+              kontrol: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """8 kartu KPI Overview.
         Laba rugi  : 1 Januari s.d. `sampai` (YTD), sama dengan Profit & Loss "Year to Date", dibanding tanggal yang sama tahun lalu.
         Neraca     : saldo per `sampai`, sama dengan Balance Sheet, dibanding akhir bulan sebelumnya.
@@ -257,7 +271,7 @@ def susun_kpi(buku: mapped.Buku, tahun: Optional[int] = None, cabang: Optional[s
         return seri[-1], per(sampai.replace(day=1) - timedelta(days=1)), seri
 
     def peran(section: str, nama: str):
-        return saldo([(k, i) for k, i in akun if i["section"] == section and mapped.peran_akun(i) == nama], mapped.tampil)
+        return saldo([(k, i) for k, i in akun if i["section"] == section and _peran_neraca(k, i, kontrol) == nama], mapped.tampil)
 
     revenue = laba_rugi(lambda i: i["section"] == "revenue")
     gross = laba_rugi(lambda i: i["section"] in ("revenue", "cost_of_sales"))
@@ -281,4 +295,46 @@ def susun_kpi(buku: mapped.Buku, tahun: Optional[int] = None, cabang: Optional[s
             bs("Tax Payable", peran("current_liabilities", "tax_payable")),
         ],
         "meta": {"mesin": "mapped", "peringatan": peringatan},
+    }
+
+
+def _skor(nilai: Optional[float], target: float) -> Optional[int]:
+    """0-100: 100 kalau nilai mencapai target. None kalau rasionya tidak bisa dihitung."""
+    return None if nilai is None else max(0, min(100, round(nilai / target * 100)))
+
+
+def susun_angka_klien(buku: mapped.Buku, hari_ini: Optional[date] = None, kontrol: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """Angka utama 1 klien untuk halaman Clients, sama dengan kartu Overview. Skor hanya dari rasio yang bisa dihitung:
+    current ratio (target 2), margin laba bersih (15%), kas dibanding beban bulanan (3 bulan), modal dibanding utang (1x)."""
+    hari_ini = hari_ini or date.today()
+    tahun = hari_ini.year
+    kpi = susun_kpi(buku, tahun, None, hari_ini, kontrol)
+    n = kpi["bulan_sampai"]
+    if not n:
+        return {"has_data": False}
+    kartu = {k["label"]: k for k in kpi["kartu"]}
+    nilai = lambda nama: float(kartu[nama]["nilai"] or 0)  # noqa: E731
+    lap = susun_laporan_bulanan(buku, tahun, hari_ini, kontrol)
+    tb, bs, pl = lap["trial_balance_bulanan"], lap["balance_sheet_bulanan"], lap["laba_rugi_bulanan"]
+    i = n - 1
+    grup = lambda kategori, lancar: sum(a["per_bulan"][i] for a in tb.values() if a["kategori"] == kategori and (  # noqa: E731
+        not any(x in a["kata_kunci"] for x in ("tidak lancar", "jangka panjang"))) == lancar)
+    aset_lancar, utang_lancar = grup("ASET", True), grup("LIABILITAS", True)
+    utang, modal = bs["total_liabilitas"][i], bs["total_ekuitas"][i]
+    pendapatan, laba, kas = nilai("Total Revenue"), nilai("Net Profit"), nilai("Cash & Bank")
+    beban_bulanan = (pl["total_beban_ytd"][i] or 0) / n
+    skor = {
+        "liquidity": _skor(aset_lancar / utang_lancar if utang_lancar > 0 else None, 2),
+        "profitability": _skor(laba / pendapatan if pendapatan > 0 else None, .15),
+        "cash_flow": _skor(kas / beban_bulanan if beban_bulanan > 0 else None, 3),
+        "solvency": _skor(modal / utang if utang > 0 else None, 1),
+    }
+    ada = [v for v in skor.values() if v is not None]
+    bulanan = pl["total_pendapatan_bulanan"]
+    lalu = bulanan[i - 1] if i else 0
+    return {
+        "has_data": True, "as_of": kpi["sampai"], "revenue": pendapatan, "net_profit": laba, "cash": kas,
+        "ar": nilai("Accounts Receivable"), "ap": nilai("Accounts Payable"), "gross_margin": round(nilai("Gross Profit") / pendapatan * 100, 1) if pendapatan else 0.0,
+        "revenue_change": round((bulanan[i] - lalu) / abs(lalu) * 100, 1) if lalu else None, "trend": bulanan[max(0, n - 8):n],
+        "scores": {**skor, "overall": round(sum(ada) / len(ada)) if ada else None},
     }

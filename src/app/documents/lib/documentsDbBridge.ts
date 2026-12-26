@@ -202,7 +202,7 @@ export function useDocumentsDbData(): DocumentsBridgeData {
 
   const uploadDocuments = useCallback(
     async (files: File[], category?: DocumentType) => {
-      if (!activeClientId) throw new Error('Belum ada client yang dipilih.');
+      if (!activeClientId) throw new Error('Choose a company first.');
       // Satu file yang ditolak (mis. sudah ada di aplikasi) tidak menghentikan file lainnya.
       const gagal: string[] = [];
       for (const file of files) {
@@ -220,7 +220,7 @@ export function useDocumentsDbData(): DocumentsBridgeData {
 
   const downloadDocument = useCallback(
     async (doc: { id: string; name: string }) => {
-      if (!activeClientId) throw new Error('Belum ada client yang dipilih.');
+      if (!activeClientId) throw new Error('Choose a company first.');
       await unduhDokumen(activeClientId, doc.id, doc.name);
     },
     [activeClientId]
@@ -228,7 +228,7 @@ export function useDocumentsDbData(): DocumentsBridgeData {
 
   const changeDocumentStatus = useCallback(
     async (documentId: string, status: DocumentStatus) => {
-      if (!activeClientId) throw new Error('Belum ada client yang dipilih.');
+      if (!activeClientId) throw new Error('Choose a company first.');
       await ubahStatusDokumen(activeClientId, documentId, status);
       refetch();
     },

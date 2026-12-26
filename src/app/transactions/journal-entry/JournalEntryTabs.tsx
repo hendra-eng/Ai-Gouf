@@ -43,7 +43,7 @@ const DESCRIPTIONS: Record<TabKey, string> = {
   preview: 'Tinjau journal entry sebelum diposting ke buku besar.',
   exceptions: 'Kelola dan tindak lanjuti journal entry yang memerlukan review.',
   posted: 'Daftar journal entry yang telah diposting ke dalam sistem akuntansi.',
-  controls: 'Kelola jadwal jurnal, penguncian periode, dan kebijakan persetujuan.',
+  controls: 'Recurring journals, locked months, and who may approve.',
 };
 
 // Gaya tab -- mengikuti SalesClient.tsx (tema monokrom: garis bawah hitam, ikon garis tipis), tanpa garis abu panjang di bawah bar tab.

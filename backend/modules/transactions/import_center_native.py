@@ -112,7 +112,7 @@ class NativeContext:
             tax=self.account(v["tax_account"],{"LIABILITY"}) if v["tax_account"] else None
             if tax and (tax.id in {ar_account.id,revenue.id} or bc._jenis_kas(tax)):fail("Use a distinct output tax liability account.")
             tax_types={r["tax_code"] for r in rows}
-            if len(tax_types)!=1:fail("One tax code per invoice in V8; split mixed tax invoices or use native entry.")
+            if len(tax_types)!=1:fail("One tax code per invoice; split mixed tax invoices or use native entry.")
             payload=ar.InvoiceEntryRequest(client_id=cid,invoice_no=ref,invoice_date=day,due_date=p.parse_date(v["due_date"]) if v["due_date"] else None,payment_terms=v["payment_terms"],branch=v["branch"],customer_id=cust_id,customer_name=cust_name,currency="IDR",tax_type=v["tax_code"],tax_inclusive=p.parse_bool(v["tax_inclusive"]),notes=f"V8 batch import · {ref}",lines=[ar.BarisInvoiceIn(product_name=r["product"],description=r["description"] or None,quantity=1,unit_price=float(Decimal(r["amount"])),tax_code=r["tax_code"]) for r in rows],submit=False)
             values=[ar.hitung_baris(x,payload.tax_inclusive) for x in payload.lines]
             dpp=sum((x["dpp"] for x in values),ZERO);vat=sum((x["tax"] for x in values),ZERO)
@@ -134,7 +134,7 @@ class NativeContext:
             expenses=[self.account(r["expense_account"],EXPENSE|{"ASSET"} if self.flexible else EXPENSE) for r in rows]
             if any(bc._jenis_kas(a) or a.id in {ap.id,tax.id if tax else None} for a in expenses):fail("The purchase item account cannot be a cash, payable or VAT account.")
             tax_types={r["tax_code"] for r in rows}
-            if len(tax_types)!=1:fail("One tax code per bill in V8; split mixed tax bills or use native entry.")
+            if len(tax_types)!=1:fail("One tax code per bill; split mixed tax bills or use native entry.")
             payload=purchase.BillIn(management_client_id=cid,purchase_no=ref,purchase_date=day,invoice_date=day,invoice_number=v["invoice_number"],vendor_name=v["vendor"],source_doc_type="Invoice",source_ref=ref,description=f"V8 batch import · {ref}",currency="IDR",due_date=p.parse_date(v["due_date"]) if v["due_date"] else None,tax_inclusive=p.parse_bool(v["tax_inclusive"]),ap_account_code=ap.acc_no,tax_account_code=tax.acc_no if tax else None,submit=False,lines=[purchase.BillLineIn(description=r["description"],account_code=a.acc_no,quantity=1,unit_price=float(Decimal(r["amount"])),tax_code=r["tax_code"]) for r,a in zip(rows,expenses)])
             built=purchase._validasi_dan_susun(s,payload,None,owner_id=user["id"])
             if "errors" in built:fail("; ".join(x["message"] for x in built["errors"]))
@@ -240,7 +240,7 @@ class NativeContext:
             s.add(obj);s.flush()
             for i,(a,r) in enumerate(zip(plan["accounts"],plan["rows"]),1):
                 s.add(db.JournalEntryDraftLine(draft_id=obj.id,client_id=cid,line_no=i,account_code=a.acc_no,account_name=a.account_name,description=r["description"],debit=Decimal(r["debit"]),credit=Decimal(r["credit"]),**{k:r.get(k) or None for k in DIMENSIONS},created_by=uid))
-            db._log_je(s,obj,"Created","Draft created by V8 import center",user_name(user),uid);number=obj.je_number
+            db._log_je(s,obj,"Created","Draft created by Import Center",user_name(user),uid);number=obj.je_number
         else:
             obj=other._simpan(s,cid,plan["payload"],user);obj.source="import"
             if obj.total_debit!=plan["total"] or obj.total_credit!=plan["total"]:fail("Other native total differs from validated preview.")

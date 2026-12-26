@@ -85,15 +85,15 @@ function ExportPreviewInner({ side }: { side: ArApSide }) {
       if (jenis === 'aging') {
         const rep = await fetchArApAging(side, kid, { as_of: asOf, include_zero: nol && grup === SEMUA, include_details: detail });
         const rows = grup === SEMUA ? rep.rows
-          : grup === TELAT ? rep.rows.filter(r => r.total - r.buckets.current > 0)
+          : grup === TELAT ? rep.rows.filter(r => r.buckets['1_30'] + r.buckets['31_60'] + r.buckets['61_90'] + r.buckets['91_plus'] > 0)
             : rep.rows.filter(r => r.party === grup);
-        const totals = { buckets: { current: 0, '1_30': 0, '31_60': 0, '61_90': 0, '91_plus': 0 }, total: 0 } as typeof rep.totals;
-        rows.forEach(r => { totals.total += r.total; (Object.keys(totals.buckets) as (keyof typeof totals.buckets)[]).forEach(b => { totals.buckets[b] += r.buckets[b]; }); });
+        const totals = { buckets: { current: 0, '1_30': 0, '31_60': 0, '61_90': 0, '91_plus': 0 }, unapplied: 0, total: 0 } as typeof rep.totals;
+        rows.forEach(r => { totals.total += r.total; totals.unapplied = (totals.unapplied ?? 0) + (r.unapplied ?? 0); (Object.keys(totals.buckets) as (keyof typeof totals.buckets)[]).forEach(b => { totals.buckets[b] += r.buckets[b]; }); });
         const report = { ...rep, rows, totals };
         doc = await buildAgingPdf({ cfg, header, report, includeSummary: ringkasan, includeDetails: detail, partyFilterLabel: labelGrup, paper: kertas, orientation: arah });
         excelRef.current = () => downloadAgingXlsx(cfg, header.clientName, report, detail);
       } else if (jenis === 'open_list') {
-        const semua = await fetchArApDocs(side, kid, { as_of: asOf, only_open: true });
+        const semua = await fetchArApDocs(side, kid, { as_of: asOf, only_open: true, include_journals: true });
         const docs = (grup === SEMUA ? semua : grup === TELAT ? semua.filter(d => d.days_overdue > 0) : semua.filter(d => d.party === grup))
           .sort((a, b) => a.party.localeCompare(b.party) || a.due_date.localeCompare(b.due_date));
         doc = await buildDocListPdf({ cfg, header, asOf, docs, partyFilterLabel: labelGrup, paper: kertas, orientation: arah });

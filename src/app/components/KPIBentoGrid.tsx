@@ -282,8 +282,8 @@ export default function KPIBentoGrid({
       {viewMode !== 'Actual' && (
         <p className="mb-2 text-xs font-medium text-neutral-500">
           {viewMode === 'Budget'
-            ? t('Menampilkan nilai Anggaran (YTD) vs Aktual pada 4 kartu P&L — kartu lain tetap Aktual')
-            : t('Menampilkan nilai Tahun Lalu (periode sama) vs Aktual pada 4 kartu P&L — kartu lain tetap Aktual')}
+            ? t('Revenue, profit, and EBITDA show the budget to date against actual. The other cards stay actual.')
+            : t('Revenue, profit, and EBITDA show the same period last year against actual. The other cards stay actual.')}
         </p>
       )}
       <div className={kpiGridClass(8)}>

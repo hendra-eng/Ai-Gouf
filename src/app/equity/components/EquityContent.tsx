@@ -6,12 +6,8 @@ import BalanceValidationCard from '@/components/ui/BalanceValidationCard';
 import Icon from '@/components/ui/AppIcon';
 import { useCurrency, formatMoney } from '@/lib/currency';
 import { useEquityData } from '../lib/useEquityData';
-// [BARU] Transaksi ekuitas (Classification, Transactions, Retained Earnings
-// Analysis, AI Insights) sekarang diturunkan dari SATU sumber transaksi
-// tunggal (TransactionsContext, yang sudah tersambung ke jurnal_posting
-// backend) lewat lib/equityBridge.ts -- pola identik dengan
-// liabilitiesBridge.ts di halaman Liabilities.
-import { useTransactions } from '@/app/transactions/context/TransactionsContext';
+import ExportMenu from '@/components/shared/ExportMenu';
+import { toTransaction, useLedgerLines } from '@/lib/ledgerLines';
 import {
   buildEquityAccountMap,
   equityTransactionRows,
@@ -32,7 +28,8 @@ export default function EquityContent() {
   const { fx } = useCurrency();
   // [BARU] Sambungkan ke client aktif -- lihat lib/useEquityData.ts.
   const equityData = useEquityData();
-  const { transactions } = useTransactions();
+  const { lines } = useLedgerLines('equity');
+  const transactions = useMemo(() => lines.map(toTransaction), [lines]);
 
   const eqMap = useMemo(
     () => buildEquityAccountMap(equityData.equityAccounts),
@@ -64,16 +61,19 @@ export default function EquityContent() {
     return Math.round(((equityData.totalEquity - equityData.totalEquityPrev) / Math.abs(equityData.totalEquityPrev)) * 1000) / 10;
   }, [equityData.totalEquity, equityData.totalEquityPrev]);
 
+  // Saldo laba per 1 Januari = saldo sekarang dikurangi mutasi tahun ini.
+  const saldoLabaAwal = useMemo(() => equityData.retainedEarnings - transactions.reduce((n, t) => (eqMap.get(t.accountCode)?.type === 'Profit Allocation' ? n + t.credit - t.debit : n), 0), [equityData.retainedEarnings, transactions, eqMap]);
+
   const retainedSteps = useMemo(
     () => retainedEarningsWaterfall({
-      retainedBeginning: equityData.retainedEarningsPrev + equityData.netIncomeYtdPrev,
+      retainedBeginning: saldoLabaAwal,
       retainedEnding: equityData.retainedEarnings + equityData.netIncomeYtd,
-      netIncomeYtd: equityData.netIncomeYtd - equityData.netIncomeYtdPrev,
+      netIncomeYtd: equityData.netIncomeYtd,
       dividendsPaid,
-      beginLabel: 'Prior period opening balance',
+      beginLabel: `1 Jan ${equityData.tahun}`,
       endLabel: `${equityData.periodLabel || 'Current period'} balance`,
     }),
-    [equityData.retainedEarnings, equityData.retainedEarningsPrev, equityData.netIncomeYtd, equityData.netIncomeYtdPrev, equityData.periodLabel, dividendsPaid],
+    [equityData.retainedEarnings, equityData.retainedEarningsPrev, equityData.netIncomeYtd, saldoLabaAwal, equityData.tahun, equityData.periodLabel, dividendsPaid],
   );
 
   const rp = (v: number) => fx(formatMoney(v, 'IDR'));
@@ -108,16 +108,17 @@ export default function EquityContent() {
         subtitle="Monitor shareholder equity, capital structure, and retained earnings movement"
         period={equityData.periodLabel || 'No posted data'}
         periodOptions={[equityData.periodLabel || 'No posted data']}
-        filters={[
-          { key: 'branch', label: 'Branch', options: ['All Branches','Jakarta HQ','Surabaya','Bandung','Medan'] },
-          { key: 'currency', label: 'Currency', options: ['IDR','USD','EUR'] },
-        ]}
+        actions={<ExportMenu spec={() => ({
+          title: 'Equity', subtitle: equityData.periodLabel, clientName: equityData.companyName ?? '', fileName: 'Equity',
+          columns: [{ header: 'Date', value: (r) => r.date, width: 14 }, { header: 'Journal', value: (r) => r.txId, width: 20 }, { header: 'Account', value: (r) => r.account, width: 28 }, { header: 'Type', value: (r) => r.type, width: 20 }, { header: 'Description', value: (r) => r.description, width: 40 }, { header: 'Change', type: 'money', value: (r) => r.amount }],
+          rows: txRows,
+        })} />}
       />
 
       {equityData.isSampleData && !equityData.loading && (
         <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-5">
           <Icon name="ExclamationTriangleIcon" size={16} className="flex-shrink-0" />
-          Showing sample data — select a client with posted journals to see real figures.
+          No journal has been posted for this company yet, so there are no figures to show.
         </div>
       )}
 

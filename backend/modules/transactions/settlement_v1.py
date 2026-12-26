@@ -192,7 +192,7 @@ class Create(BaseModel):
 def correction(s,cid,e):
     if not e.correction_id:return None
     c=s.query(CorrectionRequest).filter_by(id=e.correction_id,client_id=cid).with_for_update().first()
-    if not c or c.status!="approved" or (c.source_module,str(c.source_id),c.kind,c.amount,c.requested_date)!=(e.module,str(e.invoice_id),e.kind,e.amount,e.event_date):fail("V5 approved request must match the source, kind, date and amount.")
+    if not c or c.status!="approved" or (c.source_module,str(c.source_id),c.kind,c.amount,c.requested_date)!=(e.module,str(e.invoice_id),e.kind,e.amount,e.event_date):fail("Approved request must match the source, kind, date and amount.")
     return c
 @router.post("/events")
 def create(p:Create,user=Depends(_require_level_v1(3))):

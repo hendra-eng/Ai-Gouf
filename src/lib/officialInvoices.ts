@@ -17,9 +17,11 @@ export function toInvoice(d: ArApDoc, hariIni: string = todayIso()): Invoice {
   const status: Invoice['status'] = d.outstanding <= 0 ? 'Paid'
     : daysOverdue > 0 ? 'Overdue'
     : d.paid > 0 ? 'Partially Paid'
+    : d.no_due_date ? 'Open'      // dari jurnal: jatuh temponya tidak diketahui
     : selisihHari(hariIni, d.due_date) <= 7 ? 'Due Soon' : 'Open';
   return {
-    id: d.id, number: d.no, customerId: d.party, customerName: d.party, invoiceDate: d.date, dueDate: d.due_date,
+    id: d.id, number: d.no, customerId: d.party, customerName: d.party, invoiceDate: d.date, dueDate: d.no_due_date ? '' : d.due_date,   // '' = belum punya jatuh tempo; jangan dianggap jatuh tempo di tanggal jurnal
+    
     amount: d.total, paid: d.paid, outstanding: d.outstanding, daysOverdue, status,
     priority: status === 'Overdue' ? (daysOverdue > 45 ? 'Critical' : 'High') : status === 'Due Soon' ? 'Medium' : 'Low',
     accountManager: '—',
@@ -31,7 +33,7 @@ export function useOfficialInvoices(side: ArApSide): { invoices: Invoice[]; load
   const { activeClientId } = useActiveClient();
   const kid = activeClientId ? String(activeClientId) : null;
   const { data, loading, error, refresh } = useArApData<ArApDoc[]>(
-    kid ? `official:${side}:${kid}` : null, s => fetchArApDocs(side, kid!, {}, s), [],
+    kid ? `official:${side}:${kid}` : null, s => fetchArApDocs(side, kid!, { include_journals: true }, s), [],
   );
   const invoices = useMemo(() => data.map(d => toInvoice(d)), [data]);
   return { invoices, loading, error, refresh };

@@ -13,7 +13,7 @@ import {
 } from '@/lib/receivablesPayablesStore';
 import { downloadDocsCsv, downloadDocsXlsx } from './arapExport';
 import {
-  AgingBadge, btnSmall, Card, DocDrawer, DocStatusLabel, EmptyRow, Menu, MenuItem, NumberPager, sortRows, SortTh, useSort,
+  AgingBadge, btnSmall, Card, DocDrawer, DocStatusLabel, DueDate, JournalTag, EmptyRow, Menu, MenuItem, NumberPager, sortRows, SortTh, useSort,
 } from './arapSalesUi';
 import FilterSelect from '@/app/transactions/purchase/components/FilterSelect';
 import type { TabId } from './ArApWorkspace';
@@ -29,7 +29,7 @@ type Periode = 'all' | 'this_month' | 'last_month' | 'this_quarter' | 'this_year
 const PERIODE_LABEL: Record<Periode, string> = {
   all: 'All periods', this_month: 'This month', last_month: 'Last month', this_quarter: 'This quarter', this_year: 'This year', custom: 'Custom range',
 };
-const STATUS: DocStatus[] = ['open', 'partial', 'overdue', 'paid'];
+const STATUS: DocStatus[] = ['open', 'partial', 'overdue', 'paid', 'unapplied'];
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function rentang(p: Periode, asOf: string, dari: string, sampai: string): [string, string] | null {
@@ -88,8 +88,9 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
 
   // Ringkasan (mengikuti filter).
   const ring = useMemo(() => {
-    const n = { total: 0, totalN: 0, open: 0, openN: 0, overdue: 0, overdueN: 0, paid: 0, paidN: 0 };
+    const n = { total: 0, totalN: 0, open: 0, openN: 0, overdue: 0, overdueN: 0, paid: 0, paidN: 0, lepas: 0, lepasN: 0 };
     tersaring.forEach(d => {
+      if (d.status === 'unapplied') { n.lepas += d.outstanding; n.lepasN += 1; return; }
       n.total += d.total; n.totalN += 1; n.paid += d.paid;
       if (d.status === 'paid') n.paidN += 1;
       else if (d.status === 'overdue') { n.overdue += d.outstanding; n.overdueN += 1; } else { n.open += d.outstanding; n.openN += 1; }
@@ -123,6 +124,7 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
     { label: `Open ${cfg.docs}`, value: ring.open, n: ring.openN, icon: Clock, pct: pct(ring.open), danger: false },
     { label: `Overdue ${cfg.docs}`, value: ring.overdue, n: ring.overdueN, icon: Timer, pct: pct(ring.overdue), danger: true },
     { label: `${cfg.settled} Amount`, value: ring.paid, n: ring.paidN, icon: CheckCircle2, pct: pct(ring.paid), danger: false },
+    ...(ring.lepasN ? [{ label: `${cfg.settle}s Not Matched`, value: ring.lepas, n: ring.lepasN, icon: CreditCard, pct: null as number | null, danger: false }] : []),
   ];
 
   return (
@@ -168,7 +170,7 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
 
       <Card
         title={`${cfg.side === 'ar' ? 'Receivable Invoice' : 'Payable Bill'} List`}
-        subtitle={`Manage and monitor every ${cfg.sourceModule.toLowerCase()} ${cfg.doc.toLowerCase()} ${cfg.side === 'ar' ? 'issued to customers' : 'received from vendors'} (as of ${fmtDate(asOf)}).`}
+        subtitle={`Every ${cfg.doc.toLowerCase()} ${cfg.side === 'ar' ? 'issued to customers' : 'received from vendors'} (as of ${fmtDate(asOf)}).`}
         action={<>
           <label className="flex w-full items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 sm:w-80">
             <Search size={14} className="text-neutral-500" />
@@ -207,7 +209,7 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
                 variant="elegant" block className="mt-1" ariaLabel="Status"
                 value={status}
                 onChange={v => setStatus(v as 'all' | DocStatus)}
-                options={[{ value: 'all', label: 'All statuses' }, ...STATUS.map(s => ({ value: s, label: DOC_STATUS_LABEL[s] }))]}
+                options={[{ value: 'all', label: 'All statuses' }, ...STATUS.filter(s => s !== 'unapplied' || docs.some(d => d.status === s)).map(s => ({ value: s, label: s === 'unapplied' ? `${cfg.settle}s not matched` : DOC_STATUS_LABEL[s] }))]}
               />
             </div>
             <div className="text-xs font-medium text-neutral-900">
@@ -248,7 +250,7 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
         )}
 
         <div className="overflow-x-auto px-5">
-          <table className="w-full min-w-[1180px] text-xs">
+          <table className="w-full min-w-[1320px] text-xs">
             <thead>
               <tr className="bg-neutral-300 text-left text-xs text-black [&>th]:border-y [&>th]:border-neutral-800 [&>th]:py-2 [&>th]:font-bold">
                 <th className="w-10 px-3 py-2.5">
@@ -268,29 +270,30 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
             </thead>
             <tbody className="divide-y divide-neutral-300">
               {loading || halaman.length === 0 ? (
-                <EmptyRow cols={11} loading={loading} text={docs.length ? 'No matching items.' : `No posted ${cfg.sourceModule} ${cfg.docs.toLowerCase()} yet.`} />
+                <EmptyRow cols={11} loading={loading} text={docs.length ? 'No matching items.' : `No posted ${cfg.docs.toLowerCase()} yet.`} />
               ) : halaman.map(d => (
                 <tr key={d.id} className={`hover:bg-neutral-200 ${pilih.has(d.id) ? 'bg-neutral-100/50' : ''}`}>
                   <td className="px-3 py-2.5">
                     <input type="checkbox" aria-label={`Select ${d.no}`} className="accent-neutral-800" checked={pilih.has(d.id)} onChange={() => togglePilih(d.id)} />
                   </td>
                   <td className="max-w-[220px] truncate px-3 py-2.5 font-medium text-neutral-900" title={d.party}>{d.party}</td>
-                  <td className="px-3 py-2.5">
+                  <td className="whitespace-nowrap px-3 py-2.5">
                     <button type="button" onClick={() => setLihat(d)} className="text-sky-700 hover:underline">{d.no}</button>
+                    <JournalTag doc={d} />
                     {d.ref_no && d.ref_no !== d.no && <span className="block text-[11px] text-neutral-500">{d.ref_no}</span>}
                   </td>
                   <td className="px-3 py-2.5 whitespace-nowrap text-blue-700">{d.journal_voucher_no || (d.is_opening_balance ? 'Opening balance' : '—')}</td>
-                  <td className="px-3 py-2.5 text-neutral-500">{fmtDate(d.date)}</td>
-                  <td className={`px-3 py-2.5 ${d.days_overdue > 0 ? 'text-rose-600' : 'text-neutral-500'}`}>
-                    {fmtDate(d.due_date)}{d.due_date_estimated && <span className="ml-1 text-[10px] text-neutral-500" title="Estimated from payment terms">*</span>}
+                  <td className="whitespace-nowrap px-3 py-2.5 text-neutral-500">{fmtDate(d.date)}</td>
+                  <td className={`whitespace-nowrap px-3 py-2.5 ${d.days_overdue > 0 ? 'text-rose-600' : 'text-neutral-500'}`}>
+                    <DueDate doc={d} />
                   </td>
-                  <td className="px-3 py-2.5 text-right">
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right">
                     {rupiah(d.total)}
                     {d.foreign_total != null && d.currency && d.currency !== 'IDR' && (
                       <span className="block text-[10px] font-normal text-sky-700">{money(d.foreign_total, d.currency)}{d.exchange_rate ? ` @ ${d.exchange_rate.toLocaleString('id-ID', { maximumFractionDigits: 6 })}` : ''}</span>
                     )}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-semibold">
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold">
                     {rupiah(d.outstanding)}
                     {d.foreign_outstanding != null && d.currency && d.currency !== 'IDR' && (
                       <span className="block text-[10px] font-normal text-sky-700">{money(d.foreign_outstanding, d.currency)}</span>
@@ -300,7 +303,7 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
                   <td className="px-3 py-2.5">
                     {d.status === 'paid'
                       ? <span className="inline-flex rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Paid</span>
-                      : <AgingBadge bucket={d.bucket} />}
+                      : (d.no_due_date ? <span className="text-xs text-neutral-500">Not known</span> : <AgingBadge bucket={d.bucket} />)}
                   </td>
                   <td className="px-3 py-2.5"><DocStatusLabel status={d.status} /></td>
                   <td className="px-3 py-2.5">
@@ -329,13 +332,13 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
         </div>
         <NumberPager page={page} pageSize={size} total={tersaring.length} onPage={setPage} onPageSize={setSize} noun={cfg.docs.toLowerCase()} />
         <p className="px-5 pb-4 text-[11px] text-neutral-500">* Due date estimated from the payment terms because the {cfg.doc.toLowerCase()} has no due date.</p>
-        <DocDrawer cfg={cfg} doc={lihat} settlements={settlements} onClose={() => setLihat(null)} />
+        <DocDrawer cfg={cfg} clientId={clientId} doc={lihat} docs={docs} settlements={settlements} onClose={() => setLihat(null)} />
       </Card>
 
       <div className={kpiGridClass(kartu.length)}>
         {kartu.map(k => (
           <SimpleKpiCard key={k.label} label={k.label} value={rupiah(k.value)} icon={k.icon} danger={k.danger && k.value > 0}
-            note={`${k.n} ${k.n === 1 ? cfg.doc.toLowerCase() : cfg.docs.toLowerCase()}${k.pct !== null ? ` · ${k.pct}% of total` : ''}`} />
+            note={`${k.n} ${k.label.endsWith('Not Matched') ? `${cfg.settle.toLowerCase()}${k.n === 1 ? '' : 's'}` : k.n === 1 ? cfg.doc.toLowerCase() : cfg.docs.toLowerCase()}${k.pct !== null ? ` · ${k.pct}% of total` : ''}`} />
         ))}
       </div>
     </div>

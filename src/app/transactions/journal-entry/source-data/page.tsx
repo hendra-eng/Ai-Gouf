@@ -176,7 +176,7 @@ export default function SourceDataPage() {
       setFixing({
         row,
         entry: { id: row.id, jeNumber: 'AUTO', date: d.tanggal || '', postingDate: '', period: '', description: d.description || '', sourceType: 'Manual', sourceReference: d.reference || '', totalDebit: row.debit_total, totalCredit: row.credit_total, currency: 'IDR', status: 'draft', createdBy: '', createdDate: '', lastUpdated: '', notes: d.notes || undefined, isAdjustment: d.is_adjustment, adjustmentCategory: d.adjustment_category || '', reversalOf: '' },
-        lines: d.lines.map((l, i) => ({ id: String(i), accountCode: l.account_code || '', accountName: l.account_code ? l.account_name || '' : '', description: l.description || '', debit: Number(l.debit) || 0, credit: Number(l.credit) || 0, branch: l.branch, department: l.department, project: l.project, costCenter: l.cost_center || undefined })),
+        lines: d.lines.map((l, i) => ({ id: String(i), accountCode: l.account_code || '', accountName: l.account_code ? l.account_name || '' : '', description: l.description || '', debit: Number(l.debit) || 0, credit: Number(l.credit) || 0, party: l.party, branch: l.branch, department: l.department, project: l.project, costCenter: l.cost_center || undefined })),
       });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'The journal could not be opened');

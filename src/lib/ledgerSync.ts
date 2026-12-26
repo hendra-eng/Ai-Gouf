@@ -12,7 +12,7 @@ import { useQueryClient } from '@tanstack/react-query';
 export const LEDGER_EVENTS = [
   'gouf-journal-entry-changed', 'gouf-sales-changed', 'gouf-purchase-changed', 'gouf-bank-cash-changed',
   'gouf-fixed-assets-changed', 'gouf-inventory-changed', 'gouf-other-transaction-changed', 'gouf-arap-changed',
-  'gouf-fx-bank-changed', 'gouf-fx-revaluation-changed', 'gouf-tax-changed', 'gouf-coa-changed', 'gouf-client-data-changed',
+  'gouf-fx-bank-changed', 'gouf-fx-revaluation-changed', 'gouf-tax-changed', 'gouf-coa-changed', 'gouf-client-data-changed', 'gouf-control-changed',
 ] as const;
 
 const JEDA_MS = 400;          // simpan massal memancarkan banyak event berturut-turut -> cukup sekali muat

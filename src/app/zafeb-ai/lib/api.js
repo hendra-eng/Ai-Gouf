@@ -154,7 +154,7 @@ async function request(path, options = {}) {
         window.location.assign(`/login?next=${next}`);
       }
     }
-    throw new Error(detail.detail || `Request gagal (${res.status})`);
+    throw new Error((typeof detail.detail === "string" && detail.detail) || detail.message || `The request failed (${res.status}).`);
   }
   return res.json();
 }
@@ -252,7 +252,7 @@ export async function* prosesFileStream(file, jenisDokumen /* optional */, clien
 
   if (!res.ok || !res.body) {
     const detail = await res.json().catch(() => ({}));
-    throw new Error(detail.detail || `Request gagal (${res.status})`);
+    throw new Error((typeof detail.detail === "string" && detail.detail) || detail.message || `The request failed (${res.status}).`);
   }
 
   const reader = res.body.getReader();
@@ -418,7 +418,7 @@ export async function* prosesFileBatchStream(files, clientId, jenisDokumen /* op
 
   if (!res.ok || !res.body) {
     const detail = await res.json().catch(() => ({}));
-    throw new Error(detail.detail || `Request gagal (${res.status})`);
+    throw new Error((typeof detail.detail === "string" && detail.detail) || detail.message || `The request failed (${res.status}).`);
   }
 
   const reader = res.body.getReader();
@@ -835,7 +835,7 @@ export async function* chatStream(pesan, riwayat = [], ringkasanData = [], clien
 
   if (!res.ok || !res.body) {
     const detail = await res.json().catch(() => ({}));
-    throw new Error(detail.detail || `Request gagal (${res.status})`);
+    throw new Error((typeof detail.detail === "string" && detail.detail) || detail.message || `The request failed (${res.status}).`);
   }
 
   // [BARU] Respons non-streaming: satu JSON { jawaban } (atau { error }).
@@ -1465,6 +1465,11 @@ export async function auditLogClient(clientId, limit = 200) {
  * (dulu /api/client/{client_id}/audit), dipetakan ke tipe
  * AuditFinding/Stage/Activity/Evidence oleh src/app/audit/lib/auditBridge.ts.
  */
+/** Siapa membuat / memposting Journal Entry apa. Backend: modules/management/audit_center_v1.py */
+export async function jejakAuditClient(clientId, limit = 200) {
+  return request(`/api/v1/intelligence/getAuditTrail?client_id=${clientId}&limit=${limit}`);
+}
+
 export async function auditDataClient(clientId) {
   return request(`/api/v1/intelligence/getAudit?client_id=${clientId}`);
 }
@@ -1897,7 +1902,7 @@ export async function exportLaporan18Sheet(clientId, opsi) {
   if (!res.ok) {
     // Error dari endpoint ini tetap JSON (HTTPException FastAPI), beda dari respons sukses (file).
     const detail = await res.json().catch(() => ({}));
-    throw new Error(detail.detail || `Request gagal (${res.status})`);
+    throw new Error((typeof detail.detail === "string" && detail.detail) || detail.message || `The request failed (${res.status}).`);
   }
 
   const blob = await res.blob();
@@ -1955,7 +1960,7 @@ export async function exportLaporan18SheetJson(clientId, opsi) {
 
   if (!res.ok) {
     const detail = await res.json().catch(() => ({}));
-    throw new Error(detail.detail || `Request gagal (${res.status})`);
+    throw new Error((typeof detail.detail === "string" && detail.detail) || detail.message || `The request failed (${res.status}).`);
   }
 
   return res.json();
@@ -2081,7 +2086,7 @@ export async function downloadCalk(clientId, calkId, format = "pdf") {
 
   if (!res.ok) {
     const detail = await res.json().catch(() => ({}));
-    throw new Error(detail.detail || `Request gagal (${res.status})`);
+    throw new Error((typeof detail.detail === "string" && detail.detail) || detail.message || `The request failed (${res.status}).`);
   }
 
   const blob = await res.blob();
@@ -2598,7 +2603,7 @@ export async function* generateKertasKerjaStream(files, clientId, tahun /* optio
 
   if (!res.ok || !res.body) {
     const detail = await res.json().catch(() => ({}));
-    throw new Error(detail.detail || `Request gagal (${res.status})`);
+    throw new Error((typeof detail.detail === "string" && detail.detail) || detail.message || `The request failed (${res.status}).`);
   }
 
   const reader = res.body.getReader();
@@ -2747,7 +2752,7 @@ export async function* aiBacaFileStream(file, pertanyaan) {
     // StreamingResponse dibuka) -- baca sebagai JSON di sini, BUKAN
     // sebagai stream teks.
     const detail = await res.json().catch(() => ({}));
-    throw new Error(detail.detail || `Request gagal (${res.status})`);
+    throw new Error((typeof detail.detail === "string" && detail.detail) || detail.message || `The request failed (${res.status}).`);
   }
 
   const reader = res.body.getReader();

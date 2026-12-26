@@ -3,17 +3,6 @@ import React from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import type { MonthlyAnalyticsRow } from '../lib/useAnalyticsData';
 
-const SAMPLE_DATA = [
-  { month: 'Jan', currentRatio: 2.12, quickRatio: 1.88 },
-  { month: 'Feb', currentRatio: 2.18, quickRatio: 1.94 },
-  { month: 'Mar', currentRatio: 2.24, quickRatio: 1.98 },
-  { month: 'Apr', currentRatio: 2.19, quickRatio: 1.92 },
-  { month: 'May', currentRatio: 2.31, quickRatio: 2.04 },
-  { month: 'Jun', currentRatio: 2.38, quickRatio: 2.12 },
-  { month: 'Jul', currentRatio: 2.35, quickRatio: 2.08 },
-  { month: 'Aug', currentRatio: 2.41, quickRatio: 2.12 },
-];
-
 interface Props { monthlyTrend?: MonthlyAnalyticsRow[]; }
 
 const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?: Array<{ name: string; value: number; color: string }>; label?: string }) => {
@@ -34,7 +23,7 @@ const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?:
 export default function LiquidityChartInner({ monthlyTrend }: Props) {
   const data = monthlyTrend && monthlyTrend.length > 0
     ? monthlyTrend.map((row) => ({ month: row.month, currentRatio: row.currentRatio, quickRatio: row.quickRatio }))
-    : SAMPLE_DATA;
+    : [];
   const maxVal = Math.max(3, ...data.map((d) => Math.max(d.currentRatio, d.quickRatio)) , 0);
 
   return (

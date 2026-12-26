@@ -129,38 +129,38 @@ export function useLiabilitiesData(): LiabilitiesData {
     const kpiCards: LiabKpiCard[] = [
       {
         label: 'TOTAL LIABILITIES', value: rp(totalNow), subValue: `Jan\u2013${NAMA_BULAN[lastIdx]} ${tahun} YTD`,
-        change: pctChange(totalNow, totalPrev), changeLabel: 'vs prev period', sparkData: sparkline(liabilitas), status: 'neutral',
+        change: pctChange(totalNow, totalPrev), changeLabel: 'vs last month', sparkData: sparkline(liabilitas), status: 'neutral',
       },
       {
         label: 'CURRENT LIABILITIES', value: rp(currentNow),
         subValue: totalNow > 0 ? `${Math.round((currentNow / totalNow) * 1000) / 10}% of total liabilities` : '',
-        change: pctChange(currentNow, currentPrev), changeLabel: 'vs prev period', sparkData: sparkline(currentLiab), status: 'neutral',
+        change: pctChange(currentNow, currentPrev), changeLabel: 'vs last month', sparkData: sparkline(currentLiab), status: 'neutral',
       },
       {
         label: 'NON-CURRENT LIABILITIES', value: rp(nonCurrentNow),
         subValue: totalNow > 0 ? `${Math.round((nonCurrentNow / totalNow) * 1000) / 10}% of total liabilities` : '',
-        change: pctChange(nonCurrentNow, nonCurrentPrev), changeLabel: 'vs prev period', sparkData: sparkline(nonCurrentLiab), status: 'neutral',
+        change: pctChange(nonCurrentNow, nonCurrentPrev), changeLabel: 'vs last month', sparkData: sparkline(nonCurrentLiab), status: 'neutral',
       },
       {
         label: 'ACCOUNTS PAYABLE', value: rp(apNow), subValue: '',
-        change: pctChange(apNow, apPrev), changeLabel: 'vs prev period', sparkData: sparkline(apAccounts), status: 'neutral',
+        change: pctChange(apNow, apPrev), changeLabel: 'vs last month', sparkData: sparkline(apAccounts), status: 'neutral',
       },
       {
         label: 'TAX PAYABLE', value: rp(taxNow), subValue: '',
-        change: pctChange(taxNow, taxPrev), changeLabel: 'vs prev period', sparkData: sparkline(taxAccounts),
+        change: pctChange(taxNow, taxPrev), changeLabel: 'vs last month', sparkData: sparkline(taxAccounts),
         status: taxNow > 0 ? 'warning' : 'neutral', highlight: taxNow > 0,
       },
       {
         label: 'SHORT-TERM DEBT', value: rp(shortDebtNow), subValue: 'Due within 12 months',
-        change: pctChange(shortDebtNow, shortDebtPrev), changeLabel: 'vs prev period', sparkData: sparkline(shortDebtAccounts), status: 'neutral',
+        change: pctChange(shortDebtNow, shortDebtPrev), changeLabel: 'vs last month', sparkData: sparkline(shortDebtAccounts), status: 'neutral',
       },
       {
         label: 'LONG-TERM DEBT', value: rp(longDebtNow), subValue: 'Maturity > 12 months',
-        change: pctChange(longDebtNow, longDebtPrev), changeLabel: 'vs prev period', sparkData: sparkline(longDebtAccounts), status: 'neutral',
+        change: pctChange(longDebtNow, longDebtPrev), changeLabel: 'vs last month', sparkData: sparkline(longDebtAccounts), status: 'neutral',
       },
       {
         label: 'TOTAL DEBT', value: rp(totalDebtNow), subValue: '',
-        change: pctChange(totalDebtNow, totalDebtPrev), changeLabel: 'vs prev period', sparkData: sparkline(totalDebtAccounts), status: 'neutral',
+        change: pctChange(totalDebtNow, totalDebtPrev), changeLabel: 'vs last month', sparkData: sparkline(totalDebtAccounts), status: 'neutral',
       },
     ];
 
@@ -191,9 +191,10 @@ export function useLiabilitiesData(): LiabilitiesData {
       color: COMPOSITION_COLORS[i % COMPOSITION_COLORS.length],
     }));
 
-    const periodLabel = `As of ${NAMA_BULAN[lastIdx]} 30, ${tahun}`;
-    const totalEquity = sumAt(ekuitas, lastIdx);
+    const periodLabel = `As of ${new Date(tahun, lastIdx + 1, 0).getDate()} ${NAMA_BULAN[lastIdx]} ${tahun}`;
     const netIncomeYtd = labaBersihYtd?.[lastIdx] || 0;
+    // Termasuk laba tahun berjalan, sama dengan Balance Sheet. Tanpa itu modal terbaca minus dan rasionya hilang.
+    const totalEquity = sumAt(ekuitas, lastIdx) + netIncomeYtd;
 
     return {
       loading, isSampleData: false, companyName, periodLabel,

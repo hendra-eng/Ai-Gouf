@@ -11,9 +11,10 @@ from typing import Any, Dict, List, Optional, Tuple
 from uuid import UUID
 from pydantic import BaseModel, Field
 from sqlalchemy import func, text
+from sqlalchemy.orm import object_session
 import db_client as dbc
 from ..api_response import gagal, sukses
-from ..financial_statements import dimensi
+from ..financial_statements import coa_guess, dimensi
 from ..logging_config import get_module_logger
 
 logger = get_module_logger("transactions_bank_cash_v1")
@@ -126,13 +127,29 @@ def _kunci_klien(session, client_id: str) -> None:
     session.execute(text("select pg_advisory_xact_lock(hashtext(:k))"), {"k": f"bank-cash:{client_id}"})
 
 
+def _awalan_kas(akun: Any) -> set:
+    """Awalan nomor akun kas milik klien, dihitung sekali per session."""
+    s = object_session(akun)
+    if s is None:
+        return set()
+    simpan = s.info.setdefault("awalan_kas", {})
+    kid = str(akun.client_id)
+    if kid not in simpan:
+        simpan[kid] = set()   # query di bawah boleh memicu autoflush; jangan berulang
+        simpan[kid] = coa_guess.awalan_kas(s.query(COA.acc_no, COA.account_name).filter(COA.client_id == akun.client_id, COA.deleted_at.is_(None)).all())
+    return simpan[kid]
+
+
 def _jenis_kas(akun: Any) -> Optional[str]:
     """bank / cash_on_hand / petty_cash / transit untuk akun Kas & Setara Kas; None untuk akun lain."""
     kode = (akun.standard_account_code or "").strip().lower()
     if kode in _JENIS_KAS:
         return _JENIS_KAS[kode]
-    if (akun.account_sub or "").strip().upper() != SUB_AKUN_KAS:
-        return None
+    sub = (akun.account_sub or "").strip().upper()
+    if sub != SUB_AKUN_KAS:
+        # COA tanpa kode standar dan tanpa sub: dikenali dari nama / nomor akun, sama dengan Statement Mapping.
+        if kode or sub or not coa_guess.kas(akun.acc_no, akun.account_name, akun.account_classification, _awalan_kas(akun)):
+            return None
     nama = (akun.account_name or "").lower()
     if "transit" in nama or "perjalanan" in nama or "clearing" in nama:
         return "transit"

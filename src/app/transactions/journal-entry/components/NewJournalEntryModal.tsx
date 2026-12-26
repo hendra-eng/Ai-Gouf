@@ -20,6 +20,7 @@ import JeAmountInput from './JeAmountInput';
 import { bacaNominal, tulisNominal } from '@/lib/jeAmount';
 import { advanced, companyQuery, type Preference, type SharedLayout } from '@/lib/advancedTransactions';
 import { accNoDariKode, kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import { fetchControlAccounts, fetchPartyNames } from '@/lib/controlStore';
 
 // Jumlah baris jurnal yang langsung tersedia saat form dibuka. Tetap bisa
 // dikurangi sampai minimal 2 (syarat 1 debit + 1 kredit); baris kosong baru muncul sendiri saat baris terakhir diisi.
@@ -39,10 +40,12 @@ interface LineDraft {
   branch: string;
   department: string;
   project: string;
+  /** Vendor / customer, hanya diminta untuk akun AR / AP. */
+  party?: string;
 }
 
 function baris_kosong(key: number): LineDraft {
-  return { key, account_code: '', account_name: '', description: '', debit: '', credit: '', cost_center: '', branch: '', department: '', project: '' };
+  return { key, account_code: '', account_name: '', description: '', debit: '', credit: '', cost_center: '', branch: '', department: '', project: '', party: '' };
 }
 
 function periodeDariTanggal(iso: string): string {
@@ -62,7 +65,7 @@ export default function NewJournalEntryModal({
   clientId,
   createdByName,
   onClose,
-  editing, duplicate, inline = false, fromFile = false, onCreated,
+  editing, duplicate, inline = false, fromFile = false, heading, onCreated,
 }: {
   clientId: string;
   createdByName: string;
@@ -73,6 +76,8 @@ export default function NewJournalEntryModal({
   duplicate?: { entry: JeUiEntry; lines: JeUiLine[] };
   /** `duplicate` berasal dari file upload yang perlu diperbaiki: tanggal, referensi dan catatannya ikut dipakai. */
   fromFile?: boolean;
+  /** Judul form kalau jurnalnya disiapkan halaman lain (mis. Payroll). */
+  heading?: string;
   onCreated?: (jeNumber: string) => void | Promise<void>;
 }) {
   const isEdit = !!editing;
@@ -106,6 +111,7 @@ export default function NewJournalEntryModal({
         branch: l.branch ?? '',
         department: l.department ?? '',
         project: l.project ?? '',
+        party: l.party ?? '',
       }))
     : Array.from({ length: DEFAULT_LINE_COUNT }, (_, i) => baris_kosong(i + 1)));
   // Kolom cabang, departemen, proyek dan cost center hanya muncul kalau dipakai, supaya tabelnya tetap ringkas.
@@ -201,6 +207,27 @@ export default function NewJournalEntryModal({
     }
   };
 
+  // Akun AR / AP: minta nama customer / vendor, supaya utang dan piutangnya bisa dirinci di halaman AR / AP.
+  const [kontrol, setKontrol] = useState<Record<string, 'ar' | 'ap'>>({});
+  const [pihak, setPihak] = useState<{ ar?: string[]; ap?: string[] }>({});
+  useEffect(() => {
+    if (!companyAtOpen) return;
+    const ctl = new AbortController();
+    fetchControlAccounts(companyAtOpen, ctl.signal)
+      .then(d => setKontrol(Object.fromEntries(d.accounts.filter(a => a.role === 'ar' || a.role === 'ap').map(a => [a.account_code, a.role as 'ar' | 'ap']))))
+      .catch(() => { /* tanpa daftar ini form tetap berjalan, hanya kolom namanya tidak muncul */ });
+    return () => ctl.abort();
+  }, [companyAtOpen]);
+  const sisiPihak = (l: LineDraft): 'ar' | 'ap' | undefined => (l.account_code ? kontrol[accNoDariKode(l.account_code)] : undefined);
+  const sisiDipakai = Array.from(new Set(lines.map(sisiPihak).filter((x): x is 'ar' | 'ap' => !!x))).sort().join(',');
+  useEffect(() => {
+    if (!companyAtOpen || !sisiDipakai) return;
+    const ctl = new AbortController();
+    (sisiDipakai.split(',') as ('ar' | 'ap')[]).forEach(k => {
+      fetchPartyNames(k, companyAtOpen, ctl.signal).then(d => setPihak(p => ({ ...p, [k]: d.parties.map(x => x.name).filter(n => n !== '(NO NAME)') }))).catch(() => {});
+    });
+    return () => ctl.abort();
+  }, [companyAtOpen, sisiDipakai]);
   const blank = (l: LineDraft) => ![l.account_code,l.account_name,l.description,l.cost_center,l.branch,l.department,l.project,l.debit,l.credit].some(v => v.trim());
   const lineError = (l: LineDraft) => {
     if (blank(l)) return '';
@@ -328,7 +355,7 @@ export default function NewJournalEntryModal({
     const name=templateName.trim(); const rows=lines.filter(l=>!blank(l));
     if (!name || rows.length<2 || rows.some(l=>!coaByAccNo.has(accNoDariKode(l.account_code)))) {toast.error('Enter a template name and at least two valid account rows'); return;}
     if (savedTemplates[name] && !window.confirm('Replace existing template?')) return;
-    const next={...savedTemplates,[name]:rows.map(l=>({...l,debit:'',credit:'',description:'',cost_center:'',branch:'',department:'',project:''}))};
+    const next={...savedTemplates,[name]:rows.map(l=>({...l,debit:'',credit:'',description:'',cost_center:'',branch:'',department:'',project:'',party:''}))};
     try {localStorage.setItem(storageKey+':templates',JSON.stringify(next)); setSavedTemplates(next); setTemplateName(''); toast.success('Account layout saved on this browser');} catch {toast.error('Browser storage unavailable');}
   };
   const kosongkan = () => {
@@ -376,6 +403,7 @@ export default function NewJournalEntryModal({
         branch: l.branch.trim() || undefined,
         department: l.department.trim() || undefined,
         project: l.project.trim() || undefined,
+        party: sisiPihak(l) ? l.party?.trim() || undefined : undefined,
       });
     }
     if (cleanedLines.length < 2 || !totals.balanced) {
@@ -434,7 +462,7 @@ export default function NewJournalEntryModal({
 
   return (
     <TransactionEditor inline={inline} label="Journal Entry" onKeyDown={e=>{if(e.altKey&&e.key==='Enter'&&!submitting){e.preventDefault();addLine();}}}>
-        <FormHeader title={isEdit ? `Edit Journal Entry · ${editing!.entry.jeNumber}` : fromFile ? 'Fix journal from file' : 'Add Journal Entry'} onBack={onClose} status={isEdit ? <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{editing!.entry.status}</span> : undefined} />
+        <FormHeader title={isEdit ? `Edit Journal Entry · ${editing!.entry.jeNumber}` : heading ?? (fromFile ? 'Fix journal from file' : 'Add Journal Entry')} onBack={onClose} status={isEdit ? <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">{editing!.entry.status}</span> : undefined} />
         <div className="space-y-4">
         {recovery && (
           <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -525,7 +553,8 @@ export default function NewJournalEntryModal({
               <button type="button" onClick={()=>importPaste(paste)} disabled={!paste.trim() || coaLoading} className="rounded-lg bg-[#0F7D4E] px-3 py-1.5 font-semibold text-white hover:bg-[#0B653E] disabled:opacity-50">Add these rows</button>
             </div>
           )}
-          <div className="overflow-x-auto" onPaste={pasteTable}>
+          {(['ar', 'ap'] as const).map(k => <datalist key={k} id={`je-party-${k}`}>{(pihak[k] ?? []).map(n => <option key={n} value={n} />)}</datalist>)}
+          <div className="relative overflow-x-auto" onPaste={pasteTable}>
             <table className={`w-full border-separate border-spacing-0 text-sm ${moreDims ? 'min-w-[1240px]' : 'min-w-[720px]'}`}>
               <thead>
                 <tr className="bg-neutral-300">
@@ -556,6 +585,10 @@ export default function NewJournalEntryModal({
                         />
                         {l.account_code && <span className="pointer-events-none absolute right-2.5 top-1/2 max-w-14 -translate-y-1/2 truncate text-xs tabular-nums text-neutral-500">{kodeAkun(l.account_code)}</span>}
                       </div>
+                      {sisiPihak(l) && (
+                        <input list={`je-party-${sisiPihak(l)}`} aria-label={`${sisiPihak(l) === 'ar' ? 'Customer' : 'Vendor'}, line ${idx + 1}`} maxLength={200} value={l.party ?? ''}
+                          onChange={e => updateLine(l.key, 'party', e.target.value)} placeholder={sisiPihak(l) === 'ar' ? 'Customer name' : 'Vendor name'} className={`${sel} mt-1.5`} />
+                      )}
                       {salah && <p className="mt-1 text-xs text-amber-800">{salah}</p>}
                     </td>
                     <td className="px-1 py-1.5 align-top"><input aria-label={`Description, line ${idx + 1}`} value={l.description} onChange={e => updateLine(l.key, 'description', e.target.value)} placeholder={blank(l) ? '' : description} className={sel} /></td>

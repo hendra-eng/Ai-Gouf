@@ -67,7 +67,7 @@ export default function ExchangeRatesClient() {
       <div className="mx-auto max-w-screen-2xl space-y-5 px-6 py-5 lg:px-8 xl:px-10">
         <PageHeading
           title="Exchange Rates"
-          description="Master kurs terhadap IDR (IDR per 1 unit mata uang asing). Dipakai semua klien dan terisi otomatis di form transaksi."
+          description="Rupiah for one unit of foreign currency. Used by every company and filled into transaction forms."
           actions={<>
             <button onClick={refreshSemua} className={btnOutline} aria-label="Refresh"><RefreshCcw size={14} className={list.loading ? 'animate-spin' : ''} /> Refresh</button>
             {bisaTulis && <>

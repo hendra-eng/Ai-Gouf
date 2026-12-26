@@ -54,7 +54,7 @@ export function MoneyInput({ value, onChange, disabled, autoFocus, className = '
   useEffect(() => { if (!fokus.current) setTeks(value ? angka.format(value) : ''); }, [value]);
   return (
     <div className={`flex items-center rounded-lg border px-2.5 ${disabled ? 'border-border bg-slate-50 text-muted-foreground' : 'border-border bg-card focus-within:border-[#22C55E] focus-within:ring-2 focus-within:ring-[#22C55E]/20'} ${className}`}>
-      <span className="text-xs text-muted-foreground">{prefix}</span>
+      <span className="whitespace-nowrap text-xs text-muted-foreground">{prefix}</span>
       <input
         value={teks} disabled={disabled} autoFocus={autoFocus} inputMode="decimal" placeholder="0"
         onFocus={() => { fokus.current = true; }}

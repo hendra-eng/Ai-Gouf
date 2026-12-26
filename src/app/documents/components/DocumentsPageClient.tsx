@@ -490,7 +490,7 @@ export default function DocumentsPageClient() {
   async function handleFilesSelected(files: FileList | null) {
     if (!files || files.length === 0) return;
     if (!activeClientId) {
-      toast.error('Pilih client aktif dulu', { description: 'Dokumen perlu terhubung ke satu client.' });
+      toast.error('Pilih client aktif dulu', { description: 'Choose the company this document belongs to.' });
       return;
     }
     setUploading(true);

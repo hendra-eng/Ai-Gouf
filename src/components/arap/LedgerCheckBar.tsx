@@ -1,27 +1,35 @@
 'use client';
 
-// Status kecocokan AR / AP dengan akun piutang / utang di Balance Sheet, plus dokumen penyebab selisihnya.
-// Backend: modules/finance/control_check.py (hanya membaca).
+// Status kecocokan AR / AP dengan akun piutang / utang di Trial Balance, dokumen penyebab selisihnya, dan hal yang perlu
+// dirapikan pada rincian yang berasal dari jurnal. Backend: modules/finance/control_check.py (hanya membaca).
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, ChevronDown, ExternalLink, Loader2 } from 'lucide-react';
-import { fetchLedgerCheck, fmtDate, rupiah, useArApData, type LedgerCheck, type LedgerCheckReason, type SideConfig } from '@/lib/receivablesPayablesStore';
+import { ExternalLink, Loader2 } from 'lucide-react';
+import { fetchLedgerCheck, fmtDate, rupiah, useArApData, type ArApDoc, type LedgerCheck, type LedgerCheckReason, type SideConfig } from '@/lib/receivablesPayablesStore';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import { fetchPartyNames, type PartyNames } from '@/lib/controlStore';
+import ControlCard, { type ControlNote } from '@/components/control/ControlCard';
+import { glLink } from '@/components/control/RegisterCheckCard';
+import { DueDatesDialog, MissingNamesDialog, NamesDialog, NO_NAME, PaymentsDialog } from './JournalItemDialogs';
 
 const KIND: Record<string, string> = {
   sales: 'Sales', purchase: 'Purchase', cash_bank: 'Cash & Bank', journal_entry: 'Journal Entry', other: 'Other', fixed_asset: 'Fixed Assets',
   inventory: 'Inventory', settlement: 'Settlement', opening: 'Opening balance', overpaid: 'Overpayment',
 };
 
-export default function LedgerCheckBar({ cfg, clientId, asOf }: { cfg: SideConfig; clientId: string; asOf: string }) {
+export default function LedgerCheckBar({ cfg, clientId, asOf, docs }: { cfg: SideConfig; clientId: string; asOf: string; docs: ArApDoc[] }) {
   useKodeAkun(); // re-render saat peta kode akun dimuat
   const [open, setOpen] = useState(false);
+  const [dialog, setDialog] = useState<'names' | 'missing' | 'due' | 'payments' | null>(null);
   const dasar = `${cfg.side}:${clientId}:${asOf}`;
   const ringkas = useArApData<LedgerCheck | null>(`lc:${dasar}`, s => fetchLedgerCheck(cfg.side, clientId, asOf, false, s), null);
   const rinci = useArApData<LedgerCheck | null>(open ? `lcd:${dasar}` : null, s => fetchLedgerCheck(cfg.side, clientId, asOf, true, s), null);
   const c = ringkas.data;
-  if (ringkas.error) return <p className="text-xs text-neutral-500">The comparison with the Balance Sheet could not be loaded: {ringkas.error}</p>;
+  // Nama mirip hanya relevan kalau ada rincian dari jurnal (nama dari Sales / Purchase dirapikan di sana).
+  const nama = useArApData<PartyNames | null>(c?.journal_lines ? `names:${cfg.side}:${clientId}` : null, s => fetchPartyNames(cfg.side, clientId, s), null);
+  const mirip = nama.data?.suggestions.length ?? 0;
+  if (ringkas.error) return <p className="text-xs text-neutral-500">The comparison with the Trial Balance could not be loaded: {ringkas.error}</p>;
   if (!c) return null;
 
   const satu = cfg.doc.toLowerCase();
@@ -38,29 +46,25 @@ export default function LedgerCheckBar({ cfg, clientId, asOf }: { cfg: SideConfi
     other_module: 'Posted to this account from another module',
   };
 
-  if (c.matched) {
-    return (
-      <p className="flex items-center gap-1.5 text-xs text-neutral-600">
-        <CheckCircle2 size={14} className="shrink-0 text-emerald-600" /> Matches the Balance Sheet: {rupiah(c.ledger)}
-      </p>
-    );
-  }
+  const pihak = cfg.party.toLowerCase();
+  const tanpaTempo = docs.filter(d => d.no_due_date && d.outstanding > 0).length;
+  const belumCocok = docs.filter(d => d.status === 'unapplied' && d.party !== NO_NAME);
+  const notes: ControlNote[] = [
+    ...(c.unnamed_lines ? [{ key: 'names', text: `${c.unnamed_lines.toLocaleString('id-ID')} journal ${c.unnamed_lines === 1 ? 'line has' : 'lines have'} no ${pihak} name, so the balance cannot be shown per ${pihak} yet.`, action: { label: 'Add the names', onClick: () => setDialog('missing') } }] : []),
+    ...(mirip ? [{ key: 'same', text: `${mirip} pair${mirip === 1 ? '' : 's'} of names look like the same ${pihak}.`, action: { label: 'Review names', onClick: () => setDialog('names') } }] : []),
+    ...(belumCocok.length ? [{ key: 'pay', text: <>{belumCocok.length} {cfg.settle.toLowerCase()}{belumCocok.length === 1 ? '' : 's'} from journals, {rupiah(-belumCocok.reduce((n, d) => n + d.outstanding, 0))}, not matched with {seSatu} yet.</>, action: { label: `Match ${cfg.settle.toLowerCase()}s`, onClick: () => setDialog('payments') } }] : []),
+    ...(tanpaTempo && !c.unnamed_lines ? [{ key: 'due', text: `${tanpaTempo} ${tanpaTempo === 1 ? satu : cfg.docs.toLowerCase()} from journals ${tanpaTempo === 1 ? 'has' : 'have'} no due date, so ${tanpaTempo === 1 ? 'its' : 'their'} age is not known.`, action: { label: 'Set due dates', onClick: () => setDialog('due') } }] : []),
+  ];
   const items = rinci.data?.items ?? [];
+  const beda = Math.abs(c.difference) >= 1;
   return (
-    <section className="rounded-[10px] border border-amber-300 bg-amber-50 text-neutral-900">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex w-full items-start gap-2.5 rounded-[10px] px-4 py-3 text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-700">
-        <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-700" />
-        <span className="min-w-0 flex-1">
-          The Balance Sheet shows <b className="whitespace-nowrap font-semibold">{rupiah(c.ledger)}</b>, but the {cfg.docs.toLowerCase()} here add up to <b className="whitespace-nowrap font-semibold">{rupiah(c.subledger)}</b>.
-          {' '}Difference: <b className="whitespace-nowrap font-semibold text-rose-600">{rupiah(c.difference)}</b>
-        </span>
-        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold">{open ? 'Hide' : 'See what causes it'} <ChevronDown size={14} className={open ? 'rotate-180' : ''} /></span>
-      </button>
-      {open && (
-        <div className="rounded-b-[10px] border-t border-amber-300 bg-white px-4 py-3">
+    <>
+    <ControlCard status={c.status} confirmed={c.confirmed} ledger={c.ledger} subledger={c.subledger} difference={c.difference}
+      here={`${cfg.docs} here`} notes={notes} open={open} onToggle={beda ? () => setOpen(o => !o) : undefined}
+      emptyHint={c.unnamed_lines ? null : `The Trial Balance has a balance, but there are no ${cfg.docs.toLowerCase()} here. If it is an opening balance, import the opening ${cfg.docs.toLowerCase()} in Chart of Accounts, Opening Balance.`}>
           <p className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-600">
-            {c.accounts.map(a => (
-              <Link key={a.code} href={`/reports/general-ledger?${new URLSearchParams({ account: a.code, start: `${asOf.slice(0, 4)}-01-01`, end: asOf, status_filter: 'posted' })}`} className="inline-flex items-center gap-1 hover:text-neutral-900 hover:underline">
+            {c.accounts.filter(a => Math.abs(a.balance) >= 0.005).map(a => (
+              <Link key={a.code} href={glLink(a.code, asOf)} className="inline-flex items-center gap-1 hover:text-neutral-900 hover:underline">
                 {kodeAkun(a.code)} {a.name}: {rupiah(a.balance)} <ExternalLink size={11} />
               </Link>
             ))}
@@ -71,7 +75,7 @@ export default function LedgerCheckBar({ cfg, clientId, asOf }: { cfg: SideConfi
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-xs">
                   <thead className="border-b border-neutral-300 text-left font-semibold text-neutral-600">
-                    <tr><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Document</th><th className="py-2 pr-3">Cause</th><th className="py-2 pr-3 text-right">Balance Sheet</th><th className="py-2 pr-3 text-right">{cfg.docs}</th><th className="py-2 text-right">Difference</th></tr>
+                    <tr><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Document</th><th className="py-2 pr-3">Cause</th><th className="py-2 pr-3 text-right">Trial Balance</th><th className="py-2 pr-3 text-right">{cfg.docs}</th><th className="py-2 text-right">Difference</th></tr>
                   </thead>
                   <tbody>
                     {items.map(b => (
@@ -89,8 +93,11 @@ export default function LedgerCheckBar({ cfg, clientId, asOf }: { cfg: SideConfi
                 {(rinci.data.item_count ?? 0) > items.length && <p className="pt-2 text-xs text-neutral-500">Showing the {items.length} largest of {rinci.data.item_count}.</p>}
               </div>
             )}
-        </div>
-      )}
-    </section>
+    </ControlCard>
+    {dialog === 'names' && <NamesDialog cfg={cfg} clientId={clientId} onClose={() => setDialog(null)} />}
+    {dialog === 'missing' && <MissingNamesDialog cfg={cfg} clientId={clientId} docs={docs} onClose={() => setDialog(null)} />}
+    {dialog === 'due' && <DueDatesDialog cfg={cfg} clientId={clientId} docs={docs} onClose={() => setDialog(null)} />}
+    {dialog === 'payments' && <PaymentsDialog cfg={cfg} clientId={clientId} docs={docs} onClose={() => setDialog(null)} onNames={() => setDialog('names')} />}
+    </>
   );
 }

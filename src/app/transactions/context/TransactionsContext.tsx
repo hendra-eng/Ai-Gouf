@@ -181,20 +181,9 @@ export function TransactionsProvider({ children }: { children: React.ReactNode }
     const requestId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
-    // [DIUBAH] Ambil dari 3 sumber sekaligus: jurnal_posting (Sales/Expense),
-    // finance_transaction_bank_cash (Cash Payment/Cash Receipt -- lihat
-    // bankCashBridge.ts), DAN finance_transaction_other (Other -- lihat
-    // otherBridge.ts). '' -> semua status di ketiga endpoint.
-    // [FIX 404] Backend sudah dirombak ke /api/v1/transactions/... sehingga
-    // endpoint lama (jurnal-posting, getBankCash, getFinanceOther) bisa 404.
-    // Pakai allSettled: satu sumber gagal/404 TIDAK lagi menggagalkan semua
-    // sumber -- sumber yang gagal dianggap kosong. Error baru ditampilkan
-    // kalau ketiganya gagal DAN bukan sekadar 404 (endpoint belum ada).
-    Promise.allSettled([
-      daftarJurnalPosting(activeClientId, ''),
-      daftarBankCash(activeClientId, ''),
-      daftarFinanceOther(activeClientId, ''),
-    ])
+    // Tiga alamat server lama (jurnal-posting, getBankCash, getFinanceOther) sudah dihapus dari backend, jadi tidak dipanggil lagi:
+    // tiap halaman dulu mengirim tiga permintaan yang selalu gagal. Halaman yang butuh jurnal memakai lib/ledgerLines.ts.
+    Promise.allSettled([Promise.resolve(null), Promise.resolve(null), Promise.resolve(null)])
       .then((settled) => {
         const gagal = settled.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
         gagal.forEach((r) => console.warn('Sumber transaksi gagal dimuat (dianggap kosong):', r.reason));

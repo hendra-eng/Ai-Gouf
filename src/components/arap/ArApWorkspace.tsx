@@ -57,7 +57,7 @@ export default function ArApWorkspace({ side }: { side: ArApSide }) {
   const overview = useArApData<ArApOverview | null>(
     kid ? `ov:${side}:${kid}:${asOf}:${trendMonths}` : null, s => fetchArApOverview(side, kid!, asOf, trendMonths, s), null,
   );
-  const docs = useArApData<ArApDoc[]>(kid ? `docs:${side}:${kid}:${asOf}` : null, s => fetchArApDocs(side, kid!, { as_of: asOf }, s), []);
+  const docs = useArApData<ArApDoc[]>(kid ? `docs:${side}:${kid}:${asOf}` : null, s => fetchArApDocs(side, kid!, { as_of: asOf, include_journals: true }, s), []);
   const settlements = useArApData<Settlement[]>(kid ? `st:${side}:${kid}` : null, s => fetchSettlements(side, kid!, undefined, s), []);
   // Tab Collections (AR): performa penagihan per bulan + antrean follow-up.
   const [colMonth, setColMonth] = useState(asOf.slice(0, 7));
@@ -113,34 +113,6 @@ export default function ArApWorkspace({ side }: { side: ArApSide }) {
               <RefreshCcw size={15} className={overview.loading || docs.loading ? 'animate-spin' : ''} />
             </button>
           </div>
-            </>
-          )}
-        />
-
-        {!kid && <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Select a client first (Switch Company in the top bar).</div>}
-        {error && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            <span>{error}</span>
-            <button type="button" onClick={refreshAll} className="font-semibold underline hover:no-underline">Retry</button>
-          </div>
-        )}
-
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-          <nav className={tabListCls}>
-            {tabs.map(t => {
-              const aktif = tab === t.id;
-              const Ikon = t.icon;
-              return (
-                <button key={t.id} type="button" onClick={() => setTab(t.id)}
-                  className={tabCls(aktif)}>
-                  <Ikon size={16} /> {t.label}
-                  {t.badge ? <span className={tabBadgeCls}>{t.badge}</span> : null}
-                </button>
-              );
-            })}
-          </nav>
-          <div className="flex flex-wrap items-center gap-2 pb-2 lg:pb-0">
-            <>
   <Link href={cfg.createDocHref} className={btnPrimary}><Plus size={16} /> {cfg.createDocLabel}</Link>
   <Link href={settlePath} className={btnOutline}><CreditCard size={16} /> Record {cfg.settle}</Link>
   <Menu width="w-64" button={open => (
@@ -157,15 +129,39 @@ export default function ArApWorkspace({ side }: { side: ArApSide }) {
       </>
     )}
   </Menu>
-  </>
+            </>
+          )}
+        />
+
+        {!kid && <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Select a client first (Switch Company in the top bar).</div>}
+        {error && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <span>{error}</span>
+            <button type="button" onClick={refreshAll} className="font-semibold underline hover:no-underline">Retry</button>
           </div>
+        )}
+
+        <div>
+          <nav className={tabListCls}>
+            {tabs.map(t => {
+              const aktif = tab === t.id;
+              const Ikon = t.icon;
+              return (
+                <button key={t.id} type="button" onClick={() => setTab(t.id)}
+                  className={tabCls(aktif)}>
+                  <Ikon size={16} /> {t.label}
+                  {t.badge ? <span className={tabBadgeCls}>{t.badge}</span> : null}
+                </button>
+              );
+            })}
+          </nav>
         </div>
 
         {tabCollections
           ? <CollectionKpiRow ov={overview.data} col={collections.data} loading={collections.loading && !collections.data} />
           : <KpiRow side={side} ov={overview.data} loading={overview.loading && !overview.data} variant={tab === 'invoices' ? 'invoices' : 'default'} />}
 
-        {kid && (tab === 'overview' || tab === 'invoices') && <LedgerCheckBar key={`${kid}:${side}`} cfg={cfg} clientId={kid} asOf={asOf} />}
+        {kid && (tab === 'overview' || tab === 'invoices') && <LedgerCheckBar key={`${kid}:${side}`} cfg={cfg} clientId={kid} asOf={asOf} docs={docs.data} />}
 
         {kid && tab === 'overview' && (
           <OverviewTab cfg={cfg} clientId={kid} asOf={asOf} ov={overview.data} docs={docs.data} loading={docs.loading && !docs.data.length}
@@ -263,7 +259,7 @@ function KpiRow({ side, ov, loading, variant }: { side: ArApSide; ov: ArApOvervi
       delta: <Delta now={k?.overdue ?? null} prev={k?.overdue_prev ?? null} goodWhenDown suffix={`${k?.overdue_count ?? 0} ${(k?.overdue_count ?? 0) === 1 ? cfg.doc.toLowerCase() : cfg.docs.toLowerCase()} overdue`} />,
     },
     variant === 'invoices' ? {
-      label: `Open ${cfg.docs} (Not Yet Due)`, value: rupiah((k?.total_outstanding ?? 0) - (k?.overdue ?? 0)), icon: FileText,
+      label: `Open ${cfg.docs} (Not Yet Due)`, value: rupiah((k?.total_outstanding ?? 0) - (k?.overdue ?? 0) - (k?.unapplied ?? 0)), icon: FileText,
       delta: <span className="text-[11px] text-neutral-500">{(k?.open_count ?? 0) - (k?.overdue_count ?? 0)} {cfg.docs.toLowerCase()} not yet due</span>,
     } : {
       label: cfg.kpi.month, value: rupiah(k?.collected_month), icon: History,

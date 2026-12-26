@@ -149,7 +149,7 @@ export function useReportRegistry(): ReportRegistryData {
 
   const addReport = useCallback(
     async (input: AddReportInput) => {
-      if (!activeClientId) throw new Error('Belum ada client yang dipilih.');
+      if (!activeClientId) throw new Error('Choose a company first.');
       await tambahReportRegistry(activeClientId, {
         name: input.name,
         category: input.category,
@@ -214,7 +214,7 @@ export function useReportSchedule(): ReportScheduleData {
 
   const addSchedule = useCallback(
     async (input: AddScheduleInput) => {
-      if (!activeClientId) throw new Error('Belum ada client yang dipilih.');
+      if (!activeClientId) throw new Error('Choose a company first.');
       await tambahReportSchedule(activeClientId, input);
       await invalidate();
     },
@@ -223,7 +223,7 @@ export function useReportSchedule(): ReportScheduleData {
 
   const changeScheduleStatus = useCallback(
     async (scheduleId: string, status: ScheduledReport['status']) => {
-      if (!activeClientId) throw new Error('Belum ada client yang dipilih.');
+      if (!activeClientId) throw new Error('Choose a company first.');
       await ubahStatusReportSchedule(activeClientId, scheduleId, status);
       await invalidate();
     },

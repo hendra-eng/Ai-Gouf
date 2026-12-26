@@ -14,6 +14,7 @@ import {
   type AgingBucket, type ArApDoc, type DocStatus, type Settlement, type SettlementStatus, type SideConfig,
 } from '@/lib/receivablesPayablesStore';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
+import JournalDocDrawer from './JournalDocDrawer';
 
 // Komponen kecil bersama halaman Accounts Receivable & Accounts Payable.
 
@@ -56,6 +57,18 @@ export function DocStatusLabel({ status }: { status: DocStatus }) {
 export function SettlementBadge({ status }: { status: SettlementStatus }) {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   return <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${SETTLEMENT_STATUS_STYLE[status]}`}>{SETTLEMENT_STATUS_LABEL[status]}</span>;
+}
+
+/** Tagihan / pembayaran yang berasal dari jurnal, bukan dari Sales / Purchase. */
+export function JournalTag({ doc }: { doc: ArApDoc }) {
+  if (!doc.source || doc.source === 'document') return null;
+  return <span className="ml-1.5 inline-flex rounded bg-neutral-200 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-neutral-700">{doc.source === 'cash_bank' ? 'Cash & Bank' : 'Journal'}</span>;
+}
+
+export function DueDate({ doc }: { doc: ArApDoc }) {
+  if (doc.status === 'unapplied' || doc.status === 'applied') return <>—</>;
+  if (doc.no_due_date) return <span className="text-neutral-500">Not set</span>;
+  return <>{fmtDate(doc.due_date)}{doc.due_date_estimated && <span className="ml-1 text-[10px] text-neutral-500" title="Estimated from payment terms">*</span>}</>;
 }
 
 export type SortDir = 'asc' | 'desc';
@@ -176,7 +189,7 @@ export function Menu({ button, children, align = 'right', width = 'w-56' }: {
     <div className="relative" ref={ref}>
       <div onClick={() => setOpen(o => !o)}>{button(open)}</div>
       {open && (
-        <div data-zafeb-action-dropdown="" className={`absolute z-30 mt-1 ${align === 'right' ? 'right-0' : 'left-0'} ${width} rounded-lg border border-neutral-300 bg-white p-1 shadow-lg`}>
+        <div role="menu" data-zafeb-action-dropdown="" className={`absolute z-30 mt-1 ${align === 'right' ? 'right-0' : 'left-0'} ${width} rounded-lg border border-neutral-300 bg-white p-1 shadow-lg`}>
           {children(() => setOpen(false))}
         </div>
       )}
@@ -191,8 +204,8 @@ export function MenuItem({ onClick, href, children, danger, disabled, strong }: 
 }) {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   const cls = `flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs ${danger ? 'text-rose-600 hover:bg-rose-50' : strong ? 'text-neutral-800 hover:bg-neutral-300 hover:text-neutral-900' : 'text-neutral-900 hover:bg-neutral-50'} ${disabled ? 'pointer-events-none opacity-40' : ''}`;
-  if (href) return <Link href={href} className={cls} onClick={onClick}>{children}</Link>;
-  return <button type="button" className={cls} onClick={onClick} disabled={disabled}>{children}</button>;
+  if (href) return <Link role="menuitem" href={href} className={cls} onClick={onClick}>{children}</Link>;
+  return <button role="menuitem" type="button" className={cls} onClick={onClick} disabled={disabled}>{children}</button>;
 }
 
 export function Drawer({ open, onClose, title, subtitle, children, footer }: {
@@ -252,11 +265,13 @@ export const btnOutline = 'inline-flex items-center justify-center gap-1.5 round
 export const btnSmall = 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-neutral-800 transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50';
 export const inputCls = 'w-full rounded-lg border-2 border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300 disabled:bg-neutral-50';
 
-export function DocDrawer({ cfg, doc, settlements, onClose }: {
-  cfg: SideConfig; doc: ArApDoc | null; settlements: Settlement[]; onClose: () => void;
+export function DocDrawer({ cfg, clientId, doc, docs, settlements, onClose }: {
+  cfg: SideConfig; clientId: string; doc: ArApDoc | null; docs: ArApDoc[]; settlements: Settlement[]; onClose: () => void;
 }) {
   useKodeAkun(); // re-render saat peta kode akun (Source Account Code) dimuat
   if (!doc) return null;
+  // Isi terbaru setelah disimpan; dokumen yang sudah hilang dari daftar tetap ditampilkan seperti terakhir dibuka.
+  if (doc.source && doc.source !== 'document') return <JournalDocDrawer cfg={cfg} clientId={clientId} doc={docs.find(d => d.id === doc.id) ?? doc} onClose={onClose} />;
   const kolom = cfg.side === 'ar' ? 'sales_invoice_id' : 'purchase_transaction_id';
   const riwayat = settlements
     .map(s => ({ s, amount: s.lines.filter(l => l[kolom] === doc.id).reduce((n, l) => n + l.amount, 0) }))
