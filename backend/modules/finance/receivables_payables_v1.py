@@ -332,6 +332,12 @@ def muat_lengkap(session, kid: str, sisi: Sisi, docs: Optional[List[Dok]] = None
     """Invoice / bill DAN tagihan yang dicatat lewat jurnal. Dipakai tampilan; Record Receipt / Payment, Settlement, dan FX tetap
     memakai _muat_dokumen, karena jurnal tidak bisa dilunasi dari sana."""
     from . import journal_items as ji
+    # `ingat` hanya dipasang permintaan yang cuma membaca (nav-badges): daftar yang sama tidak dihitung dua kali.
+    ingat = session.info.get("ingat_tagihan") if docs is None else None
+    if ingat is not None:
+        if (kid, sisi.kode) not in ingat:
+            ingat[(kid, sisi.kode)] = muat_lengkap(session, kid, sisi, _muat_dokumen(session, kid, sisi))
+        return ingat[(kid, sisi.kode)]
     docs = _muat_dokumen(session, kid, sisi) if docs is None else docs
     jurnal = ji.ke_dokumen(ji.muat(session, kid, sisi.kode, {d.pihak for d in docs}, {d.akun_kode for d in docs}))
     return sorted([*docs, *jurnal], key=lambda d: (d.tanggal, d.no)) if jurnal else docs

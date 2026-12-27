@@ -199,6 +199,7 @@ def _tambah_selisih(session, kid: str, hasil: Dict[str, Dict[str, Any]]) -> None
 
 def hitung_badges(session, kid: str) -> Dict[str, Dict[str, Any]]:
     hasil: Dict[str, Dict[str, Any]] = {}
+    session.info["ingat_tagihan"] = {}   # AR dan AP dibaca sekali untuk seluruh badge
     for kunci, fn in SINYAL.items():
         try:
             b = fn(session, kid)

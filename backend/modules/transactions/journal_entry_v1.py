@@ -62,7 +62,7 @@ import db_client as dbc
 from .final_access import require_company, source_access, sales_row_access, source_operation, legacy_record_access
 from ..auth.v1 import get_current_user_v1
 from ..management.clients_v1 import _require_level_v1  # satu definisi bersama (sebelumnya disalin di file ini)
-from ..api_response import gagal, sukses
+from ..api_response import gagal, sukses, sukses_daftar
 from ..logging_config import get_module_logger
 
 from . import je_controls as ctl
@@ -216,7 +216,7 @@ class JeDraftStatusActionRequest(BaseModel):
     """Approve / Post / Reject / Reopen / Hapus banyak draft sekaligus."""
     draft_ids: List[UUID] = Field(..., min_length=1, max_length=5000)
     warnings_acknowledged: bool = False
-    batch_ids: List[UUID] = Field(default_factory=list, max_length=20000, description="Khusus /post -- semua jurnal yang diposting bersama saat dikirim bertahap.")
+    batch_ids: List[UUID] = Field(default_factory=list, max_length=200000, description="Khusus /post -- semua jurnal yang diposting bersama saat dikirim bertahap.")
     posting_date: Optional[date] = Field(None, description="Khusus /post -- default = entry_date tiap jurnal.")
     reason: Optional[str] = Field(None, max_length=1000, description="Khusus /reject -- disimpan ke notes.")
 
@@ -498,10 +498,13 @@ def daftar_source_row(
     source_file_id: str = Query(..., description="ID file sumber (wajib)."),
     dengan_payload: bool = Query(False, description="Sertakan JSON baris debit/kredit (berat)."),
     termasuk_nonaktif: bool = Query(False),
+    compact: bool = Query(False, description="Kolom kosong tidak dikirim (file besar)."),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
     source_access(_current_user,dbc.JournalEntrySourceFile,source_file_id,1,include_deleted=termasuk_nonaktif)
     data = dbc.list_je_source_rows(source_file_id=source_file_id, termasuk_nonaktif=termasuk_nonaktif, dengan_payload=dengan_payload)
+    if compact:
+        return sukses_daftar(data)
     return sukses(data=data, message="OK")
 
 
@@ -518,6 +521,7 @@ def daftar_source_row(
 def promote_source_file_to_journals(
     source_file_id: str,
     limit: Optional[int] = Query(None, ge=1, le=5000, description="Maksimal jurnal baru per panggilan; ulangi selama `remaining` > 0. Kosong = semuanya."),
+    lanjutan: bool = Query(False, description="True pada panggilan kedua dan seterusnya: akun seluruh file sudah dicek di panggilan pertama."),
     current_user: Dict[str, Any] = Depends(_require_level_v1(3)),
 ):
     with source_operation(source_file_id):
@@ -530,6 +534,7 @@ def promote_source_file_to_journals(
                 client_id=current_user.get("id"),
                 created_by_name=current_user.get("nama") or current_user.get("username"),
                 limit=limit,
+                cek_ulang=not lanjutan,
             )
         except Exception as e:
             print(f"Error promote_source_file_to_journals: {e}")
@@ -917,6 +922,7 @@ def daftar_draft(
     management_client_id: Optional[UUID] = Query(None),
     status_filter: Optional[str] = Query(None, alias="status", description="draft/pending/approved/posted/rejected/exception"),
     termasuk_nonaktif: bool = Query(False),
+    compact: bool = Query(False, description="Kolom kosong tidak dikirim (puluhan ribu jurnal)."),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
     if management_client_id:
@@ -925,10 +931,12 @@ def daftar_draft(
             q=session.query(dbc.JournalEntryDraft).filter_by(management_client_id=str(management_client_id))
             if not termasuk_nonaktif: q=q.filter(dbc.JournalEntryDraft.deleted_at.is_(None))
             if status_filter: q=q.filter(dbc.func.lower(dbc.JournalEntryDraft.status)==status_filter.lower())
-            data=[dbc._je_row_ke_dict(d,dbc.CRUD_FIELDS_JE_DRAFT) for d in q.order_by(dbc.JournalEntryDraft.entry_date.desc()).all()]
+            data=dbc._je_daftar_ringan(q.order_by(dbc.JournalEntryDraft.entry_date.desc()),dbc.JournalEntryDraft,dbc.CRUD_FIELDS_JE_DRAFT)
     else:
         data = dbc.list_je_drafts(client_id=_current_user.get("id"), status=status_filter, termasuk_nonaktif=termasuk_nonaktif)
         data = [d for d in data if d.get("management_client_id") and dbc.user_has_client_access(_current_user.get("id"),d["management_client_id"],_current_user.get("role"))]
+    if compact:
+        return sukses_daftar(data)
     return sukses(data=data, message="OK")
 
 
@@ -953,6 +961,8 @@ def _jalankan_aksi_je(aksi: str, payload: JeDraftStatusActionRequest, current_us
     pesan = f"{len(hasil['done'])} journal(s) {kata}."
     if hasil["skipped"]:
         pesan += f" {len(hasil['skipped'])} skipped."
+    if len(payload.draft_ids) > 300:   # ribuan jurnal: layar hanya memerlukan id-nya
+        hasil["done"] = [{k: d.get(k) for k in ("id", "je_number", "status")} for d in hasil["done"]]
     return sukses(data=hasil, message=pesan)
 
 
@@ -1274,6 +1284,7 @@ def daftar_activity_log(
     client_id: Optional[str] = Query(None),
     draft_id: Optional[str] = Query(None),
     management_client_id: Optional[UUID] = Query(None),
+    limit: Optional[int] = Query(None, ge=1, le=20000, description="Hanya sekian aktivitas terbaru."),
     _current_user: Dict[str, Any] = Depends(get_current_user_v1),
 ):
     if management_client_id:
@@ -1284,7 +1295,7 @@ def daftar_activity_log(
         if management_client_id: q=q.filter(D.management_client_id==str(management_client_id))
         if draft_id: q=q.filter(D.id==draft_id)
         if not management_client_id and not draft_id: q=q.filter(L.client_id==_current_user.get("id"))
-        data=[dbc._je_row_ke_dict(l,dbc.CRUD_FIELDS_JE_ACTIVITY_LOG) for l,cid in q.order_by(L.created_at.desc()).all() if cid and dbc.user_has_client_access(_current_user.get("id"),cid,_current_user.get("role"))]
+        data=[dbc._je_row_ke_dict(l,dbc.CRUD_FIELDS_JE_ACTIVITY_LOG) for l,cid in q.order_by(L.created_at.desc()).limit(limit).all() if cid and dbc.user_has_client_access(_current_user.get("id"),cid,_current_user.get("role"))]
     return sukses(data=data, message="OK")
 
 

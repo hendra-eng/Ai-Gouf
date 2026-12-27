@@ -1,17 +1,17 @@
 {
  "ringkas": {
-  "dibuat": "2026-12-26T21:17:03",
+  "dibuat": "2026-12-27T00:19:19",
   "jumlah_halaman": 106,
   "jumlah_menu": 0,
   "jumlah_grup_menu": 0,
   "jumlah_file_tsx": 468,
-  "jumlah_tag_button": 1607,
+  "jumlah_tag_button": 1610,
   "total": {
-   "tombol": 2596,
+   "tombol": 2599,
    "tanpa_label": 123,
    "link": 403,
    "tab": 353,
-   "field": 1999
+   "field": 2000
   }
  },
  "menu": [],
@@ -20599,6 +20599,7 @@
    "field": [
     "month",
     "input:e.g. VAT return filed",
+    "input:JE number or description",
     "input:Monthly rent",
     "date",
     "label:Month",
@@ -22815,6 +22816,30 @@
      "tipe": "",
      "tujuan": "",
      "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Create all",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Leave out all",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Put all back",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
      "tooltip": "",
      "dinamis": false
     },

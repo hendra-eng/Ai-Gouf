@@ -83,6 +83,7 @@ from fastapi.responses import FileResponse, StreamingResponse, JSONResponse, Res
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
+from modules.kompres_json import KompresJson
 
 import akuntansi_ai as ak
 import db_client as dbc
@@ -237,6 +238,8 @@ app = FastAPI(
     dependencies=[Depends(auth_v1.cek_akses_klien_body)],  # cek akses klien untuk id klien di body JSON /api/v1/**
 )
 
+# Dipasang pertama = paling dalam, supaya melihat jawaban JSON utuh sebelum middleware lain mengalirkannya.
+app.add_middleware(KompresJson)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[

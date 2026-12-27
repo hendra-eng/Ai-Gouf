@@ -62,7 +62,7 @@ function faNiceStep(span: number, target = 5): number {
 function faNiceTicks(lo: number, hi: number, target = 5): number[] {
   const span = hi - lo;
   if (!(span > 0)) return [0];
-  const step = faNiceStep(span, target);
+  const step = Math.max(1, faNiceStep(span, target)); // rupiah utuh: grafik kosong tidak menulis "Rp1" dua kali
   const out: number[] = [];
   for (let k = Math.ceil(lo / step); k * step <= hi + step * 1e-9; k++) out.push(k * step || 0);
   return out;

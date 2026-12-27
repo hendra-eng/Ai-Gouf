@@ -1,11 +1,11 @@
 # PETA APLIKASI DASHBOARDORI (dibuat otomatis dari kode)
-Dibuat: 2026-12-26T21:17:03. Jangan diedit manual; jalankan `python scripts/buat_peta_aplikasi.py`.
+Dibuat: 2026-12-27T00:19:19. Jangan diedit manual; jalankan `python scripts/buat_peta_aplikasi.py`.
 
 ## Ringkasan angka (dihitung dari kode)
 - Total halaman (URL): 106, terdiri dari 0 halaman yang ada di menu sidebar dan 106 halaman tambahan (form baru, pratinjau, exceptions, posted, dst.) yang dibuka dari tombol/tab di halaman lain.
 - Entri menu sidebar: 0 dalam 0 grup.
 - File komponen UI (.tsx): 468.
-- Tag <button> di source code: 1607. Entri tombol berlabel yang tercatat per halaman: 2596 (komponen bersama seperti tabel/modal dihitung di tiap halaman yang memakainya); link antarhalaman: 403.
+- Tag <button> di source code: 1610. Entri tombol berlabel yang tercatat per halaman: 2599 (komponen bersama seperti tabel/modal dihitung di tiap halaman yang memakainya); link antarhalaman: 403.
 
 ## Menu sidebar (urutan tampil)
 
@@ -2486,7 +2486,7 @@ Tombol/aksi (7):
 - Pause / Resume (bisa nonaktif sesuai kondisi)
 - Require evidence (bisa nonaktif sesuai kondisi)
 - Disable rule (bisa nonaktif sesuai kondisi)
-Isian/filter: month; input:e.g. VAT return filed; input:Monthly rent; date; label:Month; label:Reason; label:Reference journal Choose a posted journal; label:Schedule name; label:First occurrence; label:End date (inclusive); select; input:Search...; checkbox
+Isian/filter: month; input:e.g. VAT return filed; input:JE number or description; input:Monthly rent; date; label:Month; label:Reason; label:Reference journal Choose a posted journal; label:Schedule name; label:First occurrence; label:End date (inclusive); select; input:Search...; checkbox
 
 ### `/transactions/journal-entry/exceptions` — Check before posting
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
@@ -2726,7 +2726,7 @@ Judul/seksi di halaman: Journal Source File List; Journal Entry; Match Accounts 
 Tab di halaman (termasuk tab di panel detail): Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Total JE Detected; Valid JE; Invalid JE
 Komponen (24): ZafebSelect, JournalEntryTabs, NewJournalEntryModal, CoaMatchModal, AssetMatchModal, ImportJournalModal, MappingRulesModal, WorkbookCheckPanel, JeProgress, JeUploadContext, JeNotice, SheetChoiceDialog, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput, arapSalesUi, JeBulkDialog, JournalItemDialogs, JournalDocDrawer, RegisterCheckCard, ControlCard
-Tombol/aksi (85):
+Tombol/aksi (88):
 - Excel Template
 - Mapping Rules
 - Export List
@@ -2741,6 +2741,9 @@ Tombol/aksi (85):
 - Review asset matching
 - Match Assets
 - Show all / Show them
+- Create all (bisa nonaktif sesuai kondisi)
+- Leave out all (bisa nonaktif sesuai kondisi)
+- Put all back (bisa nonaktif sesuai kondisi)
 - Put back (bisa nonaktif sesuai kondisi)
 - Create it (bisa nonaktif sesuai kondisi)
 - Fix in form (bisa nonaktif sesuai kondisi)

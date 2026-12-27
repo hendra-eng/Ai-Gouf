@@ -16,7 +16,7 @@ import {
 import { formatIDR } from '@/app/transactions/lib/groupAnalytics';
 import InteractiveDonutChart, { type DonutLivePreview } from '@/components/shared/InteractiveDonutChart';
 import { useAuth } from '@/lib/auth';
-import { jeFlagReasons, mapJeDraftToUi, useJeDrafts, useJeActivityLogs } from '@/lib/journalEntryStore';
+import { jeFlagReasons, mapJeDraftToUi, useJeDrafts, useJeActivityLogs, JE_LOG_MAKS } from '@/lib/journalEntryStore';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
 import SalesLoading from '@/app/transactions/sales/components/SalesLoading';
 import SimpleKpiCard from '@/components/shared/SimpleKpiCard';
@@ -390,7 +390,7 @@ export default function JournalEntryOverview() {
             <p data-zafeb-type="section-description" className="text-sm text-neutral-500 mt-0.5">
               {tableRows.length === 0
                 ? 'Showing 0 of 0 activities'
-                : `Showing ${(tablePageSafe - 1) * tablePageSize + 1} - ${Math.min(tablePageSafe * tablePageSize, tableRows.length)} of ${tableRows.length} activities`}
+                : `Showing ${(tablePageSafe - 1) * tablePageSize + 1} - ${Math.min(tablePageSafe * tablePageSize, tableRows.length)} of ${tableRows.length} ${logs.length >= JE_LOG_MAKS ? 'latest activities' : 'activities'}`}
             </p>
           </div>
 

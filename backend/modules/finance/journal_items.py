@@ -23,12 +23,12 @@ Revaluation, Year-End Closing.
 from __future__ import annotations
 
 import re
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from difflib import SequenceMatcher
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Deque, Dict, Iterable, List, Optional, Set, Tuple
 
 from sqlalchemy import func, text
 
@@ -89,15 +89,21 @@ def pasangkan(items: Iterable[Item]) -> None:
         if pihak == TANPA_NAMA:       # tanpa nama tidak ada dasar untuk memasangkan
             continue
         bebas = [b for b in bayar if not b.tanpa_otomatis]
+        # Nilai yang persis sama lebih dulu, tagihan paling lama didahulukan. Dikelompokkan per nilai supaya pihak dengan
+        # ribuan tagihan dan pembayaran tetap cepat.
+        terbuka: Dict[Decimal, Deque[Item]] = defaultdict(deque)
+        for t in tagihan:
+            if t.sisa:
+                terbuka[t.sisa].append(t)
         for b in bebas:
-            sama = [t for t in tagihan if b.sisa and t.sisa == b.sisa]
-            if sama:                  # tagihan sebelum pembayaran didahulukan
-                ikat(b, next((t for t in sama if t.tanggal <= b.tanggal), sama[0]), False)
+            if b.sisa and terbuka.get(b.sisa):
+                ikat(b, terbuka[b.sisa].popleft(), False)
+        antre = deque(t for t in tagihan if t.sisa)
         for b in bebas:
-            for t in tagihan:
-                if not b.sisa:
-                    break
-                ikat(b, t, False)
+            while antre and b.sisa:
+                ikat(b, antre[0], False)
+                if not antre[0].sisa:
+                    antre.popleft()
 
 
 # ============================================================
@@ -176,11 +182,13 @@ def muat(session, kid: str, sisi: str, pihak_dokumen: Set[str], kode_dokumen: It
 
     D, L = dbc.JournalEntryDraft, dbc.JournalEntryDraftLine
     hasil: List[Item] = []
-    for d, l in session.query(D, L).join(L, L.draft_id == D.id).filter(
+    # Hanya kolom yang dipakai (bukan objek ORM): perusahaan dengan puluhan ribu jurnal dibaca jauh lebih cepat.
+    for b in session.query(L.id, L.debit, L.credit, L.account_code, L.account_name, L.party, L.description, D.id.label("draft_id"), D.je_number, D.journal_voucher_no,
+                           D.entry_date, D.description.label("draft_description")).join(L, L.draft_id == D.id).filter(
         D.management_client_id == kid, func.lower(D.status) == "posted", D.deleted_at.is_(None), L.deleted_at.is_(None),
         L.account_code.in_(list(akun)), func.lower(func.coalesce(D.source_type, "")).notin_(JENIS_DILEWATI),
     ).all():
-        i = buat(JE, l, d.id, d.je_number, d.journal_voucher_no, d.entry_date, l.party, l.description or d.description)
+        i = buat(JE, b, b.draft_id, b.je_number, b.journal_voucher_no, b.entry_date, b.party, b.description or b.draft_description)
         if i:
             hasil.append(i)
 

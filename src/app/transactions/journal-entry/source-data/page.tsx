@@ -150,7 +150,10 @@ export default function SourceDataPage() {
   const [previewPage, setPreviewPage] = useState(1);
   const [onlyProblems, setOnlyProblems] = useState(false);
   useEffect(() => { setPreviewPage(1); setOnlyProblems(false); }, [selectedFile?.id]);
-  const problemRows = useMemo(() => previewRows.filter(r => !r.is_valid && !r.draft_id && !jeRowLeftOut(r)), [previewRows]);
+  // Baris yang baru diputuskan langsung hilang dari daftar, tidak menunggu file besar dimuat ulang.
+  const [diputuskan, setDiputuskan] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => { setDiputuskan(new Set()); }, [previewRows]);
+  const problemRows = useMemo(() => previewRows.filter(r => !r.is_valid && !r.draft_id && !jeRowLeftOut(r) && !diputuskan.has(r.id)), [previewRows, diputuskan]);
   const leftOutRows = useMemo(() => previewRows.filter(r => !r.draft_id && jeRowLeftOut(r)), [previewRows]);
   const monthRows = useMemo(() => problemRows.filter(jeRowMonthBlank), [problemRows]);
   // Bulan kosong tampil paling atas: hanya butuh keputusan, bukan perbaikan.
@@ -162,7 +165,11 @@ export default function SourceDataPage() {
     setReviewBusy(true);
     try {
       await reviewJeSourceRows(selectedFile.id, rows.map(r => r.id), action, reason);
-      if (!reason) toast.success(action === 'include' ? `${rows.length} ${rows.length === 1 ? 'journal' : 'journals'} will be created` : action === 'leave_out' ? `${rows.length} ${rows.length === 1 ? 'journal' : 'journals'} left out` : 'Back on the review list');
+      if (action !== 'undo') setDiputuskan(prev => new Set([...prev, ...rows.map(r => r.id)]));
+      const teks = `${rows.length.toLocaleString('id-ID')} ${rows.length === 1 ? 'journal' : 'journals'}`;
+      // Keputusan sekaligus banyak bisa dibatalkan langsung dari pemberitahuannya.
+      if (!reason) toast.success(action === 'include' ? `${teks} will be created` : action === 'leave_out' ? `${teks} left out` : `${teks} back on the review list`,
+        rows.length > 1 && action !== 'undo' ? { duration: 12000, action: { label: 'Undo', onClick: () => void putuskan(rows, 'undo') } } : undefined);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'The change could not be saved');
     } finally { setReviewBusy(false); }
@@ -653,7 +660,8 @@ export default function SourceDataPage() {
               <p className="py-6 text-center text-xs text-neutral-500">No data rows for this file yet.</p>
             )}
             {selectedFile && problemRows.length + leftOutRows.length > 0 && (
-              <div className={`mb-3 flex items-center justify-between gap-3 rounded-xl border p-3 ${problemRows.length ? 'border-red-200 bg-red-50' : 'border-neutral-200 bg-neutral-50'}`}>
+              <div className={`mb-3 rounded-xl border p-3 ${problemRows.length ? 'border-red-200 bg-red-50' : 'border-neutral-200 bg-neutral-50'}`}>
+                <div className="flex items-center justify-between gap-3">
                 <div className={`text-xs ${problemRows.length ? 'text-red-800' : 'text-neutral-700'}`}>
                   <p className="font-semibold">{problemRows.length
                     ? `${problemRows.length.toLocaleString('id-ID')} journal entr${problemRows.length === 1 ? 'y needs' : 'ies need'} your decision`
@@ -666,6 +674,20 @@ export default function SourceDataPage() {
                 >
                   {onlyProblems ? 'Show all' : 'Show them'}
                 </button>
+                </div>
+                {bolehPutuskan && (monthRows.length > 1 || (problemRows.length === 0 && leftOutRows.length > 1)) && (
+                  <div className={`mt-3 flex flex-wrap items-center gap-2 border-t pt-3 ${problemRows.length ? 'border-red-200' : 'border-neutral-200'}`}>
+                    {monthRows.length > 1 ? (
+                      <>
+                        <span className="w-full text-xs font-medium text-neutral-800">All {monthRows.length.toLocaleString('id-ID')} with no month</span>
+                        <button type="button" disabled={reviewBusy} onClick={() => putuskan(monthRows, 'include')} className={ROW_BTN}>Create all</button>
+                        <button type="button" disabled={reviewBusy} onClick={() => putuskan(monthRows, 'leave_out')} className={ROW_BTN}>Leave out all</button>
+                      </>
+                    ) : (
+                      <button type="button" disabled={reviewBusy} onClick={() => putuskan(leftOutRows, 'undo')} className={ROW_BTN}>Put all back</button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
             {selectedFile && semuaSudahJurnal && !onlyProblems && (
@@ -687,7 +709,7 @@ export default function SourceDataPage() {
                     {pagedPreviewRows.map(r => (
                       <li key={r.id} className="py-2.5">
                         <div className="flex items-baseline justify-between gap-3">
-                          <span className="font-semibold text-neutral-900">{r.description || '-'}</span>
+                          <span className="line-clamp-2 font-semibold text-neutral-900" title={r.description || ''}>{r.description || '-'}</span>
                           <span className="shrink-0 tabular-nums text-neutral-900">{(r.debit_total || r.credit_total || 0).toLocaleString('id-ID')}</span>
                         </div>
                         <p className="mt-0.5 text-neutral-500">{r.je_number || 'No number'}, {r.tanggal ? formatTanggalSingkat(r.tanggal) : 'no date'}, {r.line_count} lines</p>

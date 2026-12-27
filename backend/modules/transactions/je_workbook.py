@@ -42,6 +42,7 @@ _KATEGORI = (("Tax", r"\b(pajak|tax|pph|ppn|vat)|pph\d"), ("Accrual", r"\bacc?r?
 _AKHIRAN = r"( (\d{1,4}|ytd|jan\w*|feb\w*|mar\w*|apr\w*|mei|may|jun\w*|jul\w*|ag\w*|aug\w*|sep\w*|okt\w*|oct\w*|nov\w*|des\w*|dec\w*))*$"
 _SHEET_JURNAL = re.compile(r"^(gl|general ledger|buku besar|jurnal|journal|jurnal umum|general journal|journal entr(y|ies)|jurnal entry|je|"
                            r"adj|ajp|adjustments?|adjusting|adjusting (journal|entr(y|ies))|adjustment journals?|(jurnal )?penyesuaian|journal adjustments?|adj(ustment)? je)" + _AKHIRAN)
+MAKS_ISI, MAKS_MB = 150_000, 50   # satu tahun General Ledger dalam satu file
 HANYA_GL_ADJ = "Only the GL and ADJ sheets become journals."
 DIMENSI = ("branch", "department", "project", "cost_center")
 
@@ -343,11 +344,13 @@ def sidik(groups: List[Dict[str, Any]]) -> None:
 
 
 # ------------------------------------------------------------------ satu file
-def baca(raw: bytes, filename: str, pilihan: Optional[List[str]] = None) -> Dict[str, Any]:
-    """{"groups": [...], "sheets": [{sheet, used, rows, journals, problems, debit, credit, reason}]}. ValueError bila tidak ada jurnal.
-    `pilihan` = nama sheet yang dipilih pengguna; menggantikan aturan nama GL / ADJ."""
+def _calon(raw: bytes, filename: str, hanya: Optional[Callable[[str], bool]]) -> Tuple[List[Tuple[Dict[str, Any], List[Dict[str, Any]], List[int]]], List[Dict[str, Any]]]:
+    """(sheet yang berisi jurnal, ringkasan semua sheet)."""
     calon, ringkas = [], []
-    for b in k.kenali(k.baca_file(raw, filename)):
+    sheets = k.baca_file(raw, filename, MAKS_ISI, MAKS_MB, hanya)
+    dilewati = {x["name"] for x in sheets if hanya and not x["csv"] and not x["hidden"] and not hanya(x["name"])}
+    sembunyi = {x["name"] for x in sheets if x["hidden"]}
+    for b in k.kenali(sheets):
         info = dict(sheet=b["sheet"], used=False, rows=0, journals=0, problems=0, debit=0.0, credit=0.0, reason=None)
         tersembunyi = str(b["reason"] or "").startswith("Hidden")
         if b["rows"] and not tersembunyi and b["module"] != "journal-entry":  # nama sheet "Bank"/"Kas" pun bisa berisi jurnal
@@ -363,7 +366,23 @@ def baca(raw: bytes, filename: str, pilihan: Optional[List[str]] = None) -> Dict
             info["reason"] = "No date, account, debit and credit columns, so there are no journals on this sheet."
         else:
             info["reason"] = "Hidden sheet, left out." if tersembunyi else "No journals on this sheet."
+        if b["sheet"] in dilewati:
+            info["reason"] = HANYA_GL_ADJ
+        elif b["sheet"] in sembunyi and hanya:   # isinya memang tidak dibaca
+            info["reason"] = "Hidden sheet, left out."
         ringkas.append(info)
+    return calon, ringkas
+
+
+def baca(raw: bytes, filename: str, pilihan: Optional[List[str]] = None) -> Dict[str, Any]:
+    """{"groups": [...], "sheets": [{sheet, used, rows, journals, problems, debit, credit, reason}]}. ValueError bila tidak ada jurnal.
+    `pilihan` = nama sheet yang dipilih pengguna; menggantikan aturan nama GL / ADJ."""
+    # Sheet jurnal saja yang dibuka isinya (buku kerja besar: jauh lebih cepat). Kalau tidak ada yang cocok, semua sheet dibaca.
+    dicari = {_norm(x) for x in pilihan or []}
+    pilih = (lambda n: _norm(n) in dicari) if pilihan else sheet_jurnal
+    calon, ringkas = _calon(raw, filename, pilih)
+    if not calon and not pilihan:
+        calon, ringkas = _calon(raw, filename, None)
     # Hanya sheet jurnal. File CSV, atau file dengan satu sheet berisi jurnal, tidak perlu bernama GL.
     if pilihan:
         boleh = {_norm(x) for x in pilihan}

@@ -21,7 +21,7 @@ from hashlib import sha256
 from html.parser import HTMLParser
 from io import BytesIO, StringIO
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from openpyxl import load_workbook
 
@@ -142,18 +142,20 @@ def _sel(v: Any) -> str:
     return str(v).replace("\x00", "").strip()[:p.MAX_CELL]
 
 
-def _baris(rows) -> List[Tuple[int, List[str]]]:
+def _baris(rows, maks: Optional[int] = None) -> List[Tuple[int, List[str]]]:
+    """`maks` = batas baris berisi (Journal Entry memakai batas yang lebih besar). Baris kosong berformat di bawah tabel tidak ikut dihitung."""
+    maks_baris, maks_scan = maks or MAX_ROWS, max(MAX_SCAN, 5 * (maks or 0))
     hasil = []
     for n, r in enumerate(rows, 1):
-        if n > MAX_SCAN:
-            raise ValueError(f"A sheet has more than {MAX_SCAN:,} rows. Split the file by month.")
+        if n > maks_scan:
+            raise ValueError(f"A sheet has more than {maks_scan:,} rows. Split the file by month.")
         nilai = [_sel(v) for v in list(r)[:MAX_COLS]]
         while nilai and not nilai[-1]:
             nilai.pop()
         if nilai:
             hasil.append((n, nilai))
-            if len(hasil) > MAX_ROWS + HEADER_SCAN + 1000:
-                raise ValueError(f"A sheet has more than {MAX_ROWS:,} filled rows. Split the file by month.")
+            if len(hasil) > maks_baris + HEADER_SCAN + 1000:
+                raise ValueError(f"A sheet has more than {maks_baris:,} filled rows. Split the file by month.")
     return hasil
 
 
@@ -193,10 +195,11 @@ def _baca_html(raw: bytes) -> List[Dict[str, Any]]:
     return hasil
 
 
-def baca_file(raw: bytes, filename: str) -> List[Dict[str, Any]]:
-    """[{name, hidden, rows: [(nomor baris, sel)], error}]"""
-    if not raw or len(raw) > MAX_BYTES:
-        raise ValueError("Choose a file up to 20 MB.")
+def baca_file(raw: bytes, filename: str, maks: Optional[int] = None, maks_mb: int = MAX_BYTES // 1048576, hanya: Optional[Callable[[str], bool]] = None) -> List[Dict[str, Any]]:
+    """[{name, hidden, rows: [(nomor baris, sel)], error}]. `hanya` = sheet yang isinya perlu dibaca (nama -> ya/tidak); sheet lain
+    dan, bila `hanya` diisi, sheet tersembunyi dikembalikan tanpa baris."""
+    if not raw or len(raw) > maks_mb * 1048576:
+        raise ValueError(f"Choose a file up to {maks_mb} MB.")
     ext = Path(filename).suffix.lower()
     if raw[:200].lstrip()[:1] == b"<" and ext in (".xls", ".xlsx", ".htm", ".html"):
         return _baca_html(raw)  # "Excel" yang diekspor aplikasi lain sering berisi tabel HTML
@@ -208,14 +211,14 @@ def baca_file(raw: bytes, filename: str) -> List[Dict[str, Any]]:
         awal = teks[:20000]
         pemisah = max((";", ",", "\t", "|"), key=lambda d: sum(b.count(d) for b in awal.splitlines()[:20]))
         try:
-            return [dict(name=Path(filename).stem, hidden=False, rows=_baris(csv.reader(StringIO(teks, newline=""), delimiter=pemisah)), error=None, csv=True)]
+            return [dict(name=Path(filename).stem, hidden=False, rows=_baris(csv.reader(StringIO(teks, newline=""), delimiter=pemisah), maks), error=None, csv=True)]
         except csv.Error as e:
             raise ValueError("This CSV file could not be read. Save it again as CSV (UTF-8) or Excel.") from e
     if ext not in (".xlsx", ".xlsm"):
         raise ValueError("Use an Excel (.xlsx, .xls), CSV, text or PDF file.")
     try:
         with zipfile.ZipFile(BytesIO(raw)) as z:
-            if len(z.infolist()) > 2000 or sum(x.file_size for x in z.infolist()) > 150 * 1024 * 1024:
+            if len(z.infolist()) > 2000 or sum(x.file_size for x in z.infolist()) > max(150, 12 * maks_mb) * 1024 * 1024:
                 raise ValueError("This workbook is too large to open safely. Split it by month.")
         nilai = load_workbook(BytesIO(raw), read_only=True, data_only=True, keep_links=False)
         rumus = load_workbook(BytesIO(raw), read_only=True, data_only=False, keep_links=False)
@@ -228,10 +231,10 @@ def baca_file(raw: bytes, filename: str) -> List[Dict[str, Any]]:
         for ws in nilai.worksheets:
             item = dict(name=ws.title, hidden=ws.sheet_state != "visible", rows=[], error=None, csv=False)
             hasil.append(item)
-            if p.norm(ws.title) in _RUJUKAN:
+            if p.norm(ws.title) in _RUJUKAN or hanya and (item["hidden"] or not hanya(ws.title)):
                 continue
             ws.reset_dimensions()
-            item["rows"] = _baris(ws.iter_rows(values_only=True))
+            item["rows"] = _baris(ws.iter_rows(values_only=True), maks)
             # File yang dibuat program lain bisa menyimpan rumus tanpa hasilnya; nilainya akan terbaca kosong.
             ada = {n: r for n, r in item["rows"]}
             wr = rumus[ws.title]

@@ -208,7 +208,8 @@ def susun(session, f: Any) -> Dict[str, Any]:
                 saldo[l["acc_no"]] = saldo.get(l["acc_no"], NOL) + Decimal(str(l["net"]))
         cek = jc.cocokkan_saldo(tb, sampai, peta, saldo, [berjalan] if berjalan else [])
         if cek:
-            tunda = session.query(func.count(R.id)).filter(R.source_file_id == f.id, R.deleted_at.is_(None), R.draft_id.is_(None), R.is_valid.is_(False)).scalar() or 0
+            tunda = session.query(func.count(R.id)).filter(R.source_file_id == f.id, R.deleted_at.is_(None), R.draft_id.is_(None), R.is_valid.is_(False),
+                                                              ~func.coalesce(R.validation_notes, "").startswith(dbc.JE_LEFT_OUT_PREFIX)).scalar() or 0
             cek.update(sheet=tb["sheet"], as_of=sampai.isoformat(), not_posted=belum, undecided=int(tunda), with_opening=pakai_awal)
     return {"accounts": _ringkas_akun(coa, tb, peta), "opening": awal, "check": cek}
 

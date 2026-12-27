@@ -7,7 +7,7 @@ GL dan ADJ menjadi jurnal (je_workbook.py). Dua sheet lain dibaca untuk membantu
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from io import BytesIO
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -23,16 +23,18 @@ _NAMA = {
 _KODE = re.compile(r"^((no|nomor|kode|code|number) (akun|account|acc|coa|perkiraan)|(akun|account|acc|coa) (no|nomor|kode|code|number)|coa|kode|code|acc no)$")
 _NAMA_AKUN = re.compile(r"^((nama|name) (akun|account|perkiraan)|(akun|account|perkiraan) name|akun|account|nama|name|keterangan|description)$")
 _TIPE = re.compile(r"^((account|acc|akun) type|type|tipe( akun)?|jenis( akun)?|klasifikasi|classification|account classification)$")
-_KATEGORI = re.compile(r"^(category|kategori|sub ?(type|tipe|kategori)|group|kelompok|account head)$")
+_KATEGORI = re.compile(r"^((category|kategori)( name| nama)?( ori)?|sub ?(type|tipe|kategori)|group|kelompok|account head)$")
 _AWAL = re.compile(r"\b(beginning|opening|saldo awal|awal)\b")
 _SALDO = re.compile(r"\b(balance|saldo|closing|ending)\b")
+_YTD = re.compile(r"^(ytd|year to date|saldo|balance)( 31 (12|des\w*|dec\w*))? 20\d\d$")   # "YTD 2025" sebelum kolom bulan = saldo akhir tahun lalu
 _AKHIR = re.compile(r"\b(saldo akhir|ending|closing)\b")
 _D, _K = re.compile(r"^(debit|debet|debits|d|dr)$"), re.compile(r"^(credit|kredit|credits|k|c|cr)$")
 _BULAN = [(re.compile(r"\b" + p), i) for i, p in enumerate(("jan", "feb", "mar", "apr", "(mei|may)", "jun", "jul", "(ag|aug)", "sep", "(ok|oct)", "nov", "(des|dec)"), 1)]
 
 
 def norm(v: Any) -> str:
-    return " ".join(re.sub(r"[^0-9a-z]+", " ", str(v or "").casefold()).split())
+    teks = re.sub(r"([a-z])([A-Z])", r"\1 \2", str(v or ""))   # "AccountNumber" = "Account Number"
+    return " ".join(re.sub(r"[^0-9a-z]+", " ", teks.casefold()).split())
 
 
 def jenis_sheet(nama: str) -> Optional[str]:
@@ -71,6 +73,9 @@ def _angka(v: Any) -> Decimal:
 
 
 def _periode(teks: str) -> Tuple[Optional[int], Optional[int]]:
+    tgl = re.search(r"\b\d{1,2} (0?[1-9]|1[0-2]) (20\d\d)\b", teks)   # "Ending 31/01/2026"
+    if tgl:
+        return int(tgl.group(2)), int(tgl.group(1))
     th = re.search(r"\b(20\d\d)\b", teks)
     return (int(th.group(1)) if th else None), next((i for p, i in _BULAN if p.search(teks)), None)
 
@@ -82,9 +87,10 @@ def baca_coa(rows: List[Tuple[Any, ...]]) -> Optional[List[Dict[str, Any]]]:
         kode = next((j for j, x in enumerate(t) if _KODE.match(x)), None)
         nama = next((j for j, x in enumerate(t) if j != kode and _NAMA_AKUN.match(x)), None)
         tipe = next((j for j, x in enumerate(t) if _TIPE.match(x)), None)
+        kat = next((j for j, x in enumerate(t) if _KATEGORI.match(x)), None)
+        tipe = kat if tipe is None else tipe   # ekspor Jurnal.id / Accurate: hanya kategori ("Cash & Bank", "Fixed Assets")
         if None in (kode, nama, tipe):
             continue
-        kat = next((j for j, x in enumerate(t) if _KATEGORI.match(x)), None)
         ambil = lambda b, j: str(b[j] or "").strip() if j is not None and j < len(b) else ""
         hasil: Dict[str, Dict[str, Any]] = {}
         for b in rows[i + 1:]:
@@ -104,6 +110,13 @@ def baca_tb(rows: List[Tuple[Any, ...]]) -> Optional[Dict[str, Any]]:
         kode = next((j for j, x in enumerate(t) if _KODE.match(x)), None)
         if kode is None or not any(_SALDO.search(x) for x in t):
             continue
+        # Judul bulan di atas judul kolom ("NOVEMBER 2026" lalu Debit | Credit | Ending) lebih dipercaya daripada tanggal di judul kolomnya.
+        atas: List[Tuple[Optional[int], Optional[int], int]] = []   # (tahun, bulan, kolom tempat judulnya ditulis)
+        for a in rows[max(0, i - 2):i]:
+            p = [(c.year, c.month) if isinstance(c, (date, datetime)) else _periode(norm(c)) if isinstance(c, str) and len(norm(c)) <= 25 else (None, None) for c in a]
+            if sum(bool(th and bl) for th, bl in p) >= 2:
+                kini: Tuple[Optional[int], Optional[int], int] = (None, None, -1)
+                atas = [kini := (*x, j) if x[0] and x[1] else kini for j, x in enumerate(p)]
         nama = next((j for j, x in enumerate(t) if j != kode and _NAMA_AKUN.match(x)), None)
         bawah = [norm(c) for c in (rows[i + 1] if i + 1 < len(rows) else ())]
         bawah += [""] * (len(t) - len(bawah))
@@ -117,22 +130,38 @@ def baca_tb(rows: List[Tuple[Any, ...]]) -> Optional[Dict[str, Any]]:
             return ambil(k[0]) - ambil(k[1])
 
         awal: List[Tuple[int, str]] = []
+        judul_bulan: List[Tuple[int, int, int]] = []
         bulan: Dict[Tuple[int, int], int] = {}
         akhir: Optional[int] = None
-        tahun_jalan = None
+        tahun_jalan, kelompok = None, None
         for j, x in enumerate(t):
-            if not _SALDO.search(x):
+            if not _SALDO.search(x) and not _YTD.match(x):
                 continue
             th, bl = _periode(x)
-            if _AWAL.search(x):
-                if not bulan:
+            if j < len(atas) and atas[j][1]:
+                # Kolom di bawah satu judul = satu bulan. Judul berikutnya = bulan berikutnya, walau salah satu tulisannya keliru
+                # ("SEPTEMBER 2026" di atas kolom 31/08/2026 sesudah Juli = Agustus).
+                a_th, a_bl, a_j = atas[j]
+                if a_j == kelompok:
+                    th, bl = judul_bulan[-1][:2]
+                else:
+                    lalu = judul_bulan[-1][1] if judul_bulan else None
+                    th, bl = next((p for p in ((a_th, a_bl), (th, bl)) if p[1] and (lalu is None or p[1] == lalu % 12 + 1)), (a_th, a_bl))
+                    kelompok = a_j
+            if _AWAL.search(x) or _YTD.match(x) and not bl:
+                if not judul_bulan:
                     awal.append((j, x))
             elif bl:
                 tahun_jalan = th or tahun_jalan
                 if tahun_jalan:
-                    bulan[(tahun_jalan, bl)] = j
+                    judul_bulan.append((tahun_jalan, bl, j))
             elif _AKHIR.search(x):
                 akhir = j
+        # Satu dua judul bulan salah ketik tahunnya ("JULI 2024" di tengah 2026): ikut tahun yang terbanyak.
+        umum = max({a for a, _, _ in judul_bulan}, key=lambda a: sum(x[0] == a for x in judul_bulan), default=None)
+        benar = {b for a, b, _ in judul_bulan if a == umum}
+        for a, b, j in judul_bulan:
+            bulan[(umum if b not in benar else a, b)] = j
         if not awal and not bulan and akhir is None:
             continue
         urut = sorted(bulan)
@@ -173,10 +202,11 @@ def baca(raw: bytes) -> Dict[str, Any]:
 
 
 # ------------------------------------------------------------------ akun baru dari COA
-_KLAS = (("income tax", "INCOME TAX"), ("other income", "OTHER INCOME"), ("other revenue", "OTHER INCOME"), ("other expense", "OTHER EXPENSE"),
+_KLAS = (("income tax", "INCOME TAX"), ("accumulated depreciation", "ASSET"), ("akumulasi", "ASSET"), ("depreciation amortization", "ASSET"), ("other income", "OTHER INCOME"), ("other revenue", "OTHER INCOME"), ("other expense", "OTHER EXPENSE"),
          ("asset", "ASSET"), ("aset", "ASSET"), ("aktiva", "ASSET"), ("liabilit", "LIABILITY"), ("kewajiban", "LIABILITY"), ("utang", "LIABILITY"), ("hutang", "LIABILITY"),
-         ("equity", "EQUITY"), ("ekuitas", "EQUITY"), ("modal", "EQUITY"), ("cost", "COST OF SALES"), ("cogs", "COST OF SALES"), ("hpp", "COST OF SALES"), ("beban pokok", "COST OF SALES"),
-         ("revenue", "REVENUE"), ("income", "REVENUE"), ("pendapatan", "REVENUE"), ("sales", "REVENUE"), ("expense", "EXPENSE"), ("beban", "EXPENSE"), ("biaya", "EXPENSE"))
+         ("equity", "EQUITY"), ("share capital", "EQUITY"), ("retained earning", "EQUITY"), ("period earning", "EQUITY"), ("comprehensive", "EQUITY"), ("laba ditahan", "EQUITY"), ("ekuitas", "EQUITY"), ("modal", "EQUITY"), ("cost", "COST OF SALES"), ("cogs", "COST OF SALES"), ("hpp", "COST OF SALES"), ("beban pokok", "COST OF SALES"),
+         ("revenue", "REVENUE"), ("income", "REVENUE"), ("pendapatan", "REVENUE"), ("sales", "REVENUE"), ("expense", "EXPENSE"), ("cash", "ASSET"), ("bank", "ASSET"), ("kas", "ASSET"), ("receivable", "ASSET"), ("piutang", "ASSET"), ("inventor", "ASSET"), ("persediaan", "ASSET"),
+         ("payable", "LIABILITY"), ("credit card", "LIABILITY"), ("kartu kredit", "LIABILITY"), ("beban", "EXPENSE"), ("biaya", "EXPENSE"))
 
 
 def klasifikasi(tipe: str) -> Optional[str]:

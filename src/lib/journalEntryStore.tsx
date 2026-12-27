@@ -32,7 +32,11 @@ async function authenticatedFetch(input: RequestInfo | URL, init: RequestInit = 
   return fetch(input, init);
 }
 
+/** Permintaan daftar jurnal yang sama dan masih berjalan dipakai bersama (tab, halaman, dan ringkasan memintanya bersamaan). */
+const daftarBerjalan = new Map<string, Promise<BackendJeDraft[]>>();
+
 export function notifyJeChanged() {
+  daftarBerjalan.clear(); // permintaan sebelum perubahan ini tidak boleh dipakai lagi
   swrClear('je:'); // data lama tidak boleh tampil setelah ada perubahan
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new Event(JE_CHANGED_EVENT));
@@ -207,9 +211,22 @@ export interface BackendJeDraft {
   aktif: boolean;
 }
 
+/** Mode compact: kolom kosong tidak dikirim server, jadi diisi null lagi di sini. */
+const DRAFT_KOSONG = {
+  client_id: null, posting_date: null, description: null, source_reference: null, source_record_id: null, created_by_name: null, reviewed_by_name: null,
+  approved_by_name: null, notes: null, journal_entry_id: null, posted_at: null, posted_by: null, created_by: null, edited_at: null, edited_by: null,
+};
+const BARIS_KOSONG = { tanggal: null, je_number: null, description: null, source_type: null, validation_notes: null, draft_id: null };
+
 export async function listJeDrafts(clientId?: string | null, status?: string, companyId?: string | null): Promise<BackendJeDraft[]> {
-  const res = await authenticatedFetch(`${JE_BASE_URL}/drafts${qs({ client_id: clientId, status, management_client_id: companyId })}`);
-  return baca<BackendJeDraft[]>(res);
+  const alamat = `${JE_BASE_URL}/drafts${qs({ client_id: clientId, status, management_client_id: companyId, compact: 'true' })}`;
+  const berjalan = daftarBerjalan.get(alamat);
+  if (berjalan) return berjalan;
+  const janji = authenticatedFetch(alamat).then(res => baca<BackendJeDraft[]>(res)).then(rows => rows.map(d => ({ ...DRAFT_KOSONG, ...d })));
+  daftarBerjalan.set(alamat, janji);
+  const selesai = () => { if (daftarBerjalan.get(alamat) === janji) daftarBerjalan.delete(alamat); };
+  janji.then(selesai, selesai);
+  return janji;
 }
 
 export async function createJeDraft(payload: Partial<BackendJeDraft>): Promise<BackendJeDraft> {
@@ -442,8 +459,8 @@ export async function deleteJeSourceFile(id: string): Promise<JeSourceFileDelete
 }
 
 export async function listJeSourceRows(sourceFileId?: string | null): Promise<BackendJeSourceRow[]> {
-  const res = await authenticatedFetch(`${JE_BASE_URL}/source-rows${qs({ source_file_id: sourceFileId })}`);
-  return baca<BackendJeSourceRow[]>(res);
+  const res = await authenticatedFetch(`${JE_BASE_URL}/source-rows${qs({ source_file_id: sourceFileId, compact: 'true' })}`);
+  return (await baca<BackendJeSourceRow[]>(res)).map(r => ({ ...BARIS_KOSONG, ...r }));
 }
 
 export interface PromoteToJournalsResult {
@@ -459,7 +476,7 @@ export interface PromoteToJournalsResult {
 }
 
 /** Jurnal per permintaan ke server. File berisi ribuan jurnal dikerjakan bertahap supaya tidak terputus di tengah. */
-const JE_BATCH = 300;
+const JE_BATCH = 1000;
 
 /** "Create Journal": naikkan baris VALID dari file ini jadi draft Journal Entry (muncul di tab JE
  *  Transaction akun yang login). Idempoten -- baris yang sudah pernah dibuat dilewati. */
@@ -468,9 +485,11 @@ export async function promoteJeSourceFileToJournals(
   onProgress?: (created: number, total: number) => void,
 ): Promise<PromoteToJournalsResult> {
   let dibuat = 0;
+  let lanjutan = false; // pemeriksaan akun seluruh file cukup di putaran pertama
   try {
     for (;;) {
-      const hasil = await post<PromoteToJournalsResult>(`${JE_BASE_URL}/source-files/${sourceFileId}/promote-to-journals?limit=${JE_BATCH}`, {});
+      const hasil = await post<PromoteToJournalsResult>(`${JE_BASE_URL}/source-files/${sourceFileId}/promote-to-journals?limit=${JE_BATCH}${lanjutan ? '&lanjutan=true' : ''}`, {});
+      lanjutan = true;
       const sudahAda = hasil.skipped_already_promoted - dibuat; // yang dibuat putaran sebelumnya terhitung "sudah ada"
       dibuat += hasil.journals_created;
       const sisa = hasil.remaining ?? 0;
@@ -503,8 +522,13 @@ export async function getJeSourceRowDetail(sourceFileId: string, rowId: string):
 }
 /** include = tetap dibuat, leave_out = tidak dibuat dan tidak lagi dihitung perlu diperiksa, undo = batalkan keputusan. */
 export async function reviewJeSourceRows(sourceFileId: string, rowIds: string[], action: 'include' | 'leave_out' | 'undo', reason?: string): Promise<void> {
-  await post(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/rows/review`, { row_ids: rowIds, action, reason });
-  notifyJeChanged();
+  try {
+    for (let i = 0; i < rowIds.length; i += 5000) {
+      await post(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/rows/review`, { row_ids: rowIds.slice(i, i + 5000), action, reason });
+    }
+  } finally {
+    notifyJeChanged();
+  }
 }
 
 export interface JeCoaSuggestion { acc_no: string; code: string; name: string }
@@ -995,8 +1019,11 @@ export interface BackendJeActivityLog {
   created_at: string;
 }
 
-export async function listJeActivityLogs(clientId?: string | null, draftId?: string, companyId?: string): Promise<BackendJeActivityLog[]> {
-  const res = await authenticatedFetch(`${JE_BASE_URL}/activity-log${qs({ client_id: clientId, draft_id: draftId, management_client_id: companyId })}`);
+/** Halaman Overview / Posted menampilkan aktivitas terbaru saja; riwayat lengkap ada di detail tiap jurnal. */
+export const JE_LOG_MAKS = 2000;
+
+export async function listJeActivityLogs(clientId?: string | null, draftId?: string, companyId?: string, limit?: number): Promise<BackendJeActivityLog[]> {
+  const res = await authenticatedFetch(`${JE_BASE_URL}/activity-log${qs({ client_id: clientId, draft_id: draftId, management_client_id: companyId, limit: limit ? String(limit) : undefined })}`);
   return baca<BackendJeActivityLog[]>(res);
 }
 
@@ -1020,10 +1047,9 @@ export function useJeActivityLogs(clientId: string | null | undefined): {
     if (!clientId || !activeClientId) { setLogs([]); setLoading(false); return; }
     const hit = swrGet<BackendJeActivityLog[]>(cacheKey);
     if (hit !== undefined) { setLogs(hit); setLoading(false); } else { setLoading(true); }
-    Promise.all([listJeActivityLogs(clientId, undefined, activeClientId), listJeDrafts(clientId, undefined, activeClientId)])
-      .then(([semuaLog, semuaDraft]) => {
-        const idDraft = new Set(semuaDraft.filter(d => d.management_client_id === activeClientId).map(d => d.id));
-        const value = semuaLog.filter(l => l.draft_id != null && idDraft.has(l.draft_id));
+    // Server sudah menyaring per perusahaan aktif (lewat jurnalnya).
+    listJeActivityLogs(clientId, undefined, activeClientId, JE_LOG_MAKS)
+      .then(value => {
         swrSet(cacheKey, value); setLogs(value); setError(null);
       })
       .catch(err => setError(err instanceof Error ? err.message : 'Gagal memuat activity log'))

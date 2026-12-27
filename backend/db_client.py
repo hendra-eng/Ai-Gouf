@@ -6693,6 +6693,16 @@ def _je_row_ke_dict(obj, fields: List[str]) -> Dict[str, Any]:
     return data
 
 
+def _je_daftar_ringan(q, model, fields: List[str]) -> List[Dict[str, Any]]:
+    """Seperti _je_row_ke_dict untuk seluruh hasil `q`, tetapi hanya mengambil kolomnya (bukan objek ORM): daftar puluhan ribu
+    baris berkali-kali lebih cepat."""
+    kolom = list(dict.fromkeys([*fields, "id", "created_at", "created_by", "edited_at", "edited_by"]))
+    voucher = ["journal_voucher_no", "voucher_entry_method", "voucher_type", "reversal_voucher_no", "voucher_posting_sequence"] if model is JournalEntryDraft else []
+    semua = [*kolom, *[v for v in voucher if v not in kolom], "aktif"]
+    baris = q.with_entities(*[getattr(model, k) for k in semua[:-1]], model.deleted_at.is_(None)).all()
+    return [dict(zip(semua, b)) for b in baris]
+
+
 def _je_crud_create(model, fields: List[str], data: Dict[str, Any], created_by: Optional[str] = None) -> Optional[Dict[str, Any]]:
     session = SessionLocal()
     try:
@@ -7118,6 +7128,11 @@ def create_je_source_rows_bulk(rows: List[Dict[str, Any]], source_file_id: str, 
 def list_je_source_rows(source_file_id: Optional[str] = None, termasuk_nonaktif: bool = False, dengan_payload: bool = True) -> List[Dict[str, Any]]:
     """Urut row_no naik supaya File Preview menampilkan baris sesuai urutan di file.
     dengan_payload=False membuang JSON baris debit/kredit (berat) -- dipakai panel preview."""
+    if not dengan_payload and source_file_id:
+        with SessionLocal() as session:
+            R = JournalEntrySourceRow
+            q = session.query(R).filter(R.source_file_id == source_file_id, *([] if termasuk_nonaktif else [R.deleted_at.is_(None)])).order_by(R.row_no)
+            return _je_daftar_ringan(q, R, [k for k in CRUD_FIELDS_JE_SOURCE_ROW if k != "payload"])
     hasil = _je_crud_list(JournalEntrySourceRow, CRUD_FIELDS_JE_SOURCE_ROW, {"source_file_id": source_file_id}, termasuk_nonaktif)
     hasil.sort(key=lambda r: r.get("row_no") or 0)
     if not dengan_payload:
@@ -8201,7 +8216,105 @@ def je_aset_batalkan(source_file_id: str, items: List[Dict[str, Any]], updated_b
     return hasil
 
 
-def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], created_by_name: Optional[str] = None, limit: Optional[int] = None) -> Dict[str, int]:
+def _je_simpan_massal(antre: List[Tuple[Dict[str, Any], List[Dict[str, Any]], str, bool]], user_id: Optional[str]) -> Tuple[int, int]:
+    """Simpan banyak jurnal dari file dalam satu transaksi. (dibuat, bentrok). antre = [(draft, baris, id baris file, nomor otomatis)].
+    Nomor yang sudah dipakai, dan seluruh kelompok bila transaksinya gagal, dikerjakan satu per satu lewat create_je_draft_with_lines."""
+    satu: List[Tuple[Dict[str, Any], List[Dict[str, Any]], str, bool]] = []
+    dibuat = bentrok = 0
+    session = SessionLocal()
+    try:
+        D, R, F = JournalEntryDraft, JournalEntrySourceRow, JournalEntrySourceFile
+        company = antre[0][0].get("management_client_id")
+        nomor = {a[0]["je_number"] for a in antre}
+        terpakai = {n for (n,) in session.query(D.je_number).filter(D.deleted_at.is_(None), D.je_number.in_(nomor), D.management_client_id == company).all()}
+        baris = {x.id: x for x in session.query(R).join(F, F.id == R.source_file_id).filter(
+            R.id.in_([a[2] for a in antre]), R.deleted_at.is_(None), R.draft_id.is_(None), F.deleted_at.is_(None), F.management_client_id == company).with_for_update(of=R).all()}
+        siap, di_sini = [], set()
+        for a in antre:
+            no = a[0]["je_number"]
+            if no in terpakai or no in di_sini or a[2] not in baris:
+                satu.append(a)
+                continue
+            di_sini.add(no)
+            uang = lambda sisi: sum((Decimal(str(l.get(sisi) or 0)) for l in a[1]), Decimal(0))
+            siap.append((a, D(**{k: v for k, v in a[0].items() if k in CRUD_FIELDS_JE_DRAFT and k not in ("total_debit", "total_credit")},
+                              total_debit=uang("debit"), total_credit=uang("credit"), created_by=user_id)))
+        if siap:
+            set_journal_voucher_origin(session, "IMP")
+            session.add_all([d for _, d in siap])
+            session.flush()
+            sekarang = datetime.now(timezone.utc)
+            lines, log = [], []
+            for (data, isi, rid, _), d in siap:
+                x = baris[rid]
+                x.draft_id, x.je_number, x.edited_by, x.edited_at = d.id, d.je_number, user_id, sekarang
+                kolom = [k for k in CRUD_FIELDS_JE_DRAFT_LINE if k not in ("line_no", "draft_id", "client_id")]
+                for i, l in enumerate(isi, 1):
+                    lines.append({**{k: l[k] for k in kolom if k in l}, "draft_id": d.id, "client_id": d.client_id, "line_no": l.get("line_no") or i, "created_by": user_id})
+                log.append(dict(client_id=d.client_id, draft_id=d.id, je_number=d.je_number, event_type="Created", status_snapshot=d.status, created_by=user_id,
+                                description=f"Journal entry {d.je_number} dibuat dari file import ({data.get('import_file_name') or d.source_reference}).",
+                                performed_by=data.get("created_by_name") or "System"))
+            session.bulk_insert_mappings(JournalEntryDraftLine, lines)
+            session.bulk_insert_mappings(JournalEntryActivityLog, log)
+            session.commit()
+            dibuat = len(siap)
+    except Exception as e:  # noqa: BLE001
+        session.rollback()
+        print(f"Create Journal per kelompok gagal, dilanjutkan satu per satu: {e}")
+        satu, dibuat = list(antre), 0
+    finally:
+        session.close()
+    for data, isi, rid, otomatis in satu:
+        if get_je_draft_by_client_and_number(user_id, data["je_number"], data.get("management_client_id")):
+            if not otomatis:
+                bentrok += 1
+                continue
+            data = {**data, "je_number": "AUTO"}
+        if create_je_draft_with_lines(data, isi, created_by=user_id, source_row_id=rid) is None:
+            bentrok += 1
+        else:
+            dibuat += 1
+    return dibuat, bentrok
+
+
+class _BarisSiap:
+    """Baris valid yang belum jadi jurnal, dibaca bertahap urut row_no. Setelah `limit` jurnal dibuat, sisanya cukup dihitung."""
+    def __init__(self, source_file_id: str, jumlah: int):
+        self.f, self.jumlah = source_file_id, jumlah
+
+    def __iter__(self):
+        awal, R = -1, JournalEntrySourceRow
+        while True:
+            session = SessionLocal()
+            try:
+                rows = [_je_row_ke_dict(r, CRUD_FIELDS_JE_SOURCE_ROW) for r in session.query(R).filter(
+                    R.source_file_id == self.f, R.deleted_at.is_(None), R.draft_id.is_(None), R.is_valid.is_(True), R.row_no > awal).order_by(R.row_no).limit(500).all()]
+            finally:
+                session.close()
+            if not rows:
+                return
+            yield from rows
+            awal = rows[-1]["row_no"]
+
+
+def _je_baris_siap(source_file_id: str, limit: Optional[int]) -> Tuple[int, int, int, _BarisSiap]:
+    """(jumlah baris, sudah jadi jurnal, tidak valid, baris yang siap dibuat)."""
+    session = SessionLocal()
+    try:
+        R = JournalEntrySourceRow
+        total = sudah = siap = 0
+        for jadi, valid, n in session.query(R.draft_id.isnot(None), R.is_valid, func.count(R.id)).filter(
+                R.source_file_id == source_file_id, R.deleted_at.is_(None)).group_by(R.draft_id.isnot(None), R.is_valid).all():
+            total += n
+            sudah += n if jadi else 0
+            siap += n if valid and not jadi else 0
+        return total, sudah, total - sudah - siap, _BarisSiap(source_file_id, siap)
+    finally:
+        session.close()
+
+
+def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], created_by_name: Optional[str] = None, limit: Optional[int] = None,
+                              cek_ulang: bool = True) -> Dict[str, int]:
     """Tombol "Create Journal" tab Source Data: naikkan baris VALID satu file jadi draft Journal Entry
     (+ seluruh baris debit/kredit dari payload staging). client_id = akun yang login (pemilik draft,
     sama seperti alur import lama). Idempoten: baris yang sudah punya draft_id dilewati; je_number
@@ -8211,11 +8324,15 @@ def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], cre
     Entry yang masih punya baris akun aset tetap yang belum dicocokkan (Match Assets) dilewati -> skipped_asset_unmatched
     (kecuali JE_ASSET_MATCH_REQUIRED=false). Entry lain di file yang sama tetap dibuat.
     limit = maksimal jurnal baru per panggilan (file besar dikerjakan bertahap); `remaining` = yang belum sempat dibuat.
-    Jurnal bernomor otomatis (payload.auto_number) yang nomornya keburu dipakai jurnal lain mendapat nomor berikutnya."""
+    Jurnal bernomor otomatis (payload.auto_number) yang nomornya keburu dipakai jurnal lain mendapat nomor berikutnya.
+    cek_ulang=False = panggilan lanjutan: seluruh file sudah dicek pada panggilan pertama, jadi hanya baris yang dibuat sekarang
+    yang dicek lagi akunnya. Tanpa ini, file puluhan ribu jurnal dibaca ulang seluruhnya di setiap panggilan."""
     file_row = get_je_source_file_by_id(source_file_id) or {}
     file_name = file_row.get("file_name")
-    je_coa_terapkan_pemetaan(source_file_id, [], updated_by=client_id)  # cek ulang akun ke COA terbaru sebelum membuat jurnal
-    rows = list_je_source_rows(source_file_id=source_file_id, dengan_payload=True)
+    if cek_ulang:
+        je_coa_terapkan_pemetaan(source_file_id, [], updated_by=client_id)  # cek ulang akun ke COA terbaru sebelum membuat jurnal
+    total, sudah_pernah, tidak_valid, rows = _je_baris_siap(source_file_id, limit)
+    peta_cek, _ = peta_coa_untuk_import(file_row.get("management_client_id")) if not cek_ulang else ({}, [])
 
     # Aset tetap wajib dicocokkan: entry yang masih punya baris akun aset tetap tanpa keputusan (link/create/skip) dilewati.
     peta_coa_p: Dict[str, Dict[str, Any]] = {}
@@ -8224,11 +8341,14 @@ def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], cre
         peta_coa_p, _ = peta_coa_untuk_import(file_row.get("management_client_id"))
         peta_aset_p = peta_akun_aset_tetap(file_row.get("management_client_id"))
 
-    dibuat = tidak_valid = sudah_pernah = bentrok = aset_belum = sisa = 0
+    dibuat = bentrok = aset_belum = sisa = 0
+    dilihat = 0
+    antre: List[Tuple[Dict[str, Any], List[Dict[str, Any]], str, bool]] = []
     for r in rows:
-        if r.get("draft_id"):
-            sudah_pernah += 1
-            continue
+        if limit and dibuat >= limit:
+            sisa = rows.jumlah - dilihat   # termasuk yang nanti ternyata perlu dicocokkan ke aset; panggilan berikutnya yang memilah
+            break
+        dilihat += 1
         payload = r.get("payload") or {}
         lines = payload.get("lines") or []
         no = (r.get("je_number") or "").strip()
@@ -8238,20 +8358,12 @@ def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], cre
                 tgl = date.fromisoformat(tgl[:10])
             except ValueError:
                 tgl = None
-        if not r.get("is_valid") or not no or tgl is None or len(lines) < 2:
+        if not no or tgl is None or len(lines) < 2 or not cek_ulang and je_akun_bermasalah(lines, peta_cek):
             tidak_valid += 1
             continue
         if peta_aset_p and _je_baris_aset(lines, peta_coa_p, peta_aset_p):
             aset_belum += 1
             continue
-        if limit and dibuat >= limit:
-            sisa += 1
-            continue
-        if get_je_draft_by_client_and_number(client_id, no, file_row.get("management_client_id")):
-            if not payload.get("auto_number"):
-                bentrok += 1
-                continue
-            no = "AUTO"
         draft_data = {
             "client_id": client_id,
             "management_client_id": file_row.get("management_client_id"),
@@ -8271,13 +8383,15 @@ def promote_je_rows_to_drafts(source_file_id: str, client_id: Optional[str], cre
         }
         if str(draft_data["source_type"]).strip().lower() in ("opening balance","year-end closing"):
             draft_data["source_type"]="Import"
-        draft = create_je_draft_with_lines(draft_data, lines, created_by=client_id, source_row_id=r["id"])
-        if draft is None:
-            bentrok += 1
-            continue
-        dibuat += 1
+        antre.append((draft_data, lines, r["id"], bool(payload.get("auto_number"))))
+        if len(antre) >= min(limit - dibuat if limit else 300, 300):
+            b, g = _je_simpan_massal(antre, client_id)
+            dibuat, bentrok, antre = dibuat + b, bentrok + g, []
+    if antre:
+        b, g = _je_simpan_massal(antre, client_id)
+        dibuat, bentrok = dibuat + b, bentrok + g
     return {
-        "total_rows": len(rows),
+        "total_rows": total,
         "journals_created": dibuat,
         "skipped_invalid": tidak_valid,
         "skipped_already_promoted": sudah_pernah,
@@ -8541,6 +8655,14 @@ def ubah_status_je_drafts(
         # Riwayat pembanding dibaca sekali untuk semua jurnal, sebelum ada yang berubah status.
         peringatan = ctl.warnings_for_many(session, list(drafts.values()), lines_per, batch_ids or draft_ids) if drafts and aksi == "post" else {}
         coa_per: Dict[str, Tuple[set, Dict[str, Tuple[str, str]]]] = {}
+        # Pemeriksaan yang jawabannya sama untuk banyak jurnal cukup sekali per transaksi (kunci perusahaan dipegang sampai commit).
+        ingat: Dict[Any, Any] = {}
+
+        def sekali(kunci, hitung):
+            if kunci not in ingat:
+                ingat[kunci] = hitung()
+            return ingat[kunci]
+
         # Nomor jurnal buku besar terbit saat posting, jadi urutannya mengikuti tanggal dan nomor JE, bukan urutan klik.
         if aksi == "post":
             urut = lambda i: ((d := drafts.get(i)) is None, str(d.entry_date) if d else "", d.je_number or "" if d else "")
@@ -8552,15 +8674,16 @@ def ubah_status_je_drafts(
                 continue
             status_lama = (d.status or "").lower()
             if aksi in ("approve", "post"):
-                je_company_lock(session, d.management_client_id)
-                reason = ctl.lock_reason(session, d.management_client_id, d.entry_date, posting_date or d.posting_date)
+                cid, tgl_post = d.management_client_id, posting_date or d.posting_date
+                sekali(("kunci", cid), lambda: je_company_lock(session, cid) or True)
+                reason = sekali(("periode", cid, d.entry_date, tgl_post), lambda: ctl.lock_reason(session, cid, d.entry_date, tgl_post))
                 if reason:
                     hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": reason})
                     continue
                 if d.auto_reverse and (not d.is_adjustment or d.adjustment_category != "Accrual" or d.reversal_of):
                     hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": "Auto reversal requires an accrual adjustment."})
                     continue
-                if not ctl.allow_self(session, d.management_client_id):
+                if not sekali(("sendiri", cid), lambda: ctl.allow_self(session, cid)):
                     if aksi == "approve" and not ctl.independent_approval(d.created_by, oleh_id):
                         hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": "Maker cannot approve this journal (or creator identity is missing)."})
                         continue
@@ -8581,11 +8704,12 @@ def ubah_status_je_drafts(
                     hasil["skipped"].append({"id": draft_id, "je_number": d.je_number, "reason": pesan})
                     continue
                 from modules.transactions.advanced_models import EvidencePolicy
-                evidence_required = session.query(EvidencePolicy.id).filter(
-                    EvidencePolicy.client_id==d.management_client_id,
+                jenis = ["*", d.source_type, "Adjustment:" + str(d.adjustment_category or "")]
+                evidence_required = sekali(("bukti", cid, *jenis), lambda: session.query(EvidencePolicy.id).filter(
+                    EvidencePolicy.client_id == cid,
                     EvidencePolicy.required.is_(True),
-                    EvidencePolicy.source_type.in_(["*",d.source_type,"Adjustment:"+str(d.adjustment_category or "")])
-                ).first()
+                    EvidencePolicy.source_type.in_(jenis)
+                ).first())
                 if evidence_required and not d.reversal_of and not session.query(JeAttachment.id).filter(JeAttachment.draft_id==d.id).first():
                     hasil["skipped"].append({"id":draft_id,"je_number":d.je_number,"reason":"Supporting attachment required by company policy."})
                     continue
@@ -10028,9 +10152,14 @@ def ambil_baris_jurnal_dari_sumber(
     hasil: List[Dict[str, Any]] = []
     try:
         # --- 1) Journal Entry ---
-        q = session.query(JournalEntryDraft, JournalEntryDraftLine).join(
-            JournalEntryDraftLine, JournalEntryDraftLine.draft_id == JournalEntryDraft.id
-        ).filter(
+        # Hanya kolom yang dipakai (bukan objek ORM): klien dengan puluhan ribu jurnal dibaca berkali-kali lebih cepat.
+        JD, JL = JournalEntryDraft, JournalEntryDraftLine
+        q = session.query(
+            JD.id, JD.je_number, JD.entry_date, JD.description, JD.source_reference, JD.source_type, JD.status, JD.is_adjustment,
+            JD.journal_voucher_no, JD.voucher_entry_method, JD.voucher_type, JD.reversal_voucher_no, JD.voucher_posting_sequence,
+            JL.id.label("line_id"), JL.line_no, JL.account_code, JL.account_name, JL.description.label("line_description"), JL.debit, JL.credit,
+            JL.cost_center, JL.branch, JL.project, JL.department,
+        ).join(JL, JL.draft_id == JD.id).filter(
             *_filter_pemilik(JournalEntryDraft), *_dokumen("journal_entry", JournalEntryDraft),
             _syarat_status_gl(JournalEntryDraft.status, ("posted",), termasuk_belum_posted),
             JournalEntryDraft.deleted_at.is_(None),
@@ -10040,23 +10169,23 @@ def ambil_baris_jurnal_dari_sumber(
             q = q.filter(JournalEntryDraft.entry_date <= sampai_tanggal)
         if not termasuk_penutup:
             q = q.filter(JournalEntryDraft.source_type != SOURCE_TYPE_TUTUP_BUKU)
-        for draft, line in (q.order_by(JournalEntryDraft.entry_date, JournalEntryDraftLine.line_no).all() if _perlu("journal_entry") else []):
+        for b in (q.order_by(JournalEntryDraft.entry_date, JournalEntryDraftLine.line_no).all() if _perlu("journal_entry") else []):
             hasil.append({
-                "sumber": "year_end_closing" if draft.source_type == SOURCE_TYPE_TUTUP_BUKU else "journal_entry",
-                "jurnal_id": f"je:{draft.id}",
-                "detail_line_no": line.line_no, "detail_line_id": str(line.id),
-                "nomor": draft.je_number,
-                **journal_voucher_fields(draft),
-                "tanggal": draft.entry_date,
-                "keterangan": line.description or draft.description,
-                "pihak": draft.source_reference,
-                "account_code": line.account_code,
-                "account_name": line.account_name,
-                "debit": _angka_gl(line.debit),
-                "kredit": _angka_gl(line.credit),
-                "segmen": {"cost_center": line.cost_center, "branch": line.branch, "project": line.project, "department": line.department},
-                "status": draft.status,
-                "is_adjustment": bool(draft.is_adjustment),  # [BARU] dibaca Reports > Adjustment
+                "sumber": "year_end_closing" if b.source_type == SOURCE_TYPE_TUTUP_BUKU else "journal_entry",
+                "jurnal_id": f"je:{b.id}",
+                "detail_line_no": b.line_no, "detail_line_id": str(b.line_id),
+                "nomor": b.je_number,
+                **journal_voucher_fields(b),
+                "tanggal": b.entry_date,
+                "keterangan": b.line_description or b.description,
+                "pihak": b.source_reference,
+                "account_code": b.account_code,
+                "account_name": b.account_name,
+                "debit": _angka_gl(b.debit),
+                "kredit": _angka_gl(b.credit),
+                "segmen": {"cost_center": b.cost_center, "branch": b.branch, "project": b.project, "department": b.department},
+                "status": b.status,
+                "is_adjustment": bool(b.is_adjustment),  # [BARU] dibaca Reports > Adjustment
             })
 
         # --- 2) Sales ---

@@ -208,7 +208,7 @@ def audit(management_client_id: UUID,user=Depends(get_current_user_v1)):
         return sukses(data=[dict(id=r.id,action=r.action,detail=r.detail,actor_id=r.actor_id,created_at=r.created_at) for r in rows])
 
 class CheckIn(BaseModel):
-    draft_ids: list[UUID] = Field(min_length=1,max_length=5000)
+    draft_ids: list[UUID] = Field(min_length=1,max_length=200000)
 
 @router.post("/check")
 def check(payload: CheckIn, user=Depends(_require_level_v1(3))):
@@ -216,7 +216,7 @@ def check(payload: CheckIn, user=Depends(_require_level_v1(3))):
     with db.SessionLocal() as s:
         drafts = drafts_access(s,payload.draft_ids,user)
         lines = {}
-        for l in s.query(L).filter(L.draft_id.in_([d.id for d in drafts]), L.deleted_at.is_(None)).order_by(L.line_no).all():
+        for l in s.query(L.draft_id, L.account_code, L.debit, L.credit).filter(L.draft_id.in_([d.id for d in drafts]), L.deleted_at.is_(None)).order_by(L.line_no).all():
             lines.setdefault(l.draft_id,[]).append(l)
         flags = warnings_for_many(s,drafts,lines,payload.draft_ids)
         result = [dict(id=d.id, je_number=d.je_number, warnings=flags[d.id]) for d in drafts if flags.get(d.id)]

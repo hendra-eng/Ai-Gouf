@@ -1,6 +1,6 @@
 'use client';
 import ZafebSelect from '@/components/shared/ZafebSelect';
-import {useEffect,useState,useCallback} from 'react';
+import {useEffect,useMemo,useState,useCallback} from 'react';
 import {CalendarClock,LockKeyhole,ShieldCheck,RefreshCw} from 'lucide-react';
 import {useActiveClient} from '@/lib/activeClient';
 import {useAuth} from '@/lib/auth';
@@ -12,14 +12,18 @@ import {advanced,companyQuery} from '@/lib/advancedTransactions';
 
 const ctrl='w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm';
 const btn='rounded-md border border-neutral-300 px-3 py-2 text-sm font-semibold hover:bg-neutral-100 disabled:opacity-50';
+const PILIHAN_MAKS=100;
 export default function JournalControls(){
   const {activeClientId}=useActiveClient();const {user}=useAuth();
   const level=jeRoleLevel(user?.role);
   const {allDrafts}=useJeDrafts(user?.id);
+  const [cariJurnal,setCariJurnal]=useState('');
+  const posted=useMemo(()=>allDrafts.filter(d=>d.status==='posted'&&!d.reversal_of),[allDrafts]);
   const [months,setMonths]=useState<JeMonth[]>([]),[schedules,setSchedules]=useState<JeSchedule[]>([]);
   const [audit,setAudit]=useState<{id:string;action:string;detail:string;created_at:string}[]>([]);
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7)),[reason,setReason]=useState('');
   const [source,setSource]=useState(''),[name,setName]=useState(''),[start,setStart]=useState(''),[end,setEnd]=useState('');
+  const pilihan=useMemo(()=>{const q=cariJurnal.trim().toLowerCase();const cocok=posted.filter(d=>d.id===source||!q||`${d.je_number} ${d.description??''}`.toLowerCase().includes(q));return cocok.sort((a,b)=>Number(b.id===source)-Number(a.id===source)).slice(0,PILIHAN_MAKS);},[posted,cariJurnal,source]);
   const [policyType,setPolicyType]=useState('*');
   const [policies,setPolicies]=useState<{source_type:string;required:boolean}[]>([]);
   const [policyLoading,setPolicyLoading]=useState(true);
@@ -58,7 +62,8 @@ export default function JournalControls(){
         <h3 data-zafeb-type="card-title" className="flex items-center gap-2 font-semibold"><CalendarClock size={17}/> Recurring journal</h3>
         <p className="text-xs text-neutral-500">Reuse a posted journal monthly, e.g. rent, manual depreciation or prepaid amortization. Each occurrence creates a draft for normal review and posting.</p>
         {level>=3?<form className="space-y-2" onSubmit={e=>{e.preventDefault();void action(async()=>{await jeControl('/recurring','POST',{draft_id:source,name,start,end});setName('');setSource('');},'Recurring schedule saved.');}}>
-          <label className="block text-xs font-medium">Reference journal<ZafebSelect required value={source} onChange={e=>setSource(e.target.value)} className={ctrl}><option value="">Choose a posted journal</option>{allDrafts.filter(d=>d.status==='posted'&&!d.reversal_of).map(d=><option key={d.id} value={d.id}>{d.je_number} · {d.description??''}</option>)}</ZafebSelect></label>
+          {posted.length>PILIHAN_MAKS&&<label className="block text-xs font-medium">Find reference journal<input value={cariJurnal} onChange={e=>setCariJurnal(e.target.value)} placeholder="JE number or description" className={ctrl}/><span className="mt-1 block font-normal text-neutral-500">{posted.length.toLocaleString('id-ID')} posted journals. The list below shows up to {PILIHAN_MAKS}.</span></label>}
+          <label className="block text-xs font-medium">Reference journal<ZafebSelect required value={source} onChange={e=>setSource(e.target.value)} className={ctrl}><option value="">Choose a posted journal</option>{pilihan.map(d=><option key={d.id} value={d.id}>{d.je_number} · {d.description??''}</option>)}</ZafebSelect></label>
           <label className="block text-xs font-medium">Schedule name<input required className={ctrl} value={name} onChange={e=>setName(e.target.value)} placeholder="Monthly rent"/></label>
           <div className="grid grid-cols-2 gap-2"><label className="text-xs font-medium">First occurrence<input required type="date" value={start} onChange={e=>setStart(e.target.value)} className={ctrl}/></label><label className="text-xs font-medium">End date (inclusive)<input required type="date" min={start} value={end} onChange={e=>setEnd(e.target.value)} className={ctrl}/></label></div>
           <button disabled={busy} className="rounded bg-blue-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Create monthly schedule</button>

@@ -55,3 +55,20 @@ def test_coa_dan_nama_sheet():
     a = c.baca_coa([("Account No", "Account Name", "Account Type", "Category"), (1101, "Cash", "Asset", "Current Asset"), (1503, "Acc. Dep", "Contra Asset", "Fixed Asset"), (None, "x", "", "")])
     assert [x["code"] for x in a] == ["1101", "1503"] and c.klasifikasi("Cost") == "COST OF SALES" and c.kepala("ASSET", "Fixed Asset") == "NON-CURRENT ASSET"
     assert c.jenis_sheet("Trial Balance") == "tb" and c.jenis_sheet("COA") == "coa" and c.jenis_sheet("GL") is None
+
+
+def test_tb_judul_bulan_di_baris_atas_dan_salah_ketik():
+    """Bentuk NBM: bulan di atas judul kolom, "YTD 2025" sebagai saldo awal, tahun dan nama bulan ada yang salah tulis."""
+    def blok(judul, tgl):
+        return (judul, None, None, "ADJ", None, None), ("DEBIT", "CREDIT", f"ENDING GL {tgl}", "DEBIT", "CREDIT", f"ENDING AFTER ADJ {tgl}")
+    b = [blok("JUNI 2026", "31/06/2026"), blok("JULI 2024", "31/07/2026"), blok("SEPTEMBER 2026", "31/08/2026"), blok(date(2026, 9, 1), "31/09/2026"), blok("OKTOBER 2026", "31/01/2026")]
+    t = c.baca_tb([(None,) * 3 + tuple(x for a, _ in b for x in a), ("NO ACCOUNT", "ACCOUNT", "YTD 2025") + tuple(x for _, k in b for x in k),
+                   ("1-10001", "Kas", 100) + tuple(v for i in range(1, 6) for v in (0, 0, 0, 0, 0, 100 + i))])
+    assert t["months"] == ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10"] and t["opening_label"] == "YTD 2025" and t["opening_year"] == 2025
+    assert t["rows"][0]["opening"] == 100 and t["rows"][0]["closing"] == [101, 102, 103, 104, 105]
+
+
+def test_coa_tanpa_tipe_memakai_kategori():
+    a = c.baca_coa([("AccountNumber", "*AccountName", "CategoryName-Ori", "*CategoryNumber"), ("1-10001", "Kas", "Cash & Bank", 3), ("1-10751", "Akum. Peny.", "Depreciation & Amortization", 7),
+                    ("2-20100", "Hutang", "Accounts Payable (A/P)", 8), ("3-30000", "Modal", "Share Capital", 12), ("5-50000", "HPP", "Cost of Sales", 15), ("7-70000", "Bunga", "Other Income", 14)])
+    assert [c.klasifikasi(x["type"]) for x in a] == ["ASSET", "ASSET", "LIABILITY", "EQUITY", "COST OF SALES", "OTHER INCOME"]
