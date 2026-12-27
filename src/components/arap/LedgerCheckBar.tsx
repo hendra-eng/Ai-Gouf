@@ -9,7 +9,7 @@ import { ExternalLink, Loader2 } from 'lucide-react';
 import { fetchLedgerCheck, fmtDate, rupiah, useArApData, type ArApDoc, type LedgerCheck, type LedgerCheckReason, type SideConfig } from '@/lib/receivablesPayablesStore';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import { fetchPartyNames, type PartyNames } from '@/lib/controlStore';
-import ControlCard, { type ControlNote } from '@/components/control/ControlCard';
+import ControlCard, { ControlCardLoading, type ControlNote } from '@/components/control/ControlCard';
 import { glLink } from '@/components/control/RegisterCheckCard';
 import { DueDatesDialog, MissingNamesDialog, NamesDialog, NO_NAME, PaymentsDialog } from './JournalItemDialogs';
 
@@ -30,7 +30,7 @@ export default function LedgerCheckBar({ cfg, clientId, asOf, docs }: { cfg: Sid
   const nama = useArApData<PartyNames | null>(c?.journal_lines ? `names:${cfg.side}:${clientId}` : null, s => fetchPartyNames(cfg.side, clientId, s), null);
   const mirip = nama.data?.suggestions.length ?? 0;
   if (ringkas.error) return <p className="text-xs text-neutral-500">The comparison with the Trial Balance could not be loaded: {ringkas.error}</p>;
-  if (!c) return null;
+  if (!c) return <ControlCardLoading />;
 
   const satu = cfg.doc.toLowerCase();
   const seSatu = `${/^[aeiou]/.test(satu) ? 'an' : 'a'} ${satu}`;

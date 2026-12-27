@@ -23,6 +23,9 @@ Periode penyusutan harus SETELAH bulan cut-off opening balance klien
 opening_accumulated_depreciation (mis. aset hasil import Asset Register di
 Opening Balance), jadi bulan sebelumnya tidak boleh disusutkan lagi.
 
+Aset dari upload daftar aset (asset_import_v1) menyimpan opening_accumulated_date: penyusutan s.d. tanggal itu sudah ada di
+akumulasi awal DAN sudah dijurnal di luar modul ini, jadi batch bulan itu ke bawah melewati aset tersebut.
+
 Nilai per tanggal (as_of) dihitung, tidak disimpan:
     biaya     = cost + sum(cost_change jurnal efektif)
     akumulasi = opening_accumulated_depreciation + sum(accum_change jurnal efektif)
@@ -213,7 +216,30 @@ class Aset:
         return _dec(self.row.cost) + sum((j.biaya for j in self.jurnal if j.efektif(per)), NOL)
 
     def akumulasi(self, per: date) -> Decimal:
-        return _dec(self.row.opening_accumulated_depreciation) + sum((j.akumulasi for j in self.jurnal if j.efektif(per)), NOL)
+        return self.akumulasi_awal(per) + sum((j.akumulasi for j in self.jurnal if j.efektif(per)), NOL)
+
+    def akumulasi_awal(self, per: date) -> Decimal:
+        """Akumulasi awal per tanggal. Sebelum opening_accumulated_date dihitung mundur per bulan."""
+        n, s = _dec(self.row.opening_accumulated_depreciation), self.row.opening_accumulated_date
+        if not n or s is None or per >= s:
+            return n
+        penuh = min(self.bulan_berjalan(s), self.umur or 10 ** 6)
+        if penuh <= 0:
+            return n
+        lewat = self.bulan_berjalan(per) - (0 if per == _akhir_bulan(per) else 1)   # bulan berjalan belum disusutkan
+        if lewat <= 0:
+            return NOL
+        dasar = _dec(self.row.cost) - self.residu
+        if self.metode == "straight_line" and self.umur and n < dasar:
+            # Mundur dari angka terakhir dengan tarif bulanan: tetap benar walau penyusutannya baru dibukukan beberapa bulan setelah mulai.
+            return max(_bulat(n - dasar / self.umur * (penuh - min(lewat, penuh))), NOL)
+        return _bulat(n * min(lewat, penuh) / penuh)
+
+    def susut_awal(self, dari: date, sampai: date) -> Decimal:
+        """Bagian akumulasi awal yang merupakan penyusutan periode ini (dijurnal di luar modul Fixed Assets)."""
+        if self.row.opening_accumulated_date is None:
+            return NOL
+        return self.akumulasi_awal(sampai) - self.akumulasi_awal(dari - timedelta(days=1))
 
     def dilepas(self, per: date) -> bool:
         return bool(self.tanggal_lepas and self.tanggal_lepas <= per and not (self.lepas_dibalik and self.lepas_dibalik <= per))
@@ -341,7 +367,7 @@ def _aset_dict(b: Buku, a: Aset, per: date) -> Dict[str, Any]:
         "acquisition_date": r.purchase_date, "depreciation_start_date": r.depreciation_start_date,
         "cost": _f(biaya), "original_cost": _f(r.cost), "residual_value": _f(r.residual_value) if r.residual_value is not None else None,
         "accumulated_depreciation": _f(0 if lepas else akum), "net_book_value": _f(a.nbv(per)),
-        "opening_accumulated_depreciation": _f(r.opening_accumulated_depreciation),
+        "opening_accumulated_depreciation": _f(r.opening_accumulated_depreciation), "opening_accumulated_date": r.opening_accumulated_date,
         "depreciation_method": a.metode, "method_override": r.depreciation_method,
         "useful_life_months": a.umur, "life_override": r.useful_life_months,
         "months_elapsed": a.bulan_berjalan(per), "remaining_life_months": a.sisa_umur(per),
@@ -694,6 +720,8 @@ def _jadwal(a: Aset, per: date, bulan: int = 600) -> List[Dict[str, Any]]:
     terakhir = max((j.tanggal for j in a.jurnal if j.jenis == "depreciation" and j.efektif(per)), default=None)
     bulan_awal = _tambah_bulan(terakhir, 1) if terakhir else _awal_bulan(a.mulai)
     bulan_awal = max(bulan_awal, _awal_bulan(a.mulai))
+    if a.row.opening_accumulated_date:
+        bulan_awal = max(bulan_awal, _tambah_bulan(a.row.opening_accumulated_date, 1))
     hasil = []
     for i in range(bulan):
         b = _tambah_bulan(bulan_awal, i)
@@ -1044,7 +1072,8 @@ def tren_tahunan(client_id: UUID = Query(...), year: int = Query(..., ge=2000, l
             baris["cost"] = _f(sum((a.biaya(akhir) for a in aktif), NOL))
             baris["accumulated"] = _f(sum((a.akumulasi(akhir) for a in aktif), NOL))
             baris["nbv"] = _f(sum((a.nbv(akhir) for a in aktif), NOL))
-            baris["depreciation"] = _f(sum((j.nominal for j in jur if awal <= j.tanggal <= akhir and j.efektif(akhir)), NOL))
+            baris["depreciation"] = _f(sum((j.nominal for j in jur if awal <= j.tanggal <= akhir and j.efektif(akhir)), NOL)
+                                       + sum((a.susut_awal(awal, akhir) for a in b.aset), NOL))
             baris["additions"] = _f(sum((_dec(a.row.cost) for a in b.aset
                                          if a.row.purchase_date and awal <= a.row.purchase_date <= akhir), NOL))
             bulan.append(baris)
@@ -1081,6 +1110,8 @@ def _hitung_batch(session, b: Buku, periode: date, kecuali_run: Optional[str] = 
     for a in b.aset:
         r = a.row
         if r.status != "active" or a.id in sudah or not a.ada(akhir) or a.dilepas(akhir):
+            continue
+        if r.opening_accumulated_date and periode <= r.opening_accumulated_date:   # sudah termasuk akumulasi awal
             continue
         masalah = _masalah(a, akhir)
         if masalah:
@@ -1139,7 +1170,8 @@ def _periode_berikut(session, kid: str, b: Buku) -> date:
                                                 ).order_by(RUN.period.desc()).first()
     if terakhir:
         return _tambah_bulan(terakhir[0], 1)
-    mulai = [a.mulai for a in b.aset if a.mulai and a.row.status == "active"]
+    mulai = [max(a.mulai, _tambah_bulan(a.row.opening_accumulated_date, 1)) if a.row.opening_accumulated_date else a.mulai
+             for a in b.aset if a.mulai and a.row.status == "active"]
     berikut = _awal_bulan(min(mulai)) if mulai else _awal_bulan(date.today())
     pertama = _bulan_pertama_susut(session, kid)
     return max(berikut, pertama) if pertama else berikut
@@ -1156,7 +1188,8 @@ def ringkasan_penyusutan(client_id: UUID = Query(...), as_of: Optional[date] = Q
         jur = [j for j in b.jurnal if j.jenis == "depreciation"]
 
         def total(dari: date, sampai: date) -> float:
-            return _f(sum((j.nominal for j in jur if dari <= j.tanggal <= sampai and j.efektif(per)), NOL))
+            return _f(sum((j.nominal for j in jur if dari <= j.tanggal <= sampai and j.efektif(per)), NOL)
+                      + (sum((a.susut_awal(dari, min(sampai, per)) for a in b.aset), NOL) if dari <= per else NOL))
 
         bulan_ini = _awal_bulan(per)
         bulan_lalu = _tambah_bulan(bulan_ini, -1)
@@ -1858,7 +1891,7 @@ def ringkasan_laporan(client_id: UUID = Query(...), date_from: Optional[date] = 
         aset = [a for a in b.aset if f(a)]
         bulan = _awal_bulan(sampai)
         susut = lambda m: sum((j.nominal for a in aset for j in a.jurnal if j.jenis == "depreciation"
-                               and m <= j.tanggal <= _akhir_bulan(m) and j.efektif(sampai)), NOL)
+                               and m <= j.tanggal <= _akhir_bulan(m) and j.efektif(sampai)), NOL) + sum((a.susut_awal(m, min(_akhir_bulan(m), sampai)) for a in aset), NOL)
         lepas = lambda d1, d2: sum(1 for a in aset if a.tanggal_lepas and d1 <= a.tanggal_lepas <= d2 and a.dilepas(sampai))
         lalu_dari, lalu_sampai = dari.replace(year=dari.year - 1, day=min(dari.day, 28)), sampai.replace(year=sampai.year - 1, day=min(sampai.day, 28))
         log = session.query(LOG).filter(LOG.client_id == kid).order_by(LOG.created_at.desc()).limit(20).all()
@@ -1906,13 +1939,14 @@ def _laporan(b: Buku, jenis: str, dari: date, sampai: date, f) -> Dict[str, Any]
             per_bulan = []
             for m in bulan:
                 akhir = min(_akhir_bulan(m), sampai)
-                per_bulan.append(_f(sum((j.nominal for j in a.jurnal if j.jenis == "depreciation" and m <= j.tanggal <= akhir and j.efektif(sampai)), NOL)))
+                per_bulan.append(_f(sum((j.nominal for j in a.jurnal if j.jenis == "depreciation" and m <= j.tanggal <= akhir and j.efektif(sampai)), NOL)
+                                    + a.susut_awal(m, akhir)))
             total = sum(per_bulan)
             if not total and (a.metode == "none" or a.dilepas(kemarin)):
                 continue
             rows.append({"asset_code": a.row.asset_code, "name": a.row.name, "category": a.kategori.name if a.kategori is not None else None,
                          "method": a.metode, "useful_life_months": a.umur, "cost": _f(a.biaya(sampai)),
-                         "opening_accumulated": _f(a.akumulasi(kemarin) if a.ada(kemarin) else _dec(a.row.opening_accumulated_depreciation)),
+                         "opening_accumulated": _f(a.akumulasi(kemarin) if a.ada(kemarin) or a.row.opening_accumulated_date else _dec(a.row.opening_accumulated_depreciation)),
                          "months": per_bulan, "total": total, "closing_accumulated": _f(a.akumulasi(sampai)), "nbv": _f(a.nbv(sampai))})
         return {"months": [m.strftime("%Y-%m") for m in bulan], "rows": rows}
     if jenis == "asset_movement":
@@ -1928,6 +1962,7 @@ def _laporan(b: Buku, jenis: str, dari: date, sampai: date, f) -> Dict[str, Any]
             adj_b = sum((j.biaya for j in a.jurnal if j.jenis == "adjustment" and dari <= j.tanggal <= sampai and j.efektif(sampai)), NOL)
             adj_a = sum((j.akumulasi for j in a.jurnal if j.jenis == "adjustment" and dari <= j.tanggal <= sampai and j.efektif(sampai)), NOL)
             dep = sum((j.akumulasi for j in a.jurnal if j.jenis == "depreciation" and dari <= j.tanggal <= sampai and j.efektif(sampai)), NOL)
+            dep += a.susut_awal(dari, sampai) if a.ada(sampai) and not a.dilepas(kemarin) else NOL
             dilepas_periode = a.dilepas(sampai) and not a.dilepas(kemarin)
             nilai = {
                 "opening_cost": a.biaya(kemarin) if awal else NOL, "additions": tambah, "adjustments": adj_b,
@@ -1937,7 +1972,7 @@ def _laporan(b: Buku, jenis: str, dari: date, sampai: date, f) -> Dict[str, Any]
                 "accum_disposed": a.akumulasi(a.tanggal_lepas) if dilepas_periode else NOL,
                 "closing_accum": a.akumulasi(sampai) if akhir else NOL,
             }
-            if tambah and a.ada(sampai):
+            if tambah and a.ada(sampai) and a.row.opening_accumulated_date is None:
                 # Akumulasi awal aset yang diperoleh di periode ini masuk sebagai bagian dari penambahan.
                 nilai["opening_accum"] += _dec(a.row.opening_accumulated_depreciation) if not awal else NOL
             for k, v in nilai.items():

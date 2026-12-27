@@ -39,6 +39,8 @@ _NAMA = {
 }
 # Standard code yang terlalu umum untuk menentukan peran: nama akunnya masih dibaca.
 _UMUM = re.compile(r"std_(asset|liability)_current(_other|_(receivable|payable)(_other)?)?")
+# Standard code khusus industri, mis. ind_i_inventory_food_beverage (restoran), ind_g_inventory_merchandise, ind_i_receivable_guest_ota.
+_STD_INDUSTRI = re.compile(r"ind_[a-z]+_(inventory|receivable)(_|$)")
 _ASET_TETAP = re.compile(r"fixed asset|aset tetap|aktiva tetap|property,? plant|equipment|peralatan|kendaraan|vehicle|building|bangunan|machinery|mesin|"
                          r"furniture|inventaris|computer|komputer|\bland\b|\btanah\b", re.I)
 
@@ -55,6 +57,9 @@ def usul(akun: Dict[str, Any]) -> Optional[str]:
     cocok = [k for k in _STD if std == k or std.startswith(k + "_")]
     if cocok:
         return _STD[max(cocok, key=len)]
+    industri = _STD_INDUSTRI.match(std)
+    if klas == "ASSET" and industri:
+        return "inventory" if industri[1] == "inventory" else "ar"
     if klas == "ASSET":
         if re.match(r"std_asset_non_?current_(ppe|property|fixed|tangible)", std):
             return "fa_accum" if re.search(r"accum|deprec", std) else "fa_cost"

@@ -10,14 +10,14 @@ import { fmtDate, rupiah } from '@/lib/receivablesPayablesStore';
 import { listenLedgerChanged } from '@/lib/ledgerSync';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import { fetchRegisterCheck, type ControlEntry } from '@/lib/controlStore';
-import ControlCard from './ControlCard';
+import ControlCard, { ControlCardLoading } from './ControlCard';
 
 const ASAL: Record<string, string> = {
   journal_entry: 'Journal Entry', purchase: 'Purchase', sales: 'Sales', cash_bank: 'Cash & Bank', other: 'Other', fixed_asset: 'Fixed Assets', inventory: 'Inventory', asset: 'Asset Register',
 };
 const TEKS = {
   fixed_assets: {
-    here: 'Asset Register', kosong: 'The Trial Balance has a fixed asset balance, but the Asset Register is empty. Add the assets there without a journal, because their cost is already recorded.',
+    here: 'Asset Register', kosong: 'The Trial Balance has a fixed asset balance, but the Asset Register is empty. Upload the asset list. No journal is made, because the cost is already recorded.',
     kiri: 'In the Trial Balance, not in the Asset Register', kanan: 'In the Asset Register, not in the Trial Balance',
   },
   inventory: {
@@ -54,7 +54,7 @@ function Daftar({ judul, baris, jumlah, parts }: { judul: string; baris: Control
   );
 }
 
-export default function RegisterCheckCard({ module, clientId, asOf }: { module: 'fixed_assets' | 'inventory'; clientId: string; asOf: string }) {
+export default function RegisterCheckCard({ module, clientId, asOf, onUpload }: { module: 'fixed_assets' | 'inventory'; clientId: string; asOf: string; onUpload?: () => void }) {
   useKodeAkun();
   const [open, setOpen] = useState(false);
   const qc = useQueryClient();
@@ -64,10 +64,11 @@ export default function RegisterCheckCard({ module, clientId, asOf }: { module: 
   const rinci = useQuery({ queryKey: [...kunci, true], queryFn: ({ signal }) => fetchRegisterCheck(module, clientId, asOf, true, signal), enabled: open });
   const c = ringkas.data, t = TEKS[module];
   if (ringkas.error && !c) return <p className="text-xs text-neutral-500">The comparison with the Trial Balance could not be loaded: {(ringkas.error as Error).message}</p>;
-  if (!c) return null;
+  if (!c) return <ControlCardLoading />;
   const d = rinci.data;
   return (
-    <ControlCard status={c.status} confirmed={c.confirmed} ledger={c.ledger} subledger={c.subledger} difference={c.difference} here={t.here} emptyHint={t.kosong} open={open} onToggle={() => setOpen(o => !o)}>
+    <ControlCard status={c.status} confirmed={c.confirmed} ledger={c.ledger} subledger={c.subledger} difference={c.difference} here={t.here} emptyHint={onUpload ? null : t.kosong}
+      notes={onUpload && c.status === 'no_details' ? [{ key: 'upload', text: t.kosong, action: { label: 'Upload asset list', onClick: onUpload } }] : []} open={open} onToggle={() => setOpen(o => !o)}>
       <div className="space-y-4">
         {module === 'fixed_assets' && (
           <table className="w-full max-w-2xl text-xs">

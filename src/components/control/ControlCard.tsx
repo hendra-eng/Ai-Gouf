@@ -5,7 +5,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, ChevronDown, CircleDashed } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, CircleDashed, Loader2 } from 'lucide-react';
 import { rupiah } from '@/lib/receivablesPayablesStore';
 import type { ControlStatus } from '@/lib/controlStore';
 
@@ -21,6 +21,15 @@ function Figure({ label, value, tone }: { label: string; value: string; tone?: s
       <p className="text-[11px] text-neutral-500">{label}</p>
       <p className={`whitespace-nowrap text-sm font-semibold tabular-nums ${tone ?? 'text-neutral-900'}`}>{value}</p>
     </div>
+  );
+}
+
+/** Pengganti kartu selama angkanya dihitung, supaya tidak dikira tidak ada. */
+export function ControlCardLoading() {
+  return (
+    <section aria-label="Comparison with the Trial Balance" aria-busy="true" className="relative rounded-lg border border-neutral-300 bg-white shadow-sm panel-top-line">
+      <p className="flex items-center gap-2 px-5 py-4 text-sm text-neutral-600"><Loader2 size={16} className="shrink-0 animate-spin" /> Comparing with the Trial Balance…</p>
+    </section>
   );
 }
 

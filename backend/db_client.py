@@ -3233,6 +3233,10 @@ class FixedAsset(Base):
     edited_by = Column(PG_UUID(as_uuid=False), nullable=True)
     deleted_at = Column(DateTime(timezone=True), nullable=True)
     deleted_by = Column(PG_UUID(as_uuid=False), nullable=True)
+    # [migration 90] Upload daftar aset: akumulasi awal sudah termasuk penyusutan s.d. tanggal ini; asal upload.
+    opening_accumulated_date = Column(Date, nullable=True)
+    import_id = Column(PG_UUID(as_uuid=False), nullable=True)
+    import_name = Column(String(255), nullable=True)
     # [migration 59] Draft: belum masuk register (tidak disusutkan, tidak di KPI/laporan, tanpa jurnal).
     is_draft = Column(Boolean, nullable=False, default=False, server_default=text("false"))
 

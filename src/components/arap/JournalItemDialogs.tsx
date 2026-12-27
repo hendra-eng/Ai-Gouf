@@ -16,8 +16,8 @@ import { btnOutline, btnPrimary, btnSmall, inputCls } from './arapSalesUi';
 export const NO_NAME = '(NO NAME)';
 const jamak = (n: number, s: string) => `${n.toLocaleString('id-ID')} ${s}${n === 1 ? '' : 's'}`;
 
-export function Dialog({ title, description, onClose, children, footer }: {
-  title: string; description?: React.ReactNode; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode;
+export function Dialog({ title, description, onClose, children, footer, wide }: {
+  title: string; description?: React.ReactNode; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -29,7 +29,7 @@ export function Dialog({ title, description, onClose, children, footer }: {
   }, []);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/40 p-4" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="relative flex max-h-[88vh] w-full max-w-3xl flex-col rounded-lg bg-white shadow-2xl panel-top-line focus:outline-none">
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`relative flex max-h-[88vh] w-full ${wide ? 'max-w-5xl' : 'max-w-3xl'} flex-col rounded-lg bg-white shadow-2xl panel-top-line focus:outline-none`}>
         <div className="flex items-start justify-between gap-3 border-b border-neutral-300 px-5 py-4">
           <div><h3 data-zafeb-type="section-heading" className="text-base font-semibold text-neutral-900">{title}</h3>{description && <p className="mt-0.5 text-xs text-neutral-500">{description}</p>}</div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-100"><X size={18} /></button>

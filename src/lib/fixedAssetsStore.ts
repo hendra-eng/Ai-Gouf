@@ -64,6 +64,8 @@ export interface FixedAsset {
   accumulated_depreciation: number;
   net_book_value: number;
   opening_accumulated_depreciation: number;
+  /** Akumulasi awal sudah termasuk penyusutan s.d. tanggal ini (aset dari upload daftar aset). */
+  opening_accumulated_date?: string | null;
   depreciation_method: DepMethod | null;
   method_override: DepMethod | null;
   useful_life_months: number | null;
@@ -393,6 +395,38 @@ export const postAcquisition = (clientId: string, id: string, creditCoaId: strin
 export const postAdjustment = (clientId: string, id: string, body: {
   target: 'cost' | 'accumulated_depreciation'; amount: number; adjustment_date: string; offset_coa_id: string; reference?: string | null; description: string;
 }) => api.send<Journal>('POST', `/assets/${id}/adjustments`, { client_id: clientId, ...body });
+
+// Upload daftar aset (backend modules/assets_and_equity/asset_import_v1.py): mengisi register tanpa jurnal.
+export interface AssetListRow {
+  row: number; code: string; name: string; group: string; type: string; location: string; purchase_date: string; start_date: string;
+  life_months: number | null; cost: number; residual: number; accumulated: number; action: 'new' | 'update' | 'same' | 'keep';
+}
+export interface AssetListGroup {
+  key: string; type: string; count: number; cost: number; accumulated: number; depreciable: boolean; category: string | null; name_mismatch: number;
+  asset_account: AccountRef | null; accum_account: AccountRef | null; expense_account: AccountRef | null; ledger_cost: number | null; ledger_accumulated: number | null;
+}
+export interface AssetListPreview {
+  file_name: string; sheet: string; sheets: string[] | null; as_of: string | null; as_of_detected: boolean; has_accumulated: boolean; groups: AssetListGroup[];
+  problems: { row: number; name: string; reason: string }[]; problem_count: number; counts: Record<AssetListRow['action'], number>; not_in_file: number; assets: AssetListRow[];
+}
+export interface AssetListResult { import_id: string | null; created: number; updated: number; unchanged: number; kept: number; as_of: string }
+export interface AssetListUploadLog { id: string; file_name: string; assets: number; cost: number; created_at: string; created_by_name: string | null }
+export interface GroupAccounts { asset_coa_id: string | null; accum_coa_id: string | null; expense_coa_id: string | null }
+export const previewAssetList = async (clientId: string, file: File, sheet?: string, asOf?: string) => {
+  const f = new FormData();
+  f.set('client_id', clientId); f.set('file', file);
+  if (sheet) f.set('sheet', sheet);
+  if (asOf) f.set('as_of', asOf);
+  return (await api.send<AssetListPreview>('POST', '/import/preview', f, {}, false)).data;
+};
+export const saveAssetList = (clientId: string, p: AssetListPreview, asOf: string, accounts: Record<string, GroupAccounts>) =>
+  api.send<AssetListResult>('POST', '/import', {
+    client_id: clientId, file_name: p.file_name, as_of: asOf, accounts,
+    assets: p.assets.map(({ code, name, group, location, purchase_date, start_date, life_months, cost, residual, accumulated }) =>
+      ({ code, name, group, location, purchase_date, start_date, life_months, cost, residual, accumulated })),
+  });
+export const fetchAssetListUploads = (clientId: string, signal?: AbortSignal) => api.get<AssetListUploadLog[]>('/import', c(clientId), signal);
+export const removeAssetListUpload = (clientId: string, id: string) => api.send<{ removed: number }>('DELETE', `/import/${id}`, undefined, c(clientId));
 
 export const fetchDepreciation = (clientId: string, asOf: string, signal?: AbortSignal) =>
   api.get<DepreciationSummary>('/depreciation', { ...c(clientId), as_of: asOf }, signal);

@@ -94,11 +94,11 @@ export default function FaDonut({
           <li
             key={`legend-${a.key}`}
             onClick={() => toggle(i)}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1.5 transition-colors ${active === i ? 'bg-neutral-100' : 'hover:bg-neutral-50'}`}
+            className={`flex cursor-pointer flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md px-1.5 py-1.5 transition-colors ${active === i ? 'bg-neutral-100' : 'hover:bg-neutral-50'}`}
           >
             <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: a.color }} />
-            <span className={`min-w-0 flex-1 break-words leading-tight ${active === i ? 'font-bold' : 'font-medium'} text-foreground`}>{a.name}</span>
-            <span className={`${valueClass} shrink-0 whitespace-nowrap text-right font-semibold tabular-nums text-foreground`}>{formatLegend(legendValue(i), i)}</span>
+            <span className={`min-w-[8rem] flex-1 break-words leading-tight ${active === i ? 'font-bold' : 'font-medium'} text-foreground`}>{a.name}</span>
+            <span className={`${valueClass} ml-auto shrink-0 whitespace-nowrap text-right font-semibold tabular-nums text-foreground`}>{formatLegend(legendValue(i), i)}</span>
             <span className="w-9 shrink-0 rounded-full bg-neutral-100 py-0.5 text-center text-[9.5px] font-semibold tabular-nums text-neutral-600">
               {pctLabel(shownPcts[i] ?? 0, shownValues[i] ?? 0)}
             </span>

@@ -40,10 +40,11 @@ export function createV1Api(base: string, event: string) {
     get: async <T,>(path: string, params: Params = {}, signal?: AbortSignal) =>
       (await baca<T>(await fetch(url(path, params), { cache: 'no-store', signal }))).data,
     send: async <T,>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown, params: Params = {}, notify = true) => {
+      const form = typeof FormData !== 'undefined' && body instanceof FormData;   // unggah file
       const res = await fetch(url(path, params), {
         method,
-        headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: body === undefined || form ? undefined : { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : form ? body : JSON.stringify(body),
       });
       const hasil = await baca<T>(res);
       if (notify && typeof window !== 'undefined') window.dispatchEvent(new Event(event));

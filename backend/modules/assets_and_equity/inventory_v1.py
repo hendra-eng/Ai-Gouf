@@ -411,7 +411,7 @@ def kategori_dari_coa(payload: bc.KlienRequest, current_user: Dict[str, Any] = D
         bc._wajib_klien(kid)
         akun = session.query(COA).filter(COA.client_id == kid, COA.deleted_at.is_(None)).order_by(COA.acc_no).all()
         std = lambda a: (a.standard_account_code or "").lower()
-        persediaan = [a for a in akun if std(a) == "std_asset_current_inventory"]
+        persediaan = [a for a in akun if std(a) == "std_asset_current_inventory" or re.match(r"ind_[a-z]+_inventory(_|$)", std(a))]
         hpp = next((a for a in akun if "cogs" in std(a) or (a.account_classification or "").upper() == "COST OF SALES"), None)
         selisih = next((a for a in akun if re.search(r"penyesuaian persediaan|inventory adjust|selisih persediaan", a.account_name or "", re.I)), None)
         sudah = {c.inventory_coa_id for c in session.query(CAT).filter(CAT.client_id == kid, CAT.deleted_at.is_(None)).all()}
@@ -436,7 +436,7 @@ def kategori_dari_coa(payload: bc.KlienRequest, current_user: Dict[str, Any] = D
     except _Gagal as e:
         return bc._respon_gagal(e)
     pesan = (f"{len(data['created'])} categor{'y' if len(data['created']) == 1 else 'ies'} created from the chart of accounts."
-             if data["inventory_accounts"] else "No inventory accounts (standard code std_asset_current_inventory) found in this client's chart of accounts.")
+             if data["inventory_accounts"] else "No inventory accounts found in this client's chart of accounts.")
     return sukses(data=data, message=pesan)
 
 

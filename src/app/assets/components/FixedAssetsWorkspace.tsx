@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeftRight, BookOpen, CalendarDays, ChevronDown, CircleCheck, Clock, FilePen, FileSpreadsheet, FileText, Layers, LayoutDashboard,
-  Play, Plus, RefreshCcw, ScrollText, Download,
+  Play, Plus, RefreshCcw, ScrollText, Download, Upload,
 } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import { todayIso } from '@/lib/receivablesPayablesStore';
@@ -32,6 +32,7 @@ import CategoriesDrawer from './CategoriesDrawer';
 import AssetDetailDrawer from './AssetDetailDrawer';
 import RunDepreciationModal from './RunDepreciationModal';
 import DisposalFormDrawer from './DisposalFormDrawer';
+import AssetListUpload from './AssetListUpload';
 
 export type FaTab = 'overview' | 'register' | 'draft' | 'depreciation' | 'disposal' | 'reports' | 'posted';
 
@@ -70,6 +71,7 @@ function FixedAssetsWorkspace() {
   // ?categories=1 (mis. dari dialog setup Opening Balance > Import Asset Register) -> langsung buka drawer kategori.
   const [categoriesOpen, setCategoriesOpen] = useState(params.get('categories') === '1');
   const [runOpen, setRunOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [disposalForm, setDisposalForm] = useState<{ disposal: Disposal | null; assetId?: string } | null>(null);
   const [reportExport, setReportExport] = useState<{ format: ExportFormat; n: number } | null>(null);
 
@@ -132,6 +134,7 @@ function FixedAssetsWorkspace() {
     }
     return split(<button type="button" disabled={!kid} onClick={actions.addAsset} className={utamaCls}><Plus size={15} /> Add Asset</button>,
       close => <>
+        <MenuItem onClick={() => { close(); setUploadOpen(true); }}><Upload size={14} /> Upload Asset List</MenuItem>
         <MenuItem onClick={() => { close(); actions.manageCategories(); }}><Layers size={14} /> Asset Categories</MenuItem>
         <MenuItem onClick={() => { close(); actions.runDepreciation(); }}><Play size={14} /> Run Depreciation</MenuItem>
         <MenuItem onClick={() => { close(); actions.newDisposal(); }}><ArrowLeftRight size={14} /> New Disposal</MenuItem>
@@ -178,7 +181,7 @@ function FixedAssetsWorkspace() {
           </nav>
         </div>
 
-        {kid && (tab === 'overview' || tab === 'register') && <RegisterCheckCard key={kid} module="fixed_assets" clientId={kid} asOf={asOf} />}
+        {kid && (tab === 'overview' || tab === 'register') && <RegisterCheckCard key={kid} module="fixed_assets" clientId={kid} asOf={asOf} onUpload={() => setUploadOpen(true)} />}
         {kid && tab === 'overview' && <OverviewTab clientId={kid} asOf={asOf} actions={actions} />}
         {kid && tab === 'register' && <RegisterTab clientId={kid} clientName={activeClientName ?? ''} asOf={asOf} actions={actions} />}
         {kid && tab === 'draft' && <DraftTab clientId={kid} clientName={activeClientName ?? ''} actions={actions} />}
@@ -191,6 +194,7 @@ function FixedAssetsWorkspace() {
       {kid && assetForm && <AssetFormDrawer clientId={kid} asset={assetForm.asset} onClose={() => setAssetForm(null)} onManageCategories={() => setCategoriesOpen(true)} />}
       {kid && categoriesOpen && <CategoriesDrawer clientId={kid} onClose={() => setCategoriesOpen(false)} />}
       {kid && detailId && <AssetDetailDrawer clientId={kid} assetId={detailId} asOf={asOf} actions={actions} onClose={() => setDetailId(null)} />}
+      {kid && uploadOpen && <AssetListUpload clientId={kid} onClose={() => setUploadOpen(false)} onOpenRegister={() => { setUploadOpen(false); goTab('register'); }} />}
       {kid && runOpen && <RunDepreciationModal clientId={kid} asOf={asOf} onClose={() => setRunOpen(false)} />}
       {kid && disposalForm && (
         <DisposalFormDrawer clientId={kid} asOf={asOf} disposal={disposalForm.disposal} assetId={disposalForm.assetId} onClose={() => setDisposalForm(null)} />

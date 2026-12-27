@@ -23,6 +23,8 @@ def akun(nama, klas="ASSET", std=None, head=None, sub=None):
     (akun("Piutang Pajak", std="std_asset_current_tax_vat_receivable"), None),
     (akun("Persediaan Barang Dagang"), "inventory"), (akun("Office Equipment"), "fa_cost"), (akun("Accumulated Depreciation"), "fa_accum"),
     (akun("Akum. Peny. Kendaraan", std="std_asset_noncurrent_ppe_accum_depreciation"), "fa_accum"), (akun("Kendaraan", std="std_asset_noncurrent_ppe_vehicle"), "fa_cost"),
+    (akun("Persediaan Barang Makanan", std="ind_i_inventory_food_beverage"), "inventory"), (akun("Goods in Transit", std="ind_g_inventory_transit"), "inventory"),
+    (akun("Guest / OTA Receivables", std="ind_i_receivable_guest_ota"), "ar"), (akun("Guest Deposits", "LIABILITY", "ind_i_liability_guest_deposit"), None),
     (akun("Akumulasi Amortisasi Intangible"), None), (akun("Bank - BCA"), None), (akun("Prepaid Expense"), None), (akun("Biaya Vendor Payable", "EXPENSE"), None),
 ])
 def test_usul_akun(a, peran):

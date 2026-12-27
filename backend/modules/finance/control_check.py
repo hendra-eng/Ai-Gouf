@@ -268,8 +268,8 @@ def periksa_aset(session, kid: str, per: date, rinci: bool = False, pilihan: Opt
             dasar = {"source_kind": "asset", "source_id": a.id, "date": tgl, "document_no": a.row.asset_code, "description": a.row.name}
             if not any(j.jenis == "acquisition" and j.efektif(per) for j in a.jurnal) and a.row.cost:
                 kanan.append({**dasar, "part": "cost", "amount": float(a.row.cost)})
-            if a.row.opening_accumulated_depreciation:
-                kanan.append({**dasar, "part": "accum", "amount": float(a.row.opening_accumulated_depreciation)})
+            if a.akumulasi_awal(per):
+                kanan.append({**dasar, "part": "accum", "amount": float(a.akumulasi_awal(per))})
         _isi_rincian(hasil, kiri, kanan)
     return hasil
 

@@ -55,7 +55,7 @@ export default function AssetDetailDrawer({ clientId, assetId, asOf, actions, on
           <Field label="Useful Life">{lifeLabel(a.useful_life_months)} · {lifeLabel(a.remaining_life_months)} left</Field>
           <Field label="Residual Value">{a.residual_value != null ? rupiah(a.residual_value) : <span className="text-amber-700">Not set</span>}</Field>
           <Field label="Monthly Depreciation">{rupiah(a.monthly_depreciation)}</Field>
-          <Field label="Opening Accumulated">{rupiah(a.opening_accumulated_depreciation)}</Field>
+          <Field label={a.opening_accumulated_date ? `Accumulated to ${fmtDate(a.opening_accumulated_date)}` : 'Opening Accumulated'}>{rupiah(a.opening_accumulated_depreciation)}</Field>
           <Field label="Original Cost">{rupiah(a.original_cost)}</Field>
           <Field label="Branch / Department">{a.branch ?? '—'} / {a.department ?? '—'}</Field>
           <Field label="Custodian">{a.custodian ?? '—'}</Field>
