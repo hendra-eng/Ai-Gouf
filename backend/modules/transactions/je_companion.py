@@ -245,7 +245,7 @@ def ke_debit(nilai: Any, klas: str, semua_debit: bool) -> Decimal:
     return n if semua_debit or klas in _DEBIT else -n
 
 
-def saldo_awal(tb: Dict[str, Any], akun: Dict[str, Dict[str, Any]], laba_berjalan: Optional[str], laba_ditahan: Optional[str]) -> Dict[str, Any]:
+def saldo_awal(tb: Dict[str, Any], akun: Dict[str, Dict[str, Any]], laba_berjalan: Iterable[str], laba_ditahan: Optional[str]) -> Dict[str, Any]:
     """Saldo awal siap posting dari kolom Beginning Balance: {lines: [{acc_no, name, net}], moved, difference, unknown}.
     `akun` = kode (huruf kecil) -> {acc_no, name, klas}. net > 0 = debit. Laba tahun berjalan dipindah ke laba ditahan, karena tahun
     bukunya sudah lewat. Kalau neracanya baru seimbang sesudah laba rugi ikut dihitung, laba rugi itu juga dipindah."""
@@ -256,6 +256,7 @@ def saldo_awal(tb: Dict[str, Any], akun: Dict[str, Dict[str, Any]], laba_berjala
     net: Dict[str, Decimal] = {}
     nama: Dict[str, str] = {}
     pindah = laba_rugi = NOL
+    berjalan = {laba_berjalan} if isinstance(laba_berjalan, str) else set(laba_berjalan or ())
     for r in rows:
         a = akun.get(r["code"].lower())
         if a is None:
@@ -263,7 +264,7 @@ def saldo_awal(tb: Dict[str, Any], akun: Dict[str, Dict[str, Any]], laba_berjala
         n = ke_debit(r["opening"], a["klas"], semua_debit)
         if a["klas"] not in NERACA:
             laba_rugi += n
-        elif a["acc_no"] == laba_berjalan:
+        elif a["acc_no"] in berjalan:
             pindah += n
         else:
             net[a["acc_no"]] = net.get(a["acc_no"], NOL) + n

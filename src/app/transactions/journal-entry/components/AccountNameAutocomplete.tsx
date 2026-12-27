@@ -39,14 +39,18 @@ export default function AccountNameAutocomplete({
   const suggestions = useMemo(() => {
     const q = value.trim().toLowerCase();
     if (!q) return accounts.slice(0, MAX_SUGGESTIONS);
+    // Kode boleh diketik dengan pemisah: "7-70099" menemukan 770099.
+    const polos = (k: string) => k.replace(/[\s.-]/g, '');
+    const qKode = /^\d[\d\s.-]*$/.test(q) ? polos(q) : q;
     // Awalan nama/kode diurutkan duluan, lalu yang sekadar mengandung.
     const awalan: CoaAccount[] = [];
     const mengandung: CoaAccount[] = [];
     for (const a of accounts) {
       const nama = a.account_name.toLowerCase();
-      const kode = kodeAkun(a.acc_no).toLowerCase();
-      if (nama.startsWith(q) || kode.startsWith(q)) awalan.push(a);
-      else if (nama.includes(q) || kode.includes(q)) mengandung.push(a);
+      const tampil = kodeAkun(a.acc_no).toLowerCase();
+      const kode = qKode === q ? tampil : polos(tampil);
+      if (nama.startsWith(q) || kode.startsWith(qKode)) awalan.push(a);
+      else if (nama.includes(q) || kode.includes(qKode)) mengandung.push(a);
     }
     return [...awalan, ...mengandung].slice(0, MAX_SUGGESTIONS);
   }, [accounts, value]);

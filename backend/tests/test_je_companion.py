@@ -72,3 +72,19 @@ def test_coa_tanpa_tipe_memakai_kategori():
     a = c.baca_coa([("AccountNumber", "*AccountName", "CategoryName-Ori", "*CategoryNumber"), ("1-10001", "Kas", "Cash & Bank", 3), ("1-10751", "Akum. Peny.", "Depreciation & Amortization", 7),
                     ("2-20100", "Hutang", "Accounts Payable (A/P)", 8), ("3-30000", "Modal", "Share Capital", 12), ("5-50000", "HPP", "Cost of Sales", 15), ("7-70000", "Bunga", "Other Income", 14)])
     assert [c.klasifikasi(x["type"]) for x in a] == ["ASSET", "ASSET", "LIABILITY", "EQUITY", "COST OF SALES", "OTHER INCOME"]
+
+
+def test_kode_lama_tanpa_pemisah():
+    """COA hasil konversi menyimpan kode lama tanpa strip (1-10006 -> 110006); acc_no akun lain bisa kebetulan sama dan tidak boleh dipakai."""
+    from db_client import cari_akun_kode_lama
+    daftar = [dict(acc_no="110001", code="110001", name="Kas"), dict(acc_no="110002", code="110004", name="Kas Kecil"), dict(acc_no="110099", code="110002", name="Setoran Dalam Perjalanan"),
+              dict(acc_no="120016", code="110007", name="BCA # 1350838208"), dict(acc_no="120025", code="110014", name="BCA # 1350838208"), dict(acc_no="5", code="77-1", name="A"), dict(acc_no="6", code="771", name="B")]
+    h = cari_akun_kode_lama(daftar, [("1-10001", "KAS"), ("1-10002", "Setoran Dalam Perjalanan"), ("1-10007", "BCA # 1350838208"), ("1-10004", "Hutang Bank"), ("7-71", "A"), ("7.7.1", "A"), ("9-1", "x")])
+    assert {k: (a["acc_no"], y) for k, (a, y) in h.items()} == {"1-10001": ("110001", True), "1-10002": ("110099", True), "1-10007": ("120016", True), "1-10004": ("110002", False)}
+
+
+def test_dua_akun_laba_berjalan():
+    rows = [("Account No", "Account Name", "Beginning Balance", "Jan 2026"), ("1", "Kas", 100, 100), ("3", "Laba Ditahan", 60, 60), ("4", "Current Period Earnings", 40, 40)]
+    akun = {"1": dict(acc_no="1", name="Kas", klas="ASSET"), "3": dict(acc_no="3", name="LD", klas="EQUITY"), "4": dict(acc_no="4", name="CPE", klas="EQUITY")}
+    h = c.saldo_awal(c.baca_tb(rows), akun, ["99", "4"], "3")
+    assert [(l["acc_no"], l["net"]) for l in h["lines"]] == [("1", 100.0), ("3", -100.0)] and h["moved"] == 40.0

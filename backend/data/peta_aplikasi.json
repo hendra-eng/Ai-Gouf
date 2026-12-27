@@ -1,13 +1,13 @@
 {
  "ringkas": {
-  "dibuat": "2026-12-27T00:19:19",
+  "dibuat": "2026-12-27T19:51:34",
   "jumlah_halaman": 106,
   "jumlah_menu": 0,
   "jumlah_grup_menu": 0,
   "jumlah_file_tsx": 468,
-  "jumlah_tag_button": 1610,
+  "jumlah_tag_button": 1611,
   "total": {
-   "tombol": 2599,
+   "tombol": 2600,
    "tanpa_label": 123,
    "link": 403,
    "tab": 353,
@@ -23161,6 +23161,14 @@
      "tujuan": "",
      "nonaktif": false,
      "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "cocok Match account",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "Only a Supervisor or above can match accounts.",
      "dinamis": false
     },
     {

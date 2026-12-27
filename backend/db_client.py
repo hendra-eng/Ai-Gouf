@@ -10,7 +10,7 @@ import re
 import uuid
 from datetime import datetime, date, timezone
 from decimal import Decimal
-from typing import Optional, List, Dict, Any, Tuple
+from typing import Optional, List, Dict, Any, Iterable, Tuple
 
 import pandas as pd
 from sqlalchemy import (
@@ -7284,6 +7284,30 @@ def peta_coa_untuk_import(client_id: Optional[str]) -> Tuple[Dict[str, Dict[str,
         session.close()
 
 
+def kode_akun_polos(kode: Any) -> str:
+    """Kode akun tanpa pemisah dan huruf besar: "1-10006" = "1.10006" = "110006"."""
+    return re.sub(r"[^0-9a-z]", "", str(kode or "").lower())
+
+
+def cari_akun_kode_lama(daftar: List[Dict[str, str]], akun_file: Iterable[Tuple[str, str]]) -> Dict[str, Tuple[Dict[str, str], bool]]:
+    """Akun COA yang kode tampilannya (kode lama klien, kosong -> kode ZAFEB) sama dengan kode di file, hanya beda tanda pemisah.
+    `daftar` = daftar akun aktif dari peta_coa_untuk_import, `akun_file` = (kode, nama). Return kode (huruf kecil) -> (akun, yakin).
+    yakin = namanya juga cocok. Kode yang dipunyai lebih dari satu akun tidak ditebak."""
+    import difflib
+    per_kode: Dict[str, List[Dict[str, str]]] = {}
+    for a in daftar:
+        per_kode.setdefault(kode_akun_polos(a["code"]), []).append(a)
+    hasil: Dict[str, Tuple[Dict[str, str], bool]] = {}
+    for kode, nama in akun_file:
+        polos = kode_akun_polos(kode)
+        cocok = per_kode.get(polos, []) if len(polos) >= 3 else []
+        if len(cocok) != 1:
+            continue
+        x, y = (" ".join(re.findall(r"[0-9a-z]+", str(n or "").lower())) for n in (nama, cocok[0]["name"]))
+        hasil[str(kode).strip().lower()] = (cocok[0], bool(x and y) and (x == y or difflib.SequenceMatcher(None, x, y).ratio() >= 0.85))
+    return hasil
+
+
 def je_akun_bermasalah(lines: Optional[List[Dict[str, Any]]], peta: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
     """kode -> 'missing' (tidak ada di COA) | 'inactive' (ada tapi nonaktif) untuk baris yang kodenya bermasalah.
     Kode kosong tidak dihitung (sudah ditangani validasi lain). COA company kosong = pengecekan dilewati."""
@@ -7373,6 +7397,7 @@ def je_coa_cek_file(source_file_id: str) -> Optional[Dict[str, Any]]:
     nama_ke_akun: Dict[str, List[Dict[str, str]]] = {}
     for a in daftar:
         nama_ke_akun.setdefault(a["name"].strip().lower(), []).append(a)
+    kode_lama = cari_akun_kode_lama(daftar, [(it["code"], it["name"]) for it in agg.values()])
     for it in agg.values():
         it["je_count"] = len(it["je_numbers"])
         it["je_numbers"] = it["je_numbers"][:5]
@@ -7382,6 +7407,9 @@ def je_coa_cek_file(source_file_id: str) -> Optional[Dict[str, Any]]:
         if it["name"]:
             for nm in difflib.get_close_matches(it["name"].strip().lower(), list(nama_ke_akun.keys()), n=3, cutoff=0.5):
                 saran.extend(nama_ke_akun[nm])
+        lama = kode_lama.get(it["code"].lower())
+        if lama:   # kode yang sama mengalahkan nama yang mirip (nama akun bisa dobel)
+            saran = [lama[0], *[a for a in saran if a["acc_no"] != lama[0]["acc_no"]]]
         it["suggestions"] = saran[:3]
         # Pemetaan permanen (nomor 2): dipilih otomatis di modal; hanya kalau akun tujuannya masih aktif di COA.
         al = alias.get(str(it["code"]).lower())
@@ -7463,7 +7491,7 @@ def je_coa_terapkan_pemetaan(source_file_id: str, mappings: List[Dict[str, Any]]
             ditolak.append(dari)
             continue
         peta_ganti[dari.lower()] = tujuan
-        eksplisit[dari.lower()] = {"code": dari, "acc_no": tujuan["acc_no"], "name": ""}
+        eksplisit[dari.lower()] = {"code": dari, "acc_no": tujuan["acc_no"], "name": str(m.get("name") or "")}
     for k_al, al in peta_alias_coa(f.get("management_client_id")).items():  # alias permanen; eksplisit menang
         if k_al in peta_ganti:
             continue
@@ -7475,6 +7503,8 @@ def je_coa_terapkan_pemetaan(source_file_id: str, mappings: List[Dict[str, Any]]
     rows = list_je_source_rows(source_file_id=source_file_id, dengan_payload=True)
     n_valid = n_keluar = 0
     n_dipetakan = 0
+    ubah: List[Dict[str, Any]] = []
+    sekarang = datetime.now(timezone.utc)
     for r in rows:
         valid_baru = bool(r.get("is_valid"))
         if not r.get("draft_id"):
@@ -7504,12 +7534,18 @@ def je_coa_terapkan_pemetaan(source_file_id: str, mappings: List[Dict[str, Any]]
             if ev["validation_notes"] != r.get("validation_notes"):
                 upd["validation_notes"] = ev["validation_notes"]
             if upd:
-                update_je_source_row(r["id"], upd, updated_by=updated_by)
+                # Tiap baris membawa semua kolomnya supaya bisa ditulis dalam satu perintah.
+                ubah.append({"id": r["id"], "payload": payload, "is_valid": ev["is_valid"], "validation_notes": ev["validation_notes"],
+                             "edited_at": sekarang, "edited_by": updated_by})
             valid_baru = ev["is_valid"]
         if valid_baru:
             n_valid += 1
         elif (r.get("payload") or {}).get("left_out"):
             n_keluar += 1
+    if ubah:   # sekaligus dalam satu transaksi: puluhan ribu jurnal selesai dalam hitungan detik, dan tidak pernah separuh jadi
+        with SessionLocal() as session:
+            session.bulk_update_mappings(JournalEntrySourceRow, ubah)
+            session.commit()
 
     n_invalid = len(rows) - n_valid - n_keluar
     ringkas: Dict[str, Any] = {"rows_valid": n_valid, "rows_invalid": n_invalid}
@@ -7520,7 +7556,7 @@ def je_coa_terapkan_pemetaan(source_file_id: str, mappings: List[Dict[str, Any]]
     tersimpan = 0
     if remember and eksplisit:
         for k_ex, it_ex in eksplisit.items():
-            it_ex["name"] = nama_di_file.get(k_ex, "")
+            it_ex["name"] = nama_di_file.get(k_ex) or it_ex["name"]
         tersimpan = simpan_alias_coa(f.get("management_client_id"), list(eksplisit.values()), user_id=updated_by)
 
     sisa = je_coa_cek_file(source_file_id) or {}

@@ -4,6 +4,7 @@ modules/transactions/je_companion_v1.py
 Sheet COA dan TB dari file Journal Entry -> /api/v1/transactions/journal-entries/source-files/{id}/companion...
 
     GET  .../companion                  akun baru, saldo awal, dan hasil pencocokan dengan Trial Balance di file
+    POST .../companion/match-accounts   pasangkan akun yang kodenya hanya beda penulisan (1-10006 = 110006) (Supervisor ke atas)
     POST .../companion/accounts         tambahkan akun dari sheet COA yang belum ada (Supervisor ke atas)
     POST .../companion/opening-balance  buat dan post saldo awal dari kolom Beginning Balance (Supervisor ke atas)
 
@@ -31,7 +32,7 @@ from ..logging_config import get_module_logger
 from ..management import opening_balance_v1 as ob
 from ..management.clients_v1 import _require_level_v1
 from . import je_companion as jc
-from .final_access import source_access
+from .final_access import source_access, source_operation
 
 logger = get_module_logger("je_companion_v1")
 router = APIRouter(prefix="/api/v1/transactions/journal-entries", tags=["transactions-journal-entry-companion-v1"])
@@ -74,14 +75,18 @@ def _isi(session, f: Any) -> Dict[str, Any]:
     return isi
 
 
-def _akun(kid: str) -> Tuple[Dict[str, Dict[str, Any]], Optional[str], Optional[str], Dict[str, str]]:
+_BERJALAN = ("current period earnings", "current year earnings", "laba tahun berjalan", "laba periode berjalan", "laba berjalan", "laba rugi tahun berjalan")
+
+
+def _akun(kid: str) -> Tuple[Dict[str, Dict[str, Any]], List[str], Optional[str], Dict[str, str]]:
     """(kode huruf kecil -> {acc_no, name, klas, id}, akun laba berjalan, akun laba ditahan, acc_no -> id). Kode lama dan pemetaan
     yang pernah disimpan di Match Accounts ikut dikenali."""
     C = dbc.ManagementClientCoa
     with dbc.SessionLocal() as s:
         rows = s.query(C).filter(C.client_id == kid, C.deleted_at.is_(None)).order_by(C.acc_no).all()
         peta: Dict[str, Dict[str, Any]] = {}
-        berjalan = ditahan = None
+        berjalan: List[str] = []   # bisa lebih dari satu: akun bawaan ZAFEB dan akun klien sendiri
+        ditahan = None
         for utama in (False, True):   # acc_no menang atas kode lama yang kebetulan sama
             for c in rows:
                 k = str((c.acc_no if utama else c.source_acc_no) or "").strip().lower()
@@ -90,8 +95,8 @@ def _akun(kid: str) -> Tuple[Dict[str, Dict[str, Any]], Optional[str], Optional[
         for c in rows:
             std = (c.standard_account_code or "").strip().lower() or coa_guess.tebak(
                 dict(standard_account_code=None, account_classification=c.account_classification, account_name=c.account_name, acc_no=c.acc_no)) or ""
-            if std == "std_equity_current_period_earnings":
-                berjalan = berjalan or str(c.acc_no)
+            if std == "std_equity_current_period_earnings" or jc.norm(c.account_name) in _BERJALAN:
+                berjalan.append(str(c.acc_no))
             elif std == "std_equity_retained_earnings":
                 ditahan = ditahan or str(c.acc_no)
     for k, v in dbc.peta_alias_coa(kid).items():
@@ -136,12 +141,25 @@ def _saldo_aplikasi(session, kid: str, sampai: date, peta: Dict[str, Dict[str, A
     return dict(saldo), len(belum)
 
 
-def _ringkas_akun(coa: Optional[Dict[str, Any]], tb: Optional[Dict[str, Any]], peta: Dict[str, Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    if not coa:
+def _cocok_kode(kid: str, coa: Optional[Dict[str, Any]], tb: Optional[Dict[str, Any]], peta: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Akun di sheet COA / TB yang belum dikenali tetapi kode dan namanya sama dengan akun COA, hanya beda tanda pemisah."""
+    nama = {a["code"]: a["name"] for a in [*(tb or {}).get("rows", []), *(coa or {}).get("accounts", [])] if a["code"].lower() not in peta}
+    if not nama:
+        return []
+    ketemu = dbc.cari_akun_kode_lama(dbc.peta_coa_untuk_import(kid)[1], nama.items())
+    return [dict(code=k, name=v, acc_no=ketemu[k.lower()][0]["acc_no"], account_name=ketemu[k.lower()][0]["name"])
+            for k, v in sorted(nama.items()) if ketemu.get(k.lower(), (None, False))[1]]
+
+
+def _ringkas_akun(coa: Optional[Dict[str, Any]], tb: Optional[Dict[str, Any]], peta: Dict[str, Dict[str, Any]], cocok: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    if not coa and not cocok:
         return None
+    if not coa:
+        return {"sheet": tb["sheet"], "total": len(tb["rows"]), "matched": cocok, "missing": [], "no_type": []}
+    lewat = {c["code"].lower() for c in cocok}
     dipakai = {r["code"].lower() for r in (tb or {}).get("rows", []) if r.get("opening") or any(r["closing"])}
-    baru = [{**a, "classification": jc.klasifikasi(a["type"]), "used": a["code"].lower() in dipakai} for a in coa["accounts"] if a["code"].lower() not in peta]
-    return {"sheet": coa["sheet"], "total": len(coa["accounts"]), "missing": [a for a in baru if a["classification"]],
+    baru = [{**a, "classification": jc.klasifikasi(a["type"]), "used": a["code"].lower() in dipakai} for a in coa["accounts"] if a["code"].lower() not in peta and a["code"].lower() not in lewat]
+    return {"sheet": coa["sheet"], "total": len(coa["accounts"]), "matched": cocok, "missing": [a for a in baru if a["classification"]],
             "no_type": [a["code"] for a in baru if not a["classification"]]}
 
 
@@ -206,12 +224,12 @@ def susun(session, f: Any) -> Dict[str, Any]:
         if pakai_awal:
             for l in baris:
                 saldo[l["acc_no"]] = saldo.get(l["acc_no"], NOL) + Decimal(str(l["net"]))
-        cek = jc.cocokkan_saldo(tb, sampai, peta, saldo, [berjalan] if berjalan else [])
+        cek = jc.cocokkan_saldo(tb, sampai, peta, saldo, berjalan)
         if cek:
             tunda = session.query(func.count(R.id)).filter(R.source_file_id == f.id, R.deleted_at.is_(None), R.draft_id.is_(None), R.is_valid.is_(False),
                                                               ~func.coalesce(R.validation_notes, "").startswith(dbc.JE_LEFT_OUT_PREFIX)).scalar() or 0
             cek.update(sheet=tb["sheet"], as_of=sampai.isoformat(), not_posted=belum, undecided=int(tunda), with_opening=pakai_awal)
-    return {"accounts": _ringkas_akun(coa, tb, peta), "opening": awal, "check": cek}
+    return {"accounts": _ringkas_akun(coa, tb, peta, _cocok_kode(kid, coa, tb, peta)), "opening": awal, "check": cek}
 
 
 def _file(session, source_file_id: str) -> Any:
@@ -229,13 +247,28 @@ class AccountsIn(BaseModel):
     codes: List[str] = Field(..., min_length=1, max_length=2000)
 
 
+@router.post("/source-files/{source_file_id}/companion/match-accounts", summary="Pasangkan akun yang kodenya hanya beda penulisan (Supervisor ke atas)")
+def pasangkan_akun(source_file_id: str, u: Dict[str, Any] = Depends(_require_level_v1(LEVEL_UBAH))):
+    with source_operation(source_file_id):
+        kid = source_access(u, F, source_file_id, LEVEL_UBAH)
+        with dbc.SessionLocal() as s:
+            isi = _isi(s, _file(s, source_file_id))
+        cocok = _cocok_kode(kid, isi.get("coa"), isi.get("tb"), _akun(kid)[0])
+        if not cocok:
+            return gagal(message="There are no accounts left to match.", errors={"code": "NOTHING_TO_MATCH"}, status_code=409)
+        h = dbc.je_coa_terapkan_pemetaan(source_file_id, [dict(from_code=c["code"], to_acc_no=c["acc_no"], name=c["name"]) for c in cocok], updated_by=u.get("id"))
+        return sukses(data={"matched": len(cocok), "rows_valid": h["rows_valid"], "rows_total": h["rows_total"], "remaining_unmatched": h["remaining_unmatched"]},
+                      message=f"{len(cocok)} account{'' if len(cocok) == 1 else 's'} matched. {h['rows_valid']:,} of {h['rows_total']:,} journals are ready.".replace(",", "."))
+
+
 @router.post("/source-files/{source_file_id}/companion/accounts", summary="Tambahkan akun dari sheet COA (Supervisor ke atas)")
 def tambah_akun(source_file_id: str, p: AccountsIn, u: Dict[str, Any] = Depends(_require_level_v1(LEVEL_UBAH))):
     from ..management.coa_v1 import CoaCreateRequest, buat_coa
     kid = source_access(u, F, source_file_id, LEVEL_UBAH)
     with dbc.SessionLocal() as s:
         isi = _isi(s, _file(s, source_file_id))
-    r = _ringkas_akun(isi.get("coa"), isi.get("tb"), _akun(kid)[0])
+    coa, tb, peta = isi.get("coa"), isi.get("tb"), _akun(kid)[0]
+    r = _ringkas_akun(coa, tb, peta, _cocok_kode(kid, coa, tb, peta))   # akun yang bisa dipasangkan tidak pernah ditambahkan dobel
     minta = {c.strip().lower() for c in p.codes}
     dibuat, ditolak = 0, []
     for a in (r or {}).get("missing", []):

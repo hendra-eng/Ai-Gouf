@@ -5,12 +5,13 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle2, ChevronDown, CircleDashed, Loader2 } from 'lucide-react';
 import { btnOutline, btnPrimary } from '@/components/arap/arapSalesUi';
 import { fmtDate, rupiah } from '@/lib/receivablesPayablesStore';
 import { COA_CHANGED_EVENT } from '@/lib/coaStore';
-import { addJeCompanionAccounts, getJeCompanion, postJeCompanionOpening, type JeCompanion, type JeCompanionDiff } from '@/lib/journalEntryStore';
+import { addJeCompanionAccounts, matchJeCompanionAccounts, getJeCompanion, postJeCompanionOpening, type JeCompanion, type JeCompanionDiff } from '@/lib/journalEntryStore';
 
 type Nada = 'ok' | 'todo' | 'idle';
 const th = 'whitespace-nowrap border-y border-neutral-800 px-3 py-2 font-bold';
@@ -40,13 +41,14 @@ function Bagian({ nada, judul, teks, aksi, rincian, labelRincian = 'Show details
   );
 }
 
-function TabelBeda({ rows, label }: { rows: JeCompanionDiff[]; label: string }) {
+/** `internal` = kodenya kode ZAFEB (saldo awal); tanpa itu kodenya persis seperti di file. */
+function TabelBeda({ rows, label, internal }: { rows: JeCompanionDiff[]; label: string; internal?: boolean }) {
   return (
     <table className="w-full min-w-[560px] text-xs">
       <thead><tr className="bg-neutral-300 text-black"><th className={`${th} text-left`}>Account</th><th className={`${th} text-right`}>{label}</th><th className={`${th} text-right`}>In the app</th><th className={`${th} text-right`}>Difference</th></tr></thead>
       <tbody>{rows.map(d => (
         <tr key={d.code} className="border-b border-neutral-200">
-          <td className="px-3 py-2"><span className="mr-2 text-neutral-500">{d.code}</span>{d.name}</td><td className={td}>{rupiah(d.file)}</td><td className={td}>{rupiah(d.app)}</td>
+          <td className="px-3 py-2"><span className="mr-2 text-neutral-500">{internal ? kodeAkun(d.code) : d.code}</span>{d.name}</td><td className={td}>{rupiah(d.file)}</td><td className={td}>{rupiah(d.app)}</td>
           <td className={`${td} font-semibold text-rose-600`}>{rupiah(d.difference ?? d.app - d.file)}</td>
         </tr>
       ))}</tbody>
@@ -59,6 +61,7 @@ export default function WorkbookCheckPanel({ fileId, version, canEdit, onShowUnd
   /** Berubah setiap baris file berubah, supaya pencocokannya dihitung ulang. */
   version: unknown; canEdit: boolean; onShowUndecided?: () => void;
 }) {
+  useKodeAkun();
   const [data, setData] = useState<JeCompanion | null>(null);
   const [gagal, setGagal] = useState<string | null>(null);
   const [sibuk, setSibuk] = useState<string | null>(null);
@@ -88,10 +91,19 @@ export default function WorkbookCheckPanel({ fileId, version, canEdit, onShowUnd
         <p className="flex items-center gap-2 px-4 py-5 text-xs text-neutral-500">{gagal ? <>{gagal} <button type="button" onClick={() => void muat()} className="font-semibold text-neutral-900 underline">Try again</button></> : <>{putar} Reading the COA and TB sheets…</>}</p>
       ) : (
         <ul className="divide-y divide-neutral-200">
-          {a && (a.missing.length === 0 && a.no_type.length === 0
+          {a && a.matched.length > 0 && (
+            <Bagian nada="todo" judul={`${jamak(a.matched.length, 'account')} to match by code`} labelRincian="Show accounts"
+              teks={<>The code and name are the same as in the Chart of Accounts. Only the writing differs, for example {a.matched[0].code}. Match them once, and the next files are recognised automatically.</>}
+              aksi={<button type="button" disabled={!canEdit || !!sibuk} title={canEdit ? undefined : 'Only a Supervisor or above can match accounts.'} onClick={() => jalan('cocok', () => matchJeCompanionAccounts(fileId), `${jamak(a.matched.length, 'account')} matched`)} className={btnPrimary}>{sibuk === 'cocok' && putar} Match {jamak(a.matched.length, 'account')}</button>}
+              rincian={
+                <table className="w-full min-w-[520px] text-xs">
+                  <thead><tr className="bg-neutral-300 text-left text-black"><th className={th}>In the file</th><th className={th}>In the Chart of Accounts</th></tr></thead>
+                  <tbody>{a.matched.map(m => <tr key={m.code} className="border-b border-neutral-200"><td className="px-3 py-2"><span className="mr-2 text-neutral-500">{m.code}</span>{m.name}</td><td className="px-3 py-2"><span className="mr-2 text-neutral-500">{kodeAkun(m.acc_no)}</span>{m.account_name}</td></tr>)}</tbody>
+                </table>} />)}
+          {a && (a.matched.length === 0 || a.missing.length + a.no_type.length > 0) && (a.missing.length === 0 && a.no_type.length === 0
             ? <Bagian nada="ok" judul="All accounts exist" teks={`The ${n(a.total)} accounts on sheet ${a.sheet} are in the Chart of Accounts.`} />
-            : <Bagian nada="todo" judul={`${jamak(a.missing.length + a.no_type.length, 'account')} not in the Chart of Accounts`} labelRincian="Show accounts"
-                teks={<>{a.missing.some(m => m.used) ? 'Some of them have a balance in the Trial Balance. ' : ''}Add them so their journals and balances can be recorded.{a.no_type.length > 0 && ` ${jamak(a.no_type.length, 'account')} without a type must be added by hand: ${a.no_type.slice(0, 6).join(', ')}.`}</>}
+            : <Bagian nada={a.no_type.length > 0 || a.missing.some(m => m.used) ? 'todo' : 'idle'} judul={`${jamak(a.missing.length + a.no_type.length, 'account')} not in the Chart of Accounts`} labelRincian="Show accounts"
+                teks={<>{a.missing.some(m => m.used) ? 'Some of them have a balance in the Trial Balance. Add them so their journals and balances can be recorded.' : 'No balance in the Trial Balance. Add them only if you need them.'}{a.no_type.length > 0 && ` ${jamak(a.no_type.length, 'account')} without a type must be added by hand: ${a.no_type.slice(0, 6).join(', ')}.`}</>}
                 aksi={a.missing.length > 0 && <button type="button" disabled={!canEdit || !!sibuk} title={canEdit ? undefined : 'Only a Supervisor or above can add accounts.'} onClick={() => jalan('akun', async () => { await addJeCompanionAccounts(fileId, a.missing.map(m => m.code)); window.dispatchEvent(new Event(COA_CHANGED_EVENT)); }, 'Accounts added')} className={btnPrimary}>{sibuk === 'akun' && putar} Add {jamak(a.missing.length, 'account')}</button>}
                 rincian={a.missing.length > 0 && (
                   <table className="w-full min-w-[420px] text-xs">
@@ -104,7 +116,7 @@ export default function WorkbookCheckPanel({ fileId, version, canEdit, onShowUnd
               <table className="w-full min-w-[520px] text-xs">
                 <thead><tr className="bg-neutral-300 text-black"><th className={`${th} text-left`}>Account</th><th className={`${th} text-right`}>Debit</th><th className={`${th} text-right`}>Credit</th></tr></thead>
                 <tbody>
-                  {o.lines.map(l => <tr key={l.acc_no} className="border-b border-neutral-200"><td className="px-3 py-2"><span className="mr-2 text-neutral-500">{l.acc_no}</span>{l.name}</td><td className={td}>{l.net > 0 ? rupiah(l.net) : ''}</td><td className={td}>{l.net < 0 ? rupiah(-l.net) : ''}</td></tr>)}
+                  {o.lines.map(l => <tr key={l.acc_no} className="border-b border-neutral-200"><td className="px-3 py-2"><span className="mr-2 text-neutral-500">{kodeAkun(l.acc_no)}</span>{l.name}</td><td className={td}>{l.net > 0 ? rupiah(l.net) : ''}</td><td className={td}>{l.net < 0 ? rupiah(-l.net) : ''}</td></tr>)}
                   <tr className="bg-neutral-100 font-semibold"><td className="px-3 py-2">Total</td><td className={td}>{rupiah(o.total_debit)}</td><td className={td}>{rupiah(o.lines.reduce((t, l) => t + Math.max(0, -l.net), 0))}</td></tr>
                 </tbody>
               </table>
@@ -113,10 +125,10 @@ export default function WorkbookCheckPanel({ fileId, version, canEdit, onShowUnd
             const halaman = <Link href="/coa/opening-balances" className={btnOutline}>Opening Balances</Link>;
             if (o.status === 'matched') return <Bagian nada="ok" judul="Opening balance is in the app" teks={`Every account matches sheet ${o.sheet} as of ${per}.`} rincian={tabel} />;
             if (o.status === 'has_history') return <Bagian nada="ok" judul="Opening balance is not needed" teks={`The app already has journals before ${o.fiscal_year}, so the balances continue from there.`} />;
-            if (o.status === 'different') return <Bagian nada="todo" judul="Opening balance is different" teks={`${jamak(o.differences.length, 'account')} in the app ${o.differences.length === 1 ? 'does' : 'do'} not match sheet ${o.sheet}. Use Revise on the Opening Balances page to correct ${o.differences.length === 1 ? 'it' : 'them'}.`} aksi={halaman} rincian={<TabelBeda rows={o.differences} label="In the file" />} />;
+            if (o.status === 'different') return <Bagian nada="todo" judul="Opening balance is different" teks={`${jamak(o.differences.length, 'account')} in the app ${o.differences.length === 1 ? 'does' : 'do'} not match sheet ${o.sheet}. Use Revise on the Opening Balances page to correct ${o.differences.length === 1 ? 'it' : 'them'}.`} aksi={halaman} rincian={<TabelBeda internal rows={o.differences} label="In the file" />} />;
             if (o.status === 'draft') return <Bagian nada="todo" judul="Opening balance is still a draft" teks="It is not counted in the statements until it is posted." aksi={halaman} rincian={tabel} />;
             if (o.status === 'mid_year') return <Bagian nada="todo" judul="Opening balance must be entered by hand" teks={`The first month on sheet ${o.sheet} is not January.`} aksi={halaman} rincian={tabel} />;
-            const sebab = o.status === 'accounts_missing' ? `Add these accounts first: ${o.unknown.slice(0, 5).map(u => u.code).join(', ')}${o.unknown.length > 5 ? ` and ${o.unknown.length - 5} more` : ''}.`
+            const sebab = o.status === 'accounts_missing' && a?.matched.length ? 'Match the accounts above first.' : o.status === 'accounts_missing' ? `Add these accounts first: ${o.unknown.slice(0, 5).map(u => u.code).join(', ')}${o.unknown.length > 5 ? ` and ${o.unknown.length - 5} more` : ''}.`
               : o.status === 'no_retained_earnings' ? 'Add a Retained Earnings account to the Chart of Accounts first. Last year’s profit goes there.'
               : o.status === 'not_balanced' ? `Debit and credit on sheet ${o.sheet} differ by ${rupiah(Math.abs(o.difference))}. Correct the file, or enter the balance by hand.` : null;
             return <Bagian nada="todo" judul="Opening balance is not in the app yet" labelRincian="Show balances" rincian={tabel}

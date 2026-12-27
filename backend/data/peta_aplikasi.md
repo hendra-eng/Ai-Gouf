@@ -1,11 +1,11 @@
 # PETA APLIKASI DASHBOARDORI (dibuat otomatis dari kode)
-Dibuat: 2026-12-27T00:19:19. Jangan diedit manual; jalankan `python scripts/buat_peta_aplikasi.py`.
+Dibuat: 2026-12-27T19:51:34. Jangan diedit manual; jalankan `python scripts/buat_peta_aplikasi.py`.
 
 ## Ringkasan angka (dihitung dari kode)
 - Total halaman (URL): 106, terdiri dari 0 halaman yang ada di menu sidebar dan 106 halaman tambahan (form baru, pratinjau, exceptions, posted, dst.) yang dibuka dari tombol/tab di halaman lain.
 - Entri menu sidebar: 0 dalam 0 grup.
 - File komponen UI (.tsx): 468.
-- Tag <button> di source code: 1610. Entri tombol berlabel yang tercatat per halaman: 2599 (komponen bersama seperti tabel/modal dihitung di tiap halaman yang memakainya); link antarhalaman: 403.
+- Tag <button> di source code: 1611. Entri tombol berlabel yang tercatat per halaman: 2600 (komponen bersama seperti tabel/modal dihitung di tiap halaman yang memakainya); link antarhalaman: 403.
 
 ## Menu sidebar (urutan tampil)
 
@@ -2726,7 +2726,7 @@ Judul/seksi di halaman: Journal Source File List; Journal Entry; Match Accounts 
 Tab di halaman (termasuk tab di panel detail): Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Total JE Detected; Valid JE; Invalid JE
 Komponen (24): ZafebSelect, JournalEntryTabs, NewJournalEntryModal, CoaMatchModal, AssetMatchModal, ImportJournalModal, MappingRulesModal, WorkbookCheckPanel, JeProgress, JeUploadContext, JeNotice, SheetChoiceDialog, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput, arapSalesUi, JeBulkDialog, JournalItemDialogs, JournalDocDrawer, RegisterCheckCard, ControlCard
-Tombol/aksi (88):
+Tombol/aksi (89):
 - Excel Template
 - Mapping Rules
 - Export List
@@ -2784,6 +2784,7 @@ Tombol/aksi (88):
 - Done
 - Hide
 - Try again
+- cocok Match account (bisa nonaktif sesuai kondisi)
 - akun Add account (bisa nonaktif sesuai kondisi)
 - awal Post opening balance (bisa nonaktif sesuai kondisi)
 - Show journal
