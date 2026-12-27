@@ -130,7 +130,7 @@ def _arus_kas(buku: mapped.Buku, tahun: int, n: int) -> Dict[str, Any]:
     total = [{"operasi": 0.0, "investasi": 0.0, "pendanaan": 0.0} for _ in range(12)]
     if akhir:
         himpunan_kas = set(kas)
-        for baris in buku.jurnal_kas(awal, akhir, himpunan_kas).values():
+        for baris in buku.jurnal_arus(awal, akhir, himpunan_kas).values():
             if abs(sum(v for k, _, _, v in baris if k in himpunan_kas)) < 0.005:
                 continue
             for kode, tgl, keterangan, v in baris:
@@ -147,7 +147,7 @@ def _arus_kas(buku: mapped.Buku, tahun: int, n: int) -> Dict[str, Any]:
     per_bulan = []
     for i in range(12):
         if i < n:
-            buka = sum(buku.saldo(k, date(tahun, i + 1, 1) - timedelta(days=1)) for k in kas)
+            buka = sum(buku.saldo_awal_arus(k, date(tahun, i + 1, 1), _akhir(tahun, i + 1)) for k in kas)
             tutup = sum(buku.saldo(k, _akhir(tahun, i + 1)) for k in kas)
         else:
             buka = tutup = 0.0

@@ -141,6 +141,9 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
   const displayName = user?.nama || user?.username || 'Pengguna';
 
   const { period, setPreset, setCustom } = useActivePeriod();
+  // Halaman dibuat saat build, jadi tanggal "hari ini" baru ditulis di browser.
+  const [siap, setSiap] = useState(false);
+  useEffect(() => setSiap(true), []);
   // Draft rentang Custom -- baru dipakai setelah klik Apply.
   const [customStart, setCustomStart] = useState(period.start);
   const [customEnd, setCustomEnd] = useState(period.end);
@@ -305,7 +308,7 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
               <p className="nav-chip-label">Period</p>
               <p className="mt-1 text-[13px] font-semibold text-white whitespace-nowrap">
                 {period.label}
-                <span className="hidden 2xl:inline font-normal text-white/65"> · {period.range}</span>
+                <span className="hidden 2xl:inline font-normal text-white/65"> · {siap ? period.range : ''}</span>
               </p>
             </div>
             <ChevronDown size={14} className={`text-white/60 transition-transform ${openMenu === 'period' ? 'rotate-180' : ''}`} />

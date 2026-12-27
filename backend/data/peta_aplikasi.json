@@ -1,6 +1,6 @@
 {
  "ringkas": {
-  "dibuat": "2026-12-27T19:51:34",
+  "dibuat": "2026-12-27T20:43:55",
   "jumlah_halaman": 106,
   "jumlah_menu": 0,
   "jumlah_grup_menu": 0,
@@ -95,7 +95,7 @@
    "Expand sidebar",
    "Open menu",
    "Search pages Ctrl K",
-   "Period <period.label> · <period.range>",
+   "Period <period.label> ·",
    "[label dari data: p.label]",
    "Apply",
    "Notifications, … need attention / Notifications",

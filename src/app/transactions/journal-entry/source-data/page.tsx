@@ -841,12 +841,14 @@ export default function SourceDataPage() {
               <p className="py-6 text-center text-xs text-neutral-500">No data rows to check yet.</p>
             ) : (
               (() => {
-                const total = previewRows.length;
-                const withDate = previewRows.filter(r => !!r.tanggal).length;
-                const withNumber = previewRows.filter(r => !!r.je_number).length;
-                const balanced = previewRows.filter(r => Math.abs((r.debit_total || 0) - (r.credit_total || 0)) < 0.005).length;
-                const duplicates = previewRows.filter(r => r.is_duplicate_candidate).length;
-                const invalid = previewRows.filter(r => !r.is_valid && !jeRowLeftOut(r)).length;
+                // Jurnal yang sudah dikeluarkan pengguna tidak ikut dinilai.
+                const dinilai = previewRows.filter(r => !jeRowLeftOut(r));
+                const total = dinilai.length;
+                const withDate = dinilai.filter(r => !!r.tanggal).length;
+                const withNumber = dinilai.filter(r => !!r.je_number).length;
+                const balanced = dinilai.filter(r => Math.abs((r.debit_total || 0) - (r.credit_total || 0)) < 0.005).length;
+                const duplicates = dinilai.filter(r => r.is_duplicate_candidate).length;
+                const invalid = dinilai.filter(r => !r.is_valid).length;
                 const checks = [
                   { label: 'Valid date format', val: `${withDate} / ${total}`, ok: withDate === total },
                   { label: 'JE number found', val: `${withNumber} / ${total}`, ok: withNumber === total },

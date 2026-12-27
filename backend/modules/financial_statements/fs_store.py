@@ -70,7 +70,21 @@ def _bangun_buku(client_id: str, sampai: Optional[date], belum_posted: bool) -> 
     if buku is None:
         buku = mapped.Buku(_baris_buku(client_id, sampai, belum_posted), peta)
     buku.peta_beku = fs_snapshot.peta_beku(client_id)
+    buku.saldo_pembuka = _saldo_pembuka(client_id)
     return buku
+
+
+def _saldo_pembuka(client_id: str) -> List[Any]:
+    """Jurnal Opening Balance yang sudah diposting: [(tanggal, kunci jurnal, {kode akun: debit - kredit})] (lihat mapped.Buku)."""
+    D, L = dbc.JournalEntryDraft, dbc.JournalEntryDraftLine
+    hasil: Dict[Any, Dict[str, float]] = {}
+    with dbc.SessionLocal() as s:
+        for i, tgl, kode, v in s.query(D.id, D.entry_date, L.account_code, func.sum(L.debit - L.credit)).join(L, L.draft_id == D.id).filter(
+                D.management_client_id == client_id, D.source_type == "Opening Balance", func.lower(D.status) == "posted",
+                D.deleted_at.is_(None), L.deleted_at.is_(None)).group_by(D.id, D.entry_date, L.account_code).all():
+            isi = hasil.setdefault((tgl, f"je:{i}"), {})
+            isi[str(kode).strip()] = isi.get(str(kode).strip(), 0.0) + float(v or 0)
+    return [(tgl, k, isi) for (tgl, k), isi in hasil.items()]
 
 
 def _baris_buku(client_id: str, sampai: Optional[date], belum_posted: bool) -> List[Dict[str, Any]]:

@@ -111,6 +111,18 @@ def test_semua_laporan_sama_dengan_membaca_semua_jurnal(skema, benih):
     b = fs_store.buat_buku(k.id)
     assert isinstance(b, sb.BukuBulanan)
     penuh = _penuh(k)
+    # Utang dividen dan jurnal saldo awal ikut diuji: keduanya membaca jurnal, bukan hanya saldo.
+    pembuka = {}
+    for kode, daftar in penuh.baris.items():
+        for x in daftar:
+            if x["jurnal_id"].startswith("je:"):
+                isi = pembuka.setdefault((x["tanggal"], x["jurnal_id"]), {})
+                isi[kode] = isi.get(kode, 0.0) + x["debit"] - x["kredit"]
+    pembuka = [(t, j, isi) for (t, j), isi in sorted(pembuka.items())[:3]]
+    for buku in (b, penuh):
+        buku.peta["2101"].update(name="Dividend Payable", cash_flow_category="FINANCING", cash_flow_line="x")
+        buku.peta["3101"].update(equity_component="retained_earnings", cash_flow_category="NON_CASH", cash_flow_line="y")
+        buku.saldo_pembuka = pembuka
     for i in range(25):
         x, y = _semua_laporan(b, random.Random(i)), _semua_laporan(penuh, random.Random(i))
         x.pop("notes"); y.pop("notes")

@@ -1,5 +1,5 @@
 # PETA APLIKASI DASHBOARDORI (dibuat otomatis dari kode)
-Dibuat: 2026-12-27T19:51:34. Jangan diedit manual; jalankan `python scripts/buat_peta_aplikasi.py`.
+Dibuat: 2026-12-27T20:43:55. Jangan diedit manual; jalankan `python scripts/buat_peta_aplikasi.py`.
 
 ## Ringkasan angka (dihitung dari kode)
 - Total halaman (URL): 106, terdiri dari 0 halaman yang ada di menu sidebar dan 106 halaman tambahan (form baru, pratinjau, exceptions, posted, dst.) yang dibuka dari tombol/tab di halaman lain.
@@ -23,7 +23,7 @@ Dibuat: 2026-12-27T19:51:34. Jangan diedit manual; jalankan `python scripts/buat
 - Aksi level 4+ (LEVEL_BALIK_JURNAL): membalik jurnal yang sudah diposting (Cash & Bank)
 
 ## Komponen global (ada di semua halaman)
-Tombol/aksi global: Tutup; Riwayat pesan; Perkecil / Perbesar; Obrolan baru; Coba lagi; [label dari data: judul]; Hapus?; Tanya sesuatu; [label dari data: teks]; Tersalin / Salin; Ke pesan terbaru; Hapus gambar; Lampirkan gambar; Stop; Kirim; Close chat / Open chat; Company No clients yet; No clients yet Add your first client on the Clients page → /clients; [label dari data: badan, nama]; [label dari data: company]; [label dari data: c]; [label dari data: period]; [label dari data: p]; Ask AI; [ikon Question Mark Circle]; Transaction Center menu; Collapse submenu / Expand submenu; Collapse sidebar; Close menu; Expand sidebar; Open menu; Search pages Ctrl K; Period <period.label> · <period.range>; [label dari data: p.label]; Apply; Notifications, … need attention / Notifications; [label dari data: displayName]; Account settings → /settings; Log out
+Tombol/aksi global: Tutup; Riwayat pesan; Perkecil / Perbesar; Obrolan baru; Coba lagi; [label dari data: judul]; Hapus?; Tanya sesuatu; [label dari data: teks]; Tersalin / Salin; Ke pesan terbaru; Hapus gambar; Lampirkan gambar; Stop; Kirim; Close chat / Open chat; Company No clients yet; No clients yet Add your first client on the Clients page → /clients; [label dari data: badan, nama]; [label dari data: company]; [label dari data: c]; [label dari data: period]; [label dari data: p]; Ask AI; [ikon Question Mark Circle]; Transaction Center menu; Collapse submenu / Expand submenu; Collapse sidebar; Close menu; Expand sidebar; Open menu; Search pages Ctrl K; Period <period.label> ·; [label dari data: p.label]; Apply; Notifications, … need attention / Notifications; [label dari data: displayName]; Account settings → /settings; Log out
 
 ## Daftar halaman (satu per satu)
 

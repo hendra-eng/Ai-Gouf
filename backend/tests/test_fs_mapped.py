@@ -208,3 +208,18 @@ def test_laba_tahun_lalu_selalu_di_baris_yang_sama():
         for t in (tgl(2026, 3, 31), tgl(2026, 9, 30)):
             ekuitas = next(s for s in mapped.susun_neraca(buku, t)["sections"] if s["key"] == "equity")
             assert [l["label"] for l in ekuitas["lines"] for a in l["accounts"] if a["name"].startswith("Accumulated")] == [harap]
+
+
+def test_saldo_awal_bukan_arus_kas():
+    """Periode yang hanya berisi jurnal saldo awal tidak punya arus kas; kas awalnya sudah termasuk saldo itu."""
+    ob = _j(date(2025, 12, 31), "OB", ("1102", 900, 0), ("1201", 100, 0), ("2101", 0, 300), ("3101", 0, 700))
+    jalan = _j(date(2026, 1, 5), "J1", ("1102", 50, 0), ("1201", 0, 50))
+    b = mapped.Buku(ob + jalan, mapped.susun_peta_akun(COA, {}, ATURAN))
+    b.saldo_pembuka = [(date(2025, 12, 31), "OB", {"1102": 900.0, "1201": 100.0, "2101": -300.0, "3101": -700.0})]
+    for susun in (mapped.susun_arus_kas, mapped.susun_arus_kas_langsung):
+        lalu, kini = susun(b, date(2025, 1, 1), date(2025, 12, 31)), susun(b, date(2026, 1, 1), date(2026, 12, 31))
+        assert (lalu["opening_cash"], lalu["net_change"], lalu["ending_cash"]) == (900, 0, 900) and lalu["check"]["reconciled"]
+        assert all(lalu[x]["total"] == 0 for x in ("operating", "investing", "financing"))
+        assert (kini["opening_cash"], kini["net_change"], kini["ending_cash"]) == (900, 50, 950) and kini["operating"]["total"] == 50 and kini["check"]["reconciled"]
+        # Saldo awal di tengah rentang: hanya jurnal sesudahnya yang menjadi arus kas.
+        assert susun(b, date(2025, 6, 1), date(2026, 1, 31))["net_change"] == 50

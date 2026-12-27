@@ -42,7 +42,7 @@ import re
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from datetime import date, timedelta
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from . import coa_guess
 
@@ -365,6 +365,21 @@ class Buku:
 
     def akun(self, jenis: Optional[str] = None) -> List[Tuple[str, Dict[str, Any]]]:
         return sorted(((k, v) for k, v in self.peta.items() if jenis is None or v["jenis"] == jenis), key=lambda x: x[0])
+
+    # --- saldo awal ---
+    # Jurnal Opening Balance: [(tanggal, kunci jurnal, {kode akun: debit - kredit})]. Diisi fs_store.buat_buku. Jurnal ini memasukkan
+    # posisi yang sudah ada sebelum pembukuan dimulai, jadi bukan arus kas: tanpa pemisahan ini, periode pembanding yang hanya
+    # berisi saldo awal terlihat seperti kas masuk sebesar seluruh saldo kas.
+    saldo_pembuka: Sequence[Tuple[date, str, Dict[str, float]]] = ()
+
+    def saldo_awal_arus(self, kode: str, dari: date, sampai: date) -> float:
+        """Saldo sebelum arus kas [dari, sampai] dihitung: saldo sehari sebelumnya + saldo awal yang dimasukkan di dalam periode."""
+        return self.saldo(kode, dari - timedelta(days=1)) + sum(isi.get(kode, 0.0) for tgl, _, isi in self.saldo_pembuka if dari <= tgl <= sampai)
+
+    def jurnal_arus(self, dari: date, sampai: date, akun: Set[str]) -> Dict[str, List[Tuple[str, date, Optional[str], float]]]:
+        """jurnal_kas tanpa jurnal saldo awal."""
+        buang = {k for _, k, _ in self.saldo_pembuka}
+        return {k: b for k, b in self.jurnal_kas(dari, sampai, akun).items() if k not in buang}
 
     # --- laba rugi (kredit - debit) ---
     def awal_pnl(self, tgl: date) -> date:
@@ -783,24 +798,18 @@ def _dividen_diumumkan(buku: Buku, dari: date, sampai: date) -> Dict[str, float]
     """Bagian mutasi saldo laba (debit - kredit) yang berasal dari jurnal pengumuman dividen, per akun. Pasangannya utang
     dividen di pendanaan; kalau dibiarkan di operasi, arus kas operasi tampak lebih kecil sebesar dividennya."""
     utang = {k for k, i in buku.akun("BS") if i["section"] in SEKSI_LIABILITAS and i["cash_flow_category"] == "FINANCING" and _RE_DIVIDEN.search(i["name"] or "")}
-    kunci = lambda b: (b.get("sumber"), b.get("jurnal_id") or b.get("nomor"))
-    jurnal = {kunci(b) for k in utang for b in buku.baris.get(k, []) if dari <= b["tanggal"] <= sampai}
-    if not jurnal:
-        return {}
-    hasil: Dict[str, float] = {}
-    for k, i in buku.akun("BS"):
-        if i["equity_component"] == "retained_earnings" and i["cash_flow_category"] == "NON_CASH":
-            n = sum(float(b.get("debit") or 0) - float(b.get("kredit") or b.get("credit") or 0)
-                    for b in buku.baris.get(k, []) if dari <= b["tanggal"] <= sampai and kunci(b) in jurnal)
-            if abs(n) >= 0.005:
-                hasil[k] = n
-    return hasil
+    laba = {k for k, i in buku.akun("BS") if i["equity_component"] == "retained_earnings" and i["cash_flow_category"] == "NON_CASH"}
+    hasil: Dict[str, float] = defaultdict(float)
+    for baris in buku.jurnal_arus(dari, sampai, utang).values() if utang and laba else ():   # jurnal lengkap yang menyentuh utang dividen
+        for kode, _, _, v in baris:
+            if kode in laba:
+                hasil[kode] += v
+    return {k: v for k, v in hasil.items() if abs(v) >= 0.005}
 
 
 def susun_arus_kas(buku: Buku, dari: date, sampai: date) -> Dict[str, Any]:
-    kemarin = dari - timedelta(days=1)
     akun_kas = [(k, i) for k, i in buku.akun("BS") if i["cash_flow_category"] == "CASH"]
-    kas_awal = sum(buku.saldo(k, kemarin) for k, _ in akun_kas)
+    kas_awal = sum(buku.saldo_awal_arus(k, dari, sampai) for k, _ in akun_kas)
     kas_akhir = sum(buku.saldo(k, sampai) for k, _ in akun_kas)
     laba = buku.laba(dari, sampai)
 
@@ -810,7 +819,7 @@ def susun_arus_kas(buku: Buku, dari: date, sampai: date) -> Dict[str, Any]:
         kategori = info["cash_flow_category"]
         if kategori == "CASH":
             continue
-        awal, akhir = buku.saldo(kode, kemarin), buku.saldo(kode, sampai)
+        awal, akhir = buku.saldo_awal_arus(kode, dari, sampai), buku.saldo(kode, sampai)
         delta = akhir - awal
         if abs(delta) < 0.005:
             continue
@@ -848,7 +857,7 @@ def susun_arus_kas(buku: Buku, dari: date, sampai: date) -> Dict[str, Any]:
 
     akun_tanpa_map = [
         {"code": k, "name": i["name"], "coa_id": i["coa_id"], "section": i["section"], "in_coa": i["in_coa"],
-         "has_movement": abs(buku.saldo(k, sampai) - buku.saldo(k, kemarin)) >= 0.005}
+         "has_movement": abs(buku.saldo(k, sampai) - buku.saldo_awal_arus(k, dari, sampai)) >= 0.005}
         for k, i in buku.akun("BS") if not i["cash_flow_category"]
     ]
 
@@ -878,8 +887,8 @@ def susun_arus_kas(buku: Buku, dari: date, sampai: date) -> Dict[str, Any]:
         },
         "cash_accounts": [
             {"code": k, "name": i["name"], "coa_id": i["coa_id"],
-             "opening": _r(buku.saldo(k, kemarin)), "closing": _r(buku.saldo(k, sampai))}
-            for k, i in akun_kas if not _nol(buku.saldo(k, kemarin), buku.saldo(k, sampai))
+             "opening": _r(buku.saldo_awal_arus(k, dari, sampai)), "closing": _r(buku.saldo(k, sampai))}
+            for k, i in akun_kas if not _nol(buku.saldo_awal_arus(k, dari, sampai), buku.saldo(k, sampai))
         ],
         "unmapped_accounts": akun_tanpa_map,
     }
@@ -1009,16 +1018,15 @@ def baris_langsung_efektif(info: Dict[str, Any]) -> Optional[Dict[str, str]]:
 
 
 def susun_arus_kas_langsung(buku: Buku, dari: date, sampai: date) -> Dict[str, Any]:
-    kemarin = dari - timedelta(days=1)
     kas = {k for k, i in buku.akun("BS") if i["cash_flow_category"] == "CASH"}
-    kas_awal = sum(buku.saldo(k, kemarin) for k in kas)
+    kas_awal = sum(buku.saldo_awal_arus(k, dari, sampai) for k in kas)
     kas_akhir = sum(buku.saldo(k, sampai) for k in kas)
 
     # aktivitas -> kunci baris -> {kode akun -> efek}
     efek: Dict[str, Dict[str, Dict[str, float]]] = {"operating": defaultdict(lambda: defaultdict(float)),
                                                     "investing": defaultdict(lambda: defaultdict(float)),
                                                     "financing": defaultdict(lambda: defaultdict(float))}
-    for baris in buku.jurnal_kas(dari, sampai, kas).values():
+    for baris in buku.jurnal_arus(dari, sampai, kas).values():
         mutasi_kas = sum(v for k, _, _, v in baris if k in kas)
         if abs(mutasi_kas) < 0.005:
             continue
