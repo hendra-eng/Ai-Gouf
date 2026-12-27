@@ -48,6 +48,9 @@ function niceMax(v: number): number {
 
 type Kunci = 'party' | 'no' | 'date' | 'due_date' | 'outstanding' | 'days_overdue' | 'status';
 
+/** Tagihan dari jurnal ditampilkan dengan nomor dokumen aslinya; nomor jurnalnya di bawahnya. */
+const dariJurnal = (d: ArApDoc) => !!d.source && d.source !== 'document';
+
 export default function OverviewTab({ cfg, clientId, asOf, ov, docs, loading, settlements, trendMonths, onTrendMonths, goTab }: {
   cfg: SideConfig; clientId: string; asOf: string; ov: ArApOverview | null; docs: ArApDoc[]; loading: boolean;
   settlements: Settlement[]; trendMonths: number; onTrendMonths: (n: number) => void; goTab: (t: TabId, extra?: Record<string, string>) => void;
@@ -178,7 +181,7 @@ export default function OverviewTab({ cfg, clientId, asOf, ov, docs, loading, se
               ) : halaman.map(d => (
                 <tr key={d.id} className="hover:bg-neutral-200">
                   <td className="max-w-[220px] truncate px-3 py-2.5 font-medium text-neutral-900" title={d.party}>{d.party}</td>
-                  <td className="px-3 py-2.5 text-neutral-900">{d.no}<JournalTag doc={d} /></td>
+                  <td className="px-3 py-2.5 text-neutral-900">{(dariJurnal(d) && d.ref_no) || d.no}<JournalTag doc={d} />{dariJurnal(d) && d.ref_no && d.ref_no !== d.no && <span className="block text-[11px] text-neutral-500">{d.no}</span>}</td>
                   <td className="px-3 py-2.5 text-neutral-500">{fmtDate(d.date)}</td>
                   <td className={`px-3 py-2.5 ${d.days_overdue > 0 ? 'text-rose-600' : 'text-neutral-500'}`}><DueDate doc={d} /></td>
                   <td className="px-3 py-2.5 font-semibold text-neutral-900">{rupiah(d.outstanding)}</td>

@@ -136,3 +136,25 @@ def test_ringkasan_mengikuti_akun_kontrol():
     assert rc._kata_kunci(info, "2101", {"2101": "ap"}) == "hutang usaha"
     piutang = {**info, "section": "current_assets", "name": "Shareholder Receivable"}
     assert rc._kata_kunci(piutang, "1305") == "lancar piutang usaha" and rc._kata_kunci(piutang, "1305", {}) == "lancar"
+
+
+def test_pembayaran_dipasangkan_lewat_nomor_yang_disebut():
+    from datetime import date as T
+    from decimal import Decimal as N
+
+    def i(id_, tgl, nilai, ket, ref=None, pihak=ji.TANPA_NAMA, **lain):
+        return ji.Item("journal_entry", id_, id_, id_, None, tgl, pihak, N(nilai), "2101", "Hutang", ket, ref=ref, **lain)
+    t1, t2 = i("t1", T(2026, 1, 5), 100, "Beli", "AP1/118"), i("t2", T(2026, 1, 6), 100, "Beli", "INV/WS494/I/2026", "TOKO A")
+    lama, baru = i("l", T(2026, 8, 1), 70, "x", "AP8/84"), i("b", T(2027, 8, 1), 70, "x", "AP8/84")
+    b1 = i("b1", T(2026, 1, 20), -60, "Purchase Payment #AP 1-118. Memo: cicil")
+    b2 = i("b2", T(2026, 1, 21), -100, "Sales Invoice #INV/WS/494/I/2026")
+    b3 = i("b3", T(2026, 1, 7), -40, "Purchase Invoice #AP 11-18")            # nomor lain yang angkanya kebetulan berurutan sama
+    b4 = i("b4", T(2027, 8, 9), -70, "Purchase Payment #AP8/84")              # nomor dipakai lagi tahun berikutnya
+    b5 = i("b5", T(2026, 1, 22), -500, "Purchase Payment #AP1/118")           # lebih besar dari tagihannya
+    b6 = i("b6", T(2026, 1, 23), -10, "Purchase Payment #AP1/118", tanpa_otomatis=True)
+    ji.pasangkan([b6, b5, b4, b3, b2, b1, baru, lama, t2, t1])
+    assert [(x[0].id, x[1]) for x in t1.pasangan] == [("b1", 60)] and t1.sisa == 40
+    assert b2.pasangan[0][0] is t2 and b2.pihak == "TOKO A" and t2.sisa == 0
+    assert b4.pasangan[0][0] is baru and not lama.pasangan and not (b3.pasangan or b5.pasangan or b6.pasangan)
+    assert ji.nomor_dokumen("Sheet GL, row 1-2 | Ref INV/1/2026", "Import", "file.xlsx") == "INV/1/2026" and ji.nomor_dokumen("Sheet GL, row 1", "Import", "file.xlsx") is None
+    assert ji.nomor_dokumen(None, "Manual", "AP11/212") == "AP11/212"

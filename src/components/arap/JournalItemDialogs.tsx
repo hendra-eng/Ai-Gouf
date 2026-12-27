@@ -142,7 +142,7 @@ export function MissingNamesDialog({ cfg, clientId, docs, onClose }: { cfg: Side
   const input = useRef<HTMLInputElement>(null);
   const [isi, setIsi] = useState<Record<string, string>>({});
   const satu = cfg.party.toLowerCase();
-  const kosong = docs.filter(d => d.party === NO_NAME && d.source && d.source !== 'document');
+  const kosong = docs.filter(d => d.party === NO_NAME && d.source && d.source !== 'document' && d.outstanding !== 0);
   const nama = useMemo(() => Array.from(new Set(docs.map(d => d.party))).filter(p => p !== NO_NAME).sort(), [docs]);
   const baca = (f?: File) => jalan('file', async () => {
     const { data: r } = await readNamesFromFiles(clientId, f);

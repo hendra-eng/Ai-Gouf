@@ -11,8 +11,10 @@ dokumen per vendor / customer. HANYA MEMBACA jurnal: tidak ada Purchase / Sales 
 
 Pembayaran dipasangkan dengan tagihan pihak yang sama, berurutan:
     1. pilihan orang (finance_journal_items.match_line_id)
-    2. nominal yang sama persis
-    3. tagihan paling lama dulu
+    2. nomor tagihan yang disebut di keterangannya ("Purchase Payment #AP8/84"); berlaku juga kalau salah satunya tanpa nama
+    3. nominal yang sama persis
+    4. tagihan paling lama dulu
+Baris tanpa nama hanya dipasangkan lewat 1 dan 2.
 Pembayaran yang belum punya tagihan tetap dihitung sebagai pengurang, jadi jumlah semua baris = saldo akun di Trial Balance.
 Pasangan berlaku sejak tanggal yang lebih akhir di antara keduanya, sehingga saldo per tanggal mana pun tetap benar.
 
@@ -25,7 +27,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from difflib import SequenceMatcher
 from typing import Any, Deque, Dict, Iterable, List, Optional, Set, Tuple
@@ -58,6 +60,7 @@ class Item:
     tempo: Optional[date] = None
     pilihan: Optional[str] = None        # id tagihan yang dipilih orang
     tanpa_otomatis: bool = False
+    ref: Optional[str] = None            # nomor dokumen asli (No. Invoice di file / Reference di jurnal)
     pasangan: List[Tuple["Item", Decimal, date, bool]] = field(default_factory=list)   # (lawan, nilai, berlaku sejak, pilihan orang)
 
     @property
@@ -65,8 +68,68 @@ class Item:
         return abs(self.nilai) - sum((n for _, n, _, _ in self.pasangan), NOL)
 
 
+_DISEBUT = re.compile(r"#\s*([^#;\n]{2,60})")
+
+
+def kunci_nomor(nomor: Optional[str]) -> str:
+    """Nomor dokumen tanpa bentuk pemisahnya: "INV/WS/390/II/2026" = "inv ws-390 ii 2026", tetapi "AP1/118" tetap beda dari
+    "AP 11-18". Kosong kalau terlalu pendek atau tanpa angka."""
+    bagian = [b.lstrip("0") or "0" if b.isdigit() else b for b in re.findall(r"[a-z]+|[0-9]+", (nomor or "").lower())]
+    return "-".join(bagian) if sum(map(len, bagian)) >= 3 and any(b.isdigit() for b in bagian) else ""
+
+
+_CATATAN = re.compile(r"(?:^|\| )(?:Ref|Voucher) ([^|]+)")
+
+
+def nomor_dokumen(catatan: Optional[str], jenis: Optional[str], reference: Optional[str]) -> Optional[str]:
+    """Nomor dokumen asli sebuah jurnal. Jurnal dari upload menyimpannya di catatan ("Sheet GL, row 12-13 | Ref INV/1"; Reference-nya
+    nama file), jurnal yang diketik menyimpannya di Reference."""
+    ada = _CATATAN.findall(catatan or "")
+    if ada:
+        return ", ".join(x.strip() for x in ada)
+    return None if (jenis or "").lower() == "import" else (reference or "").strip() or None
+
+
+def nomor_disebut(keterangan: Optional[str]) -> List[str]:
+    """Kunci nomor tagihan yang ditulis sesudah "#" di keterangan: kata pertamanya, lalu seluruh teks sampai titik ("#AP 12-216. Memo: ...")."""
+    hasil: List[str] = []
+    for teks in _DISEBUT.findall(keterangan or ""):
+        for calon in (teks.split()[0] if teks.split() else "", re.split(r"[.,]\s|\s-\s|\smemo\b", teks, maxsplit=1, flags=re.I)[0]):
+            k = kunci_nomor(calon)
+            if k and k not in hasil:
+                hasil.append(k)
+    return hasil
+
+
+def _pasangan_nomor(items: List[Item]) -> List[Tuple[Item, List[Item]]]:
+    """[(pembayaran, tagihan yang nomornya ia sebut)], tagihan bertanggal paling dekat sebelum pembayarannya lebih dulu: nomor
+    seperti AP8/84 dipakai lagi tahun berikutnya. Kalau hanya salah satunya bernama, yang tanpa nama ikut nama pasangannya."""
+    per_nomor: Dict[str, List[Item]] = defaultdict(list)
+    for i in items:
+        for k in {kunci_nomor(n) for n in (i.ref or "").split(", ")} - {""} if i.nilai > 0 else ():
+            per_nomor[k].append(i)
+    hasil = []
+    for b in sorted((i for i in items if i.nilai < 0 and not i.tanpa_otomatis), key=lambda i: (i.tanggal, i.no, i.id)) if per_nomor else ():
+        for k in nomor_disebut(b.keterangan):
+            calon = [t for t in per_nomor.get(k, ()) if t.tanggal <= b.tanggal + timedelta(days=31) and (t.pihak == b.pihak or TANPA_NAMA in (t.pihak, b.pihak))]
+            if not calon:
+                continue
+            calon.sort(key=lambda t: (abs((b.tanggal - t.tanggal).days), t.no, t.id))
+            nama = next((x.pihak for x in (b, *calon) if x.pihak != TANPA_NAMA), TANPA_NAMA)
+            calon = [t for t in calon if t.pihak in (nama, TANPA_NAMA)]
+            if abs(b.nilai) > sum(t.nilai for t in calon):   # lebih besar dari tagihannya: nomornya mungkin salah tulis, biar orang yang memutuskan
+                continue
+            for x in (b, *calon[:1]):
+                x.pihak = nama
+            hasil.append((b, calon))
+            break
+    return hasil
+
+
 def pasangkan(items: Iterable[Item]) -> None:
     """Isi `pasangan` semua item. Murni Python; hasilnya sama untuk urutan masukan apa pun."""
+    items = sorted(items, key=lambda i: (i.tanggal, i.no, i.id))
+    lewat_nomor = {id(b): calon for b, calon in _pasangan_nomor(items)}
     per_pihak: Dict[str, List[Item]] = defaultdict(list)
     for i in items:
         i.pasangan = []
@@ -86,6 +149,10 @@ def pasangkan(items: Iterable[Item]) -> None:
         for b in bayar:
             if b.pilihan in per_id:
                 ikat(b, per_id[b.pilihan], True)
+        for b in bayar:
+            for t in lewat_nomor.get(id(b), ()):
+                if b.sisa and t.pihak == pihak:
+                    ikat(b, t, False)
         if pihak == TANPA_NAMA:       # tanpa nama tidak ada dasar untuk memasangkan
             continue
         bebas = [b for b in bayar if not b.tanpa_otomatis]
@@ -171,24 +238,24 @@ def muat(session, kid: str, sisi: str, pihak_dokumen: Set[str], kode_dokumen: It
     tanda = 1 if sisi == "ar" else -1
     lain, sebut = _tambahan(session, kid), alias(session, kid, sisi)
 
-    def buat(kind: str, line: Any, doc_id: str, no: str, voucher: Optional[str], tgl: date, pihak: Optional[str], ket: Optional[str]) -> Optional[Item]:
+    def buat(kind: str, line: Any, doc_id: str, no: str, voucher: Optional[str], tgl: date, pihak: Optional[str], ket: Optional[str], ref: Optional[str] = None) -> Optional[Item]:
         n = (Decimal(line.debit or 0) - Decimal(line.credit or 0)) * tanda
         if not n:
             return None
         t = lain.get((kind, str(line.id)))
         nama = norm((t[2] if t else None) or pihak) or TANPA_NAMA
         return Item(kind, str(line.id), str(doc_id), no, voucher, tgl, sebut.get(nama, nama), n, line.account_code, akun.get(line.account_code) or line.account_name or "",
-                    ket, t[3] if t else None, t[4] if t else None, bool(t and t[5]))
+                    ket, t[3] if t else None, t[4] if t else None, bool(t and t[5]), ref)
 
     D, L = dbc.JournalEntryDraft, dbc.JournalEntryDraftLine
     hasil: List[Item] = []
     # Hanya kolom yang dipakai (bukan objek ORM): perusahaan dengan puluhan ribu jurnal dibaca jauh lebih cepat.
     for b in session.query(L.id, L.debit, L.credit, L.account_code, L.account_name, L.party, L.description, D.id.label("draft_id"), D.je_number, D.journal_voucher_no,
-                           D.entry_date, D.description.label("draft_description")).join(L, L.draft_id == D.id).filter(
+                           D.entry_date, D.source_reference, D.source_type, D.notes, D.description.label("draft_description")).join(L, L.draft_id == D.id).filter(
         D.management_client_id == kid, func.lower(D.status) == "posted", D.deleted_at.is_(None), L.deleted_at.is_(None),
         L.account_code.in_(list(akun)), func.lower(func.coalesce(D.source_type, "")).notin_(JENIS_DILEWATI),
     ).all():
-        i = buat(JE, b, b.draft_id, b.je_number, b.journal_voucher_no, b.entry_date, b.party, b.description or b.draft_description)
+        i = buat(JE, b, b.draft_id, b.je_number, b.journal_voucher_no, b.entry_date, b.party, b.description or b.draft_description, nomor_dokumen(b.notes, b.source_type, b.source_reference))
         if i:
             hasil.append(i)
 
@@ -215,7 +282,7 @@ def ke_dokumen(items: List[Item]) -> List[Any]:
         kredit = i.nilai < 0
         s = -1 if kredit else 1
         hasil.append(rp.Dok(
-            id=i.id, no=i.no, ref_no=None, pihak=i.pihak, npwp=None, tanggal=i.tanggal, jatuh_tempo=i.tempo or i.tanggal,
+            id=i.id, no=i.no, ref_no=(i.ref or "").strip() or None, pihak=i.pihak, npwp=None, tanggal=i.tanggal, jatuh_tempo=i.tempo or i.tanggal,
             tempo_perkiraan=i.tempo is None, total=i.nilai, akun_kode=i.akun_kode, akun_nama=i.akun_nama, keterangan=i.keterangan,
             journal_voucher_no=i.voucher, sumber=i.kind, sumber_id=i.doc_id, kredit=kredit,
             pelunasan=[rp.Pelunasan(tanggal=sejak, nilai=n * s, tx_id=lawan.doc_id, tx_number=lawan.no, status="posted", reversal_date=None,

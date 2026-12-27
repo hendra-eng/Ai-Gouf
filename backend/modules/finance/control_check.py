@@ -192,7 +192,7 @@ def periksa(session, kid: str, sisi: str, docs: List[Any], per: date, rinci: boo
     bantu = sum((d.sisa(per) for d in aktif), NOL)
     tanpa_nama = [d for d in aktif if d.sumber and d.pihak == TANPA_NAMA]
     hasil = _hasil(per, besar, bantu, akun, len(aktif) > len(tanpa_nama), pilihan["confirmed"])
-    hasil["unnamed_lines"] = len(tanpa_nama)
+    hasil["unnamed_lines"] = sum(1 for d in tanpa_nama if d.sisa(per))   # yang sudah lunas terpasang tidak perlu dinamai
     hasil["unnamed_amount"] = float(sum((d.sisa(per) for d in tanpa_nama), NOL))
     hasil["journal_lines"] = sum(1 for d in aktif if d.sumber)
     if rinci:
