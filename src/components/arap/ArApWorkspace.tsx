@@ -118,7 +118,7 @@ export default function ArApWorkspace({ side }: { side: ArApSide }) {
   <Link href={cfg.createDocHref} className={btnPrimary}><Plus size={16} /> {cfg.createDocLabel}</Link>
   <Link href={settlePath} className={btnOutline}><CreditCard size={16} /> Record {cfg.settle}</Link>
   <Menu width="w-64" button={open => (
-    <button type="button" className={btnOutline} disabled={!kid}>
+    <button type="button" className={btnOutline} disabled={!kid || (docs.loading && !docs.data.length)}>
       <Download size={16} /> Export <ChevronDown size={14} className={open ? 'rotate-180 transition' : 'transition'} />
     </button>
   )}>

@@ -53,37 +53,47 @@ export function createV1Api(base: string, event: string) {
   };
 }
 
-/** Muat `fn` saat `key` berubah, dan muat ulang saat event modul dipancarkan. */
-export function useV1Data<T>(event: string, key: string | null, fn: (signal: AbortSignal) => Promise<T>, awal: T) {
-  const [data, setData] = useState<T>(awal);
+const UUID = /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi;
+/** Perusahaan (dan dokumen) yang disebut di key, mis. "docs:ar:<id>:2026-12-28" -> "<id>". */
+const pemilik = (key: string | null) => (key ? (key.match(UUID) ?? [key]).join() : null);
+
+/** Muat `fn` saat `key` berubah, dan muat ulang saat salah satu event modul dipancarkan. Selama key hanya berubah tanggal / filter, data lama
+ *  tetap tampil sampai yang baru datang; kalau perusahaannya berganti, data lama langsung dibuang. */
+export function useV1Data<T>(event: string | readonly string[], key: string | null, fn: (signal: AbortSignal) => Promise<T>, awal: T) {
+  const [isi, setIsi] = useState<{ pemilik: string | null; data: T; error: string | null }>({ pemilik: null, data: awal, error: null });
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [versi, setVersi] = useState(0);
   const fnRef = useRef(fn);
   fnRef.current = fn;
   const awalRef = useRef(awal);
   const refresh = useCallback(() => setVersi(v => v + 1), []);
+  const daftarEvent = typeof event === 'string' ? event : event.join('|');
 
   useEffect(() => {
-    window.addEventListener(event, refresh);
-    return () => window.removeEventListener(event, refresh);
-  }, [event, refresh]);
+    const semua = daftarEvent.split('|');
+    semua.forEach(e => window.addEventListener(e, refresh));
+    return () => semua.forEach(e => window.removeEventListener(e, refresh));
+  }, [daftarEvent, refresh]);
 
   useEffect(() => {
     if (!key) {
-      setData(awalRef.current);
-      setError(null);
+      setIsi({ pemilik: null, data: awalRef.current, error: null });
       setLoading(false);
       return;
     }
     const ctrl = new AbortController();
+    const punya = pemilik(key);
     setLoading(true);
     fnRef.current(ctrl.signal)
-      .then(d => { setData(d); setError(null); })
-      .catch(e => { if ((e as Error).name !== 'AbortError') setError((e as Error).message || 'Failed to load data.'); })
+      .then(data => { if (!ctrl.signal.aborted) setIsi({ pemilik: punya, data, error: null }); })
+      .catch(e => {
+        if (ctrl.signal.aborted || (e as Error).name === 'AbortError') return;
+        setIsi(x => ({ pemilik: punya, data: x.pemilik === punya ? x.data : awalRef.current, error: (e as Error).message || 'Failed to load data.' }));
+      })
       .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
     return () => ctrl.abort();
   }, [key, versi]);
 
-  return { data, loading, error, refresh };
+  const cocok = isi.pemilik === pemilik(key);
+  return { data: cocok ? isi.data : awalRef.current, loading: !!key && (loading || !cocok), error: cocok ? isi.error : null, refresh };
 }

@@ -324,6 +324,7 @@ export function useLoader<T>(key: string | null, loader: (key: string) => Promis
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick(t => t + 1), []);
   const lastKey = useRef<string | null>(null);
+  const awalRef = useRef(initial);   // key lain = perusahaan lain: data lamanya jangan sampai tampil / tersimpan ke sana
 
   useEffect(() => {
     if (!key || !cacheKey) return;
@@ -334,7 +335,7 @@ export function useLoader<T>(key: string | null, loader: (key: string) => Promis
     const keyBerubah = lastKey.current !== cacheKey;
     lastKey.current = cacheKey;
     const hit = keyBerubah ? swrGet<T>(cacheKey) : undefined;
-    if (hit !== undefined) { setData(hit); setLoading(false); } else { setLoading(true); }
+    if (hit !== undefined) { setData(hit); setLoading(false); } else { setLoading(true); if (keyBerubah) setData(awalRef.current); }
     loader(key)
       .then(d => { if (!batal) { swrSet(cacheKey, d); setData(d); setError(null); } })
       .catch(e => { if (!batal) setError(e instanceof Error ? e.message : 'Failed to load data.'); })

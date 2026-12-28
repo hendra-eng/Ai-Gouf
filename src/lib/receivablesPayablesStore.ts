@@ -10,8 +10,8 @@
 // tulis memancarkan BANK_CASH_EVENT juga, dan hook di sini ikut memuat ulang
 // saat Cash & Bank berubah (pelunasan dari Bank Feed mengubah saldo AR/AP).
 
-import { useCallback, useEffect, useRef, useState } from 'react';
 import { BANK_CASH_EVENT } from '@/lib/bankCashStore';
+import { useV1Data } from '@/lib/v1Api';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
 const BASE: Record<ArApSide, string> = {
@@ -685,43 +685,7 @@ export const CONTACT_METHOD_LABEL: Record<ContactMethod, string> = {
 // ============================================================
 
 /** Muat `fn` saat `key` berubah, dan muat ulang saat AR/AP atau Cash & Bank berubah. */
-export function useArApData<T>(key: string | null, fn: (signal: AbortSignal) => Promise<T>, awal: T) {
-  const [data, setData] = useState<T>(awal);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [versi, setVersi] = useState(0);
-  const fnRef = useRef(fn);
-  fnRef.current = fn;
-  const awalRef = useRef(awal);
-  const refresh = useCallback(() => setVersi(v => v + 1), []);
-
-  useEffect(() => {
-    window.addEventListener(ARAP_EVENT, refresh);
-    window.addEventListener(BANK_CASH_EVENT, refresh);
-    return () => {
-      window.removeEventListener(ARAP_EVENT, refresh);
-      window.removeEventListener(BANK_CASH_EVENT, refresh);
-    };
-  }, [refresh]);
-
-  useEffect(() => {
-    if (!key) {
-      setData(awalRef.current);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-    const ctrl = new AbortController();
-    setLoading(true);
-    fnRef.current(ctrl.signal)
-      .then(d => { setData(d); setError(null); })
-      .catch(e => { if ((e as Error).name !== 'AbortError') setError((e as Error).message || 'Failed to load data.'); })
-      .finally(() => { if (!ctrl.signal.aborted) setLoading(false); });
-    return () => ctrl.abort();
-  }, [key, versi]);
-
-  return { data, loading, error, refresh };
-}
+export const useArApData = <T,>(key: string | null, fn: (signal: AbortSignal) => Promise<T>, awal: T) => useV1Data([ARAP_EVENT, BANK_CASH_EVENT], key, fn, awal);
 
 // ============================================================
 // LABEL & FORMAT

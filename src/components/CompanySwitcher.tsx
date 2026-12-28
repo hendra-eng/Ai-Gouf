@@ -110,6 +110,13 @@ export default function CompanySwitcher({ open, onOpenChange }: CompanySwitcherP
   }, [highlight]);
 
   const pick = (c: Client) => {
+    // Alamat halaman bisa masih menunjuk customer / dokumen perusahaan sebelumnya (mis. ?tab=statements&party=...).
+    const url = new URL(window.location.href);
+    const usang = ['party', 'customer', 'invoice', 'batch'].filter(k => url.searchParams.has(k));
+    if (c.id !== activeClientId && usang.length) {
+      usang.forEach(k => url.searchParams.delete(k));
+      window.history.replaceState(null, '', url);
+    }
     setActiveClient(c.id, c.companyName);
     onOpenChange(false);
   };

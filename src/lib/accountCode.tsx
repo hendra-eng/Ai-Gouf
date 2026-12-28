@@ -54,12 +54,11 @@ export function AccountCodeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let batal = false;
+    // Kode milik perusahaan sebelumnya tidak boleh dipakai menerjemahkan akun perusahaan ini.
+    pasangPeta([]);
+    setVersi(v => v + 1);
     const muat = () => {
-      if (!activeClientId) {
-        pasangPeta([]);
-        setVersi(v => v + 1);
-        return;
-      }
+      if (!activeClientId) return;
       fetch(`${API_BASE_URL}/api/v1/management/coa/client/${encodeURIComponent(activeClientId)}/codes`, { cache: 'no-store' })
         .then(r => r.json())
         .then(json => {

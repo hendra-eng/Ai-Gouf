@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import ChatWidget from './ChatWidget';
+import CompanyScope from './CompanyScope';
 import UploadBatchResumer from './UploadBatchResumer';
 import { CurrencyProvider } from '@/lib/currency';
 import { LanguageProvider } from '@/lib/language';
@@ -91,6 +92,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
             <main className="flex-1 overflow-y-auto scrollbar-thin">
               {/* [DIUBAH] Halaman Agentic AI (peta 3D) tampil penuh selebar area konten: tanpa batas lebar max-w-screen-2xl & padding,
                   supaya saat browser di-zoom out kanvas tidak berhenti di kanan/kiri (dulu ada tepi gelap/"dinding" di sisi layar). */}
+              <CompanyScope>
               {currentPath?.startsWith('/agentic-ai') ? (
                 <div className="w-full">{children}</div>
               ) : (
@@ -98,6 +100,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
                   {children}
                 </div>
               )}
+              </CompanyScope>
             </main>
           </div>
         </div>

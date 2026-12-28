@@ -121,11 +121,9 @@ export function useCoaBalances(clientId: string | null) {
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick(t => t + 1), []);
 
+  useEffect(() => { setBalances({}); setError(null); }, [clientId]);   // saldo klien sebelumnya
   useEffect(() => {
-    if (!clientId) {
-      setBalances({});
-      return;
-    }
+    if (!clientId) return;
     let batal = false;
     setLoading(true);
     fetchCoaBalances(clientId)
@@ -213,12 +211,9 @@ function useCoaList(sumber: string | null, activeOnly: boolean) {
 
   const refresh = useCallback(() => setTick(t => t + 1), []);
 
+  useEffect(() => { setAccounts([]); setError(null); }, [sumber]);     // akun klien sebelumnya
   useEffect(() => {
-    if (!sumber) {
-      setAccounts([]);
-      setError(null);
-      return;
-    }
+    if (!sumber) return;
     let batal = false;
     setLoading(true);
     setError(null);

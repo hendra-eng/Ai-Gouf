@@ -268,12 +268,9 @@ export function useYearEndClosing(clientId: string | null) {
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick(t => t + 1), []);
 
+  useEffect(() => { setOverview(null); setHistory([]); setError(null); }, [clientId]);   // milik klien sebelumnya
   useEffect(() => {
-    if (!clientId) {
-      setOverview(null);
-      setHistory([]);
-      return;
-    }
+    if (!clientId) return;
     let batal = false;
     setLoading(true);
     Promise.all([fetchYecOverview(clientId), fetchYecHistory(clientId)])
