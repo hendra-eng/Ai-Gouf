@@ -71,7 +71,7 @@ export default function DashboardHeader() {
 
         <button
           onClick={() => toast.success(t('Export dimulai'), { description: t('Laporan dashboard akan diunduh sebagai Excel') })}
-          className="btn-secondary text-xs py-1.5 gap-1.5"
+          className="btn-primary text-xs py-1.5 gap-1.5"
         >
           <Download size={13} />
           {t('Export')}

@@ -1,5 +1,6 @@
 'use client';
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -242,8 +243,8 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
                 <Link href={`${settlePath}?party=${encodeURIComponent(pihakDipilih[0])}&invoice=${dipilih.filter(d => d.available > 0).map(d => d.id).join(',')}`}
                   className={btnSmall}><CreditCard size={13} /> Record {cfg.settle}</Link>
               )}
-              <button type="button" onClick={() => ekspor('xlsx', dipilih)} className={btnSmall}><FileSpreadsheet size={13} /> Export Excel</button>
-              <button type="button" onClick={() => ekspor('csv', dipilih)} className={btnSmall}><Download size={13} /> Export CSV</button>
+              <button type="button" onClick={() => ekspor('xlsx', dipilih)} className={`${btnSmall} ${GREEN}`}><FileSpreadsheet size={13} /> Export Excel</button>
+              <button type="button" onClick={() => ekspor('csv', dipilih)} className={`${btnSmall} ${GREEN}`}><Download size={13} /> Export CSV</button>
               <button type="button" onClick={() => setPilih(new Set())} className="px-2 font-semibold hover:underline">Clear</button>
             </div>
           </div>
@@ -254,7 +255,7 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
             <thead>
               <tr className="bg-neutral-300 text-left text-xs text-black [&>th]:border-y [&>th]:border-neutral-800 [&>th]:py-2 [&>th]:font-bold">
                 <th className="w-10 px-3 py-2.5">
-                  <input type="checkbox" aria-label="Select page" className="accent-neutral-800" checked={semuaHalaman} onChange={toggleHalaman} />
+                  <input type="checkbox" aria-label="Select page" className="accent-primary" checked={semuaHalaman} onChange={toggleHalaman} />
                 </th>
                 <SortTh label={cfg.party} k="party" sort={sort} onSort={onSort} />
                 <SortTh label={`${cfg.doc} No.`} k="no" sort={sort} onSort={onSort} />
@@ -274,7 +275,7 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
               ) : halaman.map(d => (
                 <tr key={d.id} className={`hover:bg-neutral-200 ${pilih.has(d.id) ? 'bg-neutral-100/50' : ''}`}>
                   <td className="px-3 py-2.5">
-                    <input type="checkbox" aria-label={`Select ${d.no}`} className="accent-neutral-800" checked={pilih.has(d.id)} onChange={() => togglePilih(d.id)} />
+                    <input type="checkbox" aria-label={`Select ${d.no}`} className="accent-primary" checked={pilih.has(d.id)} onChange={() => togglePilih(d.id)} />
                   </td>
                   <td className="max-w-[220px] truncate px-3 py-2.5 font-medium text-neutral-900" title={d.party}>{d.party}</td>
                   <td className="whitespace-nowrap px-3 py-2.5">

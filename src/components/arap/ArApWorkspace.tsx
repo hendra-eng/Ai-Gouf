@@ -7,6 +7,7 @@
 // komponen yang sama (side="ap": Bills, Payments, Vendor Statements).
 // Backend: modules/finance/receivables_payables_v1.py.
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -116,9 +117,9 @@ export default function ArApWorkspace({ side }: { side: ArApSide }) {
             </button>
           </div>
   <Link href={cfg.createDocHref} className={btnPrimary}><Plus size={16} /> {cfg.createDocLabel}</Link>
-  <Link href={settlePath} className={btnOutline}><CreditCard size={16} /> Record {cfg.settle}</Link>
+  <Link href={settlePath} className={`${btnOutline} ${GREEN}`}><CreditCard size={16} /> Record {cfg.settle}</Link>
   <Menu width="w-64" button={open => (
-    <button type="button" className={btnOutline} disabled={!kid || (docs.loading && !docs.data.length)}>
+    <button type="button" className={`${btnOutline} ${GREEN}`} disabled={!kid || (docs.loading && !docs.data.length)}>
       <Download size={16} /> Export <ChevronDown size={14} className={open ? 'rotate-180 transition' : 'transition'} />
     </button>
   )}>

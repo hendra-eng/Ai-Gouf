@@ -358,7 +358,7 @@ export default function BankFeedPage() {
                     onClick={() => { setStatusFilter(s); setPage(1); }}
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                       statusFilter === s
-                        ? 'bg-blue-600 text-white shadow-sm'
+                        ? 'bg-white font-semibold text-neutral-900 shadow-sm'
                         : s === 'review' ? 'text-red-700 hover:text-red-800' : 'text-neutral-500 hover:text-neutral-900'
                     }`}
                   >
@@ -382,7 +382,7 @@ export default function BankFeedPage() {
           {filterAktif && (
             <button onClick={resetFilter} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm hover:border-neutral-700 hover:bg-neutral-50"><RotateCcw size={13} /> Reset</button>
           )}
-          <button onClick={exportCsv} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"><Download size={13} /> Export CSV</button>
+          <button onClick={exportCsv} disabled={filtered.length === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-primary bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 shadow-sm disabled:cursor-not-allowed disabled:opacity-50"><Download size={13} /> Export CSV</button>
           {pilihanAktif.length > 0 && (
             <div className="ml-auto flex items-center gap-2 text-xs">
               <span className="font-semibold text-neutral-800">{pilihanAktif.length} selected</span>
@@ -396,7 +396,7 @@ export default function BankFeedPage() {
             <thead>
               <tr className="bg-neutral-300">
                 <th className={`${TH_CLS} w-8 text-left`}>
-                  <input type="checkbox" checked={semuaHalamanTerpilih} onChange={toggleHalaman} aria-label="Select all unmatched lines on this page" className="block rounded border-neutral-400 accent-neutral-800" />
+                  <input type="checkbox" checked={semuaHalamanTerpilih} onChange={toggleHalaman} aria-label="Select all unmatched lines on this page" className="block rounded border-neutral-400 accent-primary" />
                 </th>
                 {lineHeads.map((h, i) => (
                   <th key={`${h}-${i}`} className={`${TH_CLS} ${lineNumeric.includes(h) ? 'text-right' : 'text-left'}`}>{h}</th>
@@ -420,7 +420,7 @@ export default function BankFeedPage() {
                   className={`${TR_CLS} transition-colors ${m.status === 'ignored' ? 'opacity-60' : ''} ${perluReview(m) ? '[&>td]:bg-red-50/60' : ''}`}
                 >
                   <td className="px-2 py-2">
-                    {bisaDipilih(m) ? <input type="checkbox" checked={checked.has(m.id)} onChange={() => toggleChecked(m.id)} aria-label={`Select line ${m.date}`} className="block rounded border-neutral-400 accent-neutral-800" /> : null}
+                    {bisaDipilih(m) ? <input type="checkbox" checked={checked.has(m.id)} onChange={() => toggleChecked(m.id)} aria-label={`Select line ${m.date}`} className="block rounded border-neutral-400 accent-primary" /> : null}
                   </td>
                   <td className={`${TD_CLS} text-neutral-600`}>{m.date}</td>
                   <td className="max-w-[300px] px-2 py-2" title={[m.description, ...m.confidenceNotes].filter(Boolean).join('\n')}>

@@ -3,6 +3,7 @@
 // Tab Stock Movement (Template UI/Inventory/3.jpeg): kartu stok semua item
 // (filter periode, item, tipe, lokasi) + daftar dokumen Opening / Receipt / Issue.
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ChevronDown, Download, Eye } from 'lucide-react';
@@ -71,7 +72,7 @@ export default function MovementTab({ clientId, clientName, asOf, actions }: { c
         : showingText(page, pageSize, dokumen.length, docs.data.length, 'documents')}
       action={<>
         {view === 'movements' && (
-          <Menu elegant width="w-40" button={open => <button type="button" className={btnOutlineSm}><Download size={12} /> Export <ChevronDown size={13} className={open ? 'rotate-180' : ''} /></button>}>
+          <Menu elegant width="w-40" button={open => <button type="button" className={`${btnOutlineSm} ${GREEN}`}><Download size={12} /> Export <ChevronDown size={13} className={open ? 'rotate-180' : ''} /></button>}>
             {close => <>
               <MenuItem strong onClick={() => { close(); ekspor('xlsx'); }}>Excel</MenuItem>
               <MenuItem strong onClick={() => { close(); ekspor('csv'); }}>CSV</MenuItem>

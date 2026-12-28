@@ -4,6 +4,7 @@
 // Record Tax Payment (opsional jadi transaksi Cash & Bank), setoran per jenis
 // per bulan, jatuh tempo, dan status SPT per masa.
 
+import { GREEN } from '@/lib/buttonStyles';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -82,7 +83,7 @@ export default function PaymentsTab({ clientId, clientName, range }: TaxTabProps
 
       <Card title="Tax Payments" action={<>
         <button type="button" onClick={() => setForm({})} className={btnPrimary}><Plus size={15} /> Record Tax Payment</button>
-        <Menu width="w-40" button={open => <button type="button" className={btnOutline}><Download size={15} /> Export <ChevronDown size={13} className={open ? 'rotate-180' : ''} /></button>}>
+        <Menu width="w-40" button={open => <button type="button" className={`${btnOutline} ${GREEN}`}><Download size={15} /> Export <ChevronDown size={13} className={open ? 'rotate-180' : ''} /></button>}>
           {close => <><MenuItem onClick={() => { close(); ekspor('xlsx'); }}>Excel</MenuItem><MenuItem onClick={() => { close(); ekspor('csv'); }}>CSV</MenuItem><MenuItem onClick={() => { close(); ekspor('pdf'); }}>PDF</MenuItem></>}
         </Menu>
       </>}>

@@ -1,5 +1,6 @@
 'use client';
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import { btnOutline, btnPrimary, tabBarCls, tabCls, tabListCls } from '@/components/arap/arapSalesUi';
 import PageHeading from '@/components/shared/PageHeading';
@@ -232,10 +233,10 @@ function ReportCard({ report, href, favorite, onToggleFavorite }: {
 
       <div className="flex-1 min-w-0 flex flex-col pr-6 relative z-10">
         <p className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-500">
-          <span className={`h-1.5 w-1.5 rounded-full ${report.href ? 'bg-neutral-800' : 'bg-neutral-300'}`} />
+          <span className={`h-1.5 w-1.5 rounded-full ${report.href ? 'bg-primary' : 'bg-neutral-300'}`} />
           {categoryLabel}
           {report.isNew && (
-            <span className="ml-1 rounded-full bg-neutral-900 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-white">New</span>
+            <span className="ml-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold tracking-wider text-white">New</span>
           )}
         </p>
         <h3 data-zafeb-type="card-title" className="text-base font-semibold text-neutral-900 leading-tight">{report.title}</h3>
@@ -464,7 +465,7 @@ export default function ReportsCatalog() {
           </button>
           <button
             onClick={() => downloadCatalogCsv(visibleReports, companyName, period)}
-            className={btnOutline}
+            className={`${btnOutline} ${GREEN}`}
           >
             <Download size={14} /> Export Catalog
           </button>

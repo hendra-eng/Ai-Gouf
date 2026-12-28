@@ -1,5 +1,6 @@
 'use client';
 
+import { GREEN } from '@/lib/buttonStyles';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -382,7 +383,7 @@ export default function SalesPosted({ actionSlot }: { actionSlot?: HTMLElement |
   // slot di SalesClient), gaya tombol sama dengan Source Data.
   const actionBar = (
     <div className={`${salesFont.className} flex flex-wrap items-center justify-end gap-2 pb-2 lg:pb-0`}>
-      <button onClick={() => exportCSV(filtered, t('Semua data (sesuai filter)'))} className={ACTION_BTN_SECONDARY}>
+      <button onClick={() => exportCSV(filtered, t('Semua data (sesuai filter)'))} className={`${ACTION_BTN_SECONDARY} ${GREEN}`}>
         <FileSpreadsheet size={13} /> {t('Export')}
       </button>
       <button onClick={printList} className={ACTION_BTN_SECONDARY}>
@@ -522,7 +523,7 @@ export default function SalesPosted({ actionSlot }: { actionSlot?: HTMLElement |
               <thead>
                 <tr className="bg-neutral-300">
                   <th className="py-2 px-3 w-8 leading-none border-t border-b border-neutral-800">
-                    <input type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAllOnPage} className="block rounded border-neutral-400 accent-neutral-800" />
+                    <input type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAllOnPage} className="block rounded border-neutral-400 accent-primary" />
                   </th>
                   {['Tanggal Posting', 'No. Jurnal', 'Invoice', 'Pelanggan', 'Cabang', 'DPP (Rp)', 'PPN (Rp)', 'Nilai Gross (Rp)', 'AR (Rp)', 'Status Pembayaran', 'Rekonsiliasi', 'Diposting Oleh', 'Status', 'Aksi'].map(h => (
                     <th key={h} className={`py-2 px-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800 ${POSTED_NUMERIC_COLS.includes(h) ? 'text-right' : 'text-left'}`}>{t(h)}</th>
@@ -542,7 +543,7 @@ export default function SalesPosted({ actionSlot }: { actionSlot?: HTMLElement |
                     onClick={() => openDetail(row)}
                   >
                     <td className="py-2 px-3" onClick={ev => ev.stopPropagation()}>
-                      <input type="checkbox" checked={selectedRows.has(row.invoice_no)} onChange={() => toggleRow(row.invoice_no)} className="rounded border-neutral-400 accent-neutral-800" />
+                      <input type="checkbox" checked={selectedRows.has(row.invoice_no)} onChange={() => toggleRow(row.invoice_no)} className="rounded border-neutral-400 accent-primary" />
                     </td>
                     <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{formatTanggalSingkat(row.posted_at)}</td>
                     <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.journal_no || '—'}</td>

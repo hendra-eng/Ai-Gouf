@@ -122,7 +122,7 @@ function MasterTable({ clientId, kind, title, column, icon: Icon }: {
             />
             {search && <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -tranneutral-y-1/2 rounded p-0.5 text-neutral-400 hover:text-neutral-900" aria-label="Clear search"><X size={13} /></button>}
           </div>
-          <button onClick={() => setModal({ mode: 'add' })} className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-800 px-3 text-sm font-semibold text-white shadow-sm hover:bg-neutral-700">
+          <button onClick={() => setModal({ mode: 'add' })} className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-primary bg-primary px-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">
             <Plus size={14} /> Add
           </button>
         </div>
@@ -271,7 +271,7 @@ function FormModal({ title, column, awal, onClose, onSubmit }: {
         </div>
         <div className="flex justify-end gap-2 rounded-b-lg border-t border-neutral-400 bg-neutral-50 px-5 py-3">
           <button type="button" onClick={onClose} disabled={saving} className="h-9 rounded-lg border border-neutral-400 bg-white px-3 text-sm font-medium text-neutral-900 hover:bg-neutral-50 disabled:opacity-50">Cancel</button>
-          <button type="submit" disabled={saving} className="flex h-9 items-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-800 px-4 text-sm font-semibold text-white shadow-sm hover:bg-neutral-700 disabled:opacity-50">
+          <button type="submit" disabled={saving} className="flex h-9 items-center gap-1.5 rounded-lg border border-primary bg-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
             {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save
           </button>
         </div>
@@ -361,7 +361,7 @@ function SubfeatureSettings({ clientId }: { clientId: string }) {
                   type="checkbox"
                   checked={form[f.key]}
                   onChange={e => setForm(v => (v ? { ...v, [f.key]: e.target.checked } : v))}
-                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-neutral-400 text-neutral-800 accent-neutral-800 focus:ring-neutral-500"
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-neutral-400 text-neutral-800 accent-primary focus:ring-neutral-500"
                 />
                 <span>
                   <span className="block text-sm font-medium text-neutral-900">{f.label}</span>
@@ -376,7 +376,7 @@ function SubfeatureSettings({ clientId }: { clientId: string }) {
         <p className="text-xs text-neutral-500">
           {berubah ? <span className="font-medium text-amber-700">Unsaved changes</span> : 'Saving requires Tahap 5 (Partner) access.'}
         </p>
-        <button onClick={simpan} disabled={saving || !form || (setting?.exists && !berubah)} className="flex h-9 items-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-800 px-4 text-sm font-semibold text-white shadow-sm hover:bg-neutral-700 disabled:opacity-50">
+        <button onClick={simpan} disabled={saving || !form || (setting?.exists && !berubah)} className="flex h-9 items-center gap-1.5 rounded-lg border border-primary bg-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
           {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save
         </button>
       </div>

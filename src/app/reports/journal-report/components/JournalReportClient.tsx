@@ -374,7 +374,7 @@ export default function JournalReportClient() {
             type="button"
             onClick={() => setDownloadOpen(o => !o)}
             disabled={!data || visible.length === 0 || downloading !== null}
-            className="inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-primary bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
             Download <ChevronDown size={15} />
@@ -420,7 +420,7 @@ export default function JournalReportClient() {
             <button type="button" onClick={reset} className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">
               <RotateCcw size={15} /> Reset
             </button>
-            <button type="submit" disabled={!!validation || loading} className="inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-800 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" disabled={!!validation || loading} className="inline-flex items-center gap-2 rounded-lg border border-primary bg-primary px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
               {loading ? <Loader2 size={15} className="animate-spin" /> : <Filter size={15} />} Apply Filter
             </button>
           </div>

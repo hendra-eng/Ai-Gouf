@@ -378,7 +378,7 @@ export default function AdjustmentClient() {
             type="button" onClick={() => setDownloadOpen(o => !o)}
             disabled={!data || !data.has_data || downloading !== null}
             aria-haspopup="menu" aria-expanded={downloadOpen}
-            className="inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-primary bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
             Download <ChevronDown size={15} />
@@ -431,7 +431,7 @@ export default function AdjustmentClient() {
             </button>
             <button
               type="submit" disabled={!!validation || loading}
-              className="inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-800 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-primary bg-primary px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? <Loader2 size={15} className="animate-spin" /> : <Filter size={15} />} Apply Filter
             </button>

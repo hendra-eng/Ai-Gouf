@@ -9,6 +9,7 @@
 // jurnal lama & mengembalikan ke draft). Selisih debit-kredit TIDAK diblok:
 // saat post diparkir ke akun penampung.
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -568,20 +569,20 @@ Provisional balances — subledger detail still required for: ${pending.map(k =>
                   <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-neutral-400 hover:text-neutral-900" aria-label="Clear search"><X size={14} /></button>
                 )}
               </div>
-              <div className="inline-flex shrink-0 rounded-lg border border-neutral-300 bg-white p-0.5">
+              <div className="inline-flex shrink-0 rounded-lg border border-neutral-300 bg-neutral-100 p-[3px]">
                 {([[false, 'All accounts'], [true, `Filled (${totals.count})`]] as const).map(([v, label]) => (
                   <button
                     key={String(v)}
                     onClick={() => setHanyaTerisi(v)}
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      hanyaTerisi === v ? 'bg-neutral-800 text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
+                      hanyaTerisi === v ? 'bg-white font-semibold text-neutral-900 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
                     }`}
                   >
                     {label}
                   </button>
                 ))}
               </div>
-              <button onClick={onExport} disabled={mengekspor || akunTampil.length === 0} className={btnOutline}>
+              <button onClick={onExport} disabled={mengekspor || akunTampil.length === 0} className={`${btnOutline} ${GREEN}`}>
                 {mengekspor ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Export
               </button>
             </div>

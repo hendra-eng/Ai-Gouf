@@ -27,9 +27,6 @@ const invBuild: FaPointBuilder = (i, get) => {
   return { stock_in: m?.stock_in ?? null, stock_out: m?.stock_out ?? null, value: m?.value ?? null };
 };
 
-const BULAN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const bulanTahun = (iso: string) => { const [y, m] = iso.split('-').map(Number); return `${BULAN[(m || 1) - 1]} ${y}`; };
-
 export default function OverviewTab({ clientId, asOf, actions }: { clientId: string; asOf: string; actions: InvActions }) {
   const ov = useInvData<InvOverview | null>(`iov:${clientId}:${asOf}`, s => fetchInvOverview(clientId, asOf, s), null);
   const d = ov.data;
@@ -74,9 +71,7 @@ export default function OverviewTab({ clientId, asOf, actions }: { clientId: str
         </Card>
       </div>
 
-      <FaCard title="Top 10 Items by Value" subtitle={d ? `Stock value at end of ${bulanTahun(d.top_month_date)} · colour = change vs end of ${bulanTahun(d.prev_month_date)} · resets on the 1st` : 'Tile size = rank by stock value'} className="space-y-4">
-        <InvTopTreemap items={d?.top_items ?? []} topDate={d?.top_month_date} prevDate={d?.prev_month_date} loading={loading} onOpen={actions.openItem} />
-      </FaCard>
+      <InvTopTreemap clientId={clientId} asOf={asOf} onOpen={actions.openItem} />
 
       <FaCard title="Low Stock & Out of Stock" subtitle="Active items at or below their minimum stock">
         <div className="overflow-x-auto scrollbar-thin">

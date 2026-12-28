@@ -896,7 +896,7 @@ export default function ReportsPageClient() {
               </button>
               <button
                 onClick={handleImportTemplateClick}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm font-medium text-muted-foreground hover:bg-muted/40 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-primary text-sm font-medium text-white hover:bg-blue-700 transition-colors bg-primary"
               >
                 <Upload size={14} />
                 Import Template

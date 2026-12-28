@@ -5,6 +5,7 @@
 // tombol Create Transaction, Transaction Templates, Import, Export.
 // Backend: modules/assets_and_equity/other_transactions_v1.py.
 
+import { GREEN } from '@/lib/buttonStyles';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -119,7 +120,7 @@ export default function OtherWorkspace() {
           </div>
           <div className="flex items-center gap-2">
             {/* Upload File = ex tombol "Import" (OtherImportModal; modal butuh meta, jadi tombol nonaktif sampai meta termuat). */}
-            <button type="button" disabled={!kid || !meta.data} onClick={() => setModal('import')} className={HEADER_BTN_SECONDARY}><Upload size={14} /> Upload File</button>
+            <button type="button" disabled={!kid || !meta.data} onClick={() => setModal('import')} className={`${HEADER_BTN_SECONDARY} ${GREEN}`}><Upload size={14} /> Upload File</button>
             {/* Add Transaction = ex tombol "Create Transaction" (dropdown template -> /transactions/other/create). */}
             <Menu width="w-72" button={() => (
               <button type="button" disabled={!kid} className={HEADER_BTN_PRIMARY}><Plus size={14} /> Add Other Transaction <ChevronDown size={12} /></button>
@@ -150,7 +151,7 @@ export default function OtherWorkspace() {
         {(showExport || showTemplates) && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 whitespace-nowrap pb-2 lg:flex-nowrap lg:pb-0">
             {showExport && (
               <Menu width="w-44" button={() => (
-                <button type="button" disabled={!kid || exporting} className={ACTION_BTN_SECONDARY}>{exporting ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />} Export</button>
+                <button type="button" disabled={!kid || exporting} className={`${ACTION_BTN_SECONDARY} ${GREEN}`}>{exporting ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />} Export</button>
               )}>
                 {close => <>
                   <MenuItem strong onClick={() => { close(); ekspor('xlsx'); }}>Excel (.xlsx)</MenuItem>
@@ -538,7 +539,7 @@ function CategoriesTab({ clientId, txs, loading, open }: Ctx) {
                   Posted value <b className="font-semibold text-neutral-900">{rupiah(c.posted_amount)}</b>{c.last_date ? ` · last ${fmtDate(c.last_date)}` : ''}
                 </p>
                 <div className="mt-auto flex gap-2 pt-3">
-                  <Link href={createHref(c.type_key, c.templates.find(t => t.is_system)?.id)} className={`${ACTION_BTN_BASE} border border-neutral-300 bg-neutral-100 text-neutral-800 hover:border-neutral-500 hover:bg-neutral-200`}><Plus size={13} /> Create</Link>
+                  <Link href={createHref(c.type_key, c.templates.find(t => t.is_system)?.id)} className={`${ACTION_BTN_BASE} border border-neutral-300 bg-neutral-100 text-neutral-800 hover:border-neutral-500 hover:bg-neutral-200 ${GREEN}`}><Plus size={13} /> Create</Link>
                   <button type="button" onClick={() => setType(aktif ? '' : c.type_key)} className={ACTION_BTN_SECONDARY}>{aktif ? 'Show all' : 'View transactions'}</button>
                 </div>
               </div>

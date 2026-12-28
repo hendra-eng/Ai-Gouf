@@ -2,6 +2,7 @@
 
 // Langkah 2 & 3: cocokkan akun, lihat masalah, pilih dokumen, buat draft, lalu buka halamannya.
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -293,4 +294,4 @@ export function CreateBar({ pkg, buang, busy, error, onCreate, onCancel, onShowN
   );
 }
 
-export const DownloadBtn = ({ onClick, children }: { onClick: () => void; children: React.ReactNode }) => <button type="button" className={btn} onClick={onClick}><Download size={13} /> {children}</button>;
+export const DownloadBtn = ({ onClick, children }: { onClick: () => void; children: React.ReactNode }) => <button type="button" className={`${btn} ${GREEN}`} onClick={onClick}><Download size={13} /> {children}</button>;

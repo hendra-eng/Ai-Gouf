@@ -5,6 +5,7 @@
 // kode akun kosong = akun default aturan template). Jenis/sub jenis boleh diisi
 // key (loan_financing / loan_repayment) atau label (Loan & Financing / Loan Repayment).
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
@@ -158,7 +159,7 @@ export default function OtherImportModal({ clientId, meta, onClose }: { clientId
       <div className="flex flex-wrap items-center gap-2">
         <input ref={ref} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) baca(f); e.target.value = ''; }} />
         <button type="button" onClick={() => ref.current?.click()} className={btnPrimary}><Upload size={14} /> Choose File</button>
-        <button type="button" onClick={unduhTemplate} className={btnOutline}><Download size={14} /> Download Template</button>
+        <button type="button" onClick={unduhTemplate} className={`${btnOutline} ${GREEN}`}><Download size={14} /> Download Template</button>
         {file && <span className="text-xs text-muted-foreground">{file}</span>}
       </div>
       <p className="text-[11px] text-muted-foreground">

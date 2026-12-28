@@ -245,7 +245,7 @@ export default function CompanySettings() {
               </div>
               {edit && (
                 <div className="absolute -bottom-1 -right-1 flex gap-1">
-                  <button type="button" onClick={() => fileRef.current?.click()} title="Change logo" className="flex h-7 w-7 items-center justify-center rounded-full bg-neutral-800 text-white shadow ring-2 ring-card hover:bg-neutral-700">
+                  <button type="button" onClick={() => fileRef.current?.click()} title="Change logo" className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white shadow ring-2 ring-card hover:bg-blue-700">
                     <Camera size={13} />
                   </button>
                   {logoTampil && (
@@ -273,7 +273,7 @@ export default function CompanySettings() {
               </span>
             )}
             {!edit && (
-              <button onClick={mulaiEdit} className="flex h-9 items-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-800 px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700">
+              <button onClick={mulaiEdit} className="flex h-9 items-center gap-1.5 rounded-lg border border-primary bg-primary px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700">
                 <Pencil size={14} /> Edit company
               </button>
             )}
@@ -334,7 +334,7 @@ export default function CompanySettings() {
               <button onClick={batal} disabled={saving} className="flex h-9 items-center gap-1.5 rounded-lg border border-neutral-400 bg-white px-3 text-sm font-medium text-neutral-900 hover:bg-neutral-50 disabled:opacity-50">
                 <X size={14} /> Cancel
               </button>
-              <button onClick={simpan} disabled={saving} className="flex h-9 items-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-800 px-4 text-sm font-semibold text-white shadow-sm hover:bg-neutral-700 disabled:opacity-50">
+              <button onClick={simpan} disabled={saving} className="flex h-9 items-center gap-1.5 rounded-lg border border-primary bg-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save changes
               </button>
             </div>
@@ -354,9 +354,9 @@ function Input({ fld, value, onChange, akuntan, industries }: { fld: Field; valu
       return <input type="date" value={value} onChange={e => onChange(e.target.value)} className={cls} />;
     case 'pkp':
       return (
-        <div className="inline-flex rounded-lg border border-neutral-400 bg-white p-0.5">
+        <div className="inline-flex rounded-lg border border-neutral-300 bg-neutral-100 p-[3px]">
           {([['', 'Not set'], ['true', 'PKP'], ['false', 'Non-PKP']] as const).map(([v, l]) => (
-            <button key={l} type="button" onClick={() => onChange(v)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${value === v ? 'bg-neutral-800 text-white' : 'text-neutral-500 hover:text-neutral-900'}`}>{l}</button>
+            <button key={l} type="button" onClick={() => onChange(v)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${value === v ? 'bg-white font-semibold text-neutral-900 shadow-sm' : 'text-neutral-500 hover:text-neutral-900'}`}>{l}</button>
           ))}
         </div>
       );

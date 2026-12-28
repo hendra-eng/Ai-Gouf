@@ -3,6 +3,7 @@
 // Tab Posted (Template UI/Fix Assets/1.jpeg): semua jurnal FA yang sudah
 // masuk buku besar (acquisition, depreciation, disposal, adjustment).
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ArrowLeftRight, CalendarDays, ChevronDown, Download, FileText, PieChart as PieIcon, Search } from 'lucide-react';
@@ -91,7 +92,7 @@ export default function PostedTab({ clientId, clientName, asOf, actions }: { cli
         </div>
       }
         action={
-        <Menu width="w-44" button={open => <button type="button" className={faBtn}><Download size={15} /> Export <ChevronDown size={14} className={open ? 'rotate-180' : ''} /></button>}>
+        <Menu width="w-44" button={open => <button type="button" className={`${faBtn} ${GREEN}`}><Download size={15} /> Export <ChevronDown size={14} className={open ? 'rotate-180' : ''} /></button>}>
           {close => <>
             <MenuItem onClick={() => { close(); ekspor('xlsx'); }}>Excel (.xlsx)</MenuItem>
             <MenuItem onClick={() => { close(); ekspor('csv'); }}>CSV</MenuItem>

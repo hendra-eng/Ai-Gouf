@@ -119,7 +119,7 @@ export default function CashBankTabs({ actions }: { actions?: React.ReactNode } 
             type="button"
             onClick={openPicker}
             disabled={importing || !canUpload}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-800 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary bg-primary px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
           >
             {importing ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} {importing ? (progressLabel ?? 'Reading...') : 'Upload File'}
           </button>

@@ -90,7 +90,7 @@ export function NamesDialog({ cfg, clientId, onClose }: { cfg: SideConfig; clien
                         <legend className="sr-only">Name to keep</legend>
                         {s.names.map(n => (
                           <label key={n} className="flex cursor-pointer items-start gap-2">
-                            <input type="radio" name={k} checked={pakai === n} onChange={() => setPilihan(p => ({ ...p, [k]: n }))} className="mt-0.5 accent-neutral-800" />
+                            <input type="radio" name={k} checked={pakai === n} onChange={() => setPilihan(p => ({ ...p, [k]: n }))} className="mt-0.5 accent-primary" />
                             <span><span className="font-medium text-neutral-900">{n}</span><span className="block text-neutral-500">{info(n)}</span></span>
                           </label>
                         ))}

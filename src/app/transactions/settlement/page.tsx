@@ -1,4 +1,5 @@
 'use client';
+import { switchBox, switchItem } from '@/lib/buttonStyles';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import {useState,useEffect} from 'react';
 import Link from 'next/link';
@@ -19,7 +20,7 @@ type Check={module:Module;account:string;subledger:number;ledger:number;differen
 type Hist={document:Doc;history:{date:string;kind:string;reference:string;journal_voucher_no?:string|null;delta:number}[]};
 const base='/settlement';const input='rounded-lg border border-neutral-300 px-3 py-2 text-sm bg-white w-full';
 const btn='rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold hover:bg-neutral-100 disabled:opacity-50';
-const primary='rounded-lg bg-neutral-900 text-white px-4 py-2 text-sm font-semibold disabled:opacity-50';
+const primary='rounded-lg bg-primary text-white hover:bg-blue-700 px-4 py-2 text-sm font-semibold disabled:opacity-50';
 const panel='rounded-xl border bg-white p-4 space-y-4';
 const money=(n:number)=>new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(n??0);
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
@@ -49,7 +50,7 @@ export default function SettlementPage(){
  return <main className="p-4 space-y-4 max-w-7xl mx-auto">
  <header data-zafeb-header="true" className="flex flex-wrap items-center justify-between gap-3"><div><h1 data-zafeb-type="page-title" className="text-xl font-semibold flex gap-2 items-center"><ArrowLeftRight size={22}/> Advanced settlements</h1><p data-zafeb-type="page-description" className="text-sm text-neutral-500">Financial corrections, advances and open-item control</p></div><button className={btn} onClick={()=>void reload()}><RefreshCw size={14} className="inline mr-1"/>Refresh</button></header>
  <div className={kpiGridClass(4)}>{([['draft',FileText],['posted',FileCheck],['reversed',Undo2],['rejected',XCircle]] as const).map(([s,icon])=><SimpleKpiCard key={s} label={s} value={events.filter(e=>e.status===s).length} icon={icon} note="Loaded settlements" active={tab==='events'&&status===s} onClick={()=>{setTab('events');setStatus(s)}}/>)}</div>
- <div className="flex flex-wrap gap-2">{[['events','Settlement register'],['funding','Advance / payment balances'],['history','Document history'],['reconcile','AR/AP reconciliation']].map(([k,l])=><button key={k} className={tab===k?primary:btn} onClick={()=>{setTab(k);if(k==='funding'&&!needsFund){setKind('advance_apply');reset()}}}>{l}</button>)}</div>
+ <div className={switchBox}>{[['events','Settlement register'],['funding','Advance / payment balances'],['history','Document history'],['reconcile','AR/AP reconciliation']].map(([k,l])=><button key={k} className={switchItem(tab===k)} onClick={()=>{setTab(k);if(k==='funding'&&!needsFund){setKind('advance_apply');reset()}}}>{l}</button>)}</div>
  {error&&<div role="alert" className="rounded-lg bg-red-50 text-red-800 p-3 text-sm">{error}<button className="float-right" onClick={()=>setError('')}>Dismiss</button></div>}
  {tab==='events'&&<>{level>=3&&<section className={panel}><h2 data-zafeb-type="section-heading" className="font-semibold flex gap-2 items-center"><FileCheck size={18}/> Create settlement draft</h2>
  <p className="text-xs text-amber-800 bg-amber-50 p-3 rounded-lg">IDR only. Credit/debit notes and financial returns support untaxed sources; purchase corrections must use a single expense account. No stock, tax-document generation, or actual bank transfer. Confirm supporting evidence before posting.</p>

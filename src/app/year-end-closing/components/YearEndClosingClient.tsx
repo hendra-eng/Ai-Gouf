@@ -204,7 +204,7 @@ function FilterMenu({ status, onStatus, activeOnly, onActiveOnly, hasActive }: {
     <div className="relative">
       <button onClick={() => setOpen(o => !o)}
         className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-700 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">
-        <Filter size={14} /> Filter{aktif ? <span className="rounded-full bg-neutral-800 px-1.5 text-[10px] font-semibold text-white">{aktif}</span> : null}
+        <Filter size={14} /> Filter{aktif ? <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold text-white">{aktif}</span> : null}
       </button>
       {open && (
         <>
@@ -261,7 +261,7 @@ function YearRow({ y, selected, onClose, onView, onChecklist, onReopen, onGl }: 
         <div className="flex items-center gap-1.5">
           {y.status === 'open' ? (
             <button onClick={onClose} title={y.has_ended ? undefined : `FY ${y.fiscal_year} ends on ${formatDate(y.period_end)}`}
-              className="w-[118px] rounded-lg border border-neutral-800 bg-neutral-800 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700">
+              className="w-[118px] rounded-lg border border-primary bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700">
               Close FY {y.fiscal_year}
             </button>
           ) : (
@@ -433,7 +433,7 @@ function ClosedDetail({ options, selectedKey, onSelect, tick, onGl }: {
                     const buka = s.step === 'reopen' || s.step === 'reversed';
                     return (
                       <li key={i} className="flex items-start gap-2.5 text-xs">
-                        <span className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-white ${buka ? 'bg-amber-500' : 'bg-neutral-800'}`}>
+                        <span className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-white ${buka ? 'bg-amber-500' : 'bg-primary'}`}>
                           {buka ? <RotateCcw size={10} /> : <CheckCircle2 size={12} />}
                         </span>
                         <div className="min-w-0 flex-1">
@@ -499,7 +499,7 @@ function ImpactPanel() {
 // ------------------------------------------------------------------
 
 const CHECK_ICON: Record<CheckStatus, { icon: React.ElementType; cls: string }> = {
-  pass: { icon: CheckCircle2, cls: 'bg-neutral-800 text-white' },
+  pass: { icon: CheckCircle2, cls: 'bg-primary text-white' },
   warn: { icon: AlertTriangle, cls: 'bg-amber-100 text-amber-600' },
   fail: { icon: XCircle, cls: 'bg-red-100 text-red-600' },
 };
@@ -697,7 +697,7 @@ function ChecklistDrawer({ year, mode, onCancel, onDone }: { year: WorkspaceYear
           {mode === 'close' && (
             <button onClick={submit} disabled={!p?.can_close || !confirm || saving || loading}
               title={p && !p.can_close ? 'Fix the failed checks first.' : undefined}
-              className="inline-flex flex-[1.4] items-center justify-center gap-2 rounded-lg border border-neutral-800 bg-neutral-800 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-neutral-700 disabled:opacity-40">
+              className="inline-flex flex-[1.4] items-center justify-center gap-2 rounded-lg border border-primary bg-primary py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-40">
               {saving ? <Loader2 size={15} className="animate-spin" /> : <Play size={14} />} Run Closing
             </button>
           )}

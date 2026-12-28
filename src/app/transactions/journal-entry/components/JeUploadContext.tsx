@@ -19,7 +19,7 @@ export function JeEmptyState({ title = 'No journals yet' }: { title?: string }) 
       </div>
       <div className="flex flex-wrap justify-center gap-2">
         <button type="button" onClick={open} disabled={busy} className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F7D4E] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#0B653E] disabled:opacity-50"><Upload size={14} /> {busy ? 'Uploading…' : 'Choose file'}</button>
-        <Link href="/transactions/journal-entry/new" className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-800 shadow-sm hover:border-neutral-700"><Plus size={14} /> Enter one manually</Link>
+        <Link href="/transactions/journal-entry/new" className="inline-flex items-center gap-1.5 rounded-lg border border-primary bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 shadow-sm"><Plus size={14} /> Enter one manually</Link>
       </div>
     </div>
   );

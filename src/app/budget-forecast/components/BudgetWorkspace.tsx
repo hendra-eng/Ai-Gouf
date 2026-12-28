@@ -2,6 +2,7 @@
 
 // Budget & Forecast. Tiga pertanyaan: berapa rencananya, sudah sampai mana, dan akan berakhir di mana.
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Banknote, BarChart3, Plus, ReceiptText, Trash2, TrendingUp } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -207,7 +208,7 @@ function Skenario({ b, dasar, bolehUbah }: { b: ReturnType<typeof useBudget>; da
   };
   return (
     <Card title="Scenarios" subtitle="What the year looks like if growth, costs, or tax turn out differently."
-      action={bolehUbah && <button type="button" onClick={() => setBuka(v => !v)} className={btnSmall}><Plus size={13} /> New scenario</button>}>
+      action={bolehUbah && <button type="button" onClick={() => setBuka(v => !v)} className={`${btnSmall} ${GREEN}`}><Plus size={13} /> New scenario</button>}>
       {buka && (
         <form onSubmit={e => { e.preventDefault(); void tambah(); }} className="grid grid-cols-2 items-end gap-3 border-b border-neutral-200 bg-neutral-50 p-4 lg:grid-cols-6">
           <label className="col-span-2 text-xs font-medium text-neutral-800">Name<input required maxLength={120} value={f.nama} onChange={e => setF({ ...f, nama: e.target.value })} className={`${inputCls} mt-1`} placeholder="Slow season" /></label>

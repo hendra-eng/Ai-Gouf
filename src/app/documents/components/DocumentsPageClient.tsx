@@ -236,7 +236,7 @@ function DocumentPreviewPanel({
           {doc.aiAnalysis && (
             <div className={`rounded-lg border p-4 ${hasFlags ? 'border-amber-200 bg-amber-50' : 'border-neutral-300 bg-neutral-50'}`}>
               <div className="mb-3 flex items-center gap-2">
-                <div className={`flex h-5 w-5 items-center justify-center rounded-md ${hasFlags ? 'bg-amber-500' : 'bg-neutral-800'}`}>
+                <div className={`flex h-5 w-5 items-center justify-center rounded-md ${hasFlags ? 'bg-amber-500' : 'bg-primary'}`}>
                   <Sparkles size={10} className="text-white" />
                 </div>
                 <p className={`text-xs font-semibold ${hasFlags ? 'text-amber-800' : 'text-neutral-900'}`}>
@@ -623,17 +623,17 @@ export default function DocumentsPageClient() {
                       key={folder.id}
                       onClick={() => setActiveFolder(folder.id)}
                       className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs transition-colors ${
-                        aktif ? 'bg-neutral-800 font-semibold text-white' : 'font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
+                        aktif ? 'bg-primary/10 font-semibold text-primary' : 'font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-2">
-                        <span className={aktif ? 'text-white' : 'text-neutral-500'}>
+                        <span className={aktif ? 'text-primary' : 'text-neutral-500'}>
                           {folderIconMap[folder.icon] ?? <Folder size={15} />}
                         </span>
                         <span className="truncate">{folder.name}</span>
                       </span>
                       <span className={`flex-shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
-                        aktif ? 'bg-white/20 text-white' : 'bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200'
+                        aktif ? 'bg-white text-primary ring-1 ring-primary/20' : 'bg-neutral-100 text-neutral-600 ring-1 ring-neutral-200'
                       }`}>
                         {folder.count}
                       </span>
@@ -649,7 +649,7 @@ export default function DocumentsPageClient() {
                   <span className="text-xs font-semibold text-neutral-900">284 MB</span>
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-neutral-200">
-                  <div className="h-full rounded-full bg-neutral-800" style={{ width: '28%' }} />
+                  <div className="h-full rounded-full bg-primary" style={{ width: '28%' }} />
                 </div>
                 <p className="mt-1 text-[10px] text-neutral-500">of 1 GB total</p>
               </div>
@@ -662,13 +662,13 @@ export default function DocumentsPageClient() {
               title={activeFolder_?.name ?? 'All Documents'}
               subtitle={`${filtered.length} ${filtered.length === 1 ? 'document' : 'documents'}${activeFolder_ && activeFolder_.size && activeFolder_.size !== '-' ? ` · ${activeFolder_.size}` : ''}`}
               action={(
-                <div className="flex items-center gap-0.5 rounded-lg border border-neutral-300 bg-white p-0.5">
+                <div className="flex items-center gap-0.5 rounded-lg border border-neutral-300 bg-neutral-100 p-[3px]">
                   {([['list', List], ['grid', LayoutGrid]] as const).map(([mode, Ikon]) => (
                     <button
                       key={mode}
                       onClick={() => setViewMode(mode)}
                       aria-label={`${mode} view`}
-                      className={`rounded-md p-1.5 transition-colors ${viewMode === mode ? 'bg-neutral-800 text-white' : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900'}`}
+                      className={`rounded-md p-1.5 transition-colors ${viewMode === mode ? 'bg-white font-semibold text-neutral-900 shadow-sm' : 'text-neutral-500 hover:text-neutral-900'}`}
                     >
                       <Ikon size={14} />
                     </button>

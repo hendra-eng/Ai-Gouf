@@ -3,6 +3,7 @@
 // Tab Tax Ledger (Template UI/Tax Compliance/2.jpeg): filter, KPI, buku pajak,
 // siklus status, link jurnal sumber, Add Adjustment, Export.
 
+import { GREEN } from '@/lib/buttonStyles';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -83,7 +84,7 @@ export default function LedgerTab({ clientId, clientName, range }: TaxTabProps) 
           <div className="relative"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input value={pihak} onChange={e => { setPihak(e.target.value); setPage(0); }} placeholder="Search vendor or customer..." className={`${inputCls} pl-9`} /></div></label>
         <div className="flex flex-wrap gap-2 xl:col-span-3 xl:justify-end">
-          <button type="button" onClick={() => setAdj(true)} className={btnOutline}><Plus size={15} /> Add Adjustment</button>
+          <button type="button" onClick={() => setAdj(true)} className={`${btnOutline} ${GREEN}`}><Plus size={15} /> Add Adjustment</button>
           <Menu width="w-40" button={open => <button type="button" className={btnPrimary}><Download size={15} /> Export <ChevronDown size={13} className={open ? 'rotate-180' : ''} /></button>}>
             {close => <>
               <MenuItem onClick={() => { close(); ekspor('xlsx'); }}>Excel</MenuItem><MenuItem onClick={() => { close(); ekspor('csv'); }}>CSV</MenuItem>

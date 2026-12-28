@@ -94,7 +94,7 @@ export default function AgingTab({ cfg, clientId, asOf, ov, goTab }: {
                   </button>
                 ))}
                 <label className="mt-1 flex items-center gap-2 border-t border-neutral-300 px-2 pb-1 pt-2 text-neutral-500">
-                  <input type="checkbox" checked={nol} onChange={e => setNol(e.target.checked)} className="accent-neutral-800" />
+                  <input type="checkbox" checked={nol} onChange={e => setNol(e.target.checked)} className="accent-primary" />
                   Include zero balance
                 </label>
               </div>

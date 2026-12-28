@@ -27,9 +27,9 @@ type Filter = 'all' | 'yes' | 'no';
 
 function Segmented({ value, onChange, options }: { value: Filter; onChange: (v: Filter) => void; options: [Filter, string][] }) {
   return (
-    <div className="inline-flex shrink-0 rounded-lg border border-neutral-400 bg-white p-0.5">
+    <div className="inline-flex shrink-0 rounded-lg border border-neutral-300 bg-neutral-100 p-[3px]">
       {options.map(([v, l]) => (
-        <button key={v} onClick={() => onChange(v)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${value === v ? 'bg-neutral-800 text-white' : 'text-neutral-500 hover:text-neutral-900'}`}>{l}</button>
+        <button key={v} onClick={() => onChange(v)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${value === v ? 'bg-white font-semibold text-neutral-900 shadow-sm' : 'text-neutral-500 hover:text-neutral-900'}`}>{l}</button>
       ))}
     </div>
   );

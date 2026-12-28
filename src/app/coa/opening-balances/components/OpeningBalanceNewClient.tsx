@@ -166,13 +166,13 @@ export default function OpeningBalanceNewClient() {
 
             <section className={`${cardCls} p-6`}>
               <h2 data-zafeb-type="card-title" className="mb-4 flex items-center gap-2 text-sm font-semibold text-neutral-900"><GitBranch size={16} className="text-neutral-700" /> Branch</h2>
-              <div className="inline-flex rounded-lg border border-neutral-500 bg-white p-0.5">
+              <div className="inline-flex rounded-lg border border-neutral-300 bg-neutral-100 p-[3px]">
                 {([[false, 'No branch'], [true, 'Specific branch']] as const).map(([v, label]) => (
                   <button
                     key={label}
                     type="button"
                     onClick={() => setPakaiCabang(v)}
-                    className={`rounded-md px-4 py-1.5 text-xs font-semibold transition-colors ${pakaiCabang === v ? 'bg-neutral-800 text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'}`}
+                    className={`rounded-md px-4 py-1.5 text-xs font-semibold transition-colors ${pakaiCabang === v ? 'bg-white font-semibold text-neutral-900 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}
                   >
                     {label}
                   </button>
@@ -186,7 +186,7 @@ export default function OpeningBalanceNewClient() {
                   {saranCabang.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {saranCabang.map(b => (
-                        <button key={b} type="button" onClick={() => setCabang(b)} className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${cabang === b ? 'bg-neutral-800 text-white ring-neutral-800' : 'bg-white text-neutral-700 ring-neutral-500 hover:ring-neutral-800'}`}>{b}</button>
+                        <button key={b} type="button" onClick={() => setCabang(b)} className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${cabang === b ? 'bg-emerald-50 text-primary ring-primary' : 'bg-white text-neutral-700 ring-neutral-500 hover:ring-neutral-800'}`}>{b}</button>
                       ))}
                     </div>
                   )}
@@ -232,7 +232,7 @@ export default function OpeningBalanceNewClient() {
             <button
               type="submit"
               disabled={submitting || !tanggalValid}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-neutral-800 bg-neutral-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-primary bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}
               Continue to balances

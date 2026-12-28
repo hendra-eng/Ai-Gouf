@@ -647,7 +647,7 @@ export default function NewJournalEntryModal({
               <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className={`${inputCls} mt-1`} />
             </label>
             {!isEdit && !duplicate && serverReady && (
-              <label className="flex items-center gap-2 text-xs text-foreground sm:col-span-2 lg:col-span-4"><input type="checkbox" checked={serverAutosave} disabled={!!serverRecovery} onChange={e=>setServerAutosave(e.target.checked)} className="accent-neutral-800" /> Let me continue this unsaved journal on another device</label>
+              <label className="flex items-center gap-2 text-xs text-foreground sm:col-span-2 lg:col-span-4"><input type="checkbox" checked={serverAutosave} disabled={!!serverRecovery} onChange={e=>setServerAutosave(e.target.checked)} className="accent-primary" /> Let me continue this unsaved journal on another device</label>
             )}
           </div>
         </details>

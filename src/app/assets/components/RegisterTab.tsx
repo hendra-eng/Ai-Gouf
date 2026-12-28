@@ -3,6 +3,7 @@
 // Tab Asset Register (Template UI/Fix Assets/6.jpeg): KPI, filter
 // (cari, kategori, lokasi, status), tabel aset + ekspor.
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { BarChart3, ChevronDown, Clock, Coins, Download, MoreHorizontal, Search, Wrench } from 'lucide-react';
@@ -115,7 +116,7 @@ export default function RegisterTab({ clientId, clientName, asOf, actions }: { c
                 className="w-full rounded-lg border border-neutral-300 bg-card py-1.5 pl-9 pr-3 text-xs text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300" />
             </div>
             <Menu width="w-48" button={open => (
-              <button type="button" className={faBtn}><Download size={13} /> Export <ChevronDown size={14} className={open ? 'rotate-180' : ''} /></button>
+              <button type="button" className={`${faBtn} ${GREEN}`}><Download size={13} /> Export <ChevronDown size={14} className={open ? 'rotate-180' : ''} /></button>
             )}>
               {close => <>
                 <MenuItem onClick={() => { close(); ekspor('xlsx'); }}>Excel (.xlsx)</MenuItem>

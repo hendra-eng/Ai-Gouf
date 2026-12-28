@@ -63,9 +63,9 @@ export function Steps({ now }: { now: number }) {
     <ol className="flex items-center gap-3" aria-label="Import progress">
       {STEPS.map(([judul, ket], i) => (
         <React.Fragment key={judul}>
-          {i > 0 && <li aria-hidden className={`h-px max-w-24 flex-1 ${i <= now ? 'bg-neutral-800' : 'bg-neutral-300'}`} />}
+          {i > 0 && <li aria-hidden className={`h-px max-w-24 flex-1 ${i <= now ? 'bg-primary' : 'bg-neutral-300'}`} />}
           <li aria-current={i === now ? 'step' : undefined} className="flex items-center gap-2.5">
-            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${i < now ? 'border-neutral-800 bg-white text-neutral-900' : i === now ? 'border-neutral-800 bg-neutral-800 text-white' : 'border-neutral-300 bg-white text-neutral-400'}`}>{i < now ? <Check size={14} /> : i + 1}</span>
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${i < now ? 'border-primary bg-white text-primary' : i === now ? 'border-primary bg-primary text-white' : 'border-neutral-300 bg-white text-neutral-400'}`}>{i < now ? <Check size={14} /> : i + 1}</span>
             <span className={i === now ? '' : 'hidden sm:block'}><span className={`block text-sm leading-tight ${i === now ? 'font-semibold text-neutral-900' : 'font-medium text-neutral-500'}`}>{judul}</span><span className="hidden text-[11px] text-neutral-500 md:block">{ket}</span></span>
           </li>
         </React.Fragment>

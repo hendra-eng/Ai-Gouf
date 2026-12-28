@@ -201,7 +201,7 @@ export default function AccountMappingSettings() {
                       <div className="mb-1.5 flex items-center justify-between gap-2">
                         <label className="flex items-center gap-1.5 text-xs font-semibold text-neutral-900">
                           {it.label}
-                          {it.is_locked && <span className="inline-flex items-center gap-1 rounded-full bg-neutral-800 px-1.5 py-0.5 text-[10px] font-semibold text-white"><Lock size={10} /> Locked</span>}
+                          {it.is_locked && <span className="inline-flex items-center gap-1 rounded-full bg-neutral-200 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-800"><Lock size={10} /> Locked</span>}
                           {disarankan && <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700" title="Suggested from the chart of accounts — not saved yet">Suggested</span>}
                           {nilai !== (awal[it.key] ?? null) && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" title="Unsaved" />}
                         </label>
@@ -254,7 +254,7 @@ export default function AccountMappingSettings() {
             <button onClick={() => setForm(bawaan)} disabled={saving || Object.keys(form).every(k => form[k] === bawaan[k])} className="flex h-9 items-center gap-1.5 rounded-lg border border-neutral-400 bg-white px-3 text-sm font-medium text-neutral-900 hover:bg-neutral-50 disabled:opacity-50">
               <RotateCcw size={14} /> Reset
             </button>
-            <button onClick={simpan} disabled={saving || !jumlahBerubah || jumlahGanda > 0} className="flex h-9 items-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-800 px-4 text-sm font-semibold text-white shadow-sm hover:bg-neutral-700 disabled:opacity-50">
+            <button onClick={simpan} disabled={saving || !jumlahBerubah || jumlahGanda > 0} className="flex h-9 items-center gap-1.5 rounded-lg border border-primary bg-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save changes
             </button>
           </div>

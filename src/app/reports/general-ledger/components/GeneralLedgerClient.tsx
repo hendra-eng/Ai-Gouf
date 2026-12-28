@@ -347,7 +347,7 @@ function AccountPicker({ clientId, value, onChange }: {
                   data-zafeb-dropdown-option="" data-selected={checked} onClick={() => toggle(a.acc_no)}
                   className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm text-left hover:bg-neutral-50 ${checked ? 'bg-neutral-100' : ''}`}
                 >
-                  <span className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${checked ? 'bg-neutral-800 border-neutral-800' : 'border-neutral-300'}`}>
+                  <span className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${checked ? 'bg-primary border-primary' : 'border-neutral-300'}`}>
                     {checked && <Check size={12} className="text-white" />}
                   </span>
                   <span className="font-mono text-xs text-neutral-500 w-24 flex-shrink-0">{kodeAkun(a.acc_no)}</span>
@@ -690,7 +690,7 @@ export default function GeneralLedgerClient() {
             type="button"
             onClick={() => setDownloadOpen(o => !o)}
             disabled={!data || data.accounts.length === 0 || downloading !== null}
-            className="inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-primary bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
             Download <ChevronDown size={15} />
@@ -762,7 +762,7 @@ export default function GeneralLedgerClient() {
             <button
               type="submit"
               disabled={!!validation || loading}
-              className="inline-flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-800 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-primary bg-primary px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? <Loader2 size={15} className="animate-spin" /> : <Filter size={15} />} Apply Filter
             </button>

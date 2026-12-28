@@ -2,6 +2,7 @@
 
 // Bagian yang sama untuk upload daftar (aset, stok, invoice / bill saldo awal): pilih file, riwayat upload, dan baris yang ditolak.
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useRef, useState } from 'react';
 import { Download, FileSpreadsheet, Loader2, Trash2 } from 'lucide-react';
 import { btnOutline, btnSmall } from '@/components/arap/arapSalesUi';
@@ -36,7 +37,7 @@ export function UploadDrop({ busy, reading, onOpen, onFile, hint, templateUrl }:
       {templateUrl && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-neutral-600">No list yet? Send this template to the client.</span>
-          <a href={templateUrl} download className={btnOutline}><Download size={14} /> Download template</a>
+          <a href={templateUrl} download className={`${btnOutline} ${GREEN}`}><Download size={14} /> Download template</a>
         </div>
       )}
     </div>

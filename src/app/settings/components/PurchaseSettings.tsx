@@ -119,7 +119,7 @@ export default function PurchaseSettings() {
                 type="checkbox"
                 checked={Boolean(form[f.key])}
                 onChange={e => set(f.key, e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-neutral-400 text-neutral-800 accent-neutral-800 focus:ring-neutral-500"
+                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-neutral-400 text-neutral-800 accent-primary focus:ring-neutral-500"
               />
               <span>
                 <span className="block text-sm font-medium text-neutral-900">{f.label}</span>
@@ -154,7 +154,7 @@ export default function PurchaseSettings() {
             <button onClick={() => awal && setForm(awal)} disabled={saving || !jumlahBerubah} className="flex h-9 items-center gap-1.5 rounded-lg border border-neutral-400 bg-white px-3 text-sm font-medium text-neutral-900 hover:bg-neutral-50 disabled:opacity-50">
               <RotateCcw size={14} /> Reset
             </button>
-            <button onClick={simpan} disabled={saving || (setting.exists && !jumlahBerubah)} className="flex h-9 items-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-800 px-4 text-sm font-semibold text-white shadow-sm hover:bg-neutral-700 disabled:opacity-50">
+            <button onClick={simpan} disabled={saving || (setting.exists && !jumlahBerubah)} className="flex h-9 items-center gap-1.5 rounded-lg border border-primary bg-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50">
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save changes
             </button>
           </div>

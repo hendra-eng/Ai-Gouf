@@ -136,21 +136,21 @@ export default function OverviewContent() {
               <option key={c} value={c}>{c}</option>
             ))}
           </ZafebSelect>
-          <div className="flex items-center rounded-lg border border-neutral-300 bg-white p-0.5 shadow-sm">
+          <div className="flex items-center rounded-lg border border-neutral-300 bg-neutral-100 p-[3px] shadow-sm">
             {(['Actual', 'Budget', 'Previous Year'] as const).map((m) => (
               <button
                 key={`view-${m}`}
                 onClick={() => setViewMode(m)}
                 className={`rounded-md px-3 py-1.5 text-sm font-semibold transition-colors ${
-                  viewMode === m ? 'bg-neutral-800 text-white' : 'text-neutral-600 hover:bg-neutral-100'
+                  viewMode === m ? 'bg-white font-semibold text-neutral-900 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
                 }`}
               >
                 {t(m)}
               </button>
             ))}
           </div>
-          <Link href="/transactions/import-center" className="flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-900 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50">
-            <Icon name="ArrowUpTrayIcon" size={14} className="text-neutral-500" />
+          <Link href="/transactions/import-center" className="flex items-center gap-2 rounded-lg border border-primary bg-primary px-3 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700">
+            <Icon name="ArrowUpTrayIcon" size={14} />
             {t('Import')}
           </Link>
           {figures.data && (

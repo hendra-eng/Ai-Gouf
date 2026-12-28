@@ -530,7 +530,7 @@ export default function PurchaseTransactionPage() {
                     <th className="py-2 px-3 w-8 leading-none border-t border-b border-neutral-800">
                       <input
                         type="checkbox"
-                        className="block rounded border-neutral-400 accent-neutral-800"
+                        className="block rounded border-neutral-400 accent-primary"
                         title={`Select all ${filtered.length} filtered transactions`}
                         checked={filtered.length > 0 && filtered.every(r => selectedIds.has(r.id))}
                         onChange={e => {
@@ -576,7 +576,7 @@ export default function PurchaseTransactionPage() {
                       className={`cursor-pointer [&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200 text-xs ${selectedRow?.id === row.id || selectedIds.has(row.id) ? '[&>td]:bg-neutral-100' : ''}`}
                     >
                       <td className="py-2 px-3" onClick={e => { e.stopPropagation(); toggleSelect(row.id); }}>
-                        <input type="checkbox" className="rounded border-neutral-400 accent-neutral-800" checked={selectedIds.has(row.id)} onChange={() => {}} />
+                        <input type="checkbox" className="rounded border-neutral-400 accent-primary" checked={selectedIds.has(row.id)} onChange={() => {}} />
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{formatTanggal(row.purchaseDate)}</td>
                       <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{row.journalVoucherNo || ''}</td>

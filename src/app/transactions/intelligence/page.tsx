@@ -1,4 +1,5 @@
 'use client';
+import { GREEN, switchBox, switchItem } from '@/lib/buttonStyles';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import {useEffect,useMemo,useState} from 'react';
 import Link from 'next/link';
@@ -27,7 +28,7 @@ const base='/intelligence';
 const panel='rounded-xl border border-neutral-200 bg-white p-4 space-y-3';
 const input='rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm min-w-0';
 const button='rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold hover:bg-neutral-100 disabled:opacity-50';
-const primary='rounded-lg bg-neutral-900 px-4 py-2 text-sm font-semibold text-white hover:bg-neutral-700 disabled:opacity-50';
+const primary='rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
 const money=(n:Money)=>n===null||n===undefined?'—':new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(Number(n));
 const dateTime=(s:string|null)=>s?new Date(s).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'—';
 const currentMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
@@ -81,7 +82,7 @@ export default function IntelligencePage(){
  {!r.period_ended&&<p className="text-xs font-medium">The reporting month has not ended; no closing-ready designation yet.</p>}
  {snapshot&&<p className="text-xs">Read-only saved evidence: {snapshot.note}</p>}</section>
  <div className={kpiGridClass(4)}>{[{label:'Live blockers',n:r.blockers,icon:ShieldAlert,sev:'blocker',filter:'active'},{label:'Warnings to review',n:r.open_warnings,icon:AlertTriangle,sev:'warning',filter:'active'},{label:'Acknowledged warnings',n:r.acknowledged,icon:CheckCircle2,sev:'warning',filter:'acknowledged'},{label:'Manual checks remaining',n:r.manual_pending,icon:ClipboardCheck,sev:'all',filter:'active'}].map((c,i)=><SimpleKpiCard key={c.label} label={c.label} value={c.n} icon={c.icon} onClick={()=>{setTab(i===3?'close':'queue');setSeverity(c.sev);setReviewFilter(c.filter);setQuery('');setModule('all')}}/>)}</div>
- <div className="flex flex-wrap gap-2 items-center border-b pb-3">{[{key:'queue',label:'Exception queue',Icon:AlertTriangle},{key:'reconcile',label:'Reconciliation',Icon:Scale},{key:'close',label:'Closing pack',Icon:ClipboardCheck},{key:'audit',label:'Review history',Icon:History}].map(t=><button key={t.key} className={tab===t.key?primary:button} onClick={()=>setTab(t.key)}><t.Icon size={15} className="inline mr-1"/>{t.label}</button>)}<a href={exportUrl} className={button+' ml-auto'}><Download size={15} className="inline mr-1"/>Export findings CSV</a><a href={exportUrl+'&format=xlsx'} className={button}><Download size={15} className="inline mr-1"/>Excel closing pack</a></div>
+ <div className="flex flex-wrap gap-2 items-center border-b pb-3"><div className={switchBox}>{[{key:'queue',label:'Exception queue',Icon:AlertTriangle},{key:'reconcile',label:'Reconciliation',Icon:Scale},{key:'close',label:'Closing pack',Icon:ClipboardCheck},{key:'audit',label:'Review history',Icon:History}].map(t=><button key={t.key} className={switchItem(tab===t.key)} onClick={()=>setTab(t.key)}><t.Icon size={15} className="inline mr-1"/>{t.label}</button>)}</div><a href={exportUrl} className={`${button+' ml-auto'} ${GREEN}`}><Download size={15} className="inline mr-1"/>Export findings CSV</a><a href={exportUrl+'&format=xlsx'} className={`${button} ${GREEN}`}><Download size={15} className="inline mr-1"/>Excel closing pack</a></div>
  {tab==='queue'&&<div className={'grid gap-4 '+(selectedFinding?'xl:grid-cols-[minmax(0,1fr)_minmax(360px,460px)]':'')}>
  <section className={panel+' min-w-0'}><h2 data-zafeb-type="section-heading" className="font-semibold">Prioritized exceptions</h2><p data-zafeb-type="section-description" className="text-xs text-neutral-500">Source statuses are current; accounting amounts are dated through the cutoff. Historical comparison uses up to six months. No model guesses or automatic journal postings.</p><div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
  <label className="text-xs">Severity<ZafebSelect className={input+' w-full'} value={severity} onChange={e=>setSeverity(e.target.value)}>{['all','blocker','warning','info'].map(s=><option value={s} key={s}>{pretty(s)}</option>)}</ZafebSelect></label>

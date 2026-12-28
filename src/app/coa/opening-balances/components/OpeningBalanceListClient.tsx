@@ -122,7 +122,7 @@ export default function OpeningBalanceListClient() {
           <section key={fy}>
             <h2 data-zafeb-type="card-title" className="mb-3 flex items-center gap-2 text-sm font-semibold text-neutral-900">
               <CalendarDays size={15} className="text-neutral-500" /> Fiscal year {fy}
-              <span className="rounded-full bg-neutral-800 px-1.5 py-px text-[10px] font-semibold text-white">{sets.length}</span>
+              <span className="rounded-full bg-primary px-1.5 py-px text-[10px] font-semibold text-white">{sets.length}</span>
             </h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {sets.map(s => {

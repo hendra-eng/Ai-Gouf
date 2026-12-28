@@ -3,6 +3,7 @@
 // Tab Item List (Template UI/Inventory/2.jpeg): cari, filter kategori /
 // status / lokasi, Import, Export, Add Item, tabel item + stok.
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
@@ -66,8 +67,8 @@ export default function ItemListTab({ clientId, clientName, asOf, actions }: { c
       subtitle={showingText(page, pageSize, baris.length, items.length, 'items')}
       action={<>
         <button type="button" onClick={reset} className={btnOutline}>Reset</button>
-        <button type="button" onClick={() => setImportOpen(true)} className={btnOutline}><Upload size={14} /> Import</button>
-        <Menu elegant width="w-40" button={open => <button type="button" className={btnOutline}><Download size={14} /> Export <ChevronDown size={13} className={open ? 'rotate-180' : ''} /></button>}>
+        <button type="button" onClick={() => setImportOpen(true)} className={`${btnOutline} ${GREEN}`}><Upload size={14} /> Import</button>
+        <Menu elegant width="w-40" button={open => <button type="button" className={`${btnOutline} ${GREEN}`}><Download size={14} /> Export <ChevronDown size={13} className={open ? 'rotate-180' : ''} /></button>}>
           {close => <>
             <MenuItem strong onClick={() => { close(); ekspor('xlsx'); }}>Excel</MenuItem>
             <MenuItem strong onClick={() => { close(); ekspor('csv'); }}>CSV</MenuItem>

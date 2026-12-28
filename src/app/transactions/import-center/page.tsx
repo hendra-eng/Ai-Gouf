@@ -5,6 +5,7 @@
 //   components/UploadStep : pilih file & tujuan sheet      components/CheckStep : cocokkan akun, masalah, dokumen, buat draft
 //   components/importUi   : gaya bersama (tema elegant)    lib/importPackages   : API
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Clock, Download, ExternalLink, RefreshCw, Upload, X } from 'lucide-react';
@@ -139,7 +140,7 @@ export default function ImportCenterPage() {
         <div><h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Import Center</h1>
           <p data-zafeb-type="page-description" className="mt-1 text-sm font-medium text-neutral-500">{tab === 'history' ? `Files uploaded for ${activeClientName} and the drafts they created.` : 'One file for all transactions. Each one goes to its own page as a draft.'}</p></div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className={headerBtn} disabled={!!busy} onClick={() => unduh('/template', 'import-all-transactions.xlsx')}><Download size={14} /> Excel Template</button>
+          <button type="button" className={`${headerBtn} ${GREEN}`} disabled={!!busy} onClick={() => unduh('/template', 'import-all-transactions.xlsx')}><Download size={14} /> Excel Template</button>
           <button type="button" className={headerBtnPrimary} disabled={!!busy} onClick={() => input.current?.click()}><Upload size={14} /> Upload File</button>
           <input ref={input} type="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.pdf" className="hidden" aria-label="Financial file" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) baca(f); }} />
         </div>

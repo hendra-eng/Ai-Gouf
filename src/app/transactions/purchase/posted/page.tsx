@@ -1,5 +1,6 @@
 'use client';
 
+import { GREEN } from '@/lib/buttonStyles';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState, useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
@@ -248,7 +249,7 @@ export default function PurchasePostedPage() {
   // Tombol aksi -- di baris yang sama dengan tab, sebelah kanan (sama dengan Sales Posted).
   const actionBar = (
     <div className={`${salesFont.className} flex flex-nowrap items-center justify-end gap-2 pb-2 xl:pb-0 [&>button]:whitespace-nowrap`}>
-      <button type="button" onClick={exportAll} disabled={filtered.length === 0} className={ACTION_BTN_SECONDARY}>
+      <button type="button" onClick={exportAll} disabled={filtered.length === 0} className={`${ACTION_BTN_SECONDARY} ${GREEN}`}>
         <FileSpreadsheet size={13} /> Export
       </button>
       {selectedRows.size > 0 && (
@@ -357,7 +358,7 @@ export default function PurchasePostedPage() {
                 <thead>
                   <tr className="bg-neutral-300">
                     <th className="py-2 px-3 w-8 leading-none border-t border-b border-neutral-800">
-                      <input type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAllOnPage} className="block rounded border-neutral-400 accent-neutral-800" />
+                      <input type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAllOnPage} className="block rounded border-neutral-400 accent-primary" />
                     </th>
                     {columns.map(col => (
                       <th
@@ -387,7 +388,7 @@ export default function PurchasePostedPage() {
                       onClick={() => openDetail(row.id)}
                     >
                       <td className="py-2 px-3" onClick={ev => ev.stopPropagation()}>
-                        <input type="checkbox" checked={selectedRows.has(row.id)} onChange={() => toggleRow(row.id)} className="rounded border-neutral-400 accent-neutral-800" />
+                        <input type="checkbox" checked={selectedRows.has(row.id)} onChange={() => toggleRow(row.id)} className="rounded border-neutral-400 accent-primary" />
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{row.postingDate || '—'}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-blue-700">{row.journalVoucherNo || '—'}</td>

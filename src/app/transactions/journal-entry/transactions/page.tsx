@@ -387,7 +387,7 @@ export default function JournalEntryTransactionPage() {
                 <thead>
                   <tr className="bg-neutral-300">
                     <th className="w-8 py-2 px-2 border-t border-b border-neutral-800">
-                      <input type="checkbox" checked={allOnPageChecked} onChange={toggleAllOnPage} aria-label="Select all on page" className="block rounded border-neutral-400 accent-neutral-800" />
+                      <input type="checkbox" checked={allOnPageChecked} onChange={toggleAllOnPage} aria-label="Select all on page" className="block rounded border-neutral-400 accent-primary" />
                     </th>
                     {TABLE_COLUMNS.map(col => (
                       <React.Fragment key={col.field}>
@@ -424,7 +424,7 @@ export default function JournalEntryTransactionPage() {
                       className={`cursor-pointer [&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200 text-xs ${selectedRow?.id === row.id ? '[&>td]:bg-neutral-100' : ''}`}
                     >
                       <td className="py-2 px-2" onClick={ev => ev.stopPropagation()}>
-                        <input type="checkbox" checked={checkedIds.has(row.id)} onChange={() => toggleChecked(row.id)} aria-label={`Select ${row.jeNumber}`} className="block rounded border-neutral-400 accent-neutral-800" />
+                        <input type="checkbox" checked={checkedIds.has(row.id)} onChange={() => toggleChecked(row.id)} aria-label={`Select ${row.jeNumber}`} className="block rounded border-neutral-400 accent-primary" />
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-700">{formatAccountingDate(row.date)}</td>
                       <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700"><JournalVoucherValue value={row.journalVoucherNo} status={row.status} /></td>

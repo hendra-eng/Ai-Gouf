@@ -100,7 +100,7 @@ export default function SettlementsTab({ cfg, clientId, mode, data, loading }: {
           onChange={v => setStatus(v as 'all' | SettlementStatus)}
           options={[{ value: 'all', label: 'All statuses' }, ...pilihanStatus.map(s => ({ value: s, label: SETTLEMENT_STATUS_LABEL[s] }))]}
         />
-        {mode === 'all' && <Link href={formPath} className={`${btnSmall} border-transparent bg-neutral-800 py-2 text-white hover:bg-neutral-700`}>Record {cfg.settle}</Link>}
+        {mode === 'all' && <Link href={formPath} className={`${btnSmall} border-transparent bg-primary py-2 text-white hover:bg-blue-700`}>Record {cfg.settle}</Link>}
       </>}
     >
       <div className="overflow-x-auto px-5">

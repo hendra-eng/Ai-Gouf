@@ -2,6 +2,7 @@
 
 // Tombol Export yang benar-benar mengunduh file. Dipakai halaman yang tabelnya cukup diekspor apa adanya.
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useState } from 'react';
 import { Download } from 'lucide-react';
 import { toast } from 'sonner';
@@ -19,7 +20,7 @@ export default function ExportMenu<T>({ spec, disabled }: { spec: () => ExportSp
     try { await downloadTable(format, s); } catch { toast.error('The file could not be created. Try again.'); } finally { setSibuk(false); }
   };
   return (
-    <Menu width="w-32" button={() => <button type="button" disabled={disabled || sibuk} className={btnOutline}><Download size={13} /> {sibuk ? 'Preparing…' : 'Export'}</button>}>
+    <Menu width="w-32" button={() => <button type="button" disabled={disabled || sibuk} className={`${btnOutline} ${GREEN}`}><Download size={13} /> {sibuk ? 'Preparing…' : 'Export'}</button>}>
       {tutup => PILIHAN.map(([f, label]) => <MenuItem key={f} onClick={() => { tutup(); void unduh(f); }}>{label}</MenuItem>)}
     </Menu>
   );

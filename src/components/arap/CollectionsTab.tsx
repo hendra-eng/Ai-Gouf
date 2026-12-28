@@ -235,7 +235,7 @@ export default function CollectionsTab({ cfg, clientId, asOf, month, onMonth, re
                   />
                 </div>
                 <label className="flex items-center gap-2 pt-1 text-neutral-900">
-                  <input type="checkbox" checked={fJatuh} onChange={e => setFJatuh(e.target.checked)} className="accent-neutral-800" /> Follow-up due today or earlier
+                  <input type="checkbox" checked={fJatuh} onChange={e => setFJatuh(e.target.checked)} className="accent-primary" /> Follow-up due today or earlier
                 </label>
               </div>
             )}
@@ -266,7 +266,7 @@ export default function CollectionsTab({ cfg, clientId, asOf, month, onMonth, re
             <thead>
               <tr className="bg-neutral-300 text-left text-xs text-black [&>th]:border-y [&>th]:border-neutral-800 [&>th]:py-2 [&>th]:font-bold">
                 <th className="w-10 px-3 py-2.5">
-                  <input type="checkbox" aria-label="Select page" className="accent-neutral-800" checked={semuaHalaman}
+                  <input type="checkbox" aria-label="Select page" className="accent-primary" checked={semuaHalaman}
                     onChange={() => setPilih(s => { const n = new Set(s); halaman.forEach(a => (semuaHalaman ? n.delete(a.party) : n.add(a.party))); return n; })} />
                 </th>
                 <SortTh label="Customer" k="party" sort={sort} onSort={onSort} />
@@ -289,7 +289,7 @@ export default function CollectionsTab({ cfg, clientId, asOf, month, onMonth, re
                 return (
                   <tr key={a.party} className={`hover:bg-neutral-200 ${pilih.has(a.party) ? 'bg-neutral-100/50' : ''}`}>
                     <td className="px-3 py-2.5">
-                      <input type="checkbox" aria-label={`Select ${a.party}`} className="accent-neutral-800" checked={pilih.has(a.party)}
+                      <input type="checkbox" aria-label={`Select ${a.party}`} className="accent-primary" checked={pilih.has(a.party)}
                         onChange={() => setPilih(s => { const n = new Set(s); if (n.has(a.party)) n.delete(a.party); else n.add(a.party); return n; })} />
                     </td>
                     <td className="max-w-[230px] px-3 py-2.5">
@@ -410,7 +410,7 @@ function CollectionDrawer({ cfg, clientId, akun, docs, collectors, logOpen, onLo
       footer={<>
         <button type="button" onClick={() => onLogOpen(!logOpen)} className={btnSmall}><Phone size={13} /> Log Follow-up</button>
         {akun.outstanding > 0 && (
-          <Link href={`${cfg.basePath}/receipts/new?party=${encodeURIComponent(akun.party)}`} className={`${btnSmall} border-transparent bg-neutral-800 text-white hover:bg-neutral-700`}>
+          <Link href={`${cfg.basePath}/receipts/new?party=${encodeURIComponent(akun.party)}`} className={`${btnSmall} border-transparent bg-primary text-white hover:bg-blue-700`}>
             Record Receipt
           </Link>
         )}

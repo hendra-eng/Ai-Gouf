@@ -1,5 +1,6 @@
 'use client';
 
+import { GREEN } from '@/lib/buttonStyles';
 import JournalVoucherValue from '@/app/transactions/components/JournalVoucherValue';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useMemo, useState } from 'react';
@@ -53,7 +54,7 @@ function CashList({clientId, editable}:{clientId:string|null;editable:boolean}) 
       {([['draft',FileText,'Awaiting approval'],['approved',Clock,'Ready to post'],['posted',CheckCircle2,'Finalized'],['reversed',Undo2,'Reversal recorded']] as const).map(([s,icon,note])=><SimpleKpiCard key={s} label={title(s)} value={scoped.filter(t=>t.status===s).length} icon={icon} note={note} active={s===status} onClick={()=>{setStatus(s===status?'all':s);setPage(1)}}/>)}
     </div>
     <section className="rounded-xl border border-neutral-200 bg-white overflow-hidden">
-      <div className="flex flex-wrap gap-3 items-center justify-between p-4 border-b border-neutral-200"><div><h2 data-zafeb-type="section-heading" className="text-lg font-semibold">Cash &amp; Bank Transaction List</h2><p data-zafeb-type="section-description" className="text-xs text-neutral-500">{filtered.length} transactions · all workflow statuses</p></div><div className="flex gap-2"><button className={btn} onClick={refresh}><RefreshCw size={14}/>Refresh</button><button className={btn} onClick={download} disabled={!filtered.length||loading}><Download size={14}/>Export CSV</button></div></div>
+      <div className="flex flex-wrap gap-3 items-center justify-between p-4 border-b border-neutral-200"><div><h2 data-zafeb-type="section-heading" className="text-lg font-semibold">Cash &amp; Bank Transaction List</h2><p data-zafeb-type="section-description" className="text-xs text-neutral-500">{filtered.length} transactions · all workflow statuses</p></div><div className="flex gap-2"><button className={btn} onClick={refresh}><RefreshCw size={14}/>Refresh</button><button className={`${btn} ${GREEN}`} onClick={download} disabled={!filtered.length||loading}><Download size={14}/>Export CSV</button></div></div>
       <div className="flex flex-wrap gap-2 p-3 items-center">
         <ZafebSelect aria-label="Workflow status" className={field} value={status} onChange={e=>{setStatus(e.target.value);setPage(1)}}><option value="all">All statuses</option>{Object.keys(tones).map(s=><option key={s}>{s}</option>)}</ZafebSelect>
         <ZafebSelect aria-label="Direction" className={field} value={direction} onChange={e=>{setDirection(e.target.value);setPage(1)}}><option value="all">All directions</option><option value="receipt">Cash Receipt</option><option value="payment">Cash Payment</option></ZafebSelect>

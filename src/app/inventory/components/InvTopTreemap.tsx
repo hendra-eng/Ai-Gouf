@@ -1,21 +1,18 @@
 'use client';
 
-// Top 10 Items by Value -- treemap (peta blok): LUAS blok = peringkat nilai stok item (#1 terbesar, #10 terkecil), WARNA blok = perubahan nilai stok
-// dibanding akhir bulan sebelumnya (hijau = naik, merah = turun; makin pekat = makin besar perubahannya,
-// hijau "New" = barang baru / tidak ada stok akhir bulan lalu). Klik blok membuka detail item.
+// Top 10 Items by Value -- peta blok ala panel pasar crypto: LUAS blok = peringkat nilai stok (#1 terbesar), WARNA blok = arah perubahan nilai
+// stok sejak titik pembanding yang dipilih (hijau naik, merah turun, makin pekat makin besar, abu tetap). Kalau di titik itu belum ada stok
+// yang tercatat, bloknya netral tanpa persentase: tidak ada dasar untuk menyebutnya naik atau turun. Klik blok membuka detail item.
 
-import React from 'react';
-import { type TopItem } from '@/lib/inventoryStore';
-import { formatTanggalSingkat } from '@/lib/salesStore';
-
-const FULL_SCALE = 90;   // |perubahan| >= 90% = warna paling pekat (legenda -90% .. +90%)
-// Perkiraan ukuran kotak di layar (px) untuk memilih seberapa lengkap teks di tiap blok.
-const BOX_W = 1400;
-const BOX_H = 460;
+import React, { useEffect, useRef, useState } from 'react';
+import { TrendingDown, TrendingUp } from 'lucide-react';
+import { fmtDate } from '@/lib/receivablesPayablesStore';
+import { fetchTopItems, itemQty, useInvData, type TopCompare, type TopItem, type TopItems } from '@/lib/inventoryStore';
+import { FaCard } from './InvTable';
 
 // Komposisi 10 blok ala heatmap crypto (landscape, lebar penuh), sengaja "berantakan": garis pemisah bergeser-geser,
 // tidak ada kolom lurus penuh. Nomor peringkat = urutan LUAS: #1 terbesar -> #10 terkecil, selisih antar-peringkat jelas.
-// Satuan persen (kiri, atas, lebar, tinggi). Luas (%): 26.4, 17.0, 13.2, 11.4, 8.4, 6.6, 5.6, 4.6, 3.9, 2.9.
+// Satuan persen (kiri, atas, lebar, tinggi). Luas (%): 26.4, 17.0, 13.2, 11.4, 8.4, 6.6, 5.3, 4.2, 4.0, 3.5.
 const LAYOUT10: { l: number; t: number; w: number; h: number }[] = [
   { l: 0, t: 0, w: 40, h: 66 },     // #1  kiri atas
   { l: 0, t: 66, w: 50, h: 34 },    // #2  kiri bawah, lebih lebar dari #1
@@ -23,11 +20,18 @@ const LAYOUT10: { l: number; t: number; w: number; h: number }[] = [
   { l: 70, t: 0, w: 30, h: 38 },    // #4
   { l: 70, t: 38, w: 30, h: 28 },   // #5
   { l: 40, t: 44, w: 30, h: 22 },   // #6
-  { l: 50, t: 66, w: 28, h: 20 },   // #7
-  { l: 78, t: 79, w: 22, h: 21 },   // #8
-  { l: 50, t: 86, w: 28, h: 14 },   // #9
-  { l: 78, t: 66, w: 22, h: 13 },   // #10
+  { l: 50, t: 66, w: 28, h: 19 },   // #7
+  { l: 50, t: 85, w: 28, h: 15 },   // #8
+  { l: 78, t: 82, w: 22, h: 18 },   // #9
+  { l: 78, t: 66, w: 22, h: 16 },   // #10
 ];
+
+// Layar sempit (HP): baris bertumpuk, supaya tidak ada blok yang lebih sempit dari namanya.
+const LAYOUT10_SEMPIT: typeof LAYOUT10 = [
+  { l: 0, t: 0, w: 100, h: 25 }, { l: 0, t: 25, w: 54, h: 21 }, { l: 54, t: 25, w: 46, h: 21 }, { l: 0, t: 46, w: 52, h: 20 }, { l: 52, t: 46, w: 48, h: 20 },
+  { l: 0, t: 66, w: 52, h: 18 }, { l: 52, t: 66, w: 48, h: 18 }, { l: 0, t: 84, w: 34, h: 16 }, { l: 34, t: 84, w: 33, h: 16 }, { l: 67, t: 84, w: 33, h: 16 },
+];
+const SEMPIT = 640;
 
 // Fallback bila item < 10: squarify dengan bobot menurun sesuai peringkat (#1 paling besar).
 const RANK_WEIGHT = [10, 6, 4, 3, 2.5, 2, 1.7, 1.4, 1.2, 1];
@@ -65,106 +69,187 @@ function fallbackLayout(n: number) {
 }
 
 // Rupiah selalu ditulis penuh dan tanpa angka di belakang koma: 12623571.43 -> "Rp 12.623.571".
-const rupiah = (n: number) => `${n < 0 ? '-' : ''}Rp ${Math.round(Math.abs(n)).toLocaleString('id-ID')}`;
+const rupiah = (n: number) => `${n < 0 ? '−' : ''}Rp ${Math.round(Math.abs(n)).toLocaleString('id-ID')}`;
+const rupiahArah = (n: number) => `${n > 0 ? '+' : ''}${rupiah(n)}`;
 
-// Gradasi tipis per blok (diagonal): sedikit lebih terang di kiri atas, sedikit lebih gelap di kanan bawah (+-6%), agar tidak kaku.
-function softGradient(color: string) {
-  const m = color.match(/\d+/g);
-  const rgb = color.startsWith('#')
-    ? [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16))
-    : (m ?? ['0', '0', '0']).slice(0, 3).map(Number);
-  const to = (k: number, target: number) => `rgb(${rgb.map(v => Math.round(v + (target - v) * k)).join(',')})`;
-  return `linear-gradient(135deg, ${to(0.07, 255)} 0%, ${color} 50%, ${to(0.07, 0)} 100%)`;
+// Empat tingkat warna, bukan gradasi: dua blok bisa langsung dibandingkan. Teks putih terbaca di semuanya.
+const BATAS = [0, 5, 15, 30];
+const HIJAU = ['#2F855A', '#15803D', '#166534', '#14532D'];
+const MERAH = ['#D14343', '#B91C1C', '#991B1B', '#7F1D1D'];
+const TETAP = '#6B7280', TANPA = '#52525B';
+const tingkat = (p: number) => BATAS.filter(b => Math.abs(p) >= b).length - 1;
+const berubah = (p: number | null): p is number => p !== null && Math.abs(p) >= 0.05;
+
+function warna(i: TopItem) {
+  if (i.is_new) return HIJAU[1];
+  if (i.change_pct === null) return TANPA;
+  if (!berubah(i.change_pct)) return TETAP;
+  return (i.change_pct > 0 ? HIJAU : MERAH)[tingkat(i.change_pct)];
 }
 
-// --- Warna: hijau/merah dari palet halaman (emerald-500 -> emerald-900, red-500 -> red-900) ---
-const GREEN: [number, number, number][] = [[16, 185, 129], [4, 78, 56]];
-const RED: [number, number, number][] = [[239, 68, 68], [127, 29, 29]];
-const mix = (a: number[], b: number[], t: number) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
-
-// Barang baru (akhir bulan lalu belum ada stok): emerald tua -> emerald sedang menurut peringkat, supaya ada kedalaman
-// dan tetap nyambung dengan hijau sidebar. Teks putih tetap kontras.
-const NEW_FROM: [number, number, number] = [6, 95, 70];    // emerald-800
-const NEW_TO: [number, number, number] = [5, 150, 105];    // emerald-600
-const NEW_GREEN = '#059669';
-
-function tone(p: number | null, rank = 0) {
-  if (p === null) return { bg: mix(NEW_FROM, NEW_TO, Math.min(rank / 9, 1)), fg: '#FFFFFF', sub: 'rgba(255,255,255,.78)' };
-  if (Math.abs(p) < 0.05) return { bg: '#737373', fg: '#FFFFFF', sub: 'rgba(255,255,255,.75)' };
-  const t = Math.min(Math.abs(p) / FULL_SCALE, 1);
-  const [a, b] = p > 0 ? GREEN : RED;
-  return { bg: mix(a, b, t), fg: '#FFFFFF', sub: 'rgba(255,255,255,.78)' };
-}
-
-function pctText(p: number | null) {
-  if (p === null) return 'New';
+function persen(p: number) {
   const a = Math.abs(p);
-  const body = a >= 1000 ? '999+' : a >= 100 ? a.toFixed(0) : a.toFixed(1);
-  return `${p > 0 ? '+' : p < 0 ? '−' : ''}${body}%`;
+  const isi = a >= 1000 ? '999+' : a.toLocaleString('id-ID', { minimumFractionDigits: a >= 100 ? 0 : 1, maximumFractionDigits: a >= 100 ? 0 : 1 });
+  return `${berubah(p) ? (p > 0 ? '+' : '−') : ''}${isi}%`;
 }
 
-function Legend({ hasNew }: { hasNew: boolean }) {
-  const stops = [mix(RED[1], RED[1], 0), mix(RED[0], RED[1], 0), '#737373', mix(GREEN[0], GREEN[1], 0), mix(GREEN[0], GREEN[1], 1)];
-  const left = `linear-gradient(to right, ${mix(RED[0], RED[1], 1)}, ${stops[1]}, #737373, ${stops[3]}, ${stops[4]})`;
+// ---- Ukuran huruf mengikuti kotaknya ----
+// Lebar teks diukur sungguhan, lalu dipilih isi terlengkap yang muat dengan huruf yang nyaman dibaca. Kalau kotaknya kecil, yang dilepas
+// isinya dulu (porsi, selisih, jumlah, lalu nilai), bukan hurufnya yang dipaksakan. Yang selalu ada: nama dan persentase (atau nilainya).
+const JARAK = 12, JARAK_Y = 8, SELA = 4, TERKECIL = 11;      // px
+const UTAMA_X = 1.4, KECIL_X = 0.86;                         // angka utama dan keterangan, dibanding ukuran nama
+let kanvas: CanvasRenderingContext2D | null = null;
+function lebar(teks: string, px: number, tebal: number, font: string) {
+  kanvas ??= document.createElement('canvas').getContext('2d');
+  if (!kanvas) return teks.length * px * 0.6;
+  kanvas.font = `${tebal} ${px}px ${font}`;
+  return kanvas.measureText(teks).width;
+}
+/** Bagi nama ke paling banyak `maks` baris yang muat, atau null. */
+function pecah(nama: string, px: number, w: number, maks: number, font: string, diGaris = false): string[] | null {
+  const baris: string[] = [];
+  for (const kata of nama.split(diGaris ? /\s+|(?<=\/)/ : /\s+/)) {
+    const akhir = baris[baris.length - 1] ?? '', gabung = `${akhir}${akhir && !akhir.endsWith('/') ? ' ' : ''}${kata}`;
+    if (baris.length && lebar(gabung, px, 600, font) <= w) baris[baris.length - 1] = gabung;
+    else if (lebar(kata, px, 600, font) <= w) baris.push(kata);
+    else return diGaris || !nama.includes('/') ? null : pecah(nama, px, w, maks, font, true);      // baru dipenggal di "/" kalau katanya memang tidak muat
+    if (baris.length > maks) return null;
+  }
+  return baris;
+}
+interface Susunan { px: number; kecil: number; utama: number; nama: string[]; meta: boolean; bawah: string[]; nomor: boolean }
+/** `bawah` = keterangan di bawah angka utama, dari yang paling penting. */
+function susun(w: number, h: number, nama: string, utama: string, panah: boolean, meta: string, bawah: string[], font: string): Susunan {
+  const lw = w - 2 * JARAK - 2, lh = h - 2 * JARAK_Y, terbesar = Math.min(16, Math.max(12, Math.sqrt(w * h) / 23));
+  const coba = (px: number, pakaiMeta: boolean, n: number, sisaNomor: number, kali = UTAMA_X): Susunan | null => {
+    const kecil = Math.max(TERKECIL, px * KECIL_X), besar = px * kali;
+    const baris = pecah(nama, px, lw - sisaNomor, 4, font), isi = bawah.slice(0, n);
+    if (!baris || lebar(utama, besar, 700, font) + (panah ? besar * 1.2 : 0) > lw) return null;
+    if ([...(pakaiMeta ? [meta] : []), ...isi].some(t => lebar(t, kecil, 500, font) > lw)) return null;
+    const tinggi = px * 1.25 * baris.length + (pakaiMeta ? kecil * 1.4 : 0) + SELA + besar * 1.25 + kecil * 1.4 * isi.length;
+    return tinggi <= lh ? { px, kecil, utama: besar, nama: baris, meta: pakaiMeta, bawah: isi, nomor: sisaNomor > 0 } : null;
+  };
+  // Nomor peringkat di pojok kanan atas hanya kalau namanya masih punya tempat.
+  for (const nomor of [22, 0]) {
+    for (let n = bawah.length; n >= 0; n--) for (const m of n ? [true, false] : [false]) {
+      const x = coba(terbesar, m, n, nomor) ?? coba(12, m, n, nomor);
+      if (x && (nomor === 0 || n > 0 || x.nama.length < 3)) return x;
+    }
+  }
+  for (const kali of [UTAMA_X, 1.15]) for (const px of [11.5, 11, 10.5, 10]) { const x = coba(px, false, 0, 0, kali); if (x) return x; }
+  return { px: 10, kecil: 10, utama: 14, nama: [nama], meta: false, bawah: [], nomor: false };
+}
+
+const PILIHAN: { value: TopCompare; label: string }[] = [
+  { value: 'update', label: 'Last update' }, { value: '1m', label: '1 month' }, { value: '3m', label: '3 months' }, { value: 'ytd', label: 'This year' },
+];
+
+function Ringkas({ d }: { d: TopItems }) {
+  if (!d.compare_date || d.total.change === null) {
+    return (
+      <p className="max-w-[90ch] text-sm text-neutral-700">{d.compare === 'update'
+        ? 'Stock has been recorded only once, so there is nothing to compare yet. The colours appear after the next stock list or stock document.'
+        : 'No stock was recorded yet at that time, so there is nothing to compare. Choose a shorter period.'}</p>
+    );
+  }
+  const naik = d.total.change > 0, tetap = Math.abs(d.total.change) < 1;
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-medium text-neutral-500">
-      <div className="flex items-center gap-2">
-        <span className="tabular-nums">−{FULL_SCALE}%</span>
-        <span className="h-2 w-40 rounded-full" style={{ background: left }} />
-        <span className="tabular-nums">+{FULL_SCALE}%</span>
-      </div>
-      {hasNew && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: NEW_GREEN }} /> New item (no stock last month)</span>}
-      <span>Tile size = rank by stock value</span>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 text-sm text-neutral-700">
+      <p>Total stock value <b className={`tabular-nums ${tetap ? 'text-neutral-900' : naik ? 'text-emerald-700' : 'text-rose-700'}`}>{tetap ? 'did not change' : `${rupiahArah(d.total.change)}${d.total.change_pct === null ? '' : ` (${persen(d.total.change_pct)})`}`}</b> since {fmtDate(d.compare_date)}</p>
+      <p className="flex gap-4 tabular-nums"><span className="text-emerald-700"><b>{d.counts.up.toLocaleString('id-ID')}</b> up</span><span className="text-rose-700"><b>{d.counts.down.toLocaleString('id-ID')}</b> down</span><span><b>{d.counts.same.toLocaleString('id-ID')}</b> the same</span></p>
     </div>
   );
 }
 
-export default function InvTopTreemap({ items, topDate, prevDate, loading, onOpen }: {
-  items: TopItem[]; topDate?: string; prevDate?: string; loading?: boolean; onOpen: (id: string) => void;
-}) {
-  if (loading) return <div className="h-[460px] animate-pulse rounded-[10px] bg-neutral-100" />;
-  if (!items.length) {
-    return <div className="rounded-[10px] border border-dashed border-neutral-300 bg-white px-4 py-10 text-center text-sm text-neutral-500">No stock yet.</div>;
-  }
-  const shown = items.slice(0, 10);
-  const boxes = shown.length === 10
-    ? LAYOUT10
-    : fallbackLayout(shown.length);
-  const prevText = prevDate ? formatTanggalSingkat(prevDate) : 'last month';
-  const topText = topDate ? formatTanggalSingkat(topDate) : 'last month';
-
+function Legenda({ adaBaru }: { adaBaru: boolean }) {
+  const kotak = (c: string, judul: string) => <span key={c} title={judul} className="h-2.5 w-7 first:rounded-l last:rounded-r" style={{ background: c }} />;
+  const rentang = (i: number) => (i === 3 ? 'more than 30%' : `${BATAS[i]} to ${BATAS[i + 1]}%`);
   return (
-    <div className="space-y-3">
-      <div className="relative h-[560px] w-full overflow-hidden rounded-[10px] border border-neutral-300 bg-white shadow-sm sm:h-[460px]">
-        {shown.map((it, n) => {
-          const b = boxes[n];
-          // Backend lama (belum direstart) belum mengirim change_pct -> undefined; samakan dengan null agar tidak jadi warna invalid.
-          const chg = typeof it.change_pct === 'number' && Number.isFinite(it.change_pct) ? it.change_pct : null;
-          const prevVal = Number(it.value_prev_month) || 0;
-          const c = tone(chg, n);
-          const wpx = (b.w / 100) * BOX_W, hpx = (b.h / 100) * BOX_H;
-          const big = wpx >= 380 && hpx >= 240;               // tampilan penuh
-          const mid = !big && wpx >= 170 && hpx >= 120;       // tampilan sedang
-          const tip = `${it.name} (${it.code})\n${topText}: ${rupiah(it.value)}\n${prevText}: ${prevVal > 0 ? rupiah(prevVal) : '—'}\nChange: ${pctText(chg)}`;
-          return (
-            <div key={it.id} className="absolute p-[1.5px]" style={{ left: `${b.l}%`, top: `${b.t}%`, width: `${b.w}%`, height: `${b.h}%` }}>
-              <button type="button" title={tip} onClick={() => onOpen(it.id)}
-                className="relative flex h-full w-full min-w-0 flex-col items-center justify-center overflow-hidden rounded-[5px] px-2 text-center transition duration-200 hover:brightness-110 hover:ring-2 hover:ring-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
-                style={{ background: softGradient(c.bg), color: c.fg }}>
-                <span className={`absolute flex items-center ${big ? 'left-3 top-2.5 gap-2' : 'left-2 top-1.5 gap-1.5'}`}>
-                  <span className={`font-semibold tabular-nums ${big ? 'text-xs' : 'text-[10px]'}`} style={{ color: c.sub }}>#{n + 1}</span>
-                  <span className={`inline-flex items-center rounded-full bg-white/20 font-semibold uppercase leading-none tracking-wider ${big ? 'px-2.5 py-1 text-xs' : mid ? 'px-2 py-[3px] text-[10px]' : 'px-1.5 py-[2px] text-[9px]'}`}>{pctText(chg)}</span>
-                </span>
-                <p className={`max-w-full truncate font-semibold tracking-tight ${big ? 'text-2xl' : mid ? 'text-sm' : 'text-xs'}`}>{it.name}</p>
-                <p className={`max-w-full truncate font-semibold tabular-nums tracking-tight ${big ? 'mt-1 text-4xl' : mid ? 'mt-0.5 text-xl' : 'mt-0 text-sm'}`}>
-                  {rupiah(it.value)}
-                </p>
-              </button>
-            </div>
-          );
-        })}
-      </div>
-      <Legend hasNew={shown.some(i => typeof i.change_pct !== 'number')} />
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-neutral-600">
+      <span className="flex items-center gap-2">Down 30%
+        <span className="flex gap-px">{[...MERAH].reverse().map((c, n) => kotak(c, `Down ${rentang(3 - n)}`))}{kotak(TETAP, 'No change')}{HIJAU.map((c, n) => kotak(c, `Up ${rentang(n)}`))}</span>
+        Up 30%</span>
+      {adaBaru && <span>New: no stock value at that time</span>}
+      <span>A larger tile has a higher stock value</span>
     </div>
+  );
+}
+
+function Blok({ i, n, b, luas, font, d, onOpen }: {
+  i: TopItem; n: number; b: { l: number; t: number; w: number; h: number }; luas: { w: number; h: number }; font: string; d: TopItems; onOpen: (id: string) => void;
+}) {
+  const pct = i.is_new ? 'New' : i.change_pct === null ? null : persen(i.change_pct);
+  const value = rupiah(i.value), selisih = i.change !== null && berubah(i.change_pct) ? rupiahArah(i.change) : null;
+  const porsi = d.total.value > 0 ? `${((i.value / d.total.value) * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })}% of total stock` : null;
+  const stok = i.has_qty ? itemQty(i) + (i.unit && i.unit !== '-' ? ` ${i.unit}` : '') : null;
+  const Panah = !i.is_new && berubah(i.change_pct) ? (i.change_pct > 0 ? TrendingUp : TrendingDown) : null;
+  const meta = [i.category, stok].filter(Boolean).join(', ');
+  const u = susun((b.w / 100) * luas.w - 3, (b.h / 100) * luas.h - 3, i.name, pct ?? value, !!Panah, meta, [pct ? value : null, selisih, porsi].filter((x): x is string => !!x), font);
+  const tip = [`${i.name} (${i.code})`, ...(meta ? [meta] : []), `Now: ${value}`, ...(d.compare_date ? [`${fmtDate(d.compare_date)}: ${i.value_before > 0 ? rupiah(i.value_before) : 'no stock value'}`] : []), ...(i.change !== null ? [`Change: ${rupiahArah(i.change)}`] : [])].join('\n');
+  return (
+    <div className="absolute p-[1.5px]" style={{ left: `${b.l}%`, top: `${b.t}%`, width: `${b.w}%`, height: `${b.h}%` }}>
+      <button type="button" title={tip} aria-label={tip} onClick={() => onOpen(i.id)} style={{ background: warna(i), padding: `${JARAK_Y}px ${JARAK}px` }}
+        className="relative flex h-full w-full min-w-0 flex-col justify-between overflow-hidden rounded-md text-left tabular-nums text-white transition-[filter] duration-200 hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white">
+        {u.nomor && <span className="absolute text-[11px] leading-[1.4] text-white/80" style={{ right: JARAK, top: JARAK_Y }}>{n + 1}</span>}
+        <span className="block max-w-full">
+          <span className="block font-medium" style={{ fontSize: u.px, lineHeight: 1.25 }}>{u.nama.map((x, k) => <span key={k} className="block truncate">{x}</span>)}</span>
+          {u.meta && meta && <span className="block whitespace-nowrap text-white/85" style={{ fontSize: u.kecil, lineHeight: 1.4 }}>{meta}</span>}
+        </span>
+        <span className="block max-w-full">
+          <span className="flex items-center whitespace-nowrap font-semibold" style={{ fontSize: u.utama, lineHeight: 1.25, gap: '0.25em' }}>{Panah && <Panah size="0.85em" aria-hidden />}{pct ?? value}</span>
+          {u.bawah.map((x, k) => <span key={k} className={`block whitespace-nowrap ${k ? 'text-white/85' : ''}`} style={{ fontSize: u.kecil, lineHeight: 1.4 }}>{x}</span>)}
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/** Ukuran area peta di layar, ikut berubah saat jendela diperbesar / diperkecil. */
+function Peta({ d, onOpen }: { d: TopItems; onOpen: (id: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [luas, setLuas] = useState<{ w: number; h: number; font: string } | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ukur = () => setLuas({ w: el.clientWidth, h: el.clientHeight, font: getComputedStyle(el).fontFamily });
+    const ro = new ResizeObserver(ukur);
+    ro.observe(el);
+    let hidup = true;
+    void document.fonts?.ready.then(() => { if (hidup) ukur(); });      // lebar huruf baru benar setelah fontnya termuat
+    return () => { hidup = false; ro.disconnect(); };
+  }, []);
+  const kotak = d.items.length !== 10 ? fallbackLayout(d.items.length) : luas && luas.w < SEMPIT ? LAYOUT10_SEMPIT : LAYOUT10;
+  return (
+    <div ref={ref} className="relative h-[700px] w-full overflow-hidden rounded-[10px] bg-white sm:h-[460px]">
+      {luas && luas.w > 0 && d.items.map((i, n) => <Blok key={i.id} i={i} n={n} b={kotak[n]} luas={luas} font={luas.font} d={d} onOpen={onOpen} />)}
+    </div>
+  );
+}
+
+export default function InvTopTreemap({ clientId, asOf, onOpen }: { clientId: string; asOf: string; onOpen: (id: string) => void }) {
+  const [banding, setBanding] = useState<TopCompare>('update');
+  const muat = useInvData<TopItems | null>(`top:${clientId}:${asOf}:${banding}`, s => fetchTopItems(clientId, asOf, banding, s), null);
+  const d = muat.data, items = d?.items ?? [];
+  return (
+    <FaCard title="Top 10 Items by Value" subtitle={d?.last_update ? `Green went up, red went down. Stock last recorded on ${fmtDate(d.last_update)}` : 'Green went up, red went down'} className="space-y-4"
+      action={
+        <div role="group" aria-label="Compare with" className="flex rounded-lg border border-neutral-300 bg-neutral-100 p-[3px]">
+          {PILIHAN.map(p => (
+            <button key={p.value} type="button" aria-pressed={banding === p.value} onClick={() => setBanding(p.value)}
+              className={`whitespace-nowrap rounded-md px-3 py-1 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-800 ${banding === p.value ? 'bg-white font-semibold text-neutral-900 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}>{p.label}</button>
+          ))}
+        </div>
+      }>
+      {muat.error && !d ? <p className="text-sm text-rose-700">{muat.error}</p>
+        : !d ? <div className="h-[700px] animate-pulse rounded-[10px] sm:h-[460px] bg-neutral-100" />
+        : !items.length ? <div className="rounded-[10px] border border-dashed border-neutral-300 px-4 py-10 text-center text-sm text-neutral-500">No stock value yet.</div>
+        : (
+          <div className={`space-y-3 transition-opacity ${muat.loading ? 'opacity-60' : ''}`}>
+            <Ringkas d={d} />
+            <Peta d={d} onOpen={onOpen} />
+            {d.compare_date && <Legenda adaBaru={items.some(i => i.is_new)} />}
+          </div>
+        )}
+    </FaCard>
   );
 }

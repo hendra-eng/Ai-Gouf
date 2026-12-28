@@ -1,4 +1,5 @@
 'use client';
+import { GREEN, switchBox, switchItem } from '@/lib/buttonStyles';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
@@ -83,7 +84,7 @@ export default function Workbench(){
  };
  return <main className="max-w-screen-2xl mx-auto p-4 lg:p-6 space-y-5 text-neutral-900">
  <div data-zafeb-header="true" className="flex flex-wrap items-center justify-between gap-3"><div><h1 data-zafeb-type="page-title" className="text-2xl font-semibold tracking-tight">Transaction Workbench</h1><p data-zafeb-type="page-description" className="text-sm text-neutral-500">{activeClientName||'Select a company'} · Integrated review and operations</p></div><button className={btn} onClick={reload}><RefreshCw className="inline mr-1" size={14}/>Refresh</button></div>
- <div className="flex flex-wrap gap-2 border-b pb-2">{([['search','Search & review'],['automation','Recurring invoices'],['payment','Payment proposal'],['closing','Closing review'],['import','Import center']] as const).map(([key,label])=><button key={key} className={tab===key?primary:btn} onClick={()=>setTab(key)}>{label}</button>)}</div>
+ <div className={switchBox}>{([['search','Search & review'],['automation','Recurring invoices'],['payment','Payment proposal'],['closing','Closing review'],['import','Import center']] as const).map(([key,label])=><button key={key} className={switchItem(tab===key)} onClick={()=>setTab(key)}>{label}</button>)}</div>
  {!cid&&<p className="text-sm text-amber-700">Select an active company before continuing.</p>}
  {cid&&tab==='search'&&<>
  <section className="rounded-xl border bg-white p-4 space-y-3">
@@ -97,7 +98,7 @@ export default function Workbench(){
  <div className="flex flex-wrap gap-2 items-center text-xs"><ZafebSelect className={input} value="" onChange={e=>{const v=views.find(x=>x.id===e.target.value);if(v){const nf={...EMPTY,...(v.payload.filters as Filters)};setF(nf);setApplied(nf);setPage(1);setSel(null);if(Array.isArray(v.payload.columns))setColumns(v.payload.columns.filter((k:unknown)=>typeof k==='string'&&columnDefs.some(([c])=>c===k)) as string[])}}}><option value="">Saved views</option>{views.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</ZafebSelect>
  {level>=3&&<><input className={input} value={viewName} onChange={e=>setViewName(e.target.value)} placeholder="View name"/><button disabled={!viewName.trim()||busy} className={btn} onClick={()=>void action(()=>advanced('/preferences','PUT',{management_client_id:cid,kind:'view',name:viewName,payload:{filters:f,columns}}),'View saved')}>Save view</button></>}
  <details className="ml-auto"><summary className="cursor-pointer font-semibold">Columns</summary><div className="flex gap-2 flex-wrap pt-2">{columnDefs.map(([k,l])=><label key={k}><input type="checkbox" checked={columns.includes(k)} onChange={e=>setColumns(prev=>e.target.checked?[...prev,k]:prev.filter(x=>x!==k))}/> {l}</label>)}</div></details>
- <button className={btn} onClick={()=>void exportPage()} disabled={!data?.rows.length}><Download className="inline mr-1" size={13}/>Export page</button></div>
+ <button className={`${btn} ${GREEN}`} onClick={()=>void exportPage()} disabled={!data?.rows.length}><Download className="inline mr-1" size={13}/>Export page</button></div>
  </section>
  <div className={'grid gap-4 '+(sel?'xl:grid-cols-[minmax(0,1fr)_minmax(350px,440px)]':'grid-cols-1')}>
  <section className="min-w-0 border rounded-xl bg-white overflow-hidden">

@@ -59,7 +59,7 @@ export default function ControlAccountsSettings() {
           </div>
         </div>
         <button type="button" onClick={simpan} disabled={!boleh || saving || loading || (!berubah && !!data.confirmed)}
-          className="flex h-9 items-center gap-1.5 self-start rounded-lg border border-neutral-800 bg-neutral-800 px-4 text-sm font-semibold text-white shadow-sm hover:bg-neutral-700 disabled:opacity-50 sm:self-auto">
+          className="flex h-9 items-center gap-1.5 self-start rounded-lg border border-primary bg-primary px-4 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50 sm:self-auto">
           {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} {data.confirmed || berubah ? 'Save' : 'Confirm and save'}
         </button>
       </div>

@@ -468,7 +468,7 @@ export default function SalesExceptions() {
               <thead>
                 <tr className="bg-neutral-300">
                   <th className="py-2 px-3 w-8 border-t border-b border-neutral-800">
-                    <input type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAllOnPage} className="rounded border-neutral-400 accent-neutral-800" />
+                    <input type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAllOnPage} className="rounded border-neutral-400 accent-primary" />
                   </th>
                   {['Tanggal', 'Transaction/File ID', 'Customer', 'Exception Type', 'Priority', 'AI Confidence', 'Assigned To', 'Status', 'Action'].map(h => (
                     <th key={h} className="text-left py-2 px-2 text-xs font-bold text-black whitespace-nowrap border-t border-b border-neutral-800">{t(h)}</th>
@@ -488,7 +488,7 @@ export default function SalesExceptions() {
                     className={`cursor-pointer [&>td]:shadow-[inset_0_-1px_0_#b4b4b4] [&:hover>td]:bg-neutral-200 text-xs ${selected?.id === e.id ? '[&>td]:bg-neutral-100' : ''}`}
                   >
                     <td className="py-2 px-3" onClick={ev => { ev.stopPropagation(); toggleRow(e.id); }}>
-                      <input type="checkbox" checked={selectedRows.has(e.id)} onChange={() => toggleRow(e.id)} className="rounded border-neutral-400 accent-neutral-800" />
+                      <input type="checkbox" checked={selectedRows.has(e.id)} onChange={() => toggleRow(e.id)} className="rounded border-neutral-400 accent-primary" />
                     </td>
                     <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{e.date}</td>
                     <td className="py-2 px-2 whitespace-nowrap font-medium text-blue-700">{e.displayId}</td>
@@ -613,7 +613,7 @@ export default function SalesExceptions() {
                   <input value={editType} onChange={ev => setEditType(ev.target.value)} className={INPUT_CLS} />
                 </div>
                 <label className="flex items-center gap-2 text-xs text-neutral-900">
-                  <input type="checkbox" checked={editAssignToMe} onChange={ev => setEditAssignToMe(ev.target.checked)} className="rounded border-neutral-400 accent-neutral-800" />
+                  <input type="checkbox" checked={editAssignToMe} onChange={ev => setEditAssignToMe(ev.target.checked)} className="rounded border-neutral-400 accent-primary" />
                   {t('Tugaskan ke saya')}
                 </label>
                 <div>
@@ -633,9 +633,9 @@ export default function SalesExceptions() {
 
             {!isEditing && (
               <>
-                <div className="flex gap-1 border-b border-border pb-2">
+                <div className="flex gap-0.5 rounded-lg border border-neutral-300 bg-neutral-100 p-[3px]">
                   {['source', 'ai', 'history'].map(tabKey => (
-                    <button key={tabKey} onClick={() => setDrawerTab(tabKey)} className={`flex-1 py-1 text-[11px] font-medium rounded transition-colors ${drawerTab === tabKey ? 'bg-blue-600 text-white' : 'text-neutral-500 hover:text-neutral-900'}`}>
+                    <button key={tabKey} onClick={() => setDrawerTab(tabKey)} className={`flex-1 py-1 text-[11px] font-medium rounded transition-colors ${drawerTab === tabKey ? 'bg-white font-semibold text-neutral-900 shadow-sm' : 'text-neutral-500 hover:text-neutral-900'}`}>
                       {tabKey === 'source' ? t('Source Data') : tabKey === 'ai' ? t('AI Suggestion') : t('History')}
                     </button>
                   ))}

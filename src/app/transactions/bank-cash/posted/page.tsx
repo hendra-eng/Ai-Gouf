@@ -1,4 +1,5 @@
 'use client';
+import { GREEN } from '@/lib/buttonStyles';
 import { formatAuditTime } from '@/lib/transactionTime';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -381,7 +382,7 @@ export default function CashBankPostedPage() {
             <button
               onClick={() => eksporCsv(filtered)}
               disabled={filtered.length === 0}
-              className={ACTION_BTN_SECONDARY}
+              className={`${ACTION_BTN_SECONDARY} ${GREEN}`}
             >
               <ArrowDownTrayIcon className="w-3.5 h-3.5" />
               Export CSV

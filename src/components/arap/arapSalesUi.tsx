@@ -162,7 +162,7 @@ export function NumberPager({ page, pageSize, total, onPage, onPageSize, noun = 
             className={`${tombol} border-neutral-300 hover:bg-neutral-50 disabled:opacity-30`}><ChevronLeft size={14} /></button>
           {nomor.map((n, i) => n === '…' ? <span key={`e${i}`} className="px-1">…</span> : (
             <button key={n} type="button" onClick={() => onPage(n)}
-              className={`${tombol} ${n === page ? 'border-neutral-800 bg-neutral-800 font-semibold text-white' : 'border-neutral-300 text-neutral-900 hover:bg-neutral-50'}`}>{n + 1}</button>
+              className={`${tombol} ${n === page ? 'border-primary bg-primary font-semibold text-white' : 'border-neutral-300 text-neutral-900 hover:bg-neutral-50'}`}>{n + 1}</button>
           ))}
           <button type="button" disabled={page >= halaman - 1} onClick={() => onPage(page + 1)} aria-label="Next page"
             className={`${tombol} border-neutral-300 hover:bg-neutral-50 disabled:opacity-30`}><ChevronRight size={14} /></button>
@@ -260,7 +260,7 @@ export function EmptyRow({ cols, text, loading }: { cols: number; text: string; 
   return <tr><td colSpan={cols} className="px-3 py-10 text-center text-xs text-neutral-500">{text}</td></tr>;
 }
 
-export const btnPrimary = 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-neutral-800 bg-neutral-800 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50';
+export const btnPrimary = 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-primary bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50';
 export const btnOutline = 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50';
 export const btnSmall = 'inline-flex items-center justify-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-neutral-800 transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50';
 export const inputCls = 'w-full rounded-lg border-2 border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300 disabled:bg-neutral-50';
@@ -282,7 +282,7 @@ export function DocDrawer({ cfg, clientId, doc, docs, settlements, onClose }: {
       footer={<>
         <Link href={`${cfg.basePath}?tab=statements&party=${encodeURIComponent(doc.party)}`} className={btnSmall} onClick={onClose}>{cfg.party} Statement</Link>
         {doc.available > 0 && (
-          <Link href={`${settlePath}?party=${encodeURIComponent(doc.party)}&invoice=${doc.id}`} className={`${btnSmall} border-transparent bg-neutral-800 text-white hover:bg-neutral-700`}>
+          <Link href={`${settlePath}?party=${encodeURIComponent(doc.party)}&invoice=${doc.id}`} className={`${btnSmall} border-transparent bg-primary text-white hover:bg-blue-700`}>
             Record {cfg.settle}
           </Link>
         )}
@@ -466,4 +466,4 @@ export const tabBarCls = 'flex flex-col gap-2 border-b border-neutral-300 lg:fle
 export const tabListCls = '-mb-px flex gap-1 overflow-x-auto';
 export const tabCls = (active: boolean) =>
   `group flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm tracking-tight transition-colors ${active ? 'border-neutral-900 font-semibold text-neutral-900' : 'border-transparent font-medium text-neutral-500 hover:border-neutral-300 hover:text-neutral-900'}`;
-export const tabBadgeCls = 'inline-flex min-w-[18px] items-center justify-center rounded-full bg-neutral-800 px-1.5 py-px text-[10px] font-semibold text-white';
+export const tabBadgeCls = 'inline-flex min-w-[18px] items-center justify-center rounded-full bg-primary px-1.5 py-px text-[10px] font-semibold text-white';

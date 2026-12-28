@@ -4,6 +4,7 @@
 // kategori, lokasi, format), 6 kartu laporan, nilai buku per kategori, dan
 // riwayat laporan yang di-generate. Ekspor lewat src/lib/tableExport.ts.
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, XAxis, YAxis } from 'recharts';
@@ -254,7 +255,7 @@ export default function ReportsTab({ clientId, clientName, asOf, exportSignal }:
                     <p className="text-sm font-semibold leading-tight text-neutral-900">{m.title}</p>
                     <p className="mt-1 max-w-[13.5rem] text-xs font-medium leading-relaxed text-neutral-500">{m.description}</p>
                     <div className="mt-auto flex flex-wrap gap-2 pt-3">
-                      <button type="button" disabled={busy === c.type} onClick={() => unduh(c.type, format)} className={faBtn}>
+                      <button type="button" disabled={busy === c.type} onClick={() => unduh(c.type, format)} className={`${faBtn} ${GREEN}`}>
                         {busy === c.type ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />} {FORMAT_LABEL[format]}
                       </button>
                       <button type="button" onClick={() => { setLihat(c.type); setTerakhir(c.type); }} className={faBtn}>View Report <ArrowRight size={12} /></button>
@@ -342,7 +343,7 @@ function ReportViewer({ clientId, type, filter, onClose, onExport, busy }: {
       subtitle={`Period ${fmtDate(filter.date_from)} – ${fmtDate(filter.date_to)}`}
       footer={<>
         {(['pdf', 'xlsx', 'csv'] as ExportFormat[]).map(f => (
-          <button key={f} type="button" disabled={busy || !b} onClick={() => onExport(f)} className={btnSmall}><Download size={12} /> {FORMAT_LABEL[f]}</button>
+          <button key={f} type="button" disabled={busy || !b} onClick={() => onExport(f)} className={`${btnSmall} ${GREEN}`}><Download size={12} /> {FORMAT_LABEL[f]}</button>
         ))}
         <button type="button" onClick={onClose} className={btnSmall}>Close</button>
       </>}>

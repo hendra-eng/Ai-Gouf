@@ -38,8 +38,8 @@ export default function AIAnalystLayout() {
               const on = p.id === aktif.id;
               return (
                 <li key={p.id} className="shrink-0"><button type="button" aria-current={on ? 'page' : undefined} onClick={() => router.replace(`${path}?analysis=${p.id}`, { scroll: false })}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors ${on ? 'bg-neutral-800 text-white' : 'text-neutral-800 hover:bg-neutral-100'}`}>
-                  <p.icon size={16} className="shrink-0" /><span><span className="block whitespace-nowrap text-[13px] font-semibold lg:whitespace-normal">{p.label}</span><span className={`hidden text-[11px] lg:block ${on ? 'text-neutral-300' : 'text-neutral-500'}`}>{p.hint}</span></span>
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors ${on ? 'bg-primary/10 text-primary' : 'text-neutral-800 hover:bg-neutral-100'}`}>
+                  <p.icon size={16} className="shrink-0" /><span><span className="block whitespace-nowrap text-[13px] font-semibold lg:whitespace-normal">{p.label}</span><span className={`hidden text-[11px] lg:block ${on ? 'text-primary/80' : 'text-neutral-500'}`}>{p.hint}</span></span>
                 </button></li>
               );
             })}

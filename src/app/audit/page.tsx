@@ -45,7 +45,7 @@ function RiskBadge({ risk }: { risk: FindingRisk }) {
   const map: Record<FindingRisk, string> = {
     Low: 'bg-neutral-100 text-neutral-700 border-neutral-300',
     Medium: 'bg-neutral-200 text-neutral-800 border-neutral-400',
-    High: 'bg-neutral-800 text-white border-neutral-800',
+    High: 'bg-amber-50 text-amber-800 border-amber-300',
     Critical: 'bg-red-50 text-red-700 border-red-300',
   };
   return (
@@ -57,7 +57,7 @@ function RiskBadge({ risk }: { risk: FindingRisk }) {
 
 function StatusBadge({ status }: { status: FindingStatus }) {
   const map: Record<FindingStatus, string> = {
-    Open: 'bg-neutral-800 text-white',
+    Open: 'bg-amber-50 text-amber-800 border border-amber-300',
     'Under Review': 'bg-neutral-200 text-neutral-800',
     'Management Response': 'bg-neutral-100 text-neutral-700 border border-neutral-300',
     Resolved: 'bg-white text-neutral-700 border border-neutral-300',
@@ -263,7 +263,7 @@ function FindingDrawer({ finding, onClose, evidence, clientId, onChanged }: Find
           <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileSelected} />
           <div className="flex flex-wrap gap-2">
             {[
-              { label: 'Review', color: 'bg-neutral-800 text-white border-neutral-800 hover:bg-neutral-700' },
+              { label: 'Review', color: 'bg-primary text-white border-primary hover:bg-blue-700' },
               { label: 'Add Evidence', color: 'bg-white text-neutral-800 border-neutral-300 hover:border-neutral-700 hover:bg-neutral-50', icon: ArrowUpTrayIcon },
               { label: 'Resolve', color: 'bg-white text-neutral-800 border-neutral-300 hover:border-neutral-700 hover:bg-neutral-50' },
               { label: 'Escalate', color: 'bg-white text-red-700 border-red-300 hover:bg-red-50' },
@@ -298,7 +298,7 @@ function RiskHeatmap({ findings, onFindingClick }: { findings: AuditFinding[]; o
 
   const dotColor = (risk: FindingRisk): string => {
     if (risk === 'Critical') return 'bg-red-700';
-    if (risk === 'High') return 'bg-neutral-900';
+    if (risk === 'High') return 'bg-amber-600';
     if (risk === 'Medium') return 'bg-neutral-700';
     return 'bg-neutral-500';
   };
@@ -466,7 +466,7 @@ export default function AuditPage() {
           <div className="relative">
             {/* Progress line */}
             <div className="absolute top-5 left-0 right-0 h-0.5 bg-neutral-200" />
-            <div className="absolute top-5 left-0 h-0.5 bg-neutral-800 transition-all" style={{ width: `${kpiData.completionPct}%` }} />
+            <div className="absolute top-5 left-0 h-0.5 bg-primary transition-all" style={{ width: `${kpiData.completionPct}%` }} />
 
             <div className="relative flex justify-between">
               {auditStages.length === 0 && (
@@ -480,15 +480,15 @@ export default function AuditPage() {
                 >
                   <div className={`w-10 h-10 rounded-full border-2 flex items-center justify-center z-10 transition-all ${
                     stage.done
-                      ? 'bg-neutral-800 border-neutral-800'
+                      ? 'bg-primary border-primary'
                       : stage.current
-                        ? 'bg-white border-neutral-800 ring-4 ring-neutral-300'
+                        ? 'bg-white border-primary ring-4 ring-emerald-100'
                         : 'bg-white border-neutral-300'
                   } ${activeStage === stage.id ? 'scale-110' : ''}`}>
                     {stage.done ? (
                       <CheckCircleIcon className="w-5 h-5 text-white" />
                     ) : stage.current ? (
-                      <div className="w-3 h-3 rounded-full bg-neutral-800 animate-pulse" />
+                      <div className="w-3 h-3 rounded-full bg-primary animate-pulse" />
                     ) : (
                       <span className="text-xs font-bold text-neutral-400">{i + 1}</span>
                     )}
@@ -534,13 +534,13 @@ export default function AuditPage() {
                     className="w-full pl-8 pr-3 py-1.5 text-xs bg-neutral-50 border border-neutral-300 rounded-lg focus:outline-none focus:border-neutral-700 focus:ring-2 focus:ring-neutral-300"
                   />
                 </div>
-                <div className="flex gap-1">
+                <div className="flex shrink-0 gap-0.5 rounded-lg border border-neutral-300 bg-neutral-100 p-[3px]">
                   {(['all', 'open', 'high-risk', 'resolved'] as const).map(tab => (
                     <button
                       key={tab}
                       onClick={() => setActiveTab(tab)}
                       className={`px-2.5 py-1.5 text-[10px] font-semibold rounded-md capitalize transition-colors ${
-                        activeTab === tab ? 'bg-neutral-800 text-white' : 'text-neutral-500 hover:bg-neutral-100'
+                        activeTab === tab ? 'bg-white font-semibold text-neutral-900 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
                       }`}
                     >
                       {tab.replace('-', ' ')}
@@ -594,7 +594,7 @@ export default function AuditPage() {
             {auditActivities.length === 0 && <p className="text-xs text-neutral-500">Changes to findings, evidence, and stages appear here.</p>}
             {auditActivities.map((activity, i) => {
               const typeColors: Record<string, string> = {
-                finding: 'bg-neutral-800 text-white',
+                finding: 'bg-primary text-white',
                 evidence: 'bg-neutral-200 text-neutral-800',
                 test: 'bg-neutral-300 text-neutral-900',
                 resolved: 'bg-neutral-100 text-neutral-700 border border-neutral-300',
@@ -673,7 +673,7 @@ export default function AuditPage() {
                       <td className="px-2 py-2">
                         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
                           trail.action === 'Created' ? 'bg-neutral-100 text-neutral-700 border border-neutral-300' :
-                          trail.action === 'Posted' ? 'bg-neutral-800 text-white' :
+                          trail.action === 'Posted' ? 'bg-emerald-50 text-emerald-800 border border-emerald-300' :
                           'bg-red-50 text-red-700 border border-red-300'
                         }`}>{trail.action}</span>
                       </td>
@@ -840,7 +840,7 @@ function NewFindingModal({ clientId, onClose, onCreated }: { clientId: string | 
           <button type="button" onClick={onClose} className="px-3 py-2 text-xs font-medium text-neutral-500 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-100">
             Cancel
           </button>
-          <button type="submit" disabled={saving} className="px-3 py-2 text-xs font-medium text-white bg-neutral-800 border border-neutral-800 rounded-lg shadow-sm hover:bg-neutral-700 disabled:opacity-60">
+          <button type="submit" disabled={saving} className="px-3 py-2 text-xs font-medium text-white bg-primary border border-primary rounded-lg shadow-sm hover:bg-blue-700 disabled:opacity-60">
             {saving ? 'Saving...' : 'Create Finding'}
           </button>
         </div>

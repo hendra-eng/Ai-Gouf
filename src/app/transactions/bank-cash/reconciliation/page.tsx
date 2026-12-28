@@ -1114,7 +1114,7 @@ export default function ReconciliationPage() {
                     key={k}
                     onClick={() => setSisiInvoice(k)}
                     className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-                      sisiInvoice === k ? 'bg-blue-600 text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900'
+                      sisiInvoice === k ? 'bg-white font-semibold text-neutral-900 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
                     }`}
                   >
                     {label}
@@ -1265,7 +1265,7 @@ export default function ReconciliationPage() {
                   <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
                   <input value={cariRiwayat} onChange={(e) => setCariRiwayat(e.target.value)} placeholder="Search date, description, invoice, journal or amount…" className="w-full rounded-lg border border-neutral-300 bg-card py-1.5 pl-9 pr-3 text-xs text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-neutral-300" />
                 </div>
-                <button onClick={exportRiwayat} disabled={riwayatTersaring.length === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"><Download size={13} /> Export CSV</button>
+                <button onClick={exportRiwayat} disabled={riwayatTersaring.length === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-primary bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 shadow-sm disabled:cursor-not-allowed disabled:opacity-50"><Download size={13} /> Export CSV</button>
               </div>
             )}
           </div>

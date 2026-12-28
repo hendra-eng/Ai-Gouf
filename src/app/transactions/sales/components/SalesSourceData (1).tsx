@@ -1,5 +1,6 @@
 'use client';
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import { undatedFirst } from '@/lib/undatedFirst';
 import { createPortal } from 'react-dom';
@@ -398,10 +399,10 @@ export default function SalesSourceData({ actionSlot }: { actionSlot?: HTMLEleme
 
   const actionBar = (
     <div className={`${sourceFont.className} flex flex-wrap items-center justify-end gap-2 pb-2 lg:pb-0`}>
-      <button onClick={handleDownloadTemplate} className={ACTION_BTN_SECONDARY}>
+      <button onClick={handleDownloadTemplate} className={`${ACTION_BTN_SECONDARY} ${GREEN}`}>
         <Download size={13} /> {t('Template Excel')}
       </button>
-      <button onClick={handleExport} className={ACTION_BTN_SECONDARY}>
+      <button onClick={handleExport} className={`${ACTION_BTN_SECONDARY} ${GREEN}`}>
         <Download size={13} /> {t('Export')}
       </button>
       <button onClick={openMappingModal} className={ACTION_BTN_PRIMARY}>
@@ -606,7 +607,7 @@ export default function SalesSourceData({ actionSlot }: { actionSlot?: HTMLEleme
               <button
                 onClick={handlePromoteAllToInvoices}
                 disabled={isPromoting || isBulkPromoting}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-primary bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 title={t('Buat invoice dari semua file sumber sekaligus (file yang sudah dibuat otomatis dilewati)')}
               >
                 {isBulkPromoting ? <Loader2 size={13} className="animate-spin" /> : <Layers size={13} />}

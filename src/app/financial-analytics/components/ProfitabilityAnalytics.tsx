@@ -46,13 +46,13 @@ export default function ProfitabilityAnalytics() {
       </div>
 
       {/* Metric switcher */}
-      <div className="flex flex-wrap gap-1 mb-4">
+      <div className="flex w-fit max-w-full flex-wrap gap-0.5 mb-4 rounded-lg border border-neutral-300 bg-neutral-100 p-[3px]">
         {METRICS.map((m) => (
           <button
             key={`prof-${m}`}
             onClick={() => setMetric(m)}
             className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
-              m === metric ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground'
+              m === metric ? 'bg-white font-semibold text-neutral-900 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
             }`}
           >
             {m}

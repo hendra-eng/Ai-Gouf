@@ -167,7 +167,7 @@ export function JournalEntryShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={handleUploadClick}
             disabled={isUploading || !userId || !activeClientId}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-neutral-800 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary bg-primary px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Upload size={14} /> {isUploading ? (uploadProgres ? `${t('Mengunggah')} ${uploadProgres.berhasil}/${uploadProgres.total}...` : t('Mengunggah...')) : 'Upload File'}
           </button>

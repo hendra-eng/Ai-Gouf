@@ -680,24 +680,68 @@ def import_item(payload: ImportItemRequest, current_user: Dict[str, Any] = Depen
 # OVERVIEW
 # ============================================================
 
-def _top_item_mom(rows: List[Dict[str, Any]], s_prev: Dict[str, Saldo]) -> List[Dict[str, Any]]:
-    """10 item nilai stok terbesar pada penutupan bulan lalu (rows) + nilai penutupan sebulan sebelumnya (s_prev) & persentase perubahannya.
-    change_pct = None bila pada penutupan pembanding item belum punya nilai stok (item baru / tidak ada data pembanding)."""
-    hasil = []
-    for r in sorted((r for r in rows if r["value"] > 0), key=lambda r: -r["value"])[:10]:
-        sp = s_prev.get(r["id"])
-        awal = _f(_uang(sp.nilai)) if sp is not None and sp.qty else 0.0
-        hasil.append({**r, "value_prev_month": awal,
-                      "change_pct": round((r["value"] - awal) / awal * 100, 2) if awal > 0 else None})
-    return hasil
+def _tanggal_berubah(mvs: List[Mv]) -> List[date]:
+    """Tanggal yang stoknya benar-benar berubah, urut naik. Dokumen yang dibatalkan di tanggal yang sama saling meniadakan."""
+    per: Dict[Tuple[date, str], List[Decimal]] = {}
+    for m in mvs:
+        x = per.setdefault((m.tanggal, m.item), [NOL, NOL])
+        x[0] += m.qin - m.qout
+        x[1] += m.vin - m.vout
+    return sorted({t for (t, _), (q, v) in per.items() if q or v})
 
 
-def _akhir_bulan_lalu(d: date) -> date:
-    """Hari terakhir bulan sebelum bulan dari tanggal d (pembanding: nilai stok penutupan bulan lalu)."""
-    return d.replace(day=1) - timedelta(days=1)
+def _titik_banding(tanggal: List[date], per: date, cara: str) -> Optional[date]:
+    """Tanggal pembanding, atau None kalau saat itu belum ada stok yang tercatat (tidak ada dasar untuk menghitung naik / turun)."""
+    if cara == "update":
+        return tanggal[-2] if len(tanggal) > 1 else None
+    t = date(per.year - 1, 12, 31) if cara == "ytd" else None
+    if t is None:
+        awal = _tambah_bulan(per.replace(day=1), -1 if cara == "1m" else -3)
+        t = min(awal.replace(day=min(per.day, _akhir_bulan(awal).day)), per)
+    return t if tanggal and tanggal[0] <= t else None
 
 
-@router.get("/overview", summary="Overview: KPI, tren nilai & qty, per kategori, top item, stok menipis")
+def _perubahan(kini: Decimal, dulu: Decimal, ada_banding: bool) -> Tuple[Optional[float], bool]:
+    """(persen perubahan, barang baru?). Persen None kalau tidak ada pembanding atau sebelumnya 0."""
+    if not ada_banding:
+        return None, False
+    if dulu <= 0:
+        return None, kini > 0
+    return round(float((kini - dulu) / dulu * 100), 2), False
+
+
+@router.get("/top-items", summary="10 item bernilai terbesar per tanggal, dan naik / turunnya sejak titik pembanding")
+def item_teratas(client_id: UUID = Query(...), as_of: Optional[date] = Query(None), compare: Literal["update", "1m", "3m", "ytd"] = Query("update"),
+                 _u: Dict[str, Any] = Depends(get_current_user_v1)):
+    kid, per = str(client_id), as_of or date.today()
+
+    def aksi(session):
+        kat, gudang, items = _konteks(session, kid)
+        mvs = _muat_mv(session, kid, per)
+        tanggal = _tanggal_berubah(mvs)
+        banding = _titik_banding(tanggal, per, compare)
+        kini, per_wh = _saldo(mvs)
+        dulu = _saldo(mvs, banding)[0] if banding else {}
+        nilai = lambda d, i: d[i].nilai if i in d else NOL  # noqa: E731
+        arah = {"up": 0, "down": 0, "same": 0}
+        for i in {*kini, *dulu} if banding else ():
+            a, b = _uang(nilai(kini, i)), _uang(nilai(dulu, i))
+            if a or b:
+                arah["up" if a > b else "down" if a < b else "same"] += 1
+        atas = sorted((i for i in items if nilai(kini, i.id) > 0), key=lambda i: (-nilai(kini, i.id), i.code))[:10]
+        hasil = []
+        for i in atas:
+            a, b = _uang(nilai(kini, i.id)), _uang(nilai(dulu, i.id))
+            pct, baru = _perubahan(a, b, banding is not None)
+            hasil.append({**_item_dict(i, kat, gudang, kini.get(i.id), per_wh), "value_before": _f(b), "qty_before": _fq(dulu[i.id].qty) if i.id in dulu else 0.0,
+                          "change": _f(a - b) if banding else None, "change_pct": pct, "is_new": baru})
+        t, t0 = sum((_uang(x.nilai) for x in kini.values()), NOL), sum((_uang(x.nilai) for x in dulu.values()), NOL)
+        return {"as_of": per, "last_update": tanggal[-1] if tanggal else None, "compare": compare, "compare_date": banding, "items": hasil, "counts": arah,
+                "total": {"value": _f(t), "before": _f(t0), "change": _f(t - t0) if banding else None, "change_pct": _perubahan(t, t0, banding is not None)[0]}}
+    return _respon(aksi)
+
+
+@router.get("/overview", summary="Overview: KPI, tren nilai & qty, per kategori, stok menipis")
 def overview(client_id: UUID = Query(...), as_of: Optional[date] = Query(None), _u: Dict[str, Any] = Depends(get_current_user_v1)):
     kid = str(client_id)
     per = as_of or date.today()
@@ -706,15 +750,8 @@ def overview(client_id: UUID = Query(...), as_of: Optional[date] = Query(None), 
         kat, gudang, items = _konteks(session, kid)
         mvs = _muat_mv(session, kid, per)
         s_item, s_wh = _saldo(mvs)
-        # Top 10 diambil dari penutupan BULAN LALU (mis. sekarang Juli -> 30 Juni); warna = perubahan vs penutupan 2 bulan lalu (30 Mei).
-        # Otomatis berganti tiap tanggal 1 karena "bulan lalu" dihitung dari tanggal As of.
-        akhir_top = _akhir_bulan_lalu(per)
-        prev = _akhir_bulan_lalu(akhir_top)
-        s_top, s_top_wh = _saldo(mvs, akhir_top)
-        s_prev, _ = _saldo(mvs, prev)
         aktif = [i for i in items if i.status == "active"]
         rows = [_item_dict(i, kat, gudang, s_item.get(i.id), s_wh) for i in items]
-        rows_top = [_item_dict(i, kat, gudang, s_top.get(i.id), s_top_wh) for i in items]
         per_kat: Dict[str, Dict[str, Any]] = {}
         for r in rows:
             if r["value"] <= 0:
@@ -740,9 +777,6 @@ def overview(client_id: UUID = Query(...), as_of: Optional[date] = Query(None), 
             },
             "trend": tren,
             "by_category": sorted(per_kat.values(), key=lambda g: -g["value"]),
-            "top_items": _top_item_mom(rows_top, s_prev),
-            "top_month_date": akhir_top,
-            "prev_month_date": prev,
             "low_stock_items": [r for r in rows if r["stock_status"] in ("low_stock", "out_of_stock")][:20],
         }
     return _respon(aksi)

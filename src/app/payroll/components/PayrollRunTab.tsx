@@ -111,10 +111,10 @@ export default function PayrollRunTab({ store }: { store: PayrollStore }) {
             <button
               key={r.id} onClick={() => setSelectedId(r.id)}
               className={`px-3 py-1.5 rounded-lg border text-[12px] font-medium transition-colors ${
-                r.id === selected?.id ? 'bg-nav text-white border-transparent' : 'bg-card border-border text-foreground hover:border-primary/50'
+                r.id === selected?.id ? 'border-primary bg-emerald-50 text-primary' : 'bg-card border-border text-foreground hover:border-primary/50'
               }`}
             >
-              {periodLabel(r.period)} <span className={`ml-1 text-[10px] ${r.id === selected?.id ? 'text-white/70' : 'text-muted-foreground'}`}>• {STATUS[r.status].label}</span>
+              {periodLabel(r.period)} <span className={`ml-1 text-[10px] ${r.id === selected?.id ? 'text-primary/80' : 'text-muted-foreground'}`}>• {STATUS[r.status].label}</span>
             </button>
           ))}
         </div>
@@ -175,7 +175,7 @@ export default function PayrollRunTab({ store }: { store: PayrollStore }) {
             subtitle={editable ? 'Isi lembur, bonus, dan potongan per karyawan. Pajak & BPJS dihitung ulang otomatis.' : 'Payroll sudah dikunci (read-only).'}
             actions={
               <div className="flex items-center gap-2 flex-wrap">
-                <button onClick={() => exportRunCsv(selected)} className="fin-btn-secondary flex items-center gap-1.5"><Download size={13} /> Rekap CSV</button>
+                <button onClick={() => exportRunCsv(selected)} className="fin-btn-primary flex items-center gap-1.5"><Download size={13} /> Rekap CSV</button>
                 <button onClick={() => exportBankTransferCsv(selected)} className="fin-btn-secondary flex items-center gap-1.5"><Landmark size={13} /> File Transfer Bank</button>
                 <button onClick={() => setShowJournal(v => !v)} className="fin-btn-secondary flex items-center gap-1.5"><BookOpen size={13} /> {showJournal ? 'Sembunyikan' : 'Lihat'} Jurnal</button>
               </div>

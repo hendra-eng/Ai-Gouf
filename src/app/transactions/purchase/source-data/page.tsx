@@ -1,5 +1,6 @@
 'use client';
 
+import { GREEN } from '@/lib/buttonStyles';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import ExcelJS from 'exceljs';
@@ -348,10 +349,10 @@ export default function PurchaseSourceDataPage() {
   // Tombol aksi -- ditaruh di baris yang sama dengan tab (sama dengan Source Data Sales).
   const actionBar = (
     <div className={`${sourceFont.className} flex flex-nowrap items-center justify-end gap-2 pb-2 xl:pb-0 [&>button]:whitespace-nowrap`}>
-      <button onClick={handleDownloadTemplate} className={ACTION_BTN_SECONDARY}>
+      <button onClick={handleDownloadTemplate} className={`${ACTION_BTN_SECONDARY} ${GREEN}`}>
         <Download size={13} /> Template Excel
       </button>
-      <button onClick={handleExport} disabled={sourceFiles.length === 0} className={ACTION_BTN_SECONDARY}>
+      <button onClick={handleExport} disabled={sourceFiles.length === 0} className={`${ACTION_BTN_SECONDARY} ${GREEN}`}>
         <Download size={13} /> Export
       </button>
       <button onClick={openMappingModal} className={ACTION_BTN_PRIMARY}>
@@ -537,7 +538,7 @@ export default function PurchaseSourceDataPage() {
               <button
                 onClick={handleCreateAllTransactions}
                 disabled={isPromoting || isBulkPromoting}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-primary bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 title="Create draft purchase transactions from all source files at once (files already created are skipped)"
               >
                 {isBulkPromoting ? <Loader2 size={13} className="animate-spin" /> : <Layers size={13} />}

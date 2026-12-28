@@ -5,6 +5,7 @@
 // (jsPDF -> blob URL di <iframe>, viewer PDF browser) di kanan, tombol
 // Export PDF / Download (Excel) / Email / Print di atas.
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -158,7 +159,7 @@ function ExportPreviewInner({ side }: { side: ArApSide }) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className={btnPrimary} disabled={!url || busy} onClick={unduhPdf}><FileText size={16} /> Export PDF</button>
-            <button type="button" className={btnOutline} disabled={!url || busy} onClick={() => excelRef.current?.()}><Download size={16} /> Download Excel</button>
+            <button type="button" className={`${btnOutline} ${GREEN}`} disabled={!url || busy} onClick={() => excelRef.current?.()}><Download size={16} /> Download Excel</button>
             <button type="button" className={btnOutline} disabled={!url || busy} onClick={email}><Mail size={16} /> Email</button>
             <button type="button" className={btnOutline} disabled={!url || busy} onClick={cetak}><Printer size={16} /> Print</button>
           </div>

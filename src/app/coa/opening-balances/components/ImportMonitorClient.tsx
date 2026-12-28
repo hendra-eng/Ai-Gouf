@@ -161,9 +161,7 @@ export default function ImportMonitorClient() {
                     onClick={() => setFilter(k)}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
                       aktif
-                        ? k === 'all'
-                          ? 'border-neutral-800 bg-neutral-800 text-white'
-                          : 'border-neutral-800 bg-neutral-100 text-neutral-900 ring-1 ring-neutral-800'
+                        ? 'border-primary bg-emerald-50 text-primary'
                         : 'border-neutral-300 bg-white text-neutral-700 hover:border-neutral-700'
                     }`}
                   >

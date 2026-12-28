@@ -9,6 +9,7 @@
 // var(--x) TANPA <alpha-value>, jadi modifier opacity (bg-primary/5 dst)
 // TIDAK menghasilkan CSS apa pun -- pakai palet bawaan (blue-50, slate-50).
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -211,7 +212,7 @@ export default function CoaPageClient() {
                 >
                   <RefreshCcw size={15} className={loading ? 'animate-spin' : ''} />
                 </button>
-                <button type="button" onClick={handleExport} disabled={filtered.length === 0} className={btnOutline}>
+                <button type="button" onClick={handleExport} disabled={filtered.length === 0} className={`${btnOutline} ${GREEN}`}>
                   <Download size={14} /> Export
                 </button>
                 <Link href="/coa/opening-balances" className={btnOutline}>
@@ -262,13 +263,13 @@ export default function CoaPageClient() {
                   </button>
                 )}
               </div>
-              <div className="inline-flex shrink-0 rounded-lg border border-neutral-300 bg-white p-0.5">
+              <div className="inline-flex shrink-0 rounded-lg border border-neutral-300 bg-neutral-100 p-[3px]">
                 {(['all', 'active', 'inactive'] as const).map(s => (
                   <button
                     key={s}
                     onClick={() => setStatusFilter(s)}
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition-colors ${
-                      statusFilter === s ? 'bg-neutral-800 text-white shadow-sm' : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
+                      statusFilter === s ? 'bg-white font-semibold text-neutral-900 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'
                     }`}
                   >
                     {s}
@@ -282,7 +283,7 @@ export default function CoaPageClient() {
               <button
                 onClick={() => setClassification('all')}
                 className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-                  classification === 'all' ? 'border-neutral-800 bg-neutral-800 text-white' : 'border-neutral-300 bg-white text-neutral-700 hover:border-neutral-700'
+                  classification === 'all' ? 'border-primary bg-emerald-50 text-primary' : 'border-neutral-300 bg-white text-neutral-700 hover:border-neutral-700'
                 }`}
               >
                 All <span className="ml-0.5 tabular-nums opacity-70">{accounts.length}</span>
@@ -295,7 +296,7 @@ export default function CoaPageClient() {
                     key={c}
                     onClick={() => setClassification(aktif ? 'all' : c)}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-                      aktif ? 'border-neutral-800 bg-neutral-100 text-neutral-900 ring-1 ring-neutral-800' : 'border-neutral-300 bg-white text-neutral-700 hover:border-neutral-700'
+                      aktif ? 'border-primary bg-emerald-50 text-primary' : 'border-neutral-300 bg-white text-neutral-700 hover:border-neutral-700'
                     }`}
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${t.dot}`} />
@@ -314,7 +315,7 @@ export default function CoaPageClient() {
                 <tr className="bg-neutral-300 text-left text-xs text-black [&>th]:shadow-[inset_0_1px_0_0_#262626,inset_0_-1px_0_0_#262626] [&>th]:font-bold">
                   {isUnassignedView && (
                     <th className="w-10 py-3 pl-5">
-                      <input type="checkbox" checked={semuaTerpilih} onChange={toggleSelectAll} disabled={filtered.length === 0} aria-label="Select all" className="h-4 w-4 rounded border-neutral-300 accent-neutral-800" />
+                      <input type="checkbox" checked={semuaTerpilih} onChange={toggleSelectAll} disabled={filtered.length === 0} aria-label="Select all" className="h-4 w-4 rounded border-neutral-300 accent-primary" />
                     </th>
                   )}
                   <th className="px-5 py-3">Account</th>
@@ -355,7 +356,7 @@ export default function CoaPageClient() {
                     <tr key={a.id} className={`group transition-colors hover:bg-neutral-50 ${terpilih ? 'bg-neutral-100 hover:bg-neutral-100' : ''} ${a.is_active ? '' : 'text-neutral-500'}`}>
                       {isUnassignedView && (
                         <td className="py-3 pl-5">
-                          <input type="checkbox" checked={selected.has(a.id)} onChange={() => toggleSelect(a.id)} aria-label={`Select ${a.acc_no}`} className="h-4 w-4 rounded border-neutral-300 accent-neutral-800" />
+                          <input type="checkbox" checked={selected.has(a.id)} onChange={() => toggleSelect(a.id)} aria-label={`Select ${a.acc_no}`} className="h-4 w-4 rounded border-neutral-300 accent-primary" />
                         </td>
                       )}
                       <td className="px-5 py-3">
@@ -435,13 +436,13 @@ export default function CoaPageClient() {
       {/* Action bar mengambang: bulk assign akun unassigned */}
       {isUnassignedView && selected.size > 0 && (
         <div className="fixed inset-x-0 bottom-6 z-30 flex justify-center px-4">
-          <div className="flex items-center gap-3 rounded-xl bg-neutral-900 py-2 pl-4 pr-2 text-white shadow-2xl shadow-neutral-900/30">
+          <div className="flex items-center gap-3 rounded-xl border border-neutral-300 bg-white py-2 pl-4 pr-2 text-neutral-900 shadow-2xl shadow-neutral-900/20">
             <span className="text-sm"><span className="font-semibold tabular-nums">{selected.size}</span> selected</span>
-            <button onClick={() => setSelected(new Set())} className="rounded-lg px-2 py-1 text-xs text-neutral-300 hover:bg-neutral-800 hover:text-white">Clear</button>
+            <button onClick={() => setSelected(new Set())} className="rounded-lg px-2 py-1 text-xs text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900">Clear</button>
             <button
               onClick={() => handleAssign([...selected])}
               disabled={!activeClientId || assigning}
-              className="flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-neutral-900 transition-colors hover:bg-neutral-200 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
             >
               <Link2 size={14} />
               {assigning ? 'Adding…' : `Add to ${activeClientName ?? 'client'}`}

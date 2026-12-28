@@ -157,7 +157,7 @@ export default function StockListUpload({ clientId, onClose, onOpenItems }: { cl
             <fieldset className="rounded-lg border border-neutral-400 px-4 py-3">
               <legend className="px-1 text-sm font-semibold text-neutral-900">{jamak(data.not_listed, 'item')} in the app {data.not_listed === 1 ? 'is' : 'are'} not in this file, {rupiah(data.not_listed_value)}</legend>
               <div className="flex flex-wrap gap-x-6 gap-y-2">{([[false, 'Leave them as they are'], [true, 'They are out of stock, set them to zero']] as const).map(([v, l]) => (
-                <label key={l} className="flex cursor-pointer items-center gap-1.5"><input type="radio" name="tidak-ada" checked={habis === v} onChange={() => setHabis(v)} className="accent-neutral-800" /> {l}</label>
+                <label key={l} className="flex cursor-pointer items-center gap-1.5"><input type="radio" name="tidak-ada" checked={habis === v} onChange={() => setHabis(v)} className="accent-primary" /> {l}</label>
               ))}</div>
             </fieldset>
           )}

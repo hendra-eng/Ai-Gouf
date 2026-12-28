@@ -10,7 +10,7 @@ export default function ComingSoon({ title, description }: { title: string; desc
       </span>
       <p className="text-base font-semibold text-neutral-900">{title}</p>
       <p className="mt-1 max-w-md text-sm text-neutral-500">{description}</p>
-      <span className="mt-4 rounded-full bg-neutral-800 px-3 py-1 text-xs font-semibold text-white">Coming soon</span>
+      <span className="mt-4 rounded-full bg-neutral-200 px-3 py-1 text-xs font-semibold text-neutral-800">Coming soon</span>
     </div>
   );
 }

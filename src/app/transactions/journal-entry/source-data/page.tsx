@@ -1,5 +1,6 @@
 'use client';
 
+import { GREEN } from '@/lib/buttonStyles';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import ExcelJS from 'exceljs';
@@ -470,9 +471,9 @@ export default function SourceDataPage() {
             </p>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <button onClick={handleDownloadTemplate} className={ACTION_BTN_SECONDARY}><Download size={13} /> Excel Template</button>
+              <button onClick={handleDownloadTemplate} className={`${ACTION_BTN_SECONDARY} ${GREEN}`}><Download size={13} /> Excel Template</button>
               <button onClick={() => setShowMapping(true)} className={ACTION_BTN_SECONDARY}><Settings size={13} /> Mapping Rules</button>
-              <button onClick={handleExport} className={ACTION_BTN_SECONDARY}><Download size={13} /> Export List</button>
+              <button onClick={handleExport} className={`${ACTION_BTN_SECONDARY} ${GREEN}`}><Download size={13} /> Export List</button>
             </div>
           </div>
           <div className="overflow-x-auto scrollbar-thin">

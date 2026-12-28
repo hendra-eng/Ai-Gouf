@@ -210,7 +210,7 @@ export default function CashPaymentPage() {
           {(statusFilter !== 'all' || search) && (
             <button onClick={() => { setStatusFilter('all'); setSearch(''); setPage(1); }} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"><RotateCcw size={13} /> {t('Reset')}</button>
           )}
-          <button onClick={exportCsv} disabled={filtered.length === 0} title={t('Export the filtered bills to CSV')} className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-sm transition-colors hover:border-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"><Download size={13} /> {t('Export CSV')}</button>
+          <button onClick={exportCsv} disabled={filtered.length === 0} title={t('Export the filtered bills to CSV')} className="inline-flex items-center gap-1.5 rounded-lg border border-primary bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"><Download size={13} /> {t('Export CSV')}</button>
           <div className="relative ml-auto w-full sm:w-[400px]">
             <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
             <input
@@ -269,7 +269,7 @@ export default function CashPaymentPage() {
                         return sisa > 0.005 ? (
                           <button
                             onClick={() => router.push('/transactions/bank-cash/new?' + new URLSearchParams({ from: 'cash-payment', direction: 'payment', invoice: r.id }).toString())}
-                            className="rounded-lg border border-neutral-800 bg-white px-2 py-1 text-[11px] font-semibold text-neutral-900 transition-colors hover:bg-neutral-900 hover:text-white"
+                            className="rounded-lg border border-primary bg-primary px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700"
                           >
                             {t('Record Payment')}
                           </button>

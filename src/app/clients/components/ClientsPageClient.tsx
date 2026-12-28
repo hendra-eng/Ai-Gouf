@@ -454,7 +454,7 @@ function ClientDetailDrawer({ client, onClose }: { client: Client; onClose: () =
             <div className="space-y-4">
               <div className="bg-neutral-50 border border-neutral-300 border-l-[3px] border-l-neutral-800 rounded-[10px] p-4">
                 <div className="flex items-center gap-2 mb-3">
-                  <div className="w-6 h-6 rounded-md bg-neutral-800 flex items-center justify-center">
+                  <div className="w-6 h-6 rounded-md bg-primary flex items-center justify-center">
                     <Star size={12} className="text-white" />
                   </div>
                   <p className="text-sm font-semibold text-neutral-900">Financial assessment</p>
@@ -494,7 +494,7 @@ function ClientDetailDrawer({ client, onClose }: { client: Client; onClose: () =
               <div className="flex gap-2">
                 <button
                   onClick={handleFullAIAnalysis}
-                  className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-neutral-800 text-white text-xs font-semibold hover:bg-neutral-700 transition-colors"
+                  className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-blue-700 transition-colors"
                 >
                   <Star size={12} />
                   Full AI Analysis
@@ -515,7 +515,7 @@ function ClientDetailDrawer({ client, onClose }: { client: Client; onClose: () =
         <div className="px-6 py-4 border-t border-neutral-200 flex items-center gap-2">
           <button
             onClick={handleViewFullProfile}
-            className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-neutral-800 text-white text-xs font-semibold hover:bg-neutral-700 transition-colors"
+            className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-blue-700 transition-colors"
           >
             <Eye size={12} />
             View Full Profile
@@ -892,7 +892,7 @@ function AddClientModal({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex-1 py-2 rounded-lg bg-neutral-800 text-white text-xs font-semibold hover:bg-neutral-700 transition-colors disabled:opacity-60"
+              className="flex-1 py-2 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-blue-700 transition-colors disabled:opacity-60"
             >
               {isSubmitting ? 'Menyimpan...' : (isEditMode ? 'Save Changes' : 'Add Client')}
             </button>
@@ -1082,21 +1082,21 @@ export default function ClientsPageClient() {
               />
               <button
                 onClick={handleImportClick}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-300 bg-white text-sm font-medium text-neutral-700 shadow-sm hover:border-neutral-700 hover:bg-neutral-50 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-primary bg-primary text-sm font-medium text-white hover:bg-blue-700 shadow-sm transition-colors"
               >
                 <Upload size={14} />
                 Import
               </button>
               <button
                 onClick={handleExport}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-300 bg-white text-sm font-medium text-neutral-700 shadow-sm hover:border-neutral-700 hover:bg-neutral-50 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-primary bg-primary text-sm font-medium text-white hover:bg-blue-700 shadow-sm transition-colors"
               >
                 <Download size={14} />
                 Export
               </button>
               <button
                 onClick={() => setShowAddModal(true)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-800 bg-neutral-800 text-sm font-semibold text-white shadow-sm hover:bg-neutral-700 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-primary bg-primary text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
               >
                 <Plus size={14} />
                 Add Client
@@ -1376,7 +1376,7 @@ export default function ClientsPageClient() {
                   <button
                     key={`page-${p}`}
                     onClick={() => setPage(p)}
-                    className={`w-7 h-7 rounded-md text-xs font-medium transition-colors ${p === page ? 'bg-neutral-800 text-white' : 'text-neutral-500 hover:bg-neutral-100'}`}
+                    className={`w-7 h-7 rounded-md text-xs font-medium transition-colors ${p === page ? 'bg-primary text-white' : 'text-neutral-500 hover:bg-neutral-100'}`}
                   >
                     {p}
                   </button>

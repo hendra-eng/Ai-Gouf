@@ -127,3 +127,15 @@ def test_transaksi_versi_baru():
     assert nv.pilih([a], versi(date(2026, 1, 5), "PT A", 150)) == "replace"
     assert nv.pilih([a], versi(date(2026, 1, 5), None, 150)) == "keep" and nv.pilih([a], versi(date(2026, 1, 5), "PT A", 100, False)) == "keep"
     assert nv.pilih([versi(None, "PT A", 100, False)], versi(None, "PT A", 100, False)) == "same"
+
+
+def test_top_item_naik_turun_hanya_kalau_ada_pembanding():
+    from modules.assets_and_equity import inventory_v1 as inv
+    mv = lambda t, i, qty, nilai, balik=False: N(tanggal=t, item=i, qin=max(D(qty), D(0)), qout=max(-D(qty), D(0)), vin=max(D(nilai), D(0)), vout=max(-D(nilai), D(0)), balik=balik)  # noqa: E731
+    sep, okt, nov, per = date(2026, 9, 30), date(2026, 10, 31), date(2026, 11, 30), date(2026, 12, 31)
+    sekali = [mv(sep, "a", 5, 50), mv(okt, "a", 2, 20), mv(okt, "a", -2, -20, True)]                 # dokumen Oktober dibatalkan: bukan perubahan
+    assert inv._tanggal_berubah(sekali) == [sep] and inv._titik_banding([sep], per, "update") is None
+    dua = inv._tanggal_berubah([*sekali, mv(nov, "a", 1, 10)])
+    assert dua == [sep, nov] and [inv._titik_banding(dua, per, c) for c in ("update", "1m", "3m", "ytd")] == [sep, nov, sep, None]
+    assert inv._perubahan(D(120), D(100), True) == (20.0, False) and inv._perubahan(D(75), D(100), True) == (-25.0, False)
+    assert inv._perubahan(D(10), D(0), True) == (None, True) and inv._perubahan(D(10), D(0), False) == (None, False)

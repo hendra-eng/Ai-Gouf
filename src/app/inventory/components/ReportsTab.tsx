@@ -4,6 +4,7 @@
 // periode / kategori / lokasi (+ item untuk Stock Card), Generate, ekspor PDF
 // & Excel. Category Summary dan Inventory Valuation memakai layout PDF template.
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { FileSpreadsheet, FileText, Loader2, Play } from 'lucide-react';
@@ -93,7 +94,7 @@ export default function ReportsTab({ clientId, clientName, asOf }: { clientId: s
         action={<>
           <button type="button" onClick={generate} disabled={busy} className={btnPrimary}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />} Generate</button>
           <button type="button" onClick={() => ekspor('pdf')} disabled={!b} className={btnOutline}><FileText size={14} /> Export PDF</button>
-          <button type="button" onClick={() => ekspor('xlsx')} disabled={!b} className={btnOutline}><FileSpreadsheet size={14} /> Export Excel</button>
+          <button type="button" onClick={() => ekspor('xlsx')} disabled={!b} className={`${btnOutline} ${GREEN}`}><FileSpreadsheet size={14} /> Export Excel</button>
         </>}
         toolbar={
           <div className="flex flex-wrap items-center gap-2">

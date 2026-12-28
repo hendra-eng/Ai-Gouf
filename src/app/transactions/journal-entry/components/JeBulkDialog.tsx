@@ -168,7 +168,7 @@ export default function JeBulkDialog({ action, entries, onClose }: { action: 'ap
               )}
               {bisaPost && (
                 <label className="flex cursor-pointer items-start gap-2.5">
-                  <input type="checkbox" checked={lanjutPost} onChange={e => setLanjutPost(e.target.checked)} className="mt-0.5 accent-neutral-800" />
+                  <input type="checkbox" checked={lanjutPost} onChange={e => setLanjutPost(e.target.checked)} className="mt-0.5 accent-primary" />
                   <span><span className="font-semibold text-neutral-900">Also post them to the ledger</span><span className="block text-xs text-neutral-500">Posted journals appear in the General Ledger and financial statements.</span></span>
                 </label>
               )}

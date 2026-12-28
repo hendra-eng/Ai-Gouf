@@ -1005,16 +1005,16 @@ export default function ChatWidget() {
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? 'Close chat' : 'Open chat'}
         className={[
-          'zafeb-chat-bubble fixed z-[60] right-6 bottom-6 h-14 w-14 rounded-full bg-neutral-950 text-white',
-          'border border-neutral-700 shadow-[0_10px_30px_-6px_rgba(0,0,0,0.6)]',
-          'flex items-center justify-center transition-all duration-200 hover:scale-105 hover:border-neutral-500 active:scale-95',
+          'zafeb-chat-bubble fixed z-[60] right-6 bottom-6 h-14 w-14 rounded-full bg-primary text-white',
+          'border border-primary shadow-[0_10px_30px_-6px_rgba(0,0,0,0.35)]',
+          'flex items-center justify-center transition-all duration-200 hover:scale-105 hover:bg-blue-700 active:scale-95',
           open ? 'max-sm:hidden' : '',
         ].join(' ')}
       >
         {!open && unread > 0 && (
           <span className="zw-ring pointer-events-none absolute inset-0 rounded-full border-2 border-neutral-300" />
         )}
-        {open ? <ChevronDown size={22} /> : <Wajah size={28} bg="#fafafa" fg="#0a0a0a" />}
+        {open ? <ChevronDown size={22} /> : <Wajah size={28} bg="#ffffff" fg="#0F7D4E" />}
         {!open && unread > 0 && (
           <span className="zw-pop absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-red-500 text-white text-[11px] font-semibold flex items-center justify-center ring-2 ring-neutral-950">
             {unread}

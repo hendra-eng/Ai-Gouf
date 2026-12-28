@@ -1,5 +1,6 @@
 'use client';
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -209,7 +210,7 @@ export default function StatementsTab({ cfg, clientId, asOf, initialParty }: {
                   ['Year to date', `${asOf.slice(0, 4)}-01-01`, asOf],
                 ].map(([l, a, b]) => (
                   <button key={l} type="button" onClick={() => { setDari(a); setSampai(b); }}
-                    className={`rounded-full border px-2 py-0.5 ${dari === a && sampai === b ? 'border-neutral-800 bg-neutral-100 text-neutral-900' : 'border-neutral-300 text-neutral-500 hover:text-neutral-900'}`}>{l}</button>
+                    className={`rounded-full border px-2 py-0.5 ${dari === a && sampai === b ? 'border-primary bg-emerald-50 text-primary' : 'border-neutral-300 text-neutral-500 hover:text-neutral-900'}`}>{l}</button>
                 ))}
               </div>
               {dari > sampai && <p className="mt-1 text-xs text-rose-600">The start date must not be after the end date.</p>}
@@ -220,7 +221,7 @@ export default function StatementsTab({ cfg, clientId, asOf, initialParty }: {
             </div>
             <div className="flex items-start gap-3">
               <button type="button" role="switch" aria-checked={terbuka} onClick={() => setTerbuka(v => !v)}
-                className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${terbuka ? 'bg-neutral-800' : 'bg-neutral-200'}`}>
+                className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${terbuka ? 'bg-primary' : 'bg-neutral-200'}`}>
                 <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition ${terbuka ? 'translate-x-5' : 'translate-x-0.5'}`} />
               </button>
               <div>
@@ -238,10 +239,10 @@ export default function StatementsTab({ cfg, clientId, asOf, initialParty }: {
           action={<>
             <span className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${logAktif ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-100 text-neutral-600'}`}>{logAktif ? 'Generated' : 'Preview'}</span>
             <button type="button" className={btnSmall} disabled={!s || !!busy} onClick={() => bukaEmail(null)}><Mail size={13} /> Email</button>
-            <button type="button" className={btnSmall} disabled={!s || !!busy} onClick={() => unduh(null)}>
+            <button type="button" className={`${btnSmall} ${GREEN}`} disabled={!s || !!busy} onClick={() => unduh(null)}>
               {busy === 'dl' ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />} PDF
             </button>
-            <button type="button" className={btnSmall} disabled={!s} onClick={() => s && downloadStatementXlsx(cfg, header.clientName, s)}><FileSpreadsheet size={13} /> Excel</button>
+            <button type="button" className={`${btnSmall} ${GREEN}`} disabled={!s} onClick={() => s && downloadStatementXlsx(cfg, header.clientName, s)}><FileSpreadsheet size={13} /> Excel</button>
             <button type="button" className={btnSmall} disabled={!s || !!busy} onClick={cetak}><Printer size={13} /> Print</button>
           </>}>
           {st.error && <p className="mx-5 mb-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{st.error}</p>}
@@ -407,7 +408,7 @@ export default function StatementsTab({ cfg, clientId, asOf, initialParty }: {
                   <td className="px-3 py-2.5">
                     <div className="flex flex-nowrap items-center gap-1 [&_button]:whitespace-nowrap [&_button]:text-[11px]">
                       <button type="button" className={btnSmall} disabled={!!busy} onClick={() => bukaEmail(l)}><Mail size={13} /> Email Statement</button>
-                      <button type="button" className={btnSmall} disabled={!!busy} onClick={() => unduh(l)}>
+                      <button type="button" className={`${btnSmall} ${GREEN}`} disabled={!!busy} onClick={() => unduh(l)}>
                         {busy === `dl:${l.id}` ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />} Download PDF
                       </button>
                       <button type="button" className={btnSmall} onClick={() => lihatLog(l)}><Eye size={13} /> Preview</button>
@@ -493,7 +494,7 @@ function EmailModal({ cfg, clientId, log, defaultTo, canSaveEmail, clientName, f
           </label>
           {canSaveEmail && (
             <label className="flex items-center gap-2 text-neutral-500">
-              <input type="checkbox" checked={simpanEmail} onChange={e => setSimpanEmail(e.target.checked)} className="accent-neutral-800" /> Save as this customer&apos;s email
+              <input type="checkbox" checked={simpanEmail} onChange={e => setSimpanEmail(e.target.checked)} className="accent-primary" /> Save as this customer&apos;s email
             </label>
           )}
           <label className="block font-medium text-neutral-900">Cc

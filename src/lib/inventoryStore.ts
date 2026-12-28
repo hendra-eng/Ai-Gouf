@@ -75,17 +75,19 @@ export interface StockDoc {
   item_code?: string | null; item_name?: string | null; lines?: DocLine[]; journal?: InvJournal;
 }
 
-/** Item pada Top 10 (nilai penutupan bulan lalu) + pembanding nilai stok penutupan sebulan sebelumnya (change_pct null = tidak ada data pembanding). */
-export interface TopItem extends Item { value_prev_month: number; change_pct: number | null }
+export type TopCompare = 'update' | '1m' | '3m' | 'ytd';
+/** Item pada Top 10 + nilainya di titik pembanding. change_pct null = belum ada pembanding, atau barangnya baru (is_new). */
+export interface TopItem extends Item { value_before: number; qty_before: number; change: number | null; change_pct: number | null; is_new: boolean }
+export interface TopItems {
+  as_of: string; last_update: string | null; compare: TopCompare; /** null = belum ada stok tercatat di titik pembanding. */ compare_date: string | null; items: TopItem[];
+  counts: { up: number; down: number; same: number }; total: { value: number; before: number; change: number | null; change_pct: number | null };
+}
 
 export interface InvOverview {
   as_of: string;
   kpi: { total_items: number; total_value: number; low_stock: number; out_of_stock: number; warehouses: number; categories: number };
   trend: { month: string; value: number; qty: number }[];
   by_category: { category: string; value: number; qty: number; items: number }[];
-  top_items: TopItem[];
-  top_month_date: string;   // penutupan bulan lalu: sumber ranking & nilai Top 10
-  prev_month_date: string;  // penutupan 2 bulan lalu: pembanding warna
   low_stock_items: Item[];
 }
 
@@ -144,6 +146,7 @@ export const importItems = (clientId: string, rows: Record<string, unknown>[], u
 
 export const fetchInvTrendYear = (clientId: string, year: number, asOf: string, s?: AbortSignal) =>
   api.get<InvTrendYear>('/trend', { ...c(clientId), year, as_of: asOf }, s);
+export const fetchTopItems = (clientId: string, asOf: string, compare: TopCompare, s?: AbortSignal) => api.get<TopItems>('/top-items', { ...c(clientId), as_of: asOf, compare }, s);
 export const fetchInvOverview = (clientId: string, asOf: string, s?: AbortSignal) => api.get<InvOverview>('/overview', { ...c(clientId), as_of: asOf }, s);
 export const fetchMovements = (clientId: string, f: { date_from?: string; date_to?: string; item_id?: string; warehouse_id?: string; type?: string }, s?: AbortSignal) =>
   api.get<{ movements: Movement[]; totals: { qty_in: number; qty_out: number; value_in: number; value_out: number } }>('/movements', { ...c(clientId), ...f }, s);

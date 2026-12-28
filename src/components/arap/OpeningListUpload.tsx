@@ -163,7 +163,7 @@ export default function OpeningListUpload({ cfg, clientId, onClose }: { cfg: Sid
                 <li key={n} className="flex flex-wrap items-center justify-between gap-3 py-2">
                   <span className="min-w-0 flex-1 basis-72"><b className="font-semibold">{i.number}</b> in the new data, <b className="font-semibold">{i.maybe?.number}</b> already saved. Both {rupiah(i.amount)}.</span>
                   <span className="flex gap-4">{([[true, 'Same, replace it'], [false, 'Different']] as const).map(([v, l]) => (
-                    <label key={l} className="flex cursor-pointer items-center gap-1.5"><input type="radio" name={`sama-${n}`} checked={(sama[n] ?? true) === v} onChange={() => setSama(s => ({ ...s, [n]: v }))} className="accent-neutral-800" /> {l}</label>
+                    <label key={l} className="flex cursor-pointer items-center gap-1.5"><input type="radio" name={`sama-${n}`} checked={(sama[n] ?? true) === v} onChange={() => setSama(s => ({ ...s, [n]: v }))} className="accent-primary" /> {l}</label>
                   ))}</span>
                 </li>
               ))}</ul>
@@ -172,7 +172,7 @@ export default function OpeningListUpload({ cfg, clientId, onClose }: { cfg: Sid
           {data.no_name > 0 && <p className="text-neutral-700">{jamak(data.no_name, satu)} {data.no_name === 1 ? 'has' : 'have'} no {cfg.party.toLowerCase()} name. You can add the names later.</p>}
           {kosong > 0 && <p className="text-sm text-neutral-800"><b>{jamak(kosong, satu)}</b> {kosong === 1 ? 'has' : 'have'} no {([['number', 'number'], ['date', 'date'], ['amount', 'amount']] as const).filter(([k]) => data.empty[k]).map(([k, l]) => `${l} (${angka(data.empty[k])})`).join(', ')} in the file. {kosong === 1 ? 'It is' : 'They are'} saved with (-), and a later file can fill {kosong === 1 ? 'it' : 'them'} in.</p>}
           {data.empty.amount > 0 && (
-            <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={!tanpaNilai} onChange={e => setTanpaNilai(!e.target.checked)} className="accent-neutral-800" /> The {banyak} without an amount are already paid, leave them out</label>
+            <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={!tanpaNilai} onChange={e => setTanpaNilai(!e.target.checked)} className="accent-primary" /> The {banyak} without an amount are already paid, leave them out</label>
           )}
           <UploadProblems problems={data.problems} count={data.problem_count}>Fix them in Excel and upload the file again.</UploadProblems>
           {data.compare && <LedgerCompareView data={data.compare} />}

@@ -26,7 +26,7 @@ export default function SheetChoiceDialog({ clientId, busy }: { clientId: string
         {p.sheets.map(s => (
           <li key={s.sheet}>
             <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-neutral-50">
-              <input type="checkbox" checked={pilih.includes(s.sheet)} onChange={e => setPilih(v => (e.target.checked ? [...v, s.sheet] : v.filter(x => x !== s.sheet)))} className="accent-neutral-800" />
+              <input type="checkbox" checked={pilih.includes(s.sheet)} onChange={e => setPilih(v => (e.target.checked ? [...v, s.sheet] : v.filter(x => x !== s.sheet)))} className="accent-primary" />
               <span className="min-w-0 flex-1"><span className="font-semibold text-neutral-900">{s.sheet}</span>
                 <span className="block text-neutral-500">{s.rows.toLocaleString('id-ID')} rows, debit {rupiah(s.debit)}, credit {rupiah(s.credit)}</span></span>
             </label>

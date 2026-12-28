@@ -1,4 +1,5 @@
 'use client';
+import { GREEN } from '@/lib/buttonStyles';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import JeDetailPanel from '../components/JeDetailPanel';
 import { formatAuditTime } from '@/lib/transactionTime';
@@ -313,7 +314,7 @@ export default function JournalEntryPostedPage() {
 
   const actionBar = (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      <button onClick={() => exportEntries(filtered, 'excel', 'All data (filtered)')} className={ACTION_BTN_SECONDARY}>
+      <button onClick={() => exportEntries(filtered, 'excel', 'All data (filtered)')} className={`${ACTION_BTN_SECONDARY} ${GREEN}`}>
         <FileSpreadsheet size={13} /> Export Excel
       </button>
       <button onClick={() => exportEntries(filtered, 'pdf', 'All data (filtered)')} className={ACTION_BTN_SECONDARY}>
@@ -400,7 +401,7 @@ export default function JournalEntryPostedPage() {
                 <thead>
                   <tr className="bg-neutral-300">
                     <th className="py-2 px-3 w-8 leading-none border-t border-b border-neutral-800">
-                      <input type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAllOnPage} className="block rounded border-neutral-400 accent-neutral-800" />
+                      <input type="checkbox" checked={allOnPageSelected} onChange={toggleSelectAllOnPage} className="block rounded border-neutral-400 accent-primary" />
                     </th>
                     {TABLE_COLUMNS.map(col => (
                       <th
@@ -436,7 +437,7 @@ export default function JournalEntryPostedPage() {
                       onClick={() => openDetail(row)}
                     >
                       <td className="py-2 px-3" onClick={ev => ev.stopPropagation()}>
-                        <input type="checkbox" checked={selectedRows.has(row.id)} onChange={() => toggleRow(row.id)} className="rounded border-neutral-400 accent-neutral-800" />
+                        <input type="checkbox" checked={selectedRows.has(row.id)} onChange={() => toggleRow(row.id)} className="rounded border-neutral-400 accent-primary" />
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap text-neutral-900">{fmtDate(row.postingDate)}</td>
                       <td className="py-2 px-2 whitespace-nowrap text-blue-700">{row.journalVoucherNo || '—'}</td>

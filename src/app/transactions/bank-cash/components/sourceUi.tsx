@@ -39,7 +39,7 @@ export const ICON_BTN_DANGER =
 export const FIELD_CLS =
   'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs text-neutral-900 shadow-sm transition-colors placeholder:text-neutral-400 focus:border-neutral-800 focus:outline-none focus:ring-1 focus:ring-neutral-800 disabled:opacity-60';
 export const FIELD_LABEL_CLS = 'mb-1 block text-[11px] font-semibold uppercase tracking-wide text-neutral-600';
-export const CHECKBOX_CLS = 'h-3.5 w-3.5 rounded border-neutral-400 accent-neutral-800';
+export const CHECKBOX_CLS = 'h-3.5 w-3.5 rounded border-neutral-400 accent-primary';
 
 /* ------------------------------------------------------------------ */
 /* Dropdown (pengganti <select> bawaan browser yang berwarna biru)      */

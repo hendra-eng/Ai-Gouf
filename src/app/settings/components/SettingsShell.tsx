@@ -69,14 +69,14 @@ export default function SettingsShell({ children }: { children: React.ReactNode 
                 <Link
                   key={m.href}
                   href={m.href}
-                  className={`group flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 transition-colors ${on ? 'bg-neutral-800' : 'hover:bg-neutral-100'}`}
+                  className={`group flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 transition-colors ${on ? 'bg-primary/10' : 'hover:bg-neutral-100'}`}
                 >
-                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${on ? 'bg-white/15 text-white' : 'bg-neutral-100 text-neutral-600 ring-1 ring-neutral-300 group-hover:text-neutral-900'}`}>
+                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${on ? 'bg-primary text-white' : 'bg-neutral-100 text-neutral-600 ring-1 ring-neutral-300 group-hover:text-neutral-900'}`}>
                     <Icon size={15} />
                   </span>
                   <span className="min-w-0">
-                    <span className={`block text-xs font-semibold ${on ? 'text-white' : 'text-neutral-900'}`}>{m.label}</span>
-                    <span className={`hidden text-[11px] lg:block ${on ? 'text-neutral-300' : 'text-neutral-500'}`}>{m.hint}</span>
+                    <span className={`block text-xs font-semibold ${on ? 'text-primary' : 'text-neutral-900'}`}>{m.label}</span>
+                    <span className={`hidden text-[11px] lg:block ${on ? 'text-primary/80' : 'text-neutral-500'}`}>{m.hint}</span>
                   </span>
                 </Link>
               );

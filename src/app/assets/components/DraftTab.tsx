@@ -4,6 +4,7 @@
 // (asset_fixed_assets.is_draft = true). Belum masuk register / penyusutan / laporan
 // sampai di-Register (is_draft -> false).
 
+import { GREEN } from '@/lib/buttonStyles';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ChevronDown, CircleCheck, Download, MoreHorizontal, Search } from 'lucide-react';
@@ -152,7 +153,7 @@ export default function DraftTab({ clientId, clientName = '', actions }: { clien
               <CircleCheck size={13} /> {busyAll ? 'Registering...' : 'Register All'}
             </button>
             <Menu width="w-48" button={open => (
-              <button type="button" disabled={!baris.length} className={faBtn}><Download size={13} /> Export <ChevronDown size={14} className={open ? 'rotate-180' : ''} /></button>
+              <button type="button" disabled={!baris.length} className={`${faBtn} ${GREEN}`}><Download size={13} /> Export <ChevronDown size={14} className={open ? 'rotate-180' : ''} /></button>
             )}>
               {close => <>
                 <MenuItem onClick={() => { close(); ekspor('xlsx'); }}>Excel (.xlsx)</MenuItem>
