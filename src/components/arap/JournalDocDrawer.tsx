@@ -26,7 +26,7 @@ export default function JournalDocDrawer({ cfg, clientId, doc, onClose }: { cfg:
   const namaBaru = nama.trim() && nama.trim().toUpperCase() !== doc.party;
   const tempoBaru = tempo !== (doc.no_due_date ? '' : doc.due_date);
   return (
-    <Drawer open onClose={onClose} title={doc.no} subtitle={<>{doc.party}. {awal ? 'Not fully paid when the opening balance was made.' : `Recorded in ${doc.source === 'cash_bank' ? 'Cash & Bank' : 'Journal Entry'}.`}</>}
+    <Drawer open onClose={onClose} title={doc.no} subtitle={<>{doc.party}. {awal ? `Not fully paid when the opening balance was made. ${doc.origin === 'ledger' ? 'Worked out by the app from the ledger file.' : doc.origin === 'journal' ? 'Worked out by the app from its payment in the journals.' : ''}` : `Recorded in ${doc.source === 'cash_bank' ? 'Cash & Bank' : 'Journal Entry'}.`}</>}
       footer={<>
         <Link href={`${cfg.basePath}?tab=statements&party=${encodeURIComponent(doc.party)}`} className={btnSmall} onClick={onClose}>{cfg.party} Statement</Link>
         <Link href={glLink(doc.account_code, doc.date)} className={btnSmall}>Open in General Ledger <ExternalLink size={12} /></Link>
@@ -37,7 +37,7 @@ export default function JournalDocDrawer({ cfg, clientId, doc, onClose }: { cfg:
         {doc.days_overdue > 0 && <span className="text-xs text-rose-600">{doc.days_overdue} days overdue</span>}
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <Field label={awal ? `${cfg.doc} Date` : 'Journal Date'}>{fmtDate(doc.date)}</Field>
+        <Field label={awal ? `${cfg.doc} Date` : 'Journal Date'}>{fmtDate(doc.date)}{doc.date_estimated && ' (estimated)'}</Field>
         <Field label={awal ? `${cfg.doc} No.` : 'Journal No.'}>{awal ? doc.no : doc.journal_voucher_no || '—'}</Field>
         <Field label={bayar ? `${cfg.settle} Amount` : awal ? 'Opening Amount' : 'Total'}>{rupiah(Math.abs(doc.total))}</Field>
         <Field label={bayar ? 'Matched' : cfg.settled}>{rupiah(Math.abs(doc.paid))}</Field>

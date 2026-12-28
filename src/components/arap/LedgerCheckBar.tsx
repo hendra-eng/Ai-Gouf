@@ -51,8 +51,10 @@ export default function LedgerCheckBar({ cfg, clientId, asOf, docs, onUploadOpen
   const belumCocok = docs.filter(d => d.status === 'unapplied' && d.party !== NO_NAME);
   const awal = c.opening_missing;
   const notes: ControlNote[] = [
-    ...(awal && onUploadOpening ? [{ key: 'opening', text: <>{rupiah(awal.difference)} of the opening balance on {fmtDate(awal.date)} has no {cfg.docs.toLowerCase()} yet. Upload the {cfg.docs.toLowerCase()} that were not paid on that date.</>,
-      action: { label: `Upload opening ${cfg.docs.toLowerCase()}`, onClick: onUploadOpening } }] : []),
+    ...(awal && onUploadOpening ? [{ key: 'opening', text: awal.difference > 0
+      ? <>{rupiah(awal.difference)} of the opening balance on {fmtDate(awal.date)} has no {cfg.docs.toLowerCase()} yet. The app can fill part of it from the journals, and from any list or ledger the client has.</>
+      : <>The opening {cfg.docs.toLowerCase()} add up to {rupiah(-awal.difference)} more than the opening balance on {fmtDate(awal.date)}. The balance may hold prepayments that are not listed yet.</>,
+      action: { label: 'Complete the data', onClick: onUploadOpening } }] : []),
     ...(c.unnamed_lines ? [{ key: 'names', text: `${c.unnamed_lines.toLocaleString('id-ID')} journal ${c.unnamed_lines === 1 ? 'line has' : 'lines have'} no ${pihak} name, so the balance cannot be shown per ${pihak} yet.`, action: { label: 'Add the names', onClick: () => setDialog('missing') } }] : []),
     ...(mirip ? [{ key: 'same', text: `${mirip} pair${mirip === 1 ? '' : 's'} of names look like the same ${pihak}.`, action: { label: 'Review names', onClick: () => setDialog('names') } }] : []),
     ...(belumCocok.length ? [{ key: 'pay', text: <>{belumCocok.length} {cfg.settle.toLowerCase()}{belumCocok.length === 1 ? '' : 's'} from journals, {rupiah(-belumCocok.reduce((n, d) => n + d.outstanding, 0))}, not matched with {seSatu} yet.</>, action: { label: `Match ${cfg.settle.toLowerCase()}s`, onClick: () => setDialog('payments') } }] : []),
@@ -63,7 +65,7 @@ export default function LedgerCheckBar({ cfg, clientId, asOf, docs, onUploadOpen
   return (
     <>
     <ControlCard status={c.status} confirmed={c.confirmed} ledger={c.ledger} subledger={c.subledger} difference={c.difference}
-      here={`${cfg.docs} here`} notes={notes} open={open} onToggle={beda ? () => setOpen(o => !o) : undefined}
+      here={`${cfg.docs} here`} updating={ringkas.loading} notes={notes} open={open} onToggle={beda ? () => setOpen(o => !o) : undefined}
       emptyHint={c.unnamed_lines ? null : `The Trial Balance has a balance, but there are no ${cfg.docs.toLowerCase()} here. If it is an opening balance, import the opening ${cfg.docs.toLowerCase()} in Chart of Accounts, Opening Balance.`}>
           <p className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-600">
             {c.accounts.filter(a => Math.abs(a.balance) >= 0.005).map(a => (

@@ -5,6 +5,7 @@
 // (rata-rata bergerak); jurnal INV dibaca GL/FS sebagai sumber "inventory".
 
 import { createV1Api, useV1Data } from '@/lib/v1Api';
+import { readControl, type LedgerLine } from '@/lib/controlStore';
 
 export const INVENTORY_EVENT = 'gouf-inventory-changed';
 const api = createV1Api('/api/v1/asset/inventory', INVENTORY_EVENT);
@@ -202,22 +203,32 @@ export const qty = (n: number | null | undefined) => (n === null || n === undefi
 
 // Upload daftar stok per tanggal (backend modules/assets_and_equity/stock_import_v1.py): menyamakan kartu stok tanpa jurnal.
 export interface StockRow { row: number; code: string; name: string; unit: string; category: string; qty: number; value: number; action: 'new' | 'update' | 'same' }
+/** File yang ternyata buku besar persediaan: hanya dibandingkan dengan jurnal, tidak ada yang disimpan. */
+export interface StockLedger {
+  kind: 'ledger'; ai: boolean; file_name: string; from: string; to: string; difference: number; balance: number;
+  accounts: { code: string; name: string; sheet: string; lines: number; file: number; journals: number; difference: number; balance: number; only_file: LedgerLine[]; only_file_count: number; only_journals: LedgerLine[]; only_journals_count: number }[];
+}
+/** Nilai persediaan per akun per akhir bulan, dari jurnal. */
+export interface InventoryAccounts { as_of: string; months: string[]; accounts: { code: string; name: string; opening: number; months: number[] }[]; total: number; items_value: number; has_items: boolean; first_items: string | null }
+export const fetchInventoryAccounts = (clientId: string, asOf: string, s?: AbortSignal) => api.get<InventoryAccounts>('/stock-list/accounts', { ...c(clientId), as_of: asOf }, s);
 export interface StockPreview {
+  kind: 'list'; ai: boolean;
   file_name: string; sheet: string; sheets: string[] | null; as_of: string | null; as_of_detected: boolean; warehouse: Warehouse | null; later_movement: string | null; total: number; other_warehouses: number;
   ledger: number | null; difference: number | null; counts: Record<StockRow['action'], number>; out_of_stock: number; zero_value: number;
   problems: { row: number; name: string; value: number; reason: string }[]; problem_count: number; problem_value: number; items: StockRow[];
 }
 export interface StockUpload { id: string; document_no: string; file_name: string; as_of: string; value: number; created_at: string; created_by_name: string | null }
 export const stockTemplateUrl = () => `${process.env.NEXT_PUBLIC_API_BASE_URL || ''}/api/v1/asset/inventory/stock-list/template`;
-export const previewStockList = async (clientId: string, file: File, o: { sheet?: string; asOf?: string; warehouseId?: string } = {}) => {
+export const previewStockList = async (clientId: string, file: File, o: { sheet?: string; asOf?: string; warehouseId?: string; ai?: boolean } = {}) => {
   const f = new FormData();
   f.set('client_id', clientId); f.set('file', file);
   if (o.sheet) f.set('sheet', o.sheet);
   if (o.asOf) f.set('as_of', o.asOf);
   if (o.warehouseId) f.set('warehouse_id', o.warehouseId);
-  return (await api.send<StockPreview>('POST', '/stock-list/preview', f, {}, false)).data;
+  if (o.ai) f.set('ai', 'true');
+  return (await readControl<StockPreview | StockLedger>(await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || ''}/api/v1/asset/inventory/stock-list/preview`, { method: 'POST', body: f }))).data;
 };
-export const saveStockList = (clientId: string, p: StockPreview) => api.send<{ document_no: string; items: number; created: number; warehouse: string; as_of: string }>('POST', '/stock-list', {
+export const saveStockList = (clientId: string, p: StockPreview) => api.send<{ document_no: string | null; items: number; created: number; codes: number; warehouse: string; as_of: string }>('POST', '/stock-list', {
   client_id: clientId, file_name: p.file_name, as_of: p.as_of, warehouse_id: p.warehouse?.id ?? null,
   items: p.items.map(({ code, name, unit, category, qty, value }) => ({ code, name, unit, category, qty, value })),
 });

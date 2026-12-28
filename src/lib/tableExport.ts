@@ -7,6 +7,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import ExcelJS from 'exceljs';
+import { ledgerTableXlsx } from './ledgerTableExport';
 import { downloadBlob } from '@/app/transactions/components/exportTemplates/exportExcelShared';
 
 export type ExportFormat = 'pdf' | 'xlsx' | 'csv';
@@ -17,6 +18,8 @@ export interface ExportColumn<T> {
   /** money = angka rupiah 2 desimal, number = angka biasa, text = apa adanya. */
   type?: 'money' | 'number' | 'text';
   width?: number;
+  /** Excel bergaya General Ledger: nilai aslinya (tanggal ISO, pecahan persen) kalau `value` sudah berupa teks untuk layar. */
+  excel?: { type: 'date' | 'percent'; value: (row: T) => string | number | null | undefined };
 }
 
 export interface ExportSpec<T> {
@@ -30,6 +33,8 @@ export interface ExportSpec<T> {
   totals?: Record<string, string | number | null>;
   fileName: string;
   orientation?: 'portrait' | 'landscape';
+  /** 'ledger' = Excel bergaya General Ledger (Fixed Assets, Inventory). PDF dan CSV tidak berubah. */
+  excelStyle?: 'ledger';
 }
 
 const HIJAU: [number, number, number] = [15, 125, 78];
@@ -114,6 +119,7 @@ export function buildTablePdf<T>(s: ExportSpec<T>): jsPDF {
 }
 
 export async function buildTableXlsx<T>(s: ExportSpec<T>): Promise<Blob> {
+  if (s.excelStyle === 'ledger') return ledgerTableXlsx(s);
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(s.title.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Report');
   const n = s.columns.length;

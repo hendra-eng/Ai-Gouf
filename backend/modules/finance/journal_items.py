@@ -64,6 +64,9 @@ class Item:
     pilihan: Optional[str] = None        # id tagihan yang dipilih orang
     tanpa_otomatis: bool = False
     ref: Optional[str] = None            # nomor dokumen asli (No. Invoice di file / Reference di jurnal)
+    asal: Optional[str] = None           # tagihan saldo awal: dari daftar klien (file), buku besar (ledger), atau jurnal (journal)
+    tinjau: Optional[str] = None         # yang perlu diperiksa orang, mis. overpaid
+    tanggal_kira: bool = False
     pasangan: List[Tuple["Item", Decimal, date, bool]] = field(default_factory=list)   # (lawan, nilai, berlaku sejak, pilihan orang)
 
     @property
@@ -232,10 +235,10 @@ def _tambahan(session, kid: str) -> Dict[Tuple[str, str], Any]:
         {"c": kid}).all()}
 
 
-def muat(session, kid: str, sisi: str, pihak_dokumen: Set[str], kode_dokumen: Iterable[str] = (), calon_awal: Iterable[Dict[str, Any]] = ()) -> List[Item]:
+def muat(session, kid: str, sisi: str, pihak_dokumen: Set[str], kode_dokumen: Iterable[str] = (), calon_awal: Iterable[Dict[str, Any]] = (), tanpa_awal: Iterable[str] = ()) -> List[Item]:
     """Semua baris jurnal posted di akun kontrol `sisi`, sudah dipasangkan. `pihak_dokumen` = pihak yang punya invoice / bill:
     transaksi Cash & Bank mereka yang belum ditautkan tetap dilaporkan sebagai selisih, supaya ditautkan ke invoice-nya.
-    `calon_awal` = tagihan saldo awal yang belum disimpan (pratinjau upload)."""
+    `calon_awal` = tagihan saldo awal yang belum disimpan (pratinjau upload); `tanpa_awal` = id yang akan dihapus olehnya."""
     akun = {**{k: "" for k in kode_dokumen if k}, **control_accounts.peta(session, kid)["roles"][sisi]}
     if not akun:
         return []
@@ -265,14 +268,15 @@ def muat(session, kid: str, sisi: str, pihak_dokumen: Set[str], kode_dokumen: It
 
     # Tagihan yang belum lunas per saldo awal.
     awal = [dict(r._mapping) for r in session.execute(text(
-        "SELECT id::text AS id, import_id::text AS import_id, party, document_no, document_date, due_date, amount, account_code, notes FROM finance_opening_items "
+        "SELECT id::text AS id, import_id::text AS import_id, party, document_no, document_date, due_date, amount, account_code, notes, source, review, date_estimated FROM finance_opening_items "
         "WHERE client_id = :c AND side = :s AND deleted_at IS NULL"), {"c": kid, "s": sisi}).all()]
-    diganti = {str(x["id"]) for x in calon_awal}
+    diganti = {str(x["id"]) for x in calon_awal} | set(tanpa_awal)
     for r in [x for x in awal if x["id"] not in diganti] + list(calon_awal):
         t = lain.get((AWAL, r["id"]))
         nama = norm((t[2] if t else None) or r["party"]) or TANPA_NAMA
         hasil.append(Item(AWAL, r["id"], r["import_id"], r["document_no"], None, r["document_date"], sebut.get(nama, nama), Decimal(r["amount"]), r["account_code"],
-                          akun.get(r["account_code"]) or "", r["notes"], (t[3] if t else None) or r["due_date"], t[4] if t else None, bool(t and t[5]), r["document_no"]))
+                          akun.get(r["account_code"]) or "", r["notes"], (t[3] if t else None) or r["due_date"], t[4] if t else None, bool(t and t[5]), r["document_no"],
+                          r.get("source"), r.get("review"), bool(r.get("date_estimated"))))
 
     # Pembayaran yang dicatat di Cash & Bank langsung ke akun kontrol, untuk pihak yang tagihannya memang dari jurnal.
     pihak_jurnal = {i.pihak for i in hasil} - set(pihak_dokumen) - {TANPA_NAMA}
@@ -298,7 +302,7 @@ def ke_dokumen(items: List[Item]) -> List[Any]:
         s = -1 if kredit else 1
         hasil.append(rp.Dok(
             id=i.id, no=i.no, ref_no=(i.ref or "").strip() or None, pihak=i.pihak, npwp=None, tanggal=i.tanggal, jatuh_tempo=i.tempo or i.tanggal,
-            tempo_perkiraan=i.tempo is None, total=i.nilai, akun_kode=i.akun_kode, akun_nama=i.akun_nama, keterangan=i.keterangan,
+            tempo_perkiraan=i.tempo is None, asal=i.asal, tinjau=i.tinjau, tanggal_kira=i.tanggal_kira, total=i.nilai, akun_kode=i.akun_kode, akun_nama=i.akun_nama, keterangan=i.keterangan,
             journal_voucher_no=i.voucher, sumber=i.kind, sumber_id=i.doc_id, kredit=kredit, is_opening_balance=i.kind == AWAL,
             pelunasan=[rp.Pelunasan(tanggal=sejak, nilai=n * s, tx_id=lawan.doc_id, tx_number=lawan.no, status="posted", reversal_date=None,
                                     journal_voucher_no=lawan.voucher, item_id=lawan.id, manual=manual, tanggal_asal=lawan.tanggal)

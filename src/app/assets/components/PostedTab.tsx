@@ -47,7 +47,7 @@ export default function PostedTab({ clientId, clientName, asOf, actions }: { cli
   const ekspor = async (format: ExportFormat) => {
     try {
       await downloadTable(format, {
-        title: 'Posted Fixed Asset Journals', clientName, subtitle: `As of ${fmtDate(asOf)}`, rows: baris, fileName: `Fixed-Asset-Journals-${asOf}`,
+        title: 'Posted Fixed Asset Journals', excelStyle: 'ledger', clientName, subtitle: `As of ${fmtDate(asOf)}`, rows: baris, fileName: `Fixed-Asset-Journals-${asOf}`,
         columns: [
           { header: 'Posting Date', value: (j: Journal) => j.journal_date }, { header: 'Journal No.', value: j => j.journal_no },
           { header: 'Asset Code', value: j => j.asset_code }, { header: 'Asset Name', value: j => j.asset_name },

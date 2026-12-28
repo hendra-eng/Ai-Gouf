@@ -38,6 +38,10 @@ export interface ArApDoc {
   /** document = invoice / bill; lainnya = baris jurnal di akun AR / AP (tidak bisa dilunasi dari halaman ini). */
   source?: 'document' | 'journal_entry' | 'cash_bank' | 'opening';
   source_id?: string;
+  /** Tagihan saldo awal: dari daftar klien, disusun dari buku besar, atau disusun dari pembayaran di jurnal. */
+  origin?: 'file' | 'ledger' | 'journal';
+  review?: 'overpaid' | 'no_bill' | 'old' | null;
+  date_estimated?: boolean;
   /** Jurnal tidak punya jatuh tempo, jadi umurnya belum diketahui. */
   no_due_date?: boolean;
   /** Pembayaran jurnal yang mengurangi tagihan ini (atau tagihan yang dikurangi pembayaran ini). */

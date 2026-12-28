@@ -277,7 +277,11 @@ def pasangkan_item(p: MatchIn, u: Dict[str, Any] = Depends(_SUPERVISOR)):
         if p.mode == "bill":
             if tagih is None or tagih.nilai <= 0:
                 raise bc._Gagal("Choose the bill this payment belongs to.")
-            if tagih.pihak != bayar.pihak:
+            tanpa = [i for i in (tagih, bayar) if i.pihak == ji.TANPA_NAMA]
+            if len(tanpa) == 1:          # yang belum bernama ikut nama pasangannya, supaya orang tidak perlu mengisinya dulu
+                nama = next(i.pihak for i in (tagih, bayar) if i.pihak != ji.TANPA_NAMA)
+                _tulis(session, kid, tanpa[0], u, party=nama)
+            elif tagih.pihak != bayar.pihak:
                 raise bc._Gagal(f"The payment is for {bayar.pihak}, but the bill belongs to {tagih.pihak}. Combine the names first if they are the same.")
         _tulis(session, kid, bayar, u, match_line_id=tagih.id if p.mode == "bill" and tagih else None, no_auto_match=p.mode == "none")
         return {"updated": 1}

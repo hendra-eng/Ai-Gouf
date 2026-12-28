@@ -25,7 +25,7 @@ export function buildReport(d: ReportData): BuiltReport {
     case 'near_end_of_life': {
       const columns: ExportColumn<Row>[] = [
         { header: 'Asset Code', value: s('asset_code') }, { header: 'Asset Name', value: s('name') }, { header: 'Category', value: s('category') },
-        { header: 'Acquisition Date', value: r => fmtDate(r.acquisition_date as string) },
+        { header: 'Acquisition Date', value: r => fmtDate(r.acquisition_date as string), excel: { type: 'date', value: s('acquisition_date') } },
         { header: 'Cost', value: n('cost'), type: 'money' }, { header: 'Accumulated Depreciation', value: n('accumulated_depreciation'), type: 'money' },
         { header: 'Net Book Value', value: n('net_book_value'), type: 'money' },
         ...(d.report_type === 'near_end_of_life'
@@ -68,7 +68,7 @@ export function buildReport(d: ReportData): BuiltReport {
     case 'disposal': {
       const columns: ExportColumn<Row>[] = [
         { header: 'Disposal No.', value: s('disposal_no') }, { header: 'Asset Code', value: s('asset_code') }, { header: 'Asset Name', value: s('name') },
-        { header: 'Disposal Date', value: r => fmtDate(r.disposal_date as string) },
+        { header: 'Disposal Date', value: r => fmtDate(r.disposal_date as string), excel: { type: 'date', value: s('disposal_date') } },
         { header: 'Method', value: r => DISPOSAL_METHOD_LABEL[r.method as DisposalMethod] ?? '' }, { header: 'Buyer / Recipient', value: s('counterparty') },
         { header: 'Cost', value: n('cost'), type: 'money' }, { header: 'Accumulated', value: n('accumulated'), type: 'money' },
         { header: 'Net Book Value', value: n('net_book_value'), type: 'money' }, { header: 'Proceeds', value: n('proceeds'), type: 'money' },
@@ -95,7 +95,7 @@ export function buildReport(d: ReportData): BuiltReport {
 export function exportSpec(d: ReportData, b: BuiltReport, filters: string): ExportSpec<Row> {
   const meta = REPORT_META[d.report_type];
   return {
-    title: meta.title, clientName: d.client_name, subtitle: `Period ${fmtDate(d.period.from)} – ${fmtDate(d.period.to)}`,
+    title: meta.title, excelStyle: 'ledger', clientName: d.client_name, subtitle: `Period ${fmtDate(d.period.from)} – ${fmtDate(d.period.to)}`,
     meta: filters ? [['Filters', filters]] : undefined, columns: b.columns, rows: b.rows, totals: b.totals,
     fileName: `${meta.title.replace(/[^A-Za-z0-9]+/g, '-')}-${d.period.to}`, orientation: b.orientation,
   };

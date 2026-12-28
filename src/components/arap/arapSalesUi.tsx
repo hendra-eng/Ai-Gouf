@@ -62,7 +62,7 @@ export function SettlementBadge({ status }: { status: SettlementStatus }) {
 /** Tagihan / pembayaran yang berasal dari jurnal, bukan dari Sales / Purchase. */
 export function JournalTag({ doc }: { doc: ArApDoc }) {
   if (!doc.source || doc.source === 'document') return null;
-  return <span className="ml-1.5 inline-flex rounded bg-neutral-200 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-neutral-700">{doc.source === 'cash_bank' ? 'Cash & Bank' : doc.source === 'opening' ? 'Opening' : 'Journal'}</span>;
+  return <span className="ml-1.5 inline-flex rounded bg-neutral-200 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-neutral-700">{doc.source === 'cash_bank' ? 'Cash & Bank' : doc.source !== 'opening' ? 'Journal' : doc.origin === 'ledger' ? 'Opening, from ledger' : doc.origin === 'journal' ? 'Opening, from journals' : 'Opening'}</span>;
 }
 
 export function DueDate({ doc }: { doc: ArApDoc }) {

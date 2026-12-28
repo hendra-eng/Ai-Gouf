@@ -7,7 +7,8 @@ import { GL_COLORS, GL_FONT, GL_GRAND_TOTAL_MONEY_FORMAT, GL_MONEY_FORMAT } from
 import { GL_PDF, glPdfMoney } from './glByAccountPdf';
 import { formatAuditTime } from './transactionTime';
 
-// Satu gaya file untuk Trial Balance, Balance Sheet, Profit & Loss, Cash Flow, dan Changes in Equity: sama dengan unduhan
+// Satu gaya file untuk Trial Balance, Balance Sheet, Profit & Loss, Cash Flow, Changes in Equity, dan (Excel saja, lewat
+// ledgerTableExport.ts) Accounts Receivable, Accounts Payable, Inventory, dan Fixed Assets: sama dengan unduhan
 // General Ledger (glDetailExcel.ts, glByAccountPdf.ts). Warna, font, dan format angka diambil dari sana, jadi mengubah gaya
 // GL mengubah semuanya. File ini hanya mengurus tampilan; isinya disusun trialBalanceExport.ts dan statementExport.ts.
 
@@ -22,7 +23,8 @@ export type Kind =
 /** `f` = rumus Excel tanpa "="; {r} = nomor baris sendiri. `fmt` menggantikan format kolom. */
 export interface Cell { v: number | string | null; f?: string; fmt?: 'percent' | 'ratio' }
 export interface Row { kind: Kind; cells: Record<string, Cell>; flagged?: boolean; /** Rincian di bawah baris laporan: menjorok dan bisa dilipat. */ detail?: boolean; /** Tidak ikut di PDF. */ fileOnly?: boolean }
-export interface Column { key: string; header: string; type: 'code' | 'text' | 'money' | 'percent'; width: number; /** Tidak ikut di PDF. */ fileOnly?: boolean;
+export interface Column { key: string; header: string; type: 'code' | 'text' | 'money' | 'percent' | 'number' | 'date'; width: number;
+  /** Kolom 'number': jumlah desimal. */ digits?: number; /** Tidak ikut di PDF. */ fileOnly?: boolean;
   /** Excel: judul bersama di atas beberapa kolom (mis. nama bulan), `short` = judul kolomnya di bawah itu. */ band?: string; short?: string }
 export interface Model {
   sheet: string; columns: Column[]; rows: Row[];
@@ -41,7 +43,9 @@ const RED = 'FFB91C1C';
 const PERCENT = '0.0%;-0.0%;"-"';
 const amount = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const solid = (argb: string): ExcelJS.Fill => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
-const isNumeric = (c: Column) => c.type === 'money' || c.type === 'percent';
+const isNumeric = (c: Column) => c.type === 'money' || c.type === 'percent' || c.type === 'number';
+const centered = (c: Column) => c.type === 'code' || c.type === 'date';
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const strong = (k: Kind) => k === 'total' || k === 'grand';
 
 /**
@@ -64,7 +68,7 @@ async function buildExcel(m: Model, r: PrintReport, printedAt: string): Promise<
   const n = m.columns.length;
   ws.columns = m.columns.map(c => ({ key: c.key, width: Math.max(Math.ceil(c.header.length * 1.05) + 5, c.type === 'percent' ? c.width : c.type === 'money'
     ? Math.min(30, m.rows.reduce((w, x) => { const v = x.cells[c.key]?.v; return typeof v === 'number' ? Math.max(w, amount.format(v).length + 2) : w; }, c.width))
-    : Math.min(60, m.rows.reduce((w, x) => (x.kind === 'section' ? w : Math.max(w, String(x.cells[c.key]?.v ?? '').length + (x.detail ? 6 : 3))), c.type === 'code' ? c.width : 24))) }));
+    : Math.min(60, m.rows.reduce((w, x) => (x.kind === 'section' ? w : Math.max(w, String(x.cells[c.key]?.v ?? '').length + (x.detail ? 6 : 3))), c.type === 'text' ? 24 : c.width))) }));
   // Tabel yang dicetak beberapa halaman ke samping: judul tidak digabung melewati halaman pertama.
   const wide = (m.pagesWide ?? 1) > 1, titleSpan = wide ? Math.min(n, 8) : n;
   const text = (value: string, size: number, height: number, bold = false, italic = false, muted = false) => {
@@ -131,16 +135,19 @@ async function buildExcel(m: Model, r: PrintReport, printedAt: string): Promise<
       const value = d?.v ?? null;
       if (d?.f && typeof value === 'number') cell.value = { formula: d.f.replaceAll('{r}', String(row.number)), result: value };
       // Sel kosong pada baris akun ditulis "-" seperti di General Ledger.
+      else if (c.type === 'date' && typeof value === 'string' && ISO_DATE.test(value)) cell.value = new Date(`${value}T00:00:00Z`);
       else cell.value = value === null && x.kind === 'account' && c.key !== 'note' ? '-' : value;
       const red = x.flagged && m.redKeys?.includes(c.key);
       cell.font = { name: GL_FONT, size: 11, bold: isStrong || x.kind === 'line', italic: x.kind === 'auto' || x.kind === 'sub', color: { argb: red ? RED : GL_COLORS.text } };
       cell.fill = solid(fill);
-      cell.alignment = { horizontal: isNumeric(c) ? 'right' : c.type === 'code' ? 'center' : 'left', vertical: 'middle', wrapText: false, shrinkToFit: false,
+      cell.alignment = { horizontal: isNumeric(c) ? 'right' : centered(c) ? 'center' : 'left', vertical: 'middle', wrapText: false, shrinkToFit: false,
         ...(c.key === 'note' || (x.detail && c.key === 'name') ? { indent: 1 } : {}) };
       const fmt = d?.fmt ?? (c.type === 'percent' ? 'percent' : null);
       if (fmt === 'percent') cell.numFmt = PERCENT;
       else if (fmt === 'ratio') cell.numFmt = '0.00;-0.00;"-"';
       else if (c.type === 'money') cell.numFmt = x.kind === 'grand' ? GL_GRAND_TOTAL_MONEY_FORMAT : GL_MONEY_FORMAT;
+      else if (c.type === 'date') cell.numFmt = 'dd/mm/yyyy';
+      else if (c.type === 'number') { const d0 = `#,##0${c.digits ? `.${'0'.repeat(c.digits)}` : ''}`; cell.numFmt = `${d0};-${d0};${x.kind === 'grand' ? d0 : '"-"'}`; }
       // Garis tipis di awal tiap blok kolom (tiap bulan) supaya mudah dibaca ke samping.
       const edge = c.band && m.columns[i - 1]?.band !== c.band;
       if (x.kind === 'grand' || edge) cell.border = { ...(x.kind === 'grand' ? { top: { style: 'thin', color: { argb: GL_COLORS.border } } } : {}), ...(edge ? { left: { style: 'thin', color: { argb: GL_COLORS.border } } } : {}) };

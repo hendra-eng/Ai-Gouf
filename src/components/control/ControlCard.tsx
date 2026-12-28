@@ -33,13 +33,14 @@ export function ControlCardLoading() {
   );
 }
 
-export default function ControlCard({ status, confirmed, ledger, subledger, difference, here, emptyHint, notes = [], open, onToggle, children }: {
+export default function ControlCard({ status, confirmed, ledger, subledger, difference, here, emptyHint, updating, notes = [], open, onToggle, children }: {
   status: ControlStatus; confirmed: boolean; ledger: number; subledger: number; difference: number;
   /** Nama angka di halaman ini, mis. "Vendor details". */
   here: string;
   /** Yang perlu dilakukan kalau Trial Balance bersaldo tetapi halaman ini kosong. */
   emptyHint: React.ReactNode;
-  notes?: ControlNote[]; open?: boolean; onToggle?: () => void; children?: React.ReactNode;
+  /** Angkanya sedang dihitung ulang sesudah ada yang disimpan. */
+  updating?: boolean; notes?: ControlNote[]; open?: boolean; onToggle?: () => void; children?: React.ReactNode;
 }) {
   const bad = status === 'difference' || status === 'no_details';
   const judul = status === 'matched' ? 'Matches the Trial Balance' : status === 'difference' ? 'Different from the Trial Balance'
@@ -56,6 +57,7 @@ export default function ControlCard({ status, confirmed, ledger, subledger, diff
       <div className="flex flex-wrap items-center gap-x-8 gap-y-3 px-5 py-3.5">
         <p className="flex min-w-[15rem] flex-1 items-center gap-2 text-sm font-semibold text-neutral-900">
           <Icon size={17} className={`shrink-0 ${status === 'matched' ? 'text-emerald-600' : bad ? 'text-amber-600' : 'text-neutral-400'}`} /> {judul}
+          {updating && <span role="status" className="ml-2 inline-flex items-center gap-1.5 text-xs font-normal text-neutral-500"><Loader2 size={13} className="animate-spin" /> Updating the figures…</span>}
         </p>
         {status !== 'not_set' && status !== 'empty' && (
           <div className="grid grid-cols-2 gap-x-8 gap-y-2 sm:grid-cols-3">

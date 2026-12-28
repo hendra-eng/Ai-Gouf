@@ -39,11 +39,18 @@ export interface PartyNames {
 export interface NameFile { id: string; file_name: string; uploaded_at: string; lines: number; available: boolean }
 export interface NameResult { lines: number; filled: number; missing_files: string[]; failed_files: string[] }
 
+/** Kesalahan dari backend beserta kodenya, supaya layar bisa menawarkan langkah berikutnya. */
+export class ControlError extends Error {
+  constructor(message: string, readonly code: string, readonly detail?: { ai?: boolean }) { super(message); }
+}
+
+export const readControl = <T,>(res: Response) => baca<T>(res);
+
 async function baca<T>(res: Response): Promise<{ data: T; message: string }> {
   const json = await res.json().catch(() => null);
   if (!res.ok || !json || json.status !== 'success') {
     const d = json?.detail;
-    throw new Error(json?.message || (typeof d === 'string' ? d : '') || (res.status === 403 ? 'Your account does not have access to do this.' : `Request failed (${res.status})`));
+    throw new ControlError(json?.message || (typeof d === 'string' ? d : '') || (res.status === 403 ? 'Your account does not have access to do this.' : `Request failed (${res.status})`), json?.errors?.code ?? '', json?.errors?.detail);
   }
   return { data: json.data as T, message: json.message };
 }
@@ -83,23 +90,54 @@ export const readNamesFromFiles = (clientId: string, file?: File) => {
   return kirim<NameResult>('POST', '/names/read', f);
 };
 
-// Invoice / bill yang belum lunas per saldo awal (backend modules/finance/opening_items_v1.py). Tidak ada jurnal baru.
-export interface OpeningRow { row: number; party: string; number: string; date: string; due_date: string | null; amount: number; account: string; notes: string; action: 'new' | 'update' | 'same' }
+// Rincian saldo awal AR / AP (backend modules/finance/opening_items_v1.py). Tidak ada jurnal baru.
+/** file = daftar dari klien, ledger = disusun dari buku besar, journal = disusun dari pembayaran di jurnal. */
+export type OpeningSource = 'file' | 'ledger' | 'journal';
+export type OpeningReview = 'overpaid' | 'no_bill' | 'old';
+export interface OpeningRow {
+  row: number; party: string; number: string; date: string; due_date: string | null; amount: number; account: string; notes: string; review: OpeningReview | null; estimated: boolean;
+  action: 'new' | 'update' | 'same' | 'keep' | 'ask'; maybe: { id: string; number: string; date: string; party: string } | null;
+}
+export interface LedgerLine { date: string; amount: number; number: string; description: string }
+export interface LedgerCompare {
+  from: string; to: string; file: number; journals: number; difference: number; only_file: LedgerLine[]; only_file_count: number; only_file_total: number; only_journals: LedgerLine[]; only_journals_count: number; only_journals_total: number;
+}
 export interface OpeningPreview {
-  file_name: string; sheet: string; sheets: string[] | null; as_of: string; has_party: boolean; total: number; already_there: number; already_there_count: number; ledger: number; difference: number;
-  matched_payments: number; matched_amount: number; no_name: number; counts: Record<OpeningRow['action'], number>; problems: { row: number; name: string; reason: string }[]; problem_count: number; items: OpeningRow[];
+  file_name: string; source: OpeningSource; ai: boolean; sheet: string | null; sheets: string[] | null; as_of: string; has_party: boolean; complete: boolean; total: number; already_there: number; already_there_count: number; ledger: number; difference: number;
+  matched_payments: number; matched_amount: number; no_name: number; counts: Record<OpeningRow['action'], number>; replaced: number; removed: { count: number; amount: number };
+  reading: { documents: number; settled: number; by_number: number; by_amount: number; to_check: number } | null; compare: LedgerCompare | null; unclear: number;
+  problems: { row: number; name: string; reason: string }[]; problem_count: number; items: OpeningRow[];
+}
+export interface OpeningSummary {
+  as_of: string; ledger: number; listed: number; difference: number; sources: { source: OpeningSource; count: number; amount: number }[]; to_check: number; no_name: number; from_journals: { count: number; amount: number }; ai: boolean;
 }
 export interface OpeningUpload { id: string; file_name: string; count: number; amount: number; created_at: string; created_by_name: string | null }
+export interface OpeningSaved { import_id: string | null; created: number; updated: number; unchanged: number; kept: number; named: number; removed: number }
 export const openingTemplateUrl = (side: ArApSide) => `${URL_CONTROL}/opening/template?side=${side}`;
-export const previewOpening = async (side: ArApSide, clientId: string, file: File, sheet?: string) => {
+export const fetchOpeningSummary = (side: ArApSide, clientId: string, signal?: AbortSignal) => ambil<OpeningSummary>('/opening/summary', { client_id: clientId, side }, signal);
+export const previewOpening = async (side: ArApSide, clientId: string, file: File, o: { sheet?: string; ai?: boolean } = {}) => {
   const f = new FormData();
   f.set('client_id', clientId); f.set('side', side); f.set('file', file);
-  if (sheet) f.set('sheet', sheet);
+  if (o.sheet) f.set('sheet', o.sheet);
+  if (o.ai) f.set('ai', 'true');
   return (await baca<OpeningPreview>(await fetch(`${URL_CONTROL}/opening/preview`, { method: 'POST', body: f }))).data;
 };
-export const saveOpening = (side: ArApSide, clientId: string, p: OpeningPreview) => kirim<{ import_id: string | null; created: number; updated: number; unchanged: number }>('POST', '/opening', {
-  client_id: clientId, side, file_name: p.file_name,
-  items: p.items.map(({ party, number, date, due_date, amount, account, notes }) => ({ party, number, date, due_date, amount, account, notes })),
+export const previewFromJournals = (side: ArApSide, clientId: string) => ambil<OpeningPreview>('/opening/from-journals', { client_id: clientId, side });
+/** `same` = jawaban untuk nomor yang mirip: true = invoice yang sama, false = invoice lain. */
+export const saveOpening = (side: ArApSide, clientId: string, p: OpeningPreview, same: Record<number, boolean>) => kirim<OpeningSaved>('POST', '/opening', {
+  client_id: clientId, side, file_name: p.file_name, source: p.source,
+  items: p.items.map((i, n) => ({ party: i.party, number: i.number, date: i.date, due_date: i.due_date, amount: i.amount, account: i.account, notes: i.notes, review: i.review, estimated: i.estimated,
+    ...(i.action === 'ask' ? (same[n] ?? true) ? { same_as: i.maybe?.id } : { different: true } : {}) })),
 });
 export const fetchOpeningUploads = (side: ArApSide, clientId: string, signal?: AbortSignal) => ambil<OpeningUpload[]>('/opening', { client_id: clientId, side }, signal);
 export const removeOpeningUpload = (clientId: string, id: string) => kirim<{ removed: number }>('DELETE', `/opening/${id}?${new URLSearchParams({ client_id: clientId })}`, undefined);
+
+/** Baris yang perlu diperiksa orang: kelebihan bayar, pembayaran tanpa tagihan, tagihan yang sangat lama. */
+export interface CheckBill { id: string; number: string; date: string; open: number; party: string }
+export interface CheckLine { id: string; kind: string; number: string; date: string; party: string; amount: number; reason: OpeningReview; origin: OpeningSource | null; notes: string; same_amount: CheckBill[] }
+export interface CheckList { items: CheckLine[]; count: number; amount: number; ai: boolean }
+export interface AiSuggestion { id: string; kind: 'match' | 'name'; bill: CheckBill | null; party: string | null; reason: string }
+export const fetchToCheck = (side: ArApSide, clientId: string, signal?: AbortSignal) => ambil<CheckList>('/opening/to-check', { client_id: clientId, side }, signal);
+export const markChecked = (side: ArApSide, clientId: string, ids: string[]) => kirim<{ updated: number }>('POST', '/opening/checked', { client_id: clientId, side, ids });
+export const askAiSuggestions = async (side: ArApSide, clientId: string) =>
+  (await baca<{ items: AiSuggestion[]; read: number }>(await fetch(`${URL_CONTROL}/opening/ai-suggestions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id: clientId, side }) }))).data;

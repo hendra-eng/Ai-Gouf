@@ -27,7 +27,7 @@ export function invColumns(d: InvReport): BuiltInvReport {
       ], totals: { 'Item Code': 'Total', 'Closing Value (Rp)': jumlah(rows, 'closing_value') } };
     case 'stock_card':
       return { orientation: 'landscape', columns: [
-        { header: 'Date', value: r => (r.date ? fmtDate(r.date as string) : '') }, { header: 'Reference', value: s('reference_no') },
+        { header: 'Date', value: r => (r.date ? fmtDate(r.date as string) : ''), excel: { type: 'date', value: s('date') } }, { header: 'Reference', value: s('reference_no') },
         { header: 'Type', value: r => (r.type === 'opening_balance' ? 'Opening balance' : String(r.type ?? '')) }, { header: 'Warehouse', value: s('warehouse') },
         { header: 'In', value: n('qty_in'), type: 'number' }, { header: 'Out', value: n('qty_out'), type: 'number' }, { header: 'Unit Cost', value: n('unit_cost'), type: 'money' },
         { header: 'Value In', value: n('value_in'), type: 'money' }, { header: 'Value Out', value: n('value_out'), type: 'money' },
@@ -49,11 +49,11 @@ export function invColumns(d: InvReport): BuiltInvReport {
     case 'category_summary':
       return { orientation: 'portrait', columns: [
         { header: 'Category', value: s('category') }, { header: 'Items', value: n('item_count'), type: 'number' }, { header: 'Qty on Hand', value: n('qty'), type: 'number' },
-        { header: 'Inventory Value (Rp)', value: n('value'), type: 'money' }, { header: '% of Total', value: r => `${(r.pct as number).toFixed(2)}%` },
+        { header: 'Inventory Value (Rp)', value: n('value'), type: 'money' }, { header: '% of Total', value: r => `${(r.pct as number).toFixed(2)}%`, excel: { type: 'percent', value: r => (r.pct as number) / 100 } },
       ], totals: { Category: 'Total', Items: jumlah(rows, 'item_count'), 'Qty on Hand': jumlah(rows, 'qty'), 'Inventory Value (Rp)': jumlah(rows, 'value'), '% of Total': '100.00%' } };
     case 'movement':
       return { orientation: 'landscape', columns: [
-        { header: 'Date', value: r => fmtDate(r.date as string) }, { header: 'Reference', value: s('reference_no') }, { header: 'Item Code', value: s('item_code') },
+        { header: 'Date', value: r => fmtDate(r.date as string), excel: { type: 'date', value: s('date') } }, { header: 'Reference', value: s('reference_no') }, { header: 'Item Code', value: s('item_code') },
         { header: 'Item Name', value: s('item_name') }, { header: 'Type', value: r => MOVEMENT_LABEL[r.type as MovementType] + (r.is_reversal ? ' (void)' : '') },
         { header: 'In', value: r => (r.qty_in as number) || null, type: 'number' }, { header: 'Out', value: r => (r.qty_out as number) || null, type: 'number' },
         { header: 'Balance', value: n('balance'), type: 'number' }, { header: 'Unit Cost', value: n('unit_cost'), type: 'money' },
@@ -61,14 +61,14 @@ export function invColumns(d: InvReport): BuiltInvReport {
       ] };
     case 'adjustment':
       return { orientation: 'landscape', columns: [
-        { header: 'Date', value: r => fmtDate(r.date as string) }, { header: 'Reference', value: s('doc_no') }, { header: 'Item Code', value: s('item_code') },
+        { header: 'Date', value: r => fmtDate(r.date as string), excel: { type: 'date', value: s('date') } }, { header: 'Reference', value: s('doc_no') }, { header: 'Item Code', value: s('item_code') },
         { header: 'Item Name', value: s('item_name') }, { header: 'Qty', value: n('quantity'), type: 'number' }, { header: 'Unit Cost', value: n('unit_cost'), type: 'money' },
         { header: 'Value (Rp)', value: n('amount'), type: 'money' }, { header: 'Reason', value: r => (r.reason ? REASON_LABEL[r.reason as AdjustmentReason] : '') },
         { header: 'Location', value: s('from_warehouse') }, { header: 'Status', value: s('status') }, { header: 'Created By', value: s('created_by') },
       ], totals: { Date: 'Total', 'Value (Rp)': jumlah(rows, 'amount') } };
     case 'transfer':
       return { orientation: 'landscape', columns: [
-        { header: 'Date', value: r => fmtDate(r.date as string) }, { header: 'Reference', value: s('doc_no') }, { header: 'Item Code', value: s('item_code') },
+        { header: 'Date', value: r => fmtDate(r.date as string), excel: { type: 'date', value: s('date') } }, { header: 'Reference', value: s('doc_no') }, { header: 'Item Code', value: s('item_code') },
         { header: 'Item Name', value: s('item_name') }, { header: 'Qty', value: n('quantity'), type: 'number' }, { header: 'Value (Rp)', value: n('amount'), type: 'money' },
         { header: 'From', value: s('from_warehouse') }, { header: 'To', value: s('to_warehouse') }, { header: 'Status', value: s('status') }, { header: 'Created By', value: s('created_by') },
       ] };
@@ -85,7 +85,7 @@ export function invSpec(d: InvReport, b: BuiltInvReport, filters: string): Expor
   const meta = INV_REPORTS.find(r => r.type === d.report_type)!;
   const titik = ['valuation', 'category_summary', 'stock_aging', 'low_stock'].includes(d.report_type);
   return {
-    title: d.report_type === 'stock_card' && d.item ? `Stock Card — ${d.item.code} ${d.item.name}` : meta.label, clientName: d.client_name,
+    title: d.report_type === 'stock_card' && d.item ? `Stock Card — ${d.item.code} ${d.item.name}` : meta.label, excelStyle: 'ledger', clientName: d.client_name,
     subtitle: titik ? `Per ${fmtDateLong(d.period.to)}` : `Period ${fmtDate(d.period.from)} – ${fmtDate(d.period.to)}`,
     meta: [['Currency', 'IDR'], ...(filters ? [['Filters', filters] as [string, string]] : [])], columns: b.columns, rows: d.rows, totals: b.totals,
     fileName: `${meta.label.replace(/[^A-Za-z0-9]+/g, '-')}-${d.period.to}`, orientation: b.orientation,

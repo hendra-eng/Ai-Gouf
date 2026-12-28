@@ -62,7 +62,7 @@ export default function RegisterTab({ clientId, clientName, asOf, actions }: { c
   const ekspor = async (format: ExportFormat) => {
     try {
       await downloadTable(format, {
-        title: 'Fixed Asset Register', clientName, subtitle: `As of ${fmtDate(asOf)}`, columns: REGISTER_COLUMNS, rows: baris,
+        title: 'Fixed Asset Register', excelStyle: 'ledger', clientName, subtitle: `As of ${fmtDate(asOf)}`, columns: REGISTER_COLUMNS, rows: baris,
         totals: { 'Asset Code': 'Total', Cost: baris.reduce((n, a) => n + a.cost, 0),
           'Accumulated Depreciation': baris.reduce((n, a) => n + a.accumulated_depreciation, 0), 'Net Book Value': baris.reduce((n, a) => n + a.net_book_value, 0) },
         fileName: `Fixed-Asset-Register-${asOf}`, orientation: 'landscape',

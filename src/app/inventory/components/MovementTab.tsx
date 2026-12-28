@@ -49,7 +49,7 @@ export default function MovementTab({ clientId, clientName, asOf, actions }: { c
   const ekspor = async (f: ExportFormat) => {
     try {
       await downloadTable<Movement>(f, {
-        title: 'Stock Movement', clientName, subtitle: `${fmtDate(dari)} – ${fmtDate(sampai)}`, rows, fileName: `Stock-Movement-${dari}-${sampai}`, orientation: 'landscape',
+        title: 'Stock Movement', excelStyle: 'ledger', clientName, subtitle: `${fmtDate(dari)} – ${fmtDate(sampai)}`, rows, fileName: `Stock-Movement-${dari}-${sampai}`, orientation: 'landscape',
         columns: [
           { header: 'Date', value: m => m.date }, { header: 'Reference No.', value: m => m.reference_no }, { header: 'Item Code', value: m => m.item_code },
           { header: 'Item Name', value: m => m.item_name }, { header: 'Type', value: m => MOVEMENT_LABEL[m.type] + (m.is_reversal ? ' (void)' : '') },

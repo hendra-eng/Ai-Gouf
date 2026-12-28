@@ -92,6 +92,10 @@ _KUNCI_GENERASI = _threading_gen.Lock()
 _POLA_TULIS = _re_gen.compile(r"^\s*(?:/\*.*?\*/\s*)*(?:insert|update|delete|truncate|copy|merge|alter|drop|create|with|call|do)\b", _re_gen.I | _re_gen.S)
 
 
+# Rincian AR / AP yang bukan jurnal (nama, pasangan, tagihan saldo awal): buku besar tidak berubah, jadi hitungannya tidak perlu diulang.
+_BUKAN_BUKU = _re_gen.compile(r"^\s*(?:insert\s+into|update|delete\s+from)\s+(?:finance_opening_items|finance_journal_items|finance_party_aliases|finance_party_not_same)\b", _re_gen.I)
+
+
 def generasi_data() -> int:
     return _GENERASI_DATA
 
@@ -104,7 +108,7 @@ def tandai_data_berubah() -> None:
 
 @_sa_event.listens_for(engine, "before_cursor_execute")
 def _deteksi_penulisan(conn, cursor, statement, parameters, context, executemany):
-    if _POLA_TULIS.match(statement or ""):
+    if _POLA_TULIS.match(statement or "") and not _BUKAN_BUKU.match(statement):
         conn.info["fs_tulis_belum_commit"] = True
 
 

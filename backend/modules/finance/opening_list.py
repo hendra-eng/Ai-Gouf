@@ -44,14 +44,17 @@ _TOTAL = re.compile(r"\s*(grand |sub ?)?(total|jumlah|saldo akhir)\b", re.I)
 def _judul(rows: List[Tuple[Any, ...]]) -> Optional[Tuple[int, Dict[str, int]]]:
     terbaik = None
     for i, r in enumerate(rows[:al.BARIS_JUDUL]):
+        isi = {norm(c) for c in r if isinstance(c, str)}
+        if isi & {"debit", "debet"} and isi & {"kredit", "credit"}:      # buku besar, bukan daftar tagihan (ledger_items.py)
+            return None
         k = al._kolom(r, _KOLOM)
         if "number" in k and "date" in k and ("outstanding" in k or "total" in k) and (terbaik is None or len(k) > len(terbaik[1])):
             terbaik = (i, k)
     return terbaik
 
 
-def baca_baris(rows: List[Tuple[Any, ...]], bernama: bool = True, awal: bool = False) -> Optional[Dict[str, Any]]:
-    ketemu = _judul(rows)
+def baca_baris(rows: List[Tuple[Any, ...]], bernama: bool = True, awal: bool = False, ketemu: Optional[Tuple[int, Dict[str, int]]] = None) -> Optional[Dict[str, Any]]:
+    ketemu = ketemu or _judul(rows)
     # Sheet yang namanya tidak menyebut piutang / hutang harus jelas-jelas berisi sisa tagihan: buku besar pun punya nomor, tanggal, dan nilai.
     if ketemu is None or (not bernama and not {"outstanding", "party"} <= set(ketemu[1])):
         return None
@@ -84,6 +87,21 @@ def baca_baris(rows: List[Tuple[Any, ...]], bernama: bool = True, awal: bool = F
         isi.append({"row": no, "party": nama[:200], "number": nomor[:100], "date": tgl, "due_date": tempo if tempo and tempo >= tgl else None, "amount": nilai,
                     "account": _kode(ambil(r, "account")), "notes": teks(ambil(r, "notes"))[:500]})
     return {"items": isi, "problems": masalah, "has_party": "party" in k or bool(pihak)} if isi or masalah else None
+
+
+def baca_susunan(raw: bytes, susunan: Dict[str, Any]) -> Dict[str, Any]:
+    """Daftar dengan susunan kolom yang ditentukan dari luar (bantuan AI): {sheet, header_row, columns}. Angkanya tetap dibaca dari file."""
+    b = al._buka(raw)
+    try:
+        ws = b[susunan["sheet"]]
+        ws.reset_dimensions()
+        rows = [tuple(r[:al.MAKS_KOLOM]) for _, r in zip(range(al.MAKS_BARIS * 3), ws.iter_rows(values_only=True))]
+    finally:
+        b.close()
+    isi = baca_baris(rows, ketemu=(susunan["header_row"], susunan["columns"]))
+    if not isi or not isi["items"]:
+        raise al.TidakTerbaca("No unpaid documents were found with that layout.")
+    return {**isi, "sheet": susunan["sheet"], "sheets": [susunan["sheet"]]}
 
 
 def baca(raw: bytes, sisi: str, sheet: Optional[str] = None) -> Dict[str, Any]:

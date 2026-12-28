@@ -5,15 +5,50 @@
 
 import React, { useState } from 'react';
 import { toast } from 'sonner';
-import { CheckCircle2, Loader2 } from 'lucide-react';
+import { CheckCircle2, Loader2, Sparkles } from 'lucide-react';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import { jamak, listThCls, peringatanCls, toneSelisih, UploadDrop, UploadFigures, UploadHistory, UploadProblems, useFilePicker } from '@/components/shared/ListUploadParts';
 import { Dialog } from '@/components/arap/JournalItemDialogs';
 import { btnOutline, btnPrimary, btnSmall, inputCls } from '@/components/arap/arapSalesUi';
+import { LedgerLines } from '@/components/control/LedgerCompareView';
+import { ControlError } from '@/lib/controlStore';
 import { fmtDate, rupiah } from '@/lib/receivablesPayablesStore';
-import { fetchStockUploads, fetchWarehouses, previewStockList, qty, saveStockList, stockTemplateUrl, useInvData, voidDocument, type StockPreview, type StockUpload, type Warehouse } from '@/lib/inventoryStore';
+import { fetchStockUploads, fetchWarehouses, previewStockList, qty, saveStockList, stockTemplateUrl, useInvData, voidDocument, type StockLedger, type StockPreview, type StockUpload, type Warehouse } from '@/lib/inventoryStore';
 
 const BATAS_TAMPIL = 300;
+
+/** Buku besar persediaan dari klien: dicocokkan per akun dengan jurnal. Tidak memuat jumlah barang, jadi tidak ada yang disimpan. */
+function LedgerResult({ data }: { data: StockLedger }) {
+  const [buka, setBuka] = useState<string | null>(null);
+  const beda = data.accounts.filter(a => Math.abs(a.difference) >= 1 || a.only_file_count + a.only_journals_count > 0);
+  return (
+    <div className="space-y-4">
+      <p className="flex items-start gap-2 text-sm font-semibold text-neutral-900">{!beda.length && <CheckCircle2 size={18} className="shrink-0 text-emerald-600" />}
+        {beda.length ? `${beda.length} of ${jamak(data.accounts.length, 'account')} in ${data.file_name} are not the same as the journals` : `${data.file_name} is an inventory ledger, and it is the same as the journals in every account`}</p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px]">
+          <thead><tr>{['Account', 'Lines', 'Movement in the file', 'Movement in the journals', 'Difference', `Balance on ${fmtDate(data.to)}`].map((x, i) => <th key={i} className={`${listThCls} ${i ? 'text-right' : 'text-left'}`}>{x}</th>)}</tr></thead>
+          <tbody>{data.accounts.map(a => {
+            const n = a.only_file_count + a.only_journals_count;
+            return (
+              <React.Fragment key={a.code}>
+                <tr className="border-b border-neutral-200 tabular-nums">
+                  <td className="px-3 py-1.5"><span className="font-medium">{a.name}</span>{n > 0 && <button type="button" aria-expanded={buka === a.code} onClick={() => setBuka(b => (b === a.code ? null : a.code))} className="ml-2 font-semibold underline underline-offset-2">{buka === a.code ? 'Hide' : jamak(n, 'different line')}</button>}</td>
+                  <td className="px-3 py-1.5 text-right">{a.lines.toLocaleString('id-ID')}</td><td className="whitespace-nowrap px-3 py-1.5 text-right">{rupiah(a.file)}</td><td className="whitespace-nowrap px-3 py-1.5 text-right">{rupiah(a.journals)}</td>
+                  <td className={`whitespace-nowrap px-3 py-1.5 text-right font-semibold ${toneSelisih(a.difference)}`}>{rupiah(a.difference)}</td><td className="whitespace-nowrap px-3 py-1.5 text-right">{rupiah(a.balance)}</td>
+                </tr>
+                {buka === a.code && <tr><td colSpan={6} className="bg-neutral-50 px-3 py-3"><div className="grid grid-cols-1 gap-6 md:grid-cols-2"><LedgerLines title="Only in the file" lines={a.only_file} count={a.only_file_count} /><LedgerLines title="Only in the journals" lines={a.only_journals} count={a.only_journals_count} /></div></td></tr>}
+              </React.Fragment>
+            );
+          })}
+            <tr className="border-t border-neutral-800 font-semibold tabular-nums"><td className="px-3 py-1.5" colSpan={4}>Total</td><td className={`px-3 py-1.5 text-right ${toneSelisih(data.difference)}`}>{rupiah(data.difference)}</td><td className="whitespace-nowrap px-3 py-1.5 text-right">{rupiah(data.balance)}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="max-w-[75ch] text-sm text-neutral-700">Nothing has to be saved. {beda.length ? 'Ask the client about the different lines, then correct the journals if needed.' : 'The values are already in the journals, and the Overview shows them per account for every month.'} A ledger has no quantities, so the item list still needs a stock list with the quantity and value per item. A list from any month works as the starting point.</p>
+    </div>
+  );
+}
 
 export default function StockListUpload({ clientId, onClose, onOpenItems }: { clientId: string; onClose: () => void; onOpenItems: () => void }) {
   const riwayat = useInvData<StockUpload[]>(`stock-uploads:${clientId}`, s => fetchStockUploads(clientId, s), []);
@@ -22,17 +57,19 @@ export default function StockListUpload({ clientId, onClose, onOpenItems }: { cl
   const [data, setData] = useState<StockPreview | null>(null);
   const [sheets, setSheets] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [hasil, setHasil] = useState<{ document_no: string; items: number; created: number; warehouse: string; as_of: string } | null>(null);
+  const [error, setError] = useState<{ text: string; ai: boolean } | null>(null);
+  const [buku, setBuku] = useState<StockLedger | null>(null);
+  const [hasil, setHasil] = useState<{ document_no: string | null; codes: number; items: number; created: number; warehouse: string; as_of: string } | null>(null);
   const [daftar, setDaftar] = useState(false);
 
-  const baca = async (f: File, o: { sheet?: string; asOf?: string; warehouseId?: string } = {}) => {
-    setBusy('read'); setError(null); setFile(f);
+  const baca = async (f: File, o: { sheet?: string; asOf?: string; warehouseId?: string; ai?: boolean } = {}) => {
+    setBusy(o.ai ? 'ai' : 'read'); setError(null); setBuku(null); setFile(f);
     try {
       const d = await previewStockList(clientId, f, o);
+      if (d.kind === 'ledger') { setData(null); setBuku(d); return; }
       if (d.sheets) setSheets(d.sheets);
       setData(d);
-    } catch (e) { setError((e as Error).message); if (!Object.keys(o).length) setData(null); } finally { setBusy(null); }
+    } catch (e) { setError({ text: (e as Error).message, ai: e instanceof ControlError && e.code === 'NO_LIST' && !!e.detail?.ai }); if (!Object.keys(o).length) setData(null); } finally { setBusy(null); }
   };
   const ulang = (o: { sheet?: string; asOf?: string; warehouseId?: string }) => file && data && void baca(file, { sheet: data.sheet, asOf: data.as_of_detected ? undefined : data.as_of ?? undefined, warehouseId: data.warehouse?.id, ...o });
   const pilih = useFilePicker(f => void baca(f), 'Stock list file');
@@ -53,25 +90,30 @@ export default function StockListUpload({ clientId, onClose, onOpenItems }: { cl
     return (
       <Dialog title="Stock list saved" onClose={onClose} footer={<button type="button" onClick={onOpenItems} className={btnPrimary}>Open Item List</button>}>
         <p className="flex items-center gap-2 text-sm font-semibold text-neutral-900"><CheckCircle2 size={18} className="shrink-0 text-emerald-600" />
-          Stock of {jamak(hasil.items, 'item')} recorded in {hasil.warehouse} on {fmtDate(hasil.as_of)} ({hasil.document_no})</p>
+          {hasil.items ? `Stock of ${jamak(hasil.items, 'item')} recorded in ${hasil.warehouse} on ${fmtDate(hasil.as_of)} (${hasil.document_no})` : 'The stock was already the same'}{hasil.codes ? `. ${jamak(hasil.codes, 'item')} now ${hasil.codes === 1 ? 'has its' : 'have their'} own code` : ''}</p>
         <p className="mt-3 max-w-[75ch] text-sm text-neutral-700">No journal was made. At the end of the next month, upload the new list: only the changes are recorded.</p>
       </Dialog>
     );
   }
 
   return (
-    <Dialog wide={!!data} title="Upload stock list" onClose={onClose}
+    <Dialog wide={!!data || !!buku} title="Upload stock list" onClose={onClose}
       description="Sets the quantity and value of every item on one date. No journal is made, because the inventory value is already recorded."
-      footer={data && <>
+      footer={buku ? <button type="button" disabled={!!busy} onClick={pilih.open} className={btnPrimary}>Choose another file</button> : data && <>
         <button type="button" disabled={!!busy} onClick={pilih.open} className={btnOutline}>Choose another file</button>
         <button type="button" disabled={!!busy || !data.as_of || !!data.later_movement || !berubah} onClick={simpan} className={btnPrimary}>{busy === 'save' && <Loader2 size={14} className="animate-spin" />} {berubah ? `Save stock of ${jamak(berubah, 'item')}` : 'Nothing to save'}</button>
       </>}>
       {pilih.input}
-      {error && <p role="alert" className="mb-3 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-rose-800">{error}</p>}
-      {!data ? (
+      {error && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-rose-800">
+          <span className="min-w-0 flex-1 basis-72">{error.text}</span>
+          {error.ai && file && <button type="button" disabled={!!busy} onClick={() => void baca(file, { ai: true })} className={btnSmall}>{busy === 'ai' ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Let AI find the columns</button>}
+        </div>
+      )}
+      {buku ? <LedgerResult data={buku} /> : !data ? (
         <div className="space-y-5">
-          <UploadDrop busy={!!busy} reading={busy === 'read' ? file?.name ?? 'the file' : null} onOpen={pilih.open} onFile={f => void baca(f)} templateUrl={stockTemplateUrl()}
-            hint="The client's full workbook is fine. The app finds the stock sheet by itself and shows the result before anything is saved." />
+          <UploadDrop busy={!!busy} reading={busy === 'read' || busy === 'ai' ? file?.name ?? 'the file' : null} onOpen={pilih.open} onFile={f => void baca(f)} templateUrl={stockTemplateUrl()}
+            hint="A stock list from any month, or the inventory ledger to compare it with the journals. The client's full workbook is fine: the app finds the right sheet and shows the result before anything is saved." />
           <UploadHistory busyId={busy} disabled={!!busy} onRemove={id => void batalkan(id)}
             items={riwayat.data.map(u => ({ id: u.id, name: u.file_name, detail: `Stock on ${fmtDate(u.as_of)}, ${u.document_no}`, created_at: u.created_at, created_by_name: u.created_by_name }))} />
         </div>
@@ -82,7 +124,7 @@ export default function StockListUpload({ clientId, onClose, onOpenItems }: { cl
               <p className="text-sm font-semibold text-neutral-900">{jamak(data.items.length, 'item')} in stock found in {data.file_name}</p>
               <p className="text-neutral-600">{[data.counts.new && `${data.counts.new.toLocaleString('id-ID')} new`, data.counts.update && `${data.counts.update.toLocaleString('id-ID')} changed`, data.counts.same && `${data.counts.same.toLocaleString('id-ID')} the same`].filter(Boolean).join(', ')}</p>
             </div>
-            {sheets.length > 1 && (
+            {sheets.length > 1 && !data.ai && (
               <label className="block w-48"><span className="mb-1 block font-medium">Sheet</span>
                 <ZafebSelect value={data.sheet} onChange={e => ulang({ sheet: e.target.value, asOf: undefined })} className={inputCls}>{sheets.map(s => <option key={s} value={s}>{s}</option>)}</ZafebSelect></label>
             )}
@@ -94,6 +136,7 @@ export default function StockListUpload({ clientId, onClose, onOpenItems }: { cl
               {data.as_of_detected ? <span className="block py-1.5 font-semibold text-neutral-900">{fmtDate(data.as_of ?? '')}</span>
                 : <input type="date" value={data.as_of ?? ''} onChange={e => e.target.value && ulang({ asOf: e.target.value })} className={inputCls} />}</label>
           </div>
+          {data.ai && <p className={peringatanCls}>AI chose the sheet and the columns of this file. Compare a few lines with the file before you save.</p>}
           {!data.as_of && <p className={peringatanCls}>The file does not say on which date the stock was counted. Choose the date.</p>}
           {data.later_movement && <p className={peringatanCls}>{data.warehouse?.name} already has stock movements up to {fmtDate(data.later_movement)}, so a list with an earlier date cannot be saved.</p>}
           <UploadFigures items={[

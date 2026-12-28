@@ -49,7 +49,7 @@ export default function ItemListTab({ clientId, clientName, asOf, actions }: { c
   const reset = () => { setCari(''); setKategori(''); setStatus(''); setLokasi(''); setPage(0); };
   const ekspor = async (f: ExportFormat) => {
     try {
-      await downloadTable(f, { title: 'Inventory Item List', clientName, subtitle: `Per ${fmtDate(asOf)}`, columns: KOLOM, rows: baris,
+      await downloadTable(f, { title: 'Inventory Item List', excelStyle: 'ledger', clientName, subtitle: `Per ${fmtDate(asOf)}`, columns: KOLOM, rows: baris,
         totals: { 'Item Code': 'Total', 'Stock Value': baris.reduce((n, i) => n + i.value, 0) }, fileName: `Inventory-Items-${asOf}` });
     } catch (e) {
       toast.error((e as Error).message || 'Export failed.');

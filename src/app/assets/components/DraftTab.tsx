@@ -28,7 +28,7 @@ const DRAFT_COLUMNS: ExportColumn<FixedAsset>[] = [
   { header: 'Method', value: a => (a.depreciation_method ? METHOD_LABEL[a.depreciation_method] : '') },
   { header: 'Location', value: a => a.location },
   { header: 'Created By', value: a => a.created_by_name },
-  { header: 'Last Updated', value: a => a.edited_at ?? a.created_at },
+  { header: 'Last Updated', value: a => a.edited_at ?? a.created_at, excel: { type: 'date', value: a => (a.edited_at ?? a.created_at)?.slice(0, 10) } },
 ];
 
 export default function DraftTab({ clientId, clientName = '', actions }: { clientId: string; clientName?: string; actions: FaActions }) {
@@ -76,7 +76,7 @@ export default function DraftTab({ clientId, clientName = '', actions }: { clien
   const ekspor = async (format: ExportFormat) => {
     try {
       await downloadTable(format, {
-        title: 'Draft Fixed Assets', clientName, subtitle: `${baris.length} draft${baris.length === 1 ? '' : 's'}`, columns: DRAFT_COLUMNS, rows: baris,
+        title: 'Draft Fixed Assets', excelStyle: 'ledger', clientName, subtitle: `${baris.length} draft${baris.length === 1 ? '' : 's'}`, columns: DRAFT_COLUMNS, rows: baris,
         totals: { 'Asset Code': 'Total', Cost: baris.reduce((n, a) => n + a.original_cost, 0) },
         fileName: 'Draft-Fixed-Assets', orientation: 'landscape',
       });

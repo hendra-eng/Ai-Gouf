@@ -30,6 +30,7 @@ import SetupDrawer from './SetupDrawer';
 import DocumentFormDrawer from './DocumentFormDrawer';
 import DocumentDrawer from './DocumentDrawer';
 import StockListUpload from './StockListUpload';
+import InventoryAccounts from './InventoryAccounts';
 
 export type InvTab = 'overview' | 'items' | 'movement' | 'adjustments' | 'transfer' | 'reports';
 
@@ -144,6 +145,7 @@ function InventoryWorkspace() {
 
         {kid && (tab === 'overview' || tab === 'items') && <RegisterCheckCard key={kid} module="inventory" clientId={kid} asOf={asOf} onUpload={() => setUploadOpen(true)} />}
         {kid && tab === 'overview' && <OverviewTab clientId={kid} asOf={asOf} actions={actions} />}
+        {kid && tab === 'overview' && <InventoryAccounts clientId={kid} asOf={asOf} />}
         {kid && tab === 'items' && <ItemListTab clientId={kid} clientName={activeClientName ?? ''} asOf={asOf} actions={actions} />}
         {kid && tab === 'movement' && <MovementTab clientId={kid} clientName={activeClientName ?? ''} asOf={asOf} actions={actions} />}
         {kid && tab === 'adjustments' && <DocumentsTab key="adj" clientId={kid} docType="adjustment" asOf={asOf} actions={actions} />}

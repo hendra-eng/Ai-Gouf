@@ -33,6 +33,9 @@ _TGL = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d\d)\b|\b(20\d\d)-(\d\d)-(
 def _judul(rows: List[Tuple[Any, ...]]) -> Optional[Tuple[int, Dict[str, int]]]:
     terbaik = None
     for i, r in enumerate(rows[:al.BARIS_JUDUL]):
+        isi = {norm(c) for c in r if isinstance(c, str)}
+        if isi & {"debit", "debet"} and isi & {"kredit", "credit"}:      # buku besar persediaan, bukan daftar barang
+            return None
         # "Unit" adalah satuan; harga per unit punya judulnya sendiri.
         k = al._kolom(r, _KOLOM)
         if "unit" not in k and "cost" in k and norm(r[k["cost"]]) == "unit":
@@ -54,8 +57,8 @@ def _jumlah(v: Any) -> Decimal:
     return _angka(v)
 
 
-def baca_baris(rows: List[Tuple[Any, ...]], bernama: bool = True, awal: bool = False) -> Optional[Dict[str, Any]]:
-    ketemu = _judul(rows)
+def baca_baris(rows: List[Tuple[Any, ...]], bernama: bool = True, awal: bool = False, ketemu: Optional[Tuple[int, Dict[str, int]]] = None) -> Optional[Dict[str, Any]]:
+    ketemu = ketemu or _judul(rows)
     if ketemu is None or (not bernama and "code" not in ketemu[1]):
         return None
     if awal:
@@ -94,6 +97,21 @@ def baca_baris(rows: List[Tuple[Any, ...]], bernama: bool = True, awal: bool = F
                 t = al.tanggal(m.group(0).replace(".", "/").replace("-", "/") if m.group(1) else m.group(0))
                 tanggal += [t] if t else []
     return {"items": barang, "problems": masalah, "as_of": max(tanggal) if tanggal else None}
+
+
+def baca_susunan(raw: bytes, susunan: Dict[str, Any]) -> Dict[str, Any]:
+    """Daftar stok dengan susunan kolom yang ditentukan dari luar (bantuan AI). Angkanya tetap dibaca dari file."""
+    b = al._buka(raw)
+    try:
+        ws = b[susunan["sheet"]]
+        ws.reset_dimensions()
+        rows = [tuple(r[:al.MAKS_KOLOM]) for _, r in zip(range(al.MAKS_BARIS * 3), ws.iter_rows(values_only=True))]
+    finally:
+        b.close()
+    isi = baca_baris(rows, ketemu=(susunan["header_row"], susunan["columns"]))
+    if not isi or not isi["items"]:
+        raise al.TidakTerbaca("No stock was found with that layout.")
+    return {**isi, "sheet": susunan["sheet"], "sheets": [susunan["sheet"]]}
 
 
 def baca(raw: bytes, sheet: Optional[str] = None) -> Dict[str, Any]:

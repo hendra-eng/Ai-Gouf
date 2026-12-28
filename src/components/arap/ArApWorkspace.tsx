@@ -132,7 +132,7 @@ export default function ArApWorkspace({ side }: { side: ArApSide }) {
     )}
   </Menu>
   <Menu width="w-60" button={() => <button type="button" className={`${btnOutline} px-2`} disabled={!kid} aria-label="More actions"><MoreHorizontal size={16} /></button>}>
-    {close => <MenuItem onClick={() => { close(); setUploadOpen(true); }}><Upload size={14} /> Upload opening {cfg.docs.toLowerCase()}</MenuItem>}
+    {close => <MenuItem onClick={() => { close(); setUploadOpen(true); }}><Upload size={14} /> Complete the data</MenuItem>}
   </Menu>
             </>
           )}

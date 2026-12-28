@@ -1,6 +1,5 @@
 import jsPDF from 'jspdf';
 import autoTable, { type CellHookData, type RowInput } from 'jspdf-autotable';
-import ExcelJS from 'exceljs';
 import { downloadBlob } from '@/app/transactions/components/exportTemplates/exportExcelShared';
 import { loadLogo } from '@/lib/imageUtils';
 import {
@@ -8,8 +7,9 @@ import {
   type AgingBucket, type AgingReport, type ArApDoc, type PartyStatement, type PaymentMethod, type SideConfig,
 } from '@/lib/receivablesPayablesStore';
 import { kodeAkun } from '@/lib/accountCode';
+import { ledgerFile, type LedgerColumn, type LedgerRow } from '@/lib/ledgerTableExport';
 
-// Ekspor Accounts Receivable / Payable (PDF jsPDF + autotable, Excel exceljs):
+// Ekspor Accounts Receivable / Payable (PDF jsPDF + autotable, Excel bergaya General Ledger):
 //   - Aging Report (layout dataset/picture/Template UI/Account Receivable/3.jpeg)
 //   - Open Invoice / Bill List
 //   - Customer / Vendor Statement
@@ -485,97 +485,56 @@ export async function buildVoucherPdf(o: {
 }
 
 // ============================================================
-// EXCEL
+// EXCEL (gaya General Ledger: lib/ledgerTableExport.ts)
 // ============================================================
 
-async function simpanXlsx(wb: ExcelJS.Workbook, fileName: string) {
-  const buf = await wb.xlsx.writeBuffer();
-  downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheetml.sheet' }), fileName);
-}
-
-function kopXlsx(ws: ExcelJS.Worksheet, title: string, lines: string[], kolom: number) {
-  ws.addRow([title]).font = { bold: true, size: 14 };
-  for (const l of lines) ws.addRow([l]).font = { color: { argb: 'FF64748B' } };
-  ws.addRow([]);
-  ws.mergeCells(1, 1, 1, kolom);
-}
-
-function gayaHeader(row: ExcelJS.Row) {
-  row.font = { bold: true };
-  row.eachCell(c => {
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
-    c.border = { bottom: { style: 'thin', color: { argb: 'FF0F7D4E' } } };
-  });
-}
-
-const FMT_UANG = '#,##0.00;[Red]-#,##0.00';
+type Uang = { key: string; header: string; type: 'money' };
+const uang = (key: string, header: string): Uang => ({ key, header, type: 'money' });
 
 export async function downloadAgingXlsx(cfg: SideConfig, clientName: string, report: AgingReport, includeDetails: boolean) {
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('Aging');
   const lepas = adaLepas(report);
-  const head = ['No', cfg.party, 'Total Outstanding', ...BUCKETS.map(b => BUCKET_LABEL[b]), ...(lepas ? [`${cfg.settle}s not matched`] : [])];
-  kopXlsx(ws, `${cfg.title} Aging Report`, [clientName, `As of ${fmtDateLong(report.as_of)}`], head.length);
-  gayaHeader(ws.addRow(head));
-  report.rows.forEach((r, i) => {
-    ws.addRow([i + 1, r.party, r.total, ...BUCKETS.map(b => r.buckets[b]), ...(lepas ? [r.unapplied ?? 0] : [])]).getCell(2).font = { bold: true };
-    if (includeDetails) {
-      for (const d of r.invoices) {
-        const row = ws.addRow(['', d.status === 'unapplied' ? `   ${d.no} (${cfg.settle.toLowerCase()} ${fmtDate(d.date)})` : `   ${d.no} (${d.no_due_date ? `${fmtDate(d.date)}, no due date` : `due ${fmtDate(d.due_date)}`})`, d.outstanding,
-          ...BUCKETS.map(b => (d.bucket === b ? d.outstanding : null)), ...(lepas ? [d.status === 'unapplied' ? d.outstanding : null] : [])]);
-        row.font = { color: { argb: 'FF64748B' }, size: 9 };
-      }
-    }
-  });
-  const tot = ws.addRow(['', 'Total', report.totals.total, ...BUCKETS.map(b => report.totals.buckets[b]), ...(lepas ? [report.totals.unapplied ?? 0] : [])]);
-  tot.font = { bold: true };
-  for (let c = 3; c <= head.length; c += 1) ws.getColumn(c).numFmt = FMT_UANG;
-  ws.getColumn(1).width = 6;
-  ws.getColumn(2).width = 42;
-  for (let c = 3; c <= head.length; c += 1) ws.getColumn(c).width = 20;
-  await simpanXlsx(wb, `${cfg.short}-Aging-${report.as_of}.xlsx`);
+  const dok = (d: ArApDoc) => (d.status === 'unapplied' ? `${d.no} (${cfg.settle.toLowerCase()} ${fmtDate(d.date)})` : `${d.no} (${d.no_due_date ? `${fmtDate(d.date)}, no due date` : `due ${fmtDate(d.due_date)}`})`);
+  const columns: LedgerColumn[] = [
+    { key: 'no', header: 'No.', type: 'code' }, { key: 'name', header: cfg.party, type: 'text' }, uang('total', 'Total Outstanding'), ...BUCKETS.map(b => uang(b, BUCKET_LABEL[b])),
+    ...(lepas ? [uang('lepas', `${cfg.settle}s Not Matched`)] : []),
+  ];
+  const rows: LedgerRow[] = report.rows.flatMap((r, i) => [
+    // Nama customer / vendor tebal, dokumennya di bawahnya dan bisa dilipat.
+    { kind: includeDetails && r.invoices.length ? 'line' as const : 'account' as const, values: { no: i + 1, name: r.party, total: r.total, ...r.buckets, lepas: r.unapplied ?? 0 } },
+    ...(includeDetails ? r.invoices.map(d => ({ detail: true, values: { name: dok(d), total: d.outstanding, ...(d.bucket ? { [d.bucket]: d.outstanding } : {}), lepas: d.status === 'unapplied' ? d.outstanding : null } })) : []),
+  ]);
+  downloadBlob(await ledgerFile({ sheet: 'Aging', title: `${cfg.title} Aging Report`, clientName, subtitle: `As of ${fmtDateLong(report.as_of)}`, columns, rows,
+    total: { name: 'TOTAL', total: report.totals.total, ...report.totals.buckets, lepas: report.totals.unapplied ?? 0 } }), `${cfg.short}-Aging-${report.as_of}.xlsx`);
 }
 
 export async function downloadDocsXlsx(cfg: SideConfig, clientName: string, asOf: string, docs: ArApDoc[]) {
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet(cfg.docs);
-  const head = [cfg.party, `${cfg.doc} No.`, ...(cfg.side === 'ap' ? ['Purchase No.'] : []), 'Journal No.', 'Date', 'Due Date', 'Total', 'Paid', 'In Process',
-    'Outstanding', 'Days Overdue', 'Aging', 'Status', 'Account'];
-  kopXlsx(ws, `${cfg.title} — ${cfg.docs}`, [clientName, `As of ${fmtDateLong(asOf)}`], head.length);
-  gayaHeader(ws.addRow(head));
-  for (const d of docs) {
-    ws.addRow([d.party, d.no, ...(cfg.side === 'ap' ? [d.ref_no ?? ''] : []), d.journal_voucher_no ?? '', d.date, tempoTeks(d), d.total, d.paid, d.in_process,
-      d.outstanding, d.days_overdue, d.bucket ? BUCKET_LABEL[d.bucket] : '', DOC_STATUS_LABEL[d.status], `${kodeAkun(d.account_code)} ${d.account_name}`]);
-  }
-  const off = cfg.side === 'ap' ? 1 : 0;
-  for (const c of [6, 7, 8, 9].map(x => x + off)) {
-    ws.getColumn(c).numFmt = FMT_UANG;
-    ws.getColumn(c).width = 18;
-  }
-  ws.getColumn(1).width = 36;
-  ws.getColumn(2).width = 22;
-  ws.getColumn(3 + off).width = 26;
-  ws.getColumn(head.length).width = 34;
-  await simpanXlsx(wb, `${cfg.short}-${cfg.docs}-${asOf}.xlsx`);
+  const ap = cfg.side === 'ap';
+  const jumlah = (k: 'total' | 'paid' | 'in_process' | 'outstanding') => Math.round(docs.reduce((n, d) => n + d[k], 0) * 100) / 100;
+  const columns: LedgerColumn[] = [
+    { key: 'party', header: cfg.party, type: 'text' }, { key: 'no', header: `${cfg.doc} No.`, type: 'text' }, ...(ap ? [{ key: 'ref', header: 'Purchase No.', type: 'text' as const }] : []),
+    { key: 'journal', header: 'Journal No.', type: 'text' }, { key: 'date', header: 'Date', type: 'date' }, { key: 'due', header: 'Due Date', type: 'date' },
+    uang('total', 'Total'), uang('paid', 'Paid'), uang('proses', 'In Process'), uang('sisa', 'Outstanding'),
+    { key: 'telat', header: 'Days Overdue', type: 'number' }, { key: 'aging', header: 'Aging', type: 'code' }, { key: 'status', header: 'Status', type: 'code' }, { key: 'akun', header: 'Account', type: 'text' },
+  ];
+  const rows: LedgerRow[] = docs.map(d => ({ values: {
+    party: d.party, no: d.no, ref: d.ref_no, journal: d.journal_voucher_no, date: d.date, due: tempoTeks(d), total: d.total, paid: d.paid, proses: d.in_process, sisa: d.outstanding,
+    telat: d.days_overdue, aging: d.bucket ? BUCKET_LABEL[d.bucket] : null, status: DOC_STATUS_LABEL[d.status], akun: `${kodeAkun(d.account_code)} ${d.account_name}`,
+  } }));
+  downloadBlob(await ledgerFile({ sheet: cfg.docs, title: `${cfg.title} - ${cfg.docs}`, clientName, subtitle: `As of ${fmtDateLong(asOf)}`, columns, rows,
+    total: { party: 'TOTAL', total: jumlah('total'), paid: jumlah('paid'), proses: jumlah('in_process'), sisa: jumlah('outstanding') } }), `${cfg.short}-${cfg.docs}-${asOf}.xlsx`);
 }
 
 export async function downloadStatementXlsx(cfg: SideConfig, clientName: string, st: PartyStatement) {
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('Statement');
-  const head = ['Date', 'Type', 'Number', 'Journal No.', 'Description', 'Due Date', 'Charges', `${cfg.settle}s`, 'Balance'];
-  kopXlsx(ws, `${cfg.party} Statement — ${st.party}`, [clientName, `${fmtDateLong(st.date_from)} - ${fmtDateLong(st.date_to)}`], head.length);
-  gayaHeader(ws.addRow(head));
-  ws.addRow(['', '', '', '', 'Opening balance', '', null, null, st.opening_balance]).font = { italic: true };
-  for (const l of st.lines) ws.addRow([l.date, l.type, l.number, l.journal_voucher_no ?? '', l.description, l.due_date ?? '', l.charge || null, l.settlement || null, l.balance]);
-  ws.addRow(['', '', '', '', 'Closing balance', '', st.total_charges, st.total_settlements, st.closing_balance]).font = { bold: true };
-  for (const c of [7, 8, 9]) {
-    ws.getColumn(c).numFmt = FMT_UANG;
-    ws.getColumn(c).width = 18;
-  }
-  ws.getColumn(4).width = 26;
-  ws.getColumn(5).width = 44;
-  ws.getColumn(3).width = 20;
-  await simpanXlsx(wb, `${cfg.short}-Statement-${st.party.replace(/[^A-Za-z0-9]+/g, '_')}-${st.date_to}.xlsx`);
+  const columns: LedgerColumn[] = [
+    { key: 'date', header: 'Date', type: 'date' }, { key: 'type', header: 'Type', type: 'code' }, { key: 'number', header: 'Number', type: 'text' }, { key: 'journal', header: 'Journal No.', type: 'text' },
+    { key: 'desc', header: 'Description', type: 'text' }, { key: 'due', header: 'Due Date', type: 'date' }, uang('charge', 'Charges'), uang('settle', `${cfg.settle}s`), uang('balance', 'Balance'),
+  ];
+  const rows: LedgerRow[] = [
+    { kind: 'auto', values: { desc: 'Opening Balance', balance: st.opening_balance } },
+    ...st.lines.map(l => ({ values: { date: l.date, type: l.type, number: l.number, journal: l.journal_voucher_no, desc: l.description, due: l.due_date, charge: l.charge || null, settle: l.settlement || null, balance: l.balance } })),
+  ];
+  downloadBlob(await ledgerFile({ sheet: 'Statement', title: `${cfg.party} Statement - ${st.party}`, clientName, subtitle: `${fmtDateLong(st.date_from)} – ${fmtDateLong(st.date_to)}`, columns, rows,
+    total: { desc: 'Closing Balance', charge: st.total_charges, settle: st.total_settlements, balance: st.closing_balance } }), `${cfg.short}-Statement-${st.party.replace(/[^A-Za-z0-9]+/g, '_')}-${st.date_to}.xlsx`);
 }
 
 export function downloadDocsCsv(cfg: SideConfig, asOf: string, docs: ArApDoc[]) {

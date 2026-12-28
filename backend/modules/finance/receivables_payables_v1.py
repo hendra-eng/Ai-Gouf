@@ -134,6 +134,9 @@ class Dok:
     sumber: str = ""                         # '' = invoice / bill; 'journal_entry' / 'cash_bank' / 'opening' = journal_items
     sumber_id: str = ""
     kredit: bool = False                     # pembayaran dari jurnal: total & sisa negatif (mengurangi saldo pihak)
+    asal: Optional[str] = None               # tagihan saldo awal: 'file' / 'ledger' / 'journal' (finance_opening_items.source)
+    tinjau: Optional[str] = None
+    tanggal_kira: bool = False
 
     def dibayar(self, per: date) -> Decimal:
         n = self.lain if self.tanggal <= per else NOL
@@ -360,6 +363,7 @@ def _dok_dict(d: Dok, per: date) -> Dict[str, Any]:
         "days_overdue": max(hari, 0) if sisa > 0 else 0, "bucket": _bucket(hari) if sisa > 0 else None,
         "status": _status(d, per), "account_code": d.akun_kode, "account_name": d.akun_nama,
         "description": d.keterangan, "last_payment_date": d.bayar_terakhir(per),
+        **({"origin": d.asal, "review": d.tinjau, "date_estimated": d.tanggal_kira} if d.asal else {}),
         **({"matches": [{"id": p.item_id, "no": p.tx_number, "journal_voucher_no": p.journal_voucher_no, "date": p.tanggal_asal,
                          "amount": bc._f(abs(p.nilai)), "manual": p.manual} for p in d.pelunasan if p.tanggal <= per]} if d.sumber else {}),
         **bc._info_fx_dict(d.fx, d.asing, d.effective_total(per), d.dibayar(per), d.pending),

@@ -27,11 +27,16 @@ interface AuthContextValue {
   logout: () => Promise<void>;
 }
 
+// Nama untuk baris "Printed: ... by ..." di file unduhan, yang disusun di luar komponen React.
+let pengguna: SessionUser | null = null;
+export const printedByName = (): string | undefined => pengguna?.nama || pengguna?.username || undefined;
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
+  pengguna = user;
 
   const refresh = useCallback(async () => {
     try {
