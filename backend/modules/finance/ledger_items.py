@@ -166,6 +166,16 @@ class Hasil:
     cara: Counter = field(default_factory=Counter)
 
 
+def _acuan(b: Baris) -> List[str]:
+    """Kunci nomor tagihan yang disebut sebuah pembayaran. "Kredit Memo #10007. Faktur Pembelian #AP08-103" melunasi AP08-103: nomor memonya
+    hanya dipakai kalau tidak ada nomor lain."""
+    utama = re.sub(r"(?:kredit|credit|debit)\s+memo\s*#\s*[^\s.;]+", " ", b.ket, flags=re.I)
+    acuan = kunci_nomor(bersih(b.acuan))
+    kunci = nomor_disebut(utama)
+    kunci += [acuan] if acuan and acuan not in kunci else []
+    return kunci + [k for k in nomor_disebut(b.ket) if k not in kunci]
+
+
 def _kombinasi(target: Decimal, calon: List[Tagihan]) -> Optional[List[Tagihan]]:
     """Satu-satunya gabungan 2-6 tagihan yang jumlahnya persis `target`, atau None (tidak ada, atau lebih dari satu kemungkinan)."""
     if not 2 <= len(calon) <= 16 or sum(t.sisa for t in calon) < target:
@@ -183,7 +193,12 @@ def _kombinasi(target: Decimal, calon: List[Tagihan]) -> Optional[List[Tagihan]]
 def susun(baris: Iterable[Baris], sampai: date, tanda: int) -> Hasil:
     """Tagihan yang belum lunas dan pembayaran tanpa tagihan per `sampai`. Jumlah semua item = saldo buku besar pada tanggal itu."""
     h = Hasil()
+    baris = list(baris)
     masuk = sorted((b for b in baris if b.tanggal <= sampai), key=lambda b: (b.tanggal, b.row))
+    # Tagihan yang dibayar SESUDAH saldo awal pasti masih terbuka pada saldo awal, jadi tidak boleh ditutup hanya karena nilainya sama.
+    # Nomor yang dipakai lagi tahun berikutnya (AP2/82) tidak ikut: pembayaran itu untuk tagihan yang baru.
+    nanti = [b for b in baris if b.tanggal > sampai]
+    dibayar_nanti = {k for b in nanti if (b.debit - b.kredit) * tanda < 0 for k in _acuan(b)} - {kunci_nomor(bersih(b.nomor)) for b in nanti if (b.debit - b.kredit) * tanda > 0}
     unit: Dict[Tuple[str, date, str], Tagihan] = {}
     bayar: List[Tuple[Baris, Decimal]] = []
     for b in masuk:
@@ -207,9 +222,7 @@ def susun(baris: Iterable[Baris], sampai: date, tanda: int) -> Hasil:
 
     lepas: List[Tuple[Baris, Decimal, bool]] = []          # (pembayaran, sisanya, tagihannya dikenal)
     for b, n in bayar:
-        kunci = nomor_disebut(b.ket)
-        acuan = kunci_nomor(bersih(b.acuan))
-        kunci += [acuan] if acuan and acuan not in kunci else []
+        kunci = _acuan(b)
         sendiri = kunci_nomor(bersih(b.nomor))             # koreksi yang memakai nomor tagihannya sendiri; nomor angka saja bisa milik dokumen lain
         if not kunci and sendiri and not sendiri.isdigit() and not _BAYAR.search(b.nomor):
             kunci = [sendiri]
@@ -241,14 +254,15 @@ def susun(baris: Iterable[Baris], sampai: date, tanda: int) -> Hasil:
             calon[0].sisa = NOL
             h.cara["amount"] += 1
             return True
-        g = _kombinasi(n, [t for t in semua if t.sisa and t.kode == kode and abs((t.tanggal - tgl).days) <= 3])
+        g = _kombinasi(n, [t for t in boleh if t.sisa and t.kode == kode and abs((t.tanggal - tgl).days) <= 3])
         for t in g or ():
             t.sisa = NOL
         h.cara["group"] += 1 if g else 0
         return bool(g)
 
     terbuka: Dict[Tuple[str, Decimal], List[Tagihan]] = defaultdict(list)
-    for t in semua:
+    boleh = [t for t in semua if (kunci_nomor(t.nomor) or t.nomor) not in dibayar_nanti]
+    for t in boleh:
         if t.sisa:
             terbuka[(t.kode, t.sisa)].append(t)
     kelompok: Dict[Tuple[str, str], List[Tuple[Baris, Decimal, bool]]] = defaultdict(list)
@@ -429,7 +443,8 @@ def rencana(ada: List[Dict[str, Any]], baru: List[Dict[str, Any]], asal: str, le
         if b["action"] != "new" or i in jawab:
             continue
         for a in sisa.get(b["amount"], ()):
-            if a["id"] not in dipakai and (a["source"] != "file" or not a["party"] or not b["party"] or norm(a["party"]) == norm(b["party"])) and SequenceMatcher(None, _padat(a["document_no"]), _padat(b["number"])).ratio() >= 0.7:
+            # Sumber yang sama menulis nomor dengan cara yang sama: nomor yang berbeda memang tagihan yang berbeda.
+            if a["id"] not in dipakai and a["source"] != asal and (a["source"] != "file" or not a["party"] or not b["party"] or norm(a["party"]) == norm(b["party"])) and SequenceMatcher(None, _padat(a["document_no"]), _padat(b["number"])).ratio() >= 0.7:
                 b["action"], b["maybe"] = "ask", {"id": a["id"], "number": a["document_no"], "date": a["document_date"], "party": a["party"]}
                 dipakai.add(a["id"])
                 break

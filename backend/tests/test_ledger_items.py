@@ -138,3 +138,12 @@ def test_menyimpan_rincian_tidak_membuang_hitungan_buku_besar():
         assert dbc._POLA_TULIS.match(s) and dbc._BUKAN_BUKU.match(s)
     for s in ("INSERT INTO financial_transaction_journal_entry_draft_lines (id) VALUES (1)", "UPDATE management_client_coa SET acc_no = '1'", "WITH a AS (SELECT 1) INSERT INTO gl_entries SELECT 1"):
         assert dbc._POLA_TULIS.match(s) and not dbc._BUKAN_BUKU.match(s)
+
+
+def test_tagihan_yang_dibayar_sesudah_saldo_awal_tetap_terbuka():
+    isi = [JUDUL, baris(date(2025, 11, 9), "AP 11-54", "Foil", kredit=30), baris(date(2025, 11, 20), "2899", "Bayar lain", debit=30), baris(date(2026, 1, 7), "10899", "Faktur Pembelian #AP 11-54", debit=30),
+           baris(date(2025, 8, 18), "10007", "Retur", kredit=143), baris(date(2025, 8, 19), "AP08-103", "Tepung", kredit=120), baris(date(2025, 9, 12), "10026", "Kredit Memo #10007. Faktur Pembelian #AP08-103", debit=120),
+           # nomor yang sama dipakai lagi tahun berikutnya: pembayaran 2026 bukan untuk tagihan 2025
+           baris(date(2025, 2, 18), "AP02-82", "Listrik", kredit=88), baris(date(2025, 2, 18), "10700", "Faktur Pembelian #AP02-83", debit=88), baris(date(2026, 2, 5), "AP2/82", "Sayur", kredit=9), baris(date(2026, 3, 5), "11000", "Purchase Invoice #AP2/82", debit=9)]
+    h = li.susun(li.baca_buku(buku(("Hutang", isi)), ["2-20100"])[0]["lines"]["220100"], T, -1)
+    assert {i["number"]: i["amount"] for i in h.items} == {"AP 11-54": D(30), "10007": D(143), "2899": D(-30)}
