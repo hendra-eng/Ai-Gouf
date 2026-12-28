@@ -425,6 +425,17 @@ def _bahan(session, kid: str, sisi: str) -> List[ji.Item]:
 MAKS_CEK = 200
 
 
+def _dict_tagihan(t: ji.Item) -> Dict[str, Any]:
+    return {"id": t.id, "number": t.no if t.kind == ji.AWAL else (t.ref or t.no), "date": t.tanggal, "open": bc._f(t.sisa), "party": "" if t.pihak == ji.TANPA_NAMA else t.pihak, "notes": (t.keterangan or "")[:200]}
+
+
+@router.get("/open-bills", summary="Tagihan yang masih terbuka, untuk dipilih sendiri sebagai pasangan pembayaran")
+def tagihan_terbuka(client_id: UUID = Query(...), side: Sisi = Query(...), u: Dict[str, Any] = Depends(get_current_user_v1)):
+    kid = str(client_id)
+    company_access(u, kid)
+    return bc._respon(lambda s: [_dict_tagihan(t) for t in _bahan(s, kid, side) if t.nilai > 0 and t.sisa])
+
+
 @router.get("/to-check", summary="Baris yang perlu diperiksa orang, terbesar dulu")
 def perlu_dicek(client_id: UUID = Query(...), side: Sisi = Query(...), u: Dict[str, Any] = Depends(get_current_user_v1)):
     kid = str(client_id)
@@ -433,17 +444,8 @@ def perlu_dicek(client_id: UUID = Query(...), side: Sisi = Query(...), u: Dict[s
     def aksi(session):
         semua = _bahan(session, kid, side)
         cek = sorted(_perlu_dicek(semua), key=lambda i: (-i.sisa, i.tanggal, i.id))
-        nilai = {}
-        for t in semua:
-            if t.nilai > 0 and t.sisa:
-                nilai.setdefault(t.sisa, []).append(t)
-        hasil = []
-        for i in cek[:MAKS_CEK]:
-            d = _dict_cek(i)
-            # Tagihan terbuka yang nilainya persis sama dan nama yang sama: usulan tanpa AI.
-            sama = [t for t in nilai.get(i.sisa, ()) if i.nilai < 0 and t.pihak == i.pihak and t.id != i.id]
-            d["same_amount"] = [{"id": t.id, "number": t.no if t.kind == ji.AWAL else (t.ref or t.no), "date": t.tanggal, "open": bc._f(t.sisa), "party": d["party"]} for t in sorted(sama, key=lambda t: abs((t.tanggal - i.tanggal).days))[:3]]
-            hasil.append(d)
+        usul = li.usul_nilai_sama([i for i in cek if i.nilai < 0], [t for t in semua if t.nilai > 0])
+        hasil = [{**_dict_cek(i), "same_amount": [_dict_tagihan(usul[i.id])] if i.id in usul else []} for i in cek[:MAKS_CEK]]
         return {"items": hasil, "count": len(cek), "amount": bc._f(sum((i.sisa if i.nilai > 0 else -i.sisa for i in cek), NOL)), "ai": data_ai.siap()}
     return bc._respon(aksi)
 
@@ -482,8 +484,7 @@ def saran_ai(p: MintaSaran, u: Dict[str, Any] = Depends(_SUPERVISOR)):
 
     def bahan(session):
         semua = _bahan(session, kid, p.side)
-        terbuka = [{"id": t.id, "number": t.no if t.kind == ji.AWAL else (t.ref or t.no), "date": t.tanggal, "open": bc._f(t.sisa), "party": "" if t.pihak == ji.TANPA_NAMA else t.pihak, "notes": t.keterangan or ""}
-                   for t in semua if t.nilai > 0 and t.sisa]
+        terbuka = [_dict_tagihan(t) for t in semua if t.nilai > 0 and t.sisa]
         nama = Counter(i.pihak for i in semua if i.pihak != ji.TANPA_NAMA)
         return [_dict_cek(i) for i in _perlu_dicek(semua)], terbuka, [n for n, _ in nama.most_common(data_ai.MAKS_NAMA)]
     try:

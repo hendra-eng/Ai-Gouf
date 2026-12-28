@@ -105,6 +105,12 @@ def test_data_yang_lebih_lemah_hanya_melengkapi_nama():
     assert (b[0]["action"], b[0]["target"], b[0]["party"]) == ("update", "a", "CV MAJU")
 
 
+def test_usul_nilai_sama_mendahulukan_tagihan_sebelum_pembayaran():
+    bayar = [item("des", date(2026, 1, 11), -9), item("jan", date(2026, 2, 10), -9), item("lain", date(2026, 3, 1), -5), item("jauh", date(2025, 12, 21), -7)]
+    tagih = [item("2903", date(2025, 11, 30), 9), item("2905", date(2026, 1, 31), 9), item("nanti", date(2026, 4, 1), 5), item("x", date(2026, 3, 6), 7)]
+    assert {k: t.id for k, t in li.usul_nilai_sama(bayar, tagih).items()} == {"des": "2903", "jan": "2905", "lain": "nanti"}
+
+
 def test_beda_buku_besar_dan_jurnal():
     f = [("2101", date(2026, 1, 1), D("99.6"), "A", ""), ("2101", date(2026, 1, 5), D(50), "B", ""), ("2101", date(2026, 2, 1), D(7), "C", "")]
     b = [("2101", date(2026, 1, 1), D(100), "a", ""), ("2101", date(2026, 3, 9), D(50), "b", ""), ("2101", date(2026, 2, 1), D(8), "c", ""), ("2101", date(2026, 2, 2), D(8), "d", "")]

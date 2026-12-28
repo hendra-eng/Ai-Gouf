@@ -133,11 +133,15 @@ export const fetchOpeningUploads = (side: ArApSide, clientId: string, signal?: A
 export const removeOpeningUpload = (clientId: string, id: string) => kirim<{ removed: number }>('DELETE', `/opening/${id}?${new URLSearchParams({ client_id: clientId })}`, undefined);
 
 /** Baris yang perlu diperiksa orang: kelebihan bayar, pembayaran tanpa tagihan, tagihan yang sangat lama. */
-export interface CheckBill { id: string; number: string; date: string; open: number; party: string }
+export interface CheckBill { id: string; number: string; date: string; open: number; party: string; notes?: string }
 export interface CheckLine { id: string; kind: string; number: string; date: string; party: string; amount: number; reason: OpeningReview; origin: OpeningSource | null; notes: string; same_amount: CheckBill[] }
 export interface CheckList { items: CheckLine[]; count: number; amount: number; ai: boolean }
 export interface AiSuggestion { id: string; kind: 'match' | 'name'; bill: CheckBill | null; party: string | null; reason: string }
 export const fetchToCheck = (side: ArApSide, clientId: string, signal?: AbortSignal) => ambil<CheckList>('/opening/to-check', { client_id: clientId, side }, signal);
+export const fetchOpenBills = (side: ArApSide, clientId: string, signal?: AbortSignal) => ambil<CheckBill[]>('/opening/open-bills', { client_id: clientId, side }, signal);
+/** Beberapa saran dalam satu kali simpan; yang gagal dilaporkan beserta alasannya. */
+export const applySuggestions = (side: ArApSide, clientId: string, items: { id: string; bill_id?: string; party?: string }[]) =>
+  kirim<{ used: number; failed: { id: string; number: string; reason: string }[] }>('PUT', '/items/apply', { client_id: clientId, side, items });
 export const markChecked = (side: ArApSide, clientId: string, ids: string[]) => kirim<{ updated: number }>('POST', '/opening/checked', { client_id: clientId, side, ids });
 export const askAiSuggestions = async (side: ArApSide, clientId: string) =>
   (await baca<{ items: AiSuggestion[]; read: number }>(await fetch(`${URL_CONTROL}/opening/ai-suggestions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id: clientId, side }) }))).data;

@@ -14,6 +14,7 @@ modules/finance/control_v1.py
     POST /parties/not-same    tolak usulan gabung (Supervisor+)
     PUT  /items               nama / jatuh tempo untuk baris jurnal (Supervisor+)
     PUT  /items/match         pasangkan 1 pembayaran jurnal dengan tagihannya (Supervisor+)
+    PUT  /items/apply         pakai beberapa saran (pasangan atau nama) sekaligus (Supervisor+)
     GET  /names/files         file import yang jurnalnya belum punya nama
     POST /names/read          baca ulang file aslinya dan lengkapi namanya (Supervisor+)
 
@@ -263,6 +264,56 @@ def ubah_item(p: ItemsIn, u: Dict[str, Any] = Depends(_SUPERVISOR)):
     return bc._respon(aksi, "Saved.")
 
 
+def _pasang(session, kid: str, bayar: Optional[ji.Item], tagih: Optional[ji.Item], u: Dict[str, Any]) -> None:
+    if bayar is None or bayar.nilai >= 0:
+        raise bc._Gagal("This payment is no longer available. Refresh the page.", kode="NOT_FOUND", status_code=404)
+    if tagih is None or tagih.nilai <= 0:
+        raise bc._Gagal("Choose the bill this payment belongs to.")
+    tanpa = [i for i in (tagih, bayar) if i.pihak == ji.TANPA_NAMA]
+    if len(tanpa) == 1:          # yang belum bernama ikut nama pasangannya, supaya orang tidak perlu mengisinya dulu
+        nama = next(i.pihak for i in (tagih, bayar) if i.pihak != ji.TANPA_NAMA)
+        _tulis(session, kid, tanpa[0], u, party=nama)
+        tanpa[0].pihak = nama
+    elif tagih.pihak != bayar.pihak:
+        raise bc._Gagal(f"The payment is for {bayar.pihak}, but the bill belongs to {tagih.pihak}. Combine the names first if they are the same.")
+    _tulis(session, kid, bayar, u, match_line_id=tagih.id, no_auto_match=False)
+
+
+class SaranIn(BaseModel):
+    id: UUID
+    bill_id: Optional[UUID] = None
+    party: Optional[str] = Field(None, max_length=200)
+
+
+class ApplyIn(BaseModel):
+    client_id: UUID
+    side: Sisi
+    items: List[SaranIn] = Field(..., min_length=1, max_length=200)
+
+
+@router.put("/items/apply", summary="Pakai beberapa saran sekaligus; yang tidak bisa dipakai dilaporkan beserta alasannya (Supervisor+)")
+def pakai_saran(p: ApplyIn, u: Dict[str, Any] = Depends(_SUPERVISOR)):
+    kid = str(p.client_id)
+    company_access(u, kid)
+
+    def aksi(session):
+        ada, gagal = _item(session, kid, p.side), []
+        for s in p.items:
+            i = ada.get(str(s.id))
+            try:
+                if s.bill_id:
+                    _pasang(session, kid, i, ada.get(str(s.bill_id)), u)
+                elif i is None or not ji.norm(s.party):
+                    raise bc._Gagal("This line is no longer available. Refresh the page.")
+                else:
+                    _tulis(session, kid, i, u, party=ji.norm(s.party))
+                    i.pihak = ji.norm(s.party)
+            except bc._Gagal as e:
+                gagal.append({"id": str(s.id), "number": i.no if i else "", "reason": e.message})
+        return {"used": len(p.items) - len(gagal), "failed": gagal}
+    return bc._respon(aksi, "Saved.")
+
+
 @router.put("/items/match", summary="Pasangkan 1 pembayaran jurnal dengan tagihannya (Supervisor+)")
 def pasangkan_item(p: MatchIn, u: Dict[str, Any] = Depends(_SUPERVISOR)):
     kid = str(p.client_id)
@@ -270,20 +321,13 @@ def pasangkan_item(p: MatchIn, u: Dict[str, Any] = Depends(_SUPERVISOR)):
 
     def aksi(session):
         ada = _item(session, kid, p.side)
-        bayar = ada.get(str(p.payment_id))
-        if bayar is None or bayar.nilai >= 0:
-            raise bc._Gagal("This payment is no longer available. Refresh the page.", kode="NOT_FOUND", status_code=404)
-        tagih = ada.get(str(p.bill_id)) if p.bill_id else None
+        bayar, tagih = ada.get(str(p.payment_id)), ada.get(str(p.bill_id)) if p.bill_id else None
         if p.mode == "bill":
-            if tagih is None or tagih.nilai <= 0:
-                raise bc._Gagal("Choose the bill this payment belongs to.")
-            tanpa = [i for i in (tagih, bayar) if i.pihak == ji.TANPA_NAMA]
-            if len(tanpa) == 1:          # yang belum bernama ikut nama pasangannya, supaya orang tidak perlu mengisinya dulu
-                nama = next(i.pihak for i in (tagih, bayar) if i.pihak != ji.TANPA_NAMA)
-                _tulis(session, kid, tanpa[0], u, party=nama)
-            elif tagih.pihak != bayar.pihak:
-                raise bc._Gagal(f"The payment is for {bayar.pihak}, but the bill belongs to {tagih.pihak}. Combine the names first if they are the same.")
-        _tulis(session, kid, bayar, u, match_line_id=tagih.id if p.mode == "bill" and tagih else None, no_auto_match=p.mode == "none")
+            _pasang(session, kid, bayar, tagih, u)
+        elif bayar is None or bayar.nilai >= 0:
+            raise bc._Gagal("This payment is no longer available. Refresh the page.", kode="NOT_FOUND", status_code=404)
+        else:
+            _tulis(session, kid, bayar, u, match_line_id=None, no_auto_match=p.mode == "none")
         return {"updated": 1}
     return bc._respon(aksi, "Payment matched." if p.mode == "bill" else "Saved.")
 

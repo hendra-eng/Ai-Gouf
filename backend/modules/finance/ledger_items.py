@@ -436,6 +436,24 @@ def rencana(ada: List[Dict[str, Any]], baru: List[Dict[str, Any]], asal: str, le
     return [a for a in ada if a["id"] not in dipakai and ASAL.get(a["source"], 3) <= tingkat] if lengkap else []
 
 
+def usul_nilai_sama(bayar: List[Any], tagihan: List[Any]) -> Dict[str, Any]:
+    """{id pembayaran: tagihan terbuka yang nilai dan namanya sama}. Tagihan yang dibuat sebelum pembayarannya didahulukan, dan satu tagihan
+    hanya diusulkan untuk satu pembayaran. Tagihan yang baru dibuat lebih dari sebulan sesudah pembayarannya tidak diusulkan."""
+    per_nilai: Dict[Tuple[str, Decimal], List[Any]] = defaultdict(list)
+    for t in tagihan:
+        if t.sisa:
+            per_nilai[(t.pihak, t.sisa)].append(t)
+    calon = [(b, t) for b in bayar for t in per_nilai.get((b.pihak, b.sisa), ()) if t.tanggal <= b.tanggal + timedelta(days=31)]
+    # Tagihan yang sudah ada saat dibayar, lalu jarak terdekat; yang dibuat sesudahnya hanya kalau tidak ada pilihan lain.
+    calon.sort(key=lambda x: (x[1].tanggal > x[0].tanggal, abs((x[0].tanggal - x[1].tanggal).days), x[0].tanggal, x[0].id, x[1].id))
+    hasil, terpakai = {}, set()
+    for b, t in calon:
+        if b.id not in hasil and t.id not in terpakai:
+            hasil[b.id] = t
+            terpakai.add(t.id)
+    return hasil
+
+
 # ============================================================
 # FILE DIBANDINGKAN DENGAN JURNAL DI APLIKASI
 # ============================================================
