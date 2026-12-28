@@ -77,10 +77,12 @@ def _judul_bulan(v: Any) -> Optional[Tuple[Optional[int], int]]:
     return ((int(th.group(1)) if th else None), b) if b else None
 
 
-def _kolom(judul: Tuple[Any, ...]) -> Dict[str, int]:
+def _kolom(judul: Tuple[Any, ...], pola_kolom: Any = _KOLOM) -> Dict[str, int]:
     hasil: Dict[str, int] = {}
     n = [norm(c) for c in judul]
-    for nama, pola in _KOLOM:
+    for nama, pola in pola_kolom:
+        if nama in hasil:          # arti yang sama boleh punya pola cadangan, mis. "No" saja
+            continue
         for i, t in enumerate(n):
             if t and i not in hasil.values() and pola.fullmatch(t):
                 hasil[nama] = i
@@ -175,6 +177,33 @@ def baca_baris(rows: List[Tuple[Any, ...]]) -> Optional[Dict[str, Any]]:
     if not aset and not masalah:
         return None
     return {"assets": aset, "problems": masalah, "accumulated_to": sampai, "has_accumulated": kol_akum is not None, "has_account": "account" in k}
+
+
+def baca_sheet(raw: bytes, sheet: Optional[str], nama_sheet: "re.Pattern[str]", isi_sheet: Any, tidak_ada: str) -> List[Dict[str, Any]]:
+    """[{sheet, ...isi_sheet(rows, bernama)}] dari sheet yang terbaca. Sheet yang namanya cocok dulu; kalau tidak ada yang terbaca, semua
+    sheet. isi_sheet boleh dipanggil dengan baris awal saja (untuk melewati sheet besar yang bukan daftar) dan mengembalikan None."""
+    b = _buka(raw)
+    try:
+        tampak = [w for w in b.worksheets if w.sheet_state == "visible" and hasattr(w, "iter_rows")]
+        bernama = [w for w in tampak if nama_sheet.search(norm(w.title))]
+        hasil: List[Dict[str, Any]] = []
+        for calon, cocok in ([([w for w in tampak if w.title == sheet], True)] if sheet else [(bernama, True), ([w for w in tampak if w not in bernama], False)]):
+            for ws in calon:
+                ws.reset_dimensions()
+                it = ws.iter_rows(values_only=True)
+                awal = [tuple(r[:MAKS_KOLOM]) for _, r in zip(range(BARIS_JUDUL), it)]
+                if isi_sheet(awal, cocok, True) is None:
+                    continue
+                isi = isi_sheet(awal + [tuple(r[:MAKS_KOLOM]) for _, r in zip(range(MAKS_BARIS * 3), it)], cocok, False)
+                if isi:
+                    hasil.append({"sheet": ws.title, **isi})
+            if hasil:
+                break
+    finally:
+        b.close()
+    if not hasil:
+        raise TidakTerbaca(tidak_ada)
+    return hasil
 
 
 def _buka(raw: bytes):

@@ -36,7 +36,7 @@ export interface ArApDoc {
   journal_voucher_no?: string | null;
   is_opening_balance?: boolean;
   /** document = invoice / bill; lainnya = baris jurnal di akun AR / AP (tidak bisa dilunasi dari halaman ini). */
-  source?: 'document' | 'journal_entry' | 'cash_bank';
+  source?: 'document' | 'journal_entry' | 'cash_bank' | 'opening';
   source_id?: string;
   /** Jurnal tidak punya jatuh tempo, jadi umurnya belum diketahui. */
   no_due_date?: boolean;
@@ -311,6 +311,8 @@ export interface LedgerCheck {
   status: 'not_set' | 'empty' | 'matched' | 'no_details' | 'difference'; confirmed: boolean;
   /** Baris jurnal di akun AR / AP; `unnamed_*` = yang belum punya nama vendor / customer. */
   journal_lines: number; unnamed_lines: number; unnamed_amount: number;
+  /** Saldo awal yang belum dijelaskan invoice / bill satu per satu. */
+  opening_missing?: { date: string; ledger: number; difference: number } | null;
   accounts: { code: string; name: string; balance: number }[];
   items?: {
     source_kind: string; source_id: string; reason: LedgerCheckReason; date: string | null; document_no: string | null; party: string | null;

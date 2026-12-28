@@ -4,10 +4,11 @@
 // pembukuan, jadi yang ditampilkan sebelum menyimpan adalah perbandingannya dengan Trial Balance.
 // Backend: modules/assets_and_equity/asset_import_v1.py.
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { CheckCircle2, FileSpreadsheet, Loader2, Trash2 } from 'lucide-react';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import ZafebSelect from '@/components/shared/ZafebSelect';
+import { jamak as hitung, listThCls as thCls, UploadDrop, UploadHistory, useFilePicker } from '@/components/shared/ListUploadParts';
 import { Dialog } from '@/components/arap/JournalItemDialogs';
 import { btnOutline, btnPrimary, btnSmall, inputCls } from '@/components/arap/arapSalesUi';
 import { AccountSelect, isAccumAccount, isDepExpense } from '@/components/shared/moduleUi';
@@ -18,8 +19,7 @@ import {
   type AssetListGroup, type AssetListPreview, type AssetListResult, type AssetListRow, type AssetListUploadLog, type CoaAccount, type GroupAccounts,
 } from '@/lib/fixedAssetsStore';
 
-const jamak = (n: number, s = 'asset') => `${n.toLocaleString('id-ID')} ${s}${n === 1 ? '' : 's'}`;
-const thCls = 'border-y border-neutral-800 bg-neutral-300 px-3 py-2 font-bold text-black';
+const jamak = (n: number, s = 'asset') => hitung(n, s);
 const AKSI: Record<AssetListRow['action'], string> = { new: 'New', update: 'Updated', same: 'No change', keep: 'Kept as is' };
 const beda = (file: number, tb: number | null) => (tb === null ? null : Math.round((file - tb) * 100) / 100);
 
@@ -30,7 +30,6 @@ function Selisih({ v }: { v: number | null }) {
 
 export default function AssetListUpload({ clientId, onClose, onOpenRegister }: { clientId: string; onClose: () => void; onOpenRegister: () => void }) {
   useKodeAkun();
-  const input = useRef<HTMLInputElement>(null);
   const akun = useFaData<CoaAccount[]>(`acc:${clientId}`, s => fetchFaAccounts(clientId, s), []);
   const riwayat = useFaData<AssetListUploadLog[]>(`uploads:${clientId}`, s => fetchAssetListUploads(clientId, s), []);
   const [file, setFile] = useState<File | null>(null);
@@ -54,6 +53,8 @@ export default function AssetListUpload({ clientId, onClose, onOpenRegister }: {
       }])));
     } catch (e) { setError((e as Error).message); if (!sheet && !asOf) setData(null); } finally { setBusy(null); }
   };
+
+  const pilihFile = useFilePicker(f => void baca(f), 'Asset list file');
 
   const kurang = (g: AssetListGroup) => { const p = pilih[g.key]; return !p?.asset_coa_id || (g.depreciable && (!p.accum_coa_id || !p.expense_coa_id)); };
   const adaKurang = !!data?.groups.some(kurang);
@@ -95,40 +96,21 @@ export default function AssetListUpload({ clientId, onClose, onOpenRegister }: {
       description="Fills the Asset Register from an Excel file. No journal is made, because the cost and depreciation are already recorded."
       footer={data && (
         <>
-          <button type="button" disabled={!!busy} onClick={() => input.current?.click()} className={btnOutline}>Choose another file</button>
+          <button type="button" disabled={!!busy} onClick={pilihFile.open} className={btnOutline}>Choose another file</button>
           <button type="button" disabled={!!busy || !data.as_of || adaKurang || !isi} onClick={simpan} className={btnPrimary}>
             {busy === 'save' && <Loader2 size={14} className="animate-spin" />} {isi ? `Save ${jamak(isi)}` : 'Nothing to save'}
           </button>
         </>
       )}>
-      <input ref={input} type="file" accept=".xlsx,.xlsm" className="hidden" aria-label="Asset list file"
-        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void baca(f); }} />
+      {pilihFile.input}
       {error && <p role="alert" className="mb-3 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-rose-800">{error}</p>}
 
       {!data ? (
         <div className="space-y-5">
-          <button type="button" disabled={!!busy} onClick={() => input.current?.click()} onDragOver={e => e.preventDefault()}
-            onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f && !busy) void baca(f); }}
-            className="flex w-full flex-col items-center gap-2 rounded-lg border-2 border-dashed border-neutral-400 px-4 py-9 text-center transition-colors hover:border-neutral-800 hover:bg-neutral-50">
-            {busy === 'read' ? <Loader2 size={24} className="animate-spin text-neutral-700" /> : <FileSpreadsheet size={24} className="text-neutral-700" />}
-            <span className="text-sm font-semibold text-neutral-900">{busy === 'read' ? `Reading ${file?.name ?? 'the file'}…` : 'Choose the Excel file, or drop it here'}</span>
-            <span className="max-w-[60ch] text-neutral-600">The client&apos;s full workbook is fine. The app finds the asset list sheet by itself and shows the result before anything is saved.</span>
-          </button>
-          {riwayat.data.length > 0 && (
-            <div>
-              <h4 className="mb-1 text-xs font-semibold text-neutral-900">Earlier uploads</h4>
-              <ul className="divide-y divide-neutral-200 border-y border-neutral-200">
-                {riwayat.data.map(u => (
-                  <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
-                    <span className="min-w-0"><span className="font-medium text-neutral-900">{u.file_name}</span>
-                      <span className="block text-neutral-500">{jamak(u.assets)}, {rupiah(u.cost)}, {fmtDate(u.created_at.slice(0, 10))}{u.created_by_name ? ` by ${u.created_by_name}` : ''}</span></span>
-                    <button type="button" disabled={!!busy} onClick={() => batalkan(u)} className={`${btnSmall} text-rose-700`}>
-                      {busy === u.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />} Remove</button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <UploadDrop busy={!!busy} reading={busy === 'read' ? file?.name ?? 'the file' : null} onOpen={pilihFile.open} onFile={f => void baca(f)}
+            hint="The client's full workbook is fine. The app finds the asset list sheet by itself and shows the result before anything is saved." />
+          <UploadHistory busyId={busy} disabled={!!busy} onRemove={id => { const u = riwayat.data.find(x => x.id === id); if (u) void batalkan(u); }}
+            items={riwayat.data.map(u => ({ id: u.id, name: u.file_name, detail: `${jamak(u.assets)}, ${rupiah(u.cost)}`, created_at: u.created_at, created_by_name: u.created_by_name }))} />
         </div>
       ) : (
         <div className={`space-y-4 ${busy === 'read' ? 'pointer-events-none opacity-50' : ''}`}>

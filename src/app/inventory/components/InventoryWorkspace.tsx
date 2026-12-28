@@ -8,7 +8,7 @@ import React, { useCallback, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeftRight, ChevronDown, FileBarChart, LayoutDashboard, ListChecks, PackagePlus, Plus, Settings2, SlidersHorizontal,
-  TrendingUp,
+  TrendingUp, Upload,
 } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import { todayIso } from '@/lib/receivablesPayablesStore';
@@ -29,6 +29,7 @@ import ItemDetailDrawer from './ItemDetailDrawer';
 import SetupDrawer from './SetupDrawer';
 import DocumentFormDrawer from './DocumentFormDrawer';
 import DocumentDrawer from './DocumentDrawer';
+import StockListUpload from './StockListUpload';
 
 export type InvTab = 'overview' | 'items' | 'movement' | 'adjustments' | 'transfer' | 'reports';
 
@@ -66,6 +67,7 @@ function InventoryWorkspace() {
   const [setupOpen, setSetupOpen] = useState(params.get('setup') === '1');
   const [docForm, setDocForm] = useState<{ type: DocType; doc: StockDoc | null; itemId?: string } | null>(null);
   const [docId, setDocId] = useState<string | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   const goTab = useCallback((t: InvTab) => {
     const q = new URLSearchParams();
@@ -112,9 +114,12 @@ function InventoryWorkspace() {
               <Menu elegant width="w-56" button={open => (
                 <button type="button" disabled={!kid} className={btnPrimary}><PackagePlus size={14} /> New Document <ChevronDown size={14} className={open ? 'rotate-180' : ''} /></button>
               )}>
-                {close => (Object.keys(DOC_TYPE_LABEL) as DocType[]).map(t => (
-                  <MenuItem strong key={t} onClick={() => { close(); actions.newDocument(t); }}>{DOC_TYPE_LABEL[t]}</MenuItem>
-                ))}
+                {close => <>
+                  <MenuItem strong onClick={() => { close(); setUploadOpen(true); }}><Upload size={14} /> Upload stock list</MenuItem>
+                  {(Object.keys(DOC_TYPE_LABEL) as DocType[]).map(t => (
+                    <MenuItem strong key={t} onClick={() => { close(); actions.newDocument(t); }}>{DOC_TYPE_LABEL[t]}</MenuItem>
+                  ))}
+                </>}
               </Menu>
             )}
           </>}
@@ -137,7 +142,7 @@ function InventoryWorkspace() {
           </nav>
         </div>
 
-        {kid && (tab === 'overview' || tab === 'items') && <RegisterCheckCard key={kid} module="inventory" clientId={kid} asOf={asOf} />}
+        {kid && (tab === 'overview' || tab === 'items') && <RegisterCheckCard key={kid} module="inventory" clientId={kid} asOf={asOf} onUpload={() => setUploadOpen(true)} />}
         {kid && tab === 'overview' && <OverviewTab clientId={kid} asOf={asOf} actions={actions} />}
         {kid && tab === 'items' && <ItemListTab clientId={kid} clientName={activeClientName ?? ''} asOf={asOf} actions={actions} />}
         {kid && tab === 'movement' && <MovementTab clientId={kid} clientName={activeClientName ?? ''} asOf={asOf} actions={actions} />}
@@ -146,6 +151,7 @@ function InventoryWorkspace() {
         {kid && tab === 'reports' && <ReportsTab clientId={kid} clientName={activeClientName ?? ''} asOf={asOf} />}
       </div>
 
+      {kid && uploadOpen && <StockListUpload clientId={kid} onClose={() => setUploadOpen(false)} onOpenItems={() => { setUploadOpen(false); goTab('items'); }} />}
       {kid && itemForm && <ItemFormDrawer clientId={kid} item={itemForm.item} onClose={() => setItemForm(null)} onSetup={actions.setup} />}
       {kid && itemId && <ItemDetailDrawer clientId={kid} itemId={itemId} asOf={asOf} actions={actions} onClose={() => setItemId(null)} />}
       {kid && setupOpen && <SetupDrawer clientId={kid} onClose={() => setSetupOpen(false)} />}

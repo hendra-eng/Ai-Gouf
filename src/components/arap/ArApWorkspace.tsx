@@ -13,13 +13,14 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   ArrowDown, ArrowUp, CalendarDays, CheckCheck, ChevronDown, Clock, CreditCard, Download, FileSpreadsheet, FileText, Handshake,
-  History, LayoutDashboard, ListChecks, Plus, ReceiptText, RefreshCcw, Timer, TrendingUp, UserRound, Users, Wallet,
+  History, LayoutDashboard, ListChecks, MoreHorizontal, Plus, ReceiptText, RefreshCcw, Timer, TrendingUp, Upload, UserRound, Users, Wallet,
 } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import {
   fetchArApAging, fetchArApDocs, fetchArApOverview, fetchCollections, fetchSettlements, pctChange, rupiah, SIDE_CONFIG, todayIso, useArApData,
   type ArApDoc, type ArApOverview, type ArApSide, type CollectionsReport, type Settlement,
 } from '@/lib/receivablesPayablesStore';
+import OpeningListUpload from './OpeningListUpload';
 import { downloadAgingXlsx, downloadDocsCsv, downloadDocsXlsx } from './arapExport';
 import { btnOutline, btnPrimary, Menu, MenuItem, tabBadgeCls, tabCls, tabListCls } from './arapSalesUi';
 import PageHeading from '@/components/shared/PageHeading';
@@ -45,6 +46,7 @@ export default function ArApWorkspace({ side }: { side: ArApSide }) {
   const tab = (params.get('tab') as TabId) || 'overview';
   const [asOf, setAsOf] = useState(params.get('as_of') || todayIso());
   const [trendMonths, setTrendMonths] = useState(6);
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   const setTab = useCallback((t: TabId, extra: Record<string, string> = {}) => {
     const q = new URLSearchParams();
@@ -129,6 +131,9 @@ export default function ArApWorkspace({ side }: { side: ArApSide }) {
       </>
     )}
   </Menu>
+  <Menu width="w-60" button={() => <button type="button" className={`${btnOutline} px-2`} disabled={!kid} aria-label="More actions"><MoreHorizontal size={16} /></button>}>
+    {close => <MenuItem onClick={() => { close(); setUploadOpen(true); }}><Upload size={14} /> Upload opening {cfg.docs.toLowerCase()}</MenuItem>}
+  </Menu>
             </>
           )}
         />
@@ -161,7 +166,8 @@ export default function ArApWorkspace({ side }: { side: ArApSide }) {
           ? <CollectionKpiRow ov={overview.data} col={collections.data} loading={collections.loading && !collections.data} />
           : <KpiRow side={side} ov={overview.data} loading={overview.loading && !overview.data} variant={tab === 'invoices' ? 'invoices' : 'default'} />}
 
-        {kid && (tab === 'overview' || tab === 'invoices') && <LedgerCheckBar key={`${kid}:${side}`} cfg={cfg} clientId={kid} asOf={asOf} docs={docs.data} />}
+        {kid && (tab === 'overview' || tab === 'invoices') && <LedgerCheckBar key={`${kid}:${side}`} cfg={cfg} clientId={kid} asOf={asOf} docs={docs.data} onUploadOpening={() => setUploadOpen(true)} />}
+        {kid && uploadOpen && <OpeningListUpload cfg={cfg} clientId={kid} onClose={() => setUploadOpen(false)} />}
 
         {kid && tab === 'overview' && (
           <OverviewTab cfg={cfg} clientId={kid} asOf={asOf} ov={overview.data} docs={docs.data} loading={docs.loading && !docs.data.length}

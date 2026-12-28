@@ -131,7 +131,7 @@ class Dok:
     pending: Decimal = NOL                   # alokasi draft/approved (belum mengubah saldo)
     fx: Optional[Tuple[str, Decimal, Decimal]] = None      # (mata uang, kurs pencatatan, total valas) kalau dokumen valas
     asing: Dict[str, Decimal] = field(default_factory=dict)  # alokasi valas {'posted', 'pending'}
-    sumber: str = ""                         # '' = invoice / bill; 'journal_entry' / 'cash_bank' = baris jurnal (journal_items)
+    sumber: str = ""                         # '' = invoice / bill; 'journal_entry' / 'cash_bank' / 'opening' = journal_items
     sumber_id: str = ""
     kredit: bool = False                     # pembayaran dari jurnal: total & sisa negatif (mengurangi saldo pihak)
 

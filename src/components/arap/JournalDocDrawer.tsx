@@ -14,6 +14,7 @@ import { AgingBadge, btnSmall, DocStatusLabel, Drawer, Field, inputCls } from '.
 import { NO_NAME } from './JournalItemDialogs';
 
 export default function JournalDocDrawer({ cfg, clientId, doc, onClose }: { cfg: SideConfig; clientId: string; doc: ArApDoc; onClose: () => void }) {
+  const awal = doc.source === 'opening';
   const bayar = doc.status === 'unapplied' || doc.status === 'applied';
   const [nama, setNama] = useState(doc.party === NO_NAME ? '' : doc.party);
   const [tempo, setTempo] = useState(doc.no_due_date ? '' : doc.due_date);
@@ -25,7 +26,7 @@ export default function JournalDocDrawer({ cfg, clientId, doc, onClose }: { cfg:
   const namaBaru = nama.trim() && nama.trim().toUpperCase() !== doc.party;
   const tempoBaru = tempo !== (doc.no_due_date ? '' : doc.due_date);
   return (
-    <Drawer open onClose={onClose} title={doc.no} subtitle={<>{doc.party}. Recorded in {doc.source === 'cash_bank' ? 'Cash & Bank' : 'Journal Entry'}.</>}
+    <Drawer open onClose={onClose} title={doc.no} subtitle={<>{doc.party}. {awal ? 'Not fully paid when the opening balance was made.' : `Recorded in ${doc.source === 'cash_bank' ? 'Cash & Bank' : 'Journal Entry'}.`}</>}
       footer={<>
         <Link href={`${cfg.basePath}?tab=statements&party=${encodeURIComponent(doc.party)}`} className={btnSmall} onClick={onClose}>{cfg.party} Statement</Link>
         <Link href={glLink(doc.account_code, doc.date)} className={btnSmall}>Open in General Ledger <ExternalLink size={12} /></Link>
@@ -36,9 +37,9 @@ export default function JournalDocDrawer({ cfg, clientId, doc, onClose }: { cfg:
         {doc.days_overdue > 0 && <span className="text-xs text-rose-600">{doc.days_overdue} days overdue</span>}
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Journal Date">{fmtDate(doc.date)}</Field>
-        <Field label="Journal No.">{doc.journal_voucher_no || '—'}</Field>
-        <Field label={bayar ? `${cfg.settle} Amount` : 'Total'}>{rupiah(Math.abs(doc.total))}</Field>
+        <Field label={awal ? `${cfg.doc} Date` : 'Journal Date'}>{fmtDate(doc.date)}</Field>
+        <Field label={awal ? `${cfg.doc} No.` : 'Journal No.'}>{awal ? doc.no : doc.journal_voucher_no || '—'}</Field>
+        <Field label={bayar ? `${cfg.settle} Amount` : awal ? 'Opening Amount' : 'Total'}>{rupiah(Math.abs(doc.total))}</Field>
         <Field label={bayar ? 'Matched' : cfg.settled}>{rupiah(Math.abs(doc.paid))}</Field>
         <Field label={bayar ? 'Not Matched' : 'Outstanding'}><span className="font-semibold">{rupiah(Math.abs(doc.outstanding))}</span></Field>
         <Field label={cfg.side === 'ar' ? 'Receivable Account' : 'Payable Account'}>{kodeAkun(doc.account_code)} · {doc.account_name || '—'}</Field>
@@ -53,7 +54,7 @@ export default function JournalDocDrawer({ cfg, clientId, doc, onClose }: { cfg:
             <span className="mt-1 flex gap-2"><input type="date" min={doc.date} max="2999-12-31" value={tempo} onChange={e => setTempo(e.target.value)} className={inputCls} />
               <button type="button" disabled={!tempoBaru || busy} onClick={() => simpan(() => updateJournalItems(cfg.side, clientId, [doc.id], tempo ? { due_date: tempo } : { clear_due_date: true }))} className={btnSmall}>Save</button></span></label>
         )}
-        <p className="text-[11px] text-neutral-500">These details are kept next to the journal. The journal itself does not change.</p>
+        <p className="text-[11px] text-neutral-500">{awal ? 'The amount is part of the opening balance. Changes here do not change any journal.' : 'These details are kept next to the journal. The journal itself does not change.'}</p>
       </div>
       {!bayar && (
         <div>

@@ -18,7 +18,7 @@ const KIND: Record<string, string> = {
   inventory: 'Inventory', settlement: 'Settlement', opening: 'Opening balance', overpaid: 'Overpayment',
 };
 
-export default function LedgerCheckBar({ cfg, clientId, asOf, docs }: { cfg: SideConfig; clientId: string; asOf: string; docs: ArApDoc[] }) {
+export default function LedgerCheckBar({ cfg, clientId, asOf, docs, onUploadOpening }: { cfg: SideConfig; clientId: string; asOf: string; docs: ArApDoc[]; onUploadOpening?: () => void }) {
   useKodeAkun(); // re-render saat peta kode akun dimuat
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<'names' | 'missing' | 'due' | 'payments' | null>(null);
@@ -49,7 +49,10 @@ export default function LedgerCheckBar({ cfg, clientId, asOf, docs }: { cfg: Sid
   const pihak = cfg.party.toLowerCase();
   const tanpaTempo = docs.filter(d => d.no_due_date && d.outstanding > 0).length;
   const belumCocok = docs.filter(d => d.status === 'unapplied' && d.party !== NO_NAME);
+  const awal = c.opening_missing;
   const notes: ControlNote[] = [
+    ...(awal && onUploadOpening ? [{ key: 'opening', text: <>{rupiah(awal.difference)} of the opening balance on {fmtDate(awal.date)} has no {cfg.docs.toLowerCase()} yet. Upload the {cfg.docs.toLowerCase()} that were not paid on that date.</>,
+      action: { label: `Upload opening ${cfg.docs.toLowerCase()}`, onClick: onUploadOpening } }] : []),
     ...(c.unnamed_lines ? [{ key: 'names', text: `${c.unnamed_lines.toLocaleString('id-ID')} journal ${c.unnamed_lines === 1 ? 'line has' : 'lines have'} no ${pihak} name, so the balance cannot be shown per ${pihak} yet.`, action: { label: 'Add the names', onClick: () => setDialog('missing') } }] : []),
     ...(mirip ? [{ key: 'same', text: `${mirip} pair${mirip === 1 ? '' : 's'} of names look like the same ${pihak}.`, action: { label: 'Review names', onClick: () => setDialog('names') } }] : []),
     ...(belumCocok.length ? [{ key: 'pay', text: <>{belumCocok.length} {cfg.settle.toLowerCase()}{belumCocok.length === 1 ? '' : 's'} from journals, {rupiah(-belumCocok.reduce((n, d) => n + d.outstanding, 0))}, not matched with {seSatu} yet.</>, action: { label: `Match ${cfg.settle.toLowerCase()}s`, onClick: () => setDialog('payments') } }] : []),

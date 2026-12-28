@@ -4,7 +4,7 @@
 import { refreshNavBadges } from './navBadges';
 import { ARAP_EVENT, type ArApSide } from './receivablesPayablesStore';
 
-const URL_CONTROL = `${process.env.NEXT_PUBLIC_API_BASE_URL || ''}/api/v1/finance/control`;
+export const URL_CONTROL = `${process.env.NEXT_PUBLIC_API_BASE_URL || ''}/api/v1/finance/control`;
 /** Akun kontrol berubah: semua perbandingan dimuat ulang. */
 export const CONTROL_EVENT = 'gouf-control-changed';
 
@@ -50,9 +50,9 @@ async function baca<T>(res: Response): Promise<{ data: T; message: string }> {
 const ambil = async <T,>(path: string, params: Record<string, string>, signal?: AbortSignal) =>
   (await baca<T>(await fetch(`${URL_CONTROL}${path}?${new URLSearchParams(params)}`, { cache: 'no-store', signal }))).data;
 
-async function kirim<T>(method: 'POST' | 'PUT', path: string, body: unknown) {
+async function kirim<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body: unknown) {
   const form = typeof FormData !== 'undefined' && body instanceof FormData;
-  const r = await baca<T>(await fetch(`${URL_CONTROL}${path}`, { method, headers: form ? undefined : { 'Content-Type': 'application/json' }, body: form ? body : JSON.stringify(body) }));
+  const r = await baca<T>(await fetch(`${URL_CONTROL}${path}`, { method, headers: form || body === undefined ? undefined : { 'Content-Type': 'application/json' }, body: form ? body : body === undefined ? undefined : JSON.stringify(body) }));
   window.dispatchEvent(new Event(CONTROL_EVENT));
   window.dispatchEvent(new Event(ARAP_EVENT));
   refreshNavBadges();
@@ -82,3 +82,24 @@ export const readNamesFromFiles = (clientId: string, file?: File) => {
   if (file) f.set('file', file);
   return kirim<NameResult>('POST', '/names/read', f);
 };
+
+// Invoice / bill yang belum lunas per saldo awal (backend modules/finance/opening_items_v1.py). Tidak ada jurnal baru.
+export interface OpeningRow { row: number; party: string; number: string; date: string; due_date: string | null; amount: number; account: string; notes: string; action: 'new' | 'update' | 'same' }
+export interface OpeningPreview {
+  file_name: string; sheet: string; sheets: string[] | null; as_of: string; has_party: boolean; total: number; already_there: number; already_there_count: number; ledger: number; difference: number;
+  matched_payments: number; matched_amount: number; no_name: number; counts: Record<OpeningRow['action'], number>; problems: { row: number; name: string; reason: string }[]; problem_count: number; items: OpeningRow[];
+}
+export interface OpeningUpload { id: string; file_name: string; count: number; amount: number; created_at: string; created_by_name: string | null }
+export const openingTemplateUrl = (side: ArApSide) => `${URL_CONTROL}/opening/template?side=${side}`;
+export const previewOpening = async (side: ArApSide, clientId: string, file: File, sheet?: string) => {
+  const f = new FormData();
+  f.set('client_id', clientId); f.set('side', side); f.set('file', file);
+  if (sheet) f.set('sheet', sheet);
+  return (await baca<OpeningPreview>(await fetch(`${URL_CONTROL}/opening/preview`, { method: 'POST', body: f }))).data;
+};
+export const saveOpening = (side: ArApSide, clientId: string, p: OpeningPreview) => kirim<{ import_id: string | null; created: number; updated: number; unchanged: number }>('POST', '/opening', {
+  client_id: clientId, side, file_name: p.file_name,
+  items: p.items.map(({ party, number, date, due_date, amount, account, notes }) => ({ party, number, date, due_date, amount, account, notes })),
+});
+export const fetchOpeningUploads = (side: ArApSide, clientId: string, signal?: AbortSignal) => ambil<OpeningUpload[]>('/opening', { client_id: clientId, side }, signal);
+export const removeOpeningUpload = (clientId: string, id: string) => kirim<{ removed: number }>('DELETE', `/opening/${id}?${new URLSearchParams({ client_id: clientId })}`, undefined);

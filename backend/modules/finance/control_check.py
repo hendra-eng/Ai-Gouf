@@ -104,7 +104,7 @@ def pasangkan(docs: List[Any], per: date, sisi: str, jurnal: Dict[Kunci, Dict[st
 
     for d in docs:
         if d.sumber:     # baris jurnal yang tampil sebagai tagihan / pembayaran: pasangannya jurnal itu sendiri
-            kunci = (d.sumber, d.sumber_id)
+            kunci = PEMBUKA if d.is_opening_balance else (d.sumber, d.sumber_id)     # tagihan saldo awal: pasangannya jurnal Opening Balance
             info.setdefault(kunci, {"date": d.tanggal, "document_no": d.no, "party": d.pihak, "description": d.keterangan})
             if d.tanggal <= per:
                 bantu[kunci] += d.total
@@ -182,6 +182,22 @@ def _hasil(per: date, besar: Decimal, bantu: Decimal, akun: List[Dict[str, Any]]
             "matched": st in ("matched", "empty"), "confirmed": confirmed, "accounts": akun}
 
 
+def _saldo_awal_tanpa_rincian(session, kid: str, sisi: str, docs: List[Any], akun: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Saldo awal akun yang belum dijelaskan invoice / bill satu per satu, atau None. Klien yang mengimpor dokumennya lewat Opening
+    Balance di Chart of Accounts tidak diperiksa di sini (selisihnya sudah dijaga di sana)."""
+    from ..financial_statements import fs_store
+    if any(d.is_opening_balance and not d.sumber for d in docs):
+        return None
+    OB = dbc.ManagementClientCoaOpeningBalance
+    r = session.query(OB.as_of_date).filter(OB.client_id == kid, OB.deleted_at.is_(None), OB.posted_at.isnot(None)).order_by(OB.as_of_date).first()
+    if r is None:
+        return None
+    buku = fs_store.buat_buku(kid, pakai_cache=True)
+    besar = Decimal(str(round(sum(buku.saldo(a["code"], r[0]) for a in akun) * _TANDA[sisi], 2)))
+    rincian = sum((d.total for d in docs if d.is_opening_balance), NOL)
+    return {"date": r[0], "ledger": float(besar), "difference": float(besar - rincian)} if abs(besar - rincian) >= BATAS else None
+
+
 def periksa(session, kid: str, sisi: str, docs: List[Any], per: date, rinci: bool = False, pilihan: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     from ..management.opening_balance_v1 import SOURCE_TYPE_JURNAL
     from .journal_items import TANPA_NAMA
@@ -195,6 +211,7 @@ def periksa(session, kid: str, sisi: str, docs: List[Any], per: date, rinci: boo
     hasil["unnamed_lines"] = sum(1 for d in tanpa_nama if d.sisa(per))   # yang sudah lunas terpasang tidak perlu dinamai
     hasil["unnamed_amount"] = float(sum((d.sisa(per) for d in tanpa_nama), NOL))
     hasil["journal_lines"] = sum(1 for d in aktif if d.sumber)
+    hasil["opening_missing"] = _saldo_awal_tanpa_rincian(session, kid, sisi, docs, akun)
     if rinci:
         kode = {a["code"] for a in akun}
         jurnal = _dari_buku_permanen(session, kid, per, kode) if kode else {}

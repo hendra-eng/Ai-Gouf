@@ -199,3 +199,26 @@ export const INV_REPORTS: { type: InvReportType; label: string; description: str
 
 const fmtQty = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 4 });
 export const qty = (n: number | null | undefined) => (n === null || n === undefined ? '—' : fmtQty.format(n));
+
+// Upload daftar stok per tanggal (backend modules/assets_and_equity/stock_import_v1.py): menyamakan kartu stok tanpa jurnal.
+export interface StockRow { row: number; code: string; name: string; unit: string; category: string; qty: number; value: number; action: 'new' | 'update' | 'same' }
+export interface StockPreview {
+  file_name: string; sheet: string; sheets: string[] | null; as_of: string | null; as_of_detected: boolean; warehouse: Warehouse | null; later_movement: string | null; total: number; other_warehouses: number;
+  ledger: number | null; difference: number | null; counts: Record<StockRow['action'], number>; out_of_stock: number; zero_value: number;
+  problems: { row: number; name: string; value: number; reason: string }[]; problem_count: number; problem_value: number; items: StockRow[];
+}
+export interface StockUpload { id: string; document_no: string; file_name: string; as_of: string; value: number; created_at: string; created_by_name: string | null }
+export const stockTemplateUrl = () => `${process.env.NEXT_PUBLIC_API_BASE_URL || ''}/api/v1/asset/inventory/stock-list/template`;
+export const previewStockList = async (clientId: string, file: File, o: { sheet?: string; asOf?: string; warehouseId?: string } = {}) => {
+  const f = new FormData();
+  f.set('client_id', clientId); f.set('file', file);
+  if (o.sheet) f.set('sheet', o.sheet);
+  if (o.asOf) f.set('as_of', o.asOf);
+  if (o.warehouseId) f.set('warehouse_id', o.warehouseId);
+  return (await api.send<StockPreview>('POST', '/stock-list/preview', f, {}, false)).data;
+};
+export const saveStockList = (clientId: string, p: StockPreview) => api.send<{ document_no: string; items: number; created: number; warehouse: string; as_of: string }>('POST', '/stock-list', {
+  client_id: clientId, file_name: p.file_name, as_of: p.as_of, warehouse_id: p.warehouse?.id ?? null,
+  items: p.items.map(({ code, name, unit, category, qty, value }) => ({ code, name, unit, category, qty, value })),
+});
+export const fetchStockUploads = (clientId: string, s?: AbortSignal) => api.get<StockUpload[]>('/stock-list', c(clientId), s);

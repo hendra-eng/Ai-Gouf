@@ -21,7 +21,7 @@ const TEKS = {
     kiri: 'In the Trial Balance, not in the Asset Register', kanan: 'In the Asset Register, not in the Trial Balance',
   },
   inventory: {
-    here: 'Stock value', kosong: 'The Trial Balance has an inventory balance, but no stock is recorded here. Record the opening stock or the goods received without a journal, because their value is already recorded.',
+    here: 'Stock value', kosong: 'The Trial Balance has an inventory balance, but no stock is recorded here. Upload the stock list. No journal is made, because the value is already recorded.',
     kiri: 'In the Trial Balance, not in the stock records', kanan: 'In the stock records, not in the Trial Balance',
   },
 };
@@ -68,7 +68,7 @@ export default function RegisterCheckCard({ module, clientId, asOf, onUpload }: 
   const d = rinci.data;
   return (
     <ControlCard status={c.status} confirmed={c.confirmed} ledger={c.ledger} subledger={c.subledger} difference={c.difference} here={t.here} emptyHint={onUpload ? null : t.kosong}
-      notes={onUpload && c.status === 'no_details' ? [{ key: 'upload', text: t.kosong, action: { label: 'Upload asset list', onClick: onUpload } }] : []} open={open} onToggle={() => setOpen(o => !o)}>
+      notes={onUpload && c.status === 'no_details' ? [{ key: 'upload', text: t.kosong, action: { label: module === 'fixed_assets' ? 'Upload asset list' : 'Upload stock list', onClick: onUpload } }] : []} open={open} onToggle={() => setOpen(o => !o)}>
       <div className="space-y-4">
         {module === 'fixed_assets' && (
           <table className="w-full max-w-2xl text-xs">
