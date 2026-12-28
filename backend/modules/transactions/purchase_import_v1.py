@@ -68,7 +68,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 import db_client as dbc
-from . import duplicate_guard as ganda
+from . import duplicate_guard as ganda, newer_version as versi
 from .final_access import require_company, source_access, sales_row_access, source_operation
 from ..api_response import gagal, sukses
 from ..auth.v1 import get_current_user_v1
@@ -1298,6 +1298,14 @@ async def upload_purchase_import(
         return ganda.respon(ganda.kalimat(list(ada.values()), len(idx)))
     buang = {idx[i] for i in ada}
     blok = [t for i, t in enumerate(blok) if i not in buang]
+    # Transaksi yang sama dengan isi berbeda: versi yang lebih lengkap menang (newer_version).
+    r_versi = await run_in_threadpool(versi.rencana, "purchase", management_client_id, [
+        dict(no=(t["purchase_no"] or "")[:100], date=t["purchase_date"], party=t["vendor_name"], total=t["total_akhir"], valid=not t["errors"]) for t in blok])
+    ganti = [x for l in r_versi.ganti.values() for x in l]
+    boleh = {id(blok[i]) for i in r_versi.ganti}
+    blok = [t for i, t in enumerate(blok) if i not in r_versi.lewati]
+    if not blok:
+        return ganda.respon("Nothing was changed. The data already in the app is the same or more complete.")
 
     recipe = dict(template.get("mapping_rules") or {})
     # Settings > Account Mapping company menimpa akun UMUM template (akun per
@@ -1353,7 +1361,7 @@ async def upload_purchase_import(
             hasil_tx.append({"purchase_no": t["purchase_no"], "ok": False, "message": pesan_dup})
             baris_sumber.append(_baris_sumber(t, True, pesan_dup, True))
             continue
-        if dbc.get_purchase_transaction_by_client_and_no(client_id, t["purchase_no"]):
+        if id(t) not in boleh and dbc.get_purchase_transaction_by_client_and_no(client_id, t["purchase_no"]):
             skipped_duplicate += 1
             hasil_tx.append({"purchase_no": t["purchase_no"], "ok": False, "message": "This purchase number has already been imported previously."})
             baris_sumber.append(_baris_sumber(t, True, "This purchase number has already been imported previously.", True))
@@ -1394,9 +1402,13 @@ async def upload_purchase_import(
         period_label=label_periode, durasi_ms=int((time.perf_counter() - t0) * 1000),
     )
 
+    diganti = await run_in_threadpool(versi.terapkan, "purchase", ganti, client_id, created_by_name, file_sumber["id"]) if file_sumber else 0
+
     return sukses(
         data={
             **(file_sumber or {}),
+            "replaced": diganti,
+            "kept": r_versi.disimpan,
             "template_matched": True,
             "transactions_detected": len(blok),
             "created": 0,  # upload tidak lagi membuat transaksi (kompatibilitas field lama)
@@ -1411,7 +1423,7 @@ async def upload_purchase_import(
         message=(
             f"{staged} of {len(blok)} purchase transactions saved to Source Data using a previously learned template -- use Create Transaction to turn them into drafts."
             + (f" Period {info_periode['label']} (from the file name): {info_periode['diambil']} taken, {info_periode['dilewati']} outside the period skipped." if info_periode else "")
-            + ganda.catatan_sebagian(len(ada))
+            + ganda.catatan_sebagian(len(ada)) + versi.catatan(diganti, r_versi.disimpan)
         ),
         status_code=201,
     )

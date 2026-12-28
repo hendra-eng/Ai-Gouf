@@ -17,7 +17,7 @@ function peringatanTerputus(r: RingkasanBatch, pesan: (nama: string) => string) 
 /** Data yang di-upload sudah ada di aplikasi: bukan kerusakan, jadi tampil sebagai catatan, bukan error. */
 function tampilkanGagal(file: File, err: unknown, cadangan: string): HasilFile {
   const pesan = err instanceof Error ? err.message : cadangan;
-  if (pesan.startsWith('This data is already in the app')) {
+  if (pesan.startsWith('This data is already in the app') || pesan.startsWith('Nothing was changed')) {
     toast.warning(`${file.name} was not processed`, { description: pesan, duration: 20000 });
     return { ok: false, stats: { sudahAda: 1 } };
   }
@@ -26,6 +26,10 @@ function tampilkanGagal(file: File, err: unknown, cadangan: string): HasilFile {
 }
 
 const infoSudahAda = (n?: number) => (n ? ` ${n.toLocaleString('id-ID')} already in the app and not processed.` : '');
+/** Versi yang lebih lengkap menggantikan yang lama; yang lebih kosong tidak (backend modules/transactions/newer_version.py). */
+const infoVersi = (h: { replaced?: number; kept?: number }) =>
+  (h.replaced ? ` ${h.replaced.toLocaleString('id-ID')} older version${h.replaced === 1 ? '' : 's'} replaced.` : '')
+  + (h.kept ? ` ${h.kept.toLocaleString('id-ID')} not replaced, the data in the app is more complete.` : '');
 
 export function buatHandlerSales(clientId: string, t: (text: string) => string): BatchHandler {
   return {
@@ -36,7 +40,7 @@ export function buatHandlerSales(clientId: string, t: (text: string) => string):
         const hasil = await uploadSalesSourceFile(file, clientId);
         if (hasil.template_matched) {
           toast.success(t('File berhasil diekstrak'), {
-            description: `${file.name}: ${hasil.rows_extracted} ${t('baris ditemukan.')}${infoSudahAda(hasil.already_in_app)}`,
+            description: `${file.name}: ${hasil.rows_extracted} ${t('baris ditemukan.')}${infoSudahAda(hasil.already_in_app)}${infoVersi(hasil)}`,
           });
           return { ok: true, stats: { berhasil: 1 } };
         }
@@ -81,7 +85,7 @@ export function buatHandlerJournal(clientId: string, sheets?: string[]): BatchHa
             toast.warning(`${hasil.month_blank_count} journals have no month in the file`, { description: 'They are not created until you decide. Click Show them in File Preview.', duration: 20000 });
           }
           toast.success('File extracted', {
-            description: `${file.name}: ${hasil.groups_detected} journal entries detected and added to Source Data.${perluCek}${infoSudahAda(sudahAda)}${infoPeriode}`,
+            description: `${file.name}: ${hasil.groups_detected} journal entries detected and added to Source Data.${perluCek}${infoSudahAda(sudahAda)}${infoVersi(hasil)}${infoPeriode}`,
           });
           return { ok: true, stats: { berhasil: 1, totalDetected: hasil.groups_detected } };
         }
@@ -123,7 +127,7 @@ export function buatHandlerPurchase(clientId: string): BatchHandler {
         const tersimpan = hasil.staged ?? hasil.created;
         const dilewati = hasil.transactions.filter((r) => !r.ok).length;
         toast.success('File imported', {
-          description: `${file.name}: ${tersimpan} of ${hasil.transactions_detected} purchase transactions saved to Source Data${dilewati ? ` (${dilewati} skipped)` : ''}.${infoSudahAda(hasil.already_in_app)}`,
+          description: `${file.name}: ${tersimpan} of ${hasil.transactions_detected} purchase transactions saved to Source Data${dilewati ? ` (${dilewati} skipped)` : ''}.${infoSudahAda(hasil.already_in_app)}${infoVersi(hasil)}`,
         });
         return { ok: true, stats: { berhasil: 1, totalCreated: tersimpan, totalDetected: hasil.transactions_detected } };
       } catch (err) {

@@ -95,7 +95,7 @@ export const readNamesFromFiles = (clientId: string, file?: File) => {
 export type OpeningSource = 'file' | 'ledger' | 'journal';
 export type OpeningReview = 'overpaid' | 'no_bill' | 'old';
 export interface OpeningRow {
-  row: number; party: string; number: string; date: string; due_date: string | null; amount: number; account: string; notes: string; review: OpeningReview | null; estimated: boolean;
+  row: number; party: string; /** "" / null = kosong di file. */ number: string; date: string | null; due_date: string | null; amount: number | null; account: string; notes: string; review: OpeningReview | null; estimated: boolean;
   action: 'new' | 'update' | 'same' | 'keep' | 'ask'; maybe: { id: string; number: string; date: string; party: string } | null;
 }
 export interface LedgerLine { date: string; amount: number; number: string; description: string }
@@ -104,7 +104,7 @@ export interface LedgerCompare {
 }
 export interface OpeningPreview {
   file_name: string; source: OpeningSource; ai: boolean; sheet: string | null; sheets: string[] | null; as_of: string; has_party: boolean; complete: boolean; total: number; already_there: number; already_there_count: number; ledger: number; difference: number;
-  matched_payments: number; matched_amount: number; no_name: number; counts: Record<OpeningRow['action'], number>; replaced: number; removed: { count: number; amount: number };
+  matched_payments: number; matched_amount: number; no_name: number; empty: { number: number; date: number; amount: number }; counts: Record<OpeningRow['action'], number>; replaced: number; removed: { count: number; amount: number };
   reading: { documents: number; settled: number; by_number: number; by_amount: number; to_check: number } | null; compare: LedgerCompare | null; unclear: number;
   problems: { row: number; name: string; reason: string }[]; problem_count: number; items: OpeningRow[];
 }
@@ -124,9 +124,9 @@ export const previewOpening = async (side: ArApSide, clientId: string, file: Fil
 };
 export const previewFromJournals = (side: ArApSide, clientId: string) => ambil<OpeningPreview>('/opening/from-journals', { client_id: clientId, side });
 /** `same` = jawaban untuk nomor yang mirip: true = invoice yang sama, false = invoice lain. */
-export const saveOpening = (side: ArApSide, clientId: string, p: OpeningPreview, same: Record<number, boolean>) => kirim<OpeningSaved>('POST', '/opening', {
+export const saveOpening = (side: ArApSide, clientId: string, p: OpeningPreview, same: Record<number, boolean>, pakai: (i: OpeningRow) => boolean = () => true) => kirim<OpeningSaved>('POST', '/opening', {
   client_id: clientId, side, file_name: p.file_name, source: p.source,
-  items: p.items.map((i, n) => ({ party: i.party, number: i.number, date: i.date, due_date: i.due_date, amount: i.amount, account: i.account, notes: i.notes, review: i.review, estimated: i.estimated,
+  items: p.items.map((i, n) => ({ i, n })).filter(x => pakai(x.i)).map(({ i, n }) => ({ party: i.party, number: i.number, date: i.date, due_date: i.due_date, amount: i.amount, account: i.account, notes: i.notes, review: i.review, estimated: i.estimated,
     ...(i.action === 'ask' ? (same[n] ?? true) ? { same_as: i.maybe?.id } : { different: true } : {}) })),
 });
 export const fetchOpeningUploads = (side: ArApSide, clientId: string, signal?: AbortSignal) => ambil<OpeningUpload[]>('/opening', { client_id: clientId, side }, signal);

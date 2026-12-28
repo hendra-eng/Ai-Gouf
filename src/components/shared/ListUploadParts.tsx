@@ -75,6 +75,13 @@ export function UploadProblems({ problems, count, children }: { problems: { row:
   );
 }
 
+/** Aturan yang sama di semua upload: data kosong diterima, yang lebih lengkap menggantikan. */
+export function UploadRule({ children }: { children?: React.ReactNode }) {
+  return (
+    <p className="max-w-[75ch] text-neutral-600">Empty cells are fine: they are shown as (-) until a later file fills them in. When you upload the same data again, the more complete version is kept. {children}</p>
+  );
+}
+
 /** Angka besar berjajar: isi file, Trial Balance, selisih. */
 export function UploadFigures({ items }: { items: { label: string; value: string; tone?: string }[] }) {
   return (

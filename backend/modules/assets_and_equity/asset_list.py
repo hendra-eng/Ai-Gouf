@@ -6,6 +6,8 @@ Pembaca daftar aset tetap dari Excel klien (mis. sheet "LIST FIX ASSETS 2026"). 
 Yang dikenali: baris judul kolom di mana pun dalam 25 baris pertama (nama, akun / jenis, kode, tanggal beli, tanggal mulai
 susut, umur, harga, residu, outlet), kolom akumulasi penyusutan (yang tahunnya paling baru), dan kolom penyusutan per bulan
 untuk mengetahui akumulasi itu sampai akhir bulan apa.
+
+Tanggal beli atau harga yang kosong tetap diterima (None): aset itu masuk tab Draft sampai datanya lengkap.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from decimal import Decimal
 from io import BytesIO
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..data_versions import kosong
 from ..transactions.je_companion import _BULAN, _angka, _kode, norm
 
 NOL = Decimal("0")
@@ -90,11 +93,14 @@ def _kolom(judul: Tuple[Any, ...], pola_kolom: Any = _KOLOM) -> Dict[str, int]:
     return hasil
 
 
-def _cari_judul(rows: List[Tuple[Any, ...]]) -> Optional[Tuple[int, Dict[str, int]]]:
+def _cari_judul(rows: List[Tuple[Any, ...]], longgar: bool = False) -> Optional[Tuple[int, Dict[str, int]]]:
     terbaik = None
     for i, r in enumerate(rows[:BARIS_JUDUL]):
         k = _kolom(r)
-        if "cost" in k and ("name" in k or "type" in k) and ("purchase" in k or "start" in k) and (terbaik is None or len(k) > len(terbaik[1])):
+        cukup = "cost" in k and ("name" in k or "type" in k) and ("purchase" in k or "start" in k)
+        if longgar and not cukup:                 # kolom tanggal atau harganya memang belum ada di file
+            cukup = "name" in k and bool({"code", "account", "type"} & set(k))
+        if cukup and (terbaik is None or len(k) > len(terbaik[1])):
             terbaik = (i, k)
     return terbaik
 
@@ -134,9 +140,9 @@ def _tahun(v: Any) -> Optional[int]:
     return int(m.group(1)) if m else None
 
 
-def baca_baris(rows: List[Tuple[Any, ...]]) -> Optional[Dict[str, Any]]:
+def baca_baris(rows: List[Tuple[Any, ...]], longgar: bool = False) -> Optional[Dict[str, Any]]:
     """Isi satu sheet, atau None kalau bukan daftar aset."""
-    ketemu = _cari_judul(rows)
+    ketemu = _cari_judul(rows, longgar)
     if ketemu is None:
         return None
     ij, k = ketemu
@@ -148,7 +154,7 @@ def baca_baris(rows: List[Tuple[Any, ...]]) -> Optional[Dict[str, Any]]:
         akun = _kode(ambil(r, "account"))
         tgl = tanggal(ambil(r, "purchase")) or tanggal(ambil(r, "start"))
         # Baris total / ringkasan di bawah tabel tidak punya akun maupun tanggal.
-        if not nama or re.match(r"(sub ?)?total\b", nama, re.I) or not (akun or tgl) or ("account" in k and not akun and not tgl):
+        if not nama or re.match(r"(sub ?)?total\b", nama, re.I) or not (akun or tgl or not kosong(ambil(r, "code"))):
             continue
         isi.append((no, r))
     if not isi:
@@ -161,19 +167,20 @@ def baca_baris(rows: List[Tuple[Any, ...]]) -> Optional[Dict[str, Any]]:
         beli, mulai = tanggal(ambil(r, "purchase")), tanggal(ambil(r, "start"))
         harga, residu = _angka(ambil(r, "cost")), abs(_angka(ambil(r, "residual")))
         umur = _angka(ambil(r, "life"))
-        akum = abs(_angka(r[kol_akum])) if kol_akum is not None and kol_akum < len(r) else NOL
+        akum = abs(_angka(r[kol_akum])) if kol_akum is not None and kol_akum < len(r) and not kosong(r[kol_akum]) else None
+        ada_harga = not kosong(ambil(r, "cost"))
         beli = beli or mulai
         mulai = max(mulai or beli, beli) if beli else None
-        salah = ("no purchase date" if beli is None else "no price" if harga <= 0 else "residual value is not lower than the price" if residu >= harga
-                 else "accumulated depreciation is higher than the price" if akum - (harga - residu) > 1 else "")
+        salah = ("" if not ada_harga else "price is zero or below" if harga <= 0 else "residual value is not lower than the price" if residu >= harga
+                 else "accumulated depreciation is higher than the price" if (akum or NOL) - (harga - residu) > 1 else "")
         if salah:
             masalah.append({"row": no, "name": nama, "reason": salah})
             continue
         kode = str(int(v) if isinstance(v := ambil(r, "code"), float) and v.is_integer() else v if v is not None else "").strip()[:40]
         aset.append({"row": no, "code": kode if re.search(r"[0-9A-Za-z]", kode) else "", "name": nama, "group": akun or jenis or "-", "type": jenis,
                      "location": " ".join(str(ambil(r, "location") or "").split())[:255], "purchase_date": beli, "start_date": mulai,
-                     "life_months": int(umur if umur_bulan else umur * 12) or None, "cost": harga, "residual": residu,
-                     "accumulated": min(akum, harga - residu)})
+                     "life_months": int(umur if umur_bulan else umur * 12) or None, "cost": harga if ada_harga else None, "residual": residu,
+                     "accumulated": akum if akum is None or not ada_harga else min(akum, harga - residu)})
     if not aset and not masalah:
         return None
     return {"assets": aset, "problems": masalah, "accumulated_to": sampai, "has_accumulated": kol_akum is not None, "has_account": "account" in k}
@@ -214,28 +221,30 @@ def _buka(raw: bytes):
         raise TidakTerbaca("This file cannot be opened. Save it as an Excel file (.xlsx) and upload it again.") from e
 
 
-def baca(raw: bytes, sheet: Optional[str] = None) -> Dict[str, Any]:
+def baca(raw: bytes, sheet: Optional[str] = None, longgar: bool = False) -> Dict[str, Any]:
     """Daftar aset dari 1 file. Tanpa `sheet`: sheet dengan akumulasi paling baru, lalu yang barisnya paling banyak."""
     b = _buka(raw)
     try:
         tampak = [w for w in b.worksheets if w.sheet_state == "visible"]
         bernama = [w for w in tampak if _NAMA_SHEET.search(norm(w.title))]
-        calon = [w for w in tampak if w.title == sheet] if sheet else (bernama or tampak)
+        calon = [w for w in tampak if w.title == sheet] if sheet else bernama if longgar else (bernama or tampak)
         hasil: List[Dict[str, Any]] = []
         for ws in calon:
             ws.reset_dimensions()
             it = ws.iter_rows(values_only=True)
             awal = [tuple(r[:MAKS_KOLOM]) for _, r in zip(range(BARIS_JUDUL), it)]
-            if _cari_judul(awal) is None:
+            if _cari_judul(awal, longgar) is None:
                 continue
-            isi = baca_baris(awal + [tuple(r[:MAKS_KOLOM]) for _, r in zip(range(MAKS_BARIS), it)])
+            isi = baca_baris(awal + [tuple(r[:MAKS_KOLOM]) for _, r in zip(range(MAKS_BARIS), it)], longgar)
             if isi:
                 hasil.append({"sheet": ws.title, **isi})
     finally:
         b.close()
+    if not hasil and not longgar:
+        return baca(raw, sheet, longgar=True)
     if not hasil:
         raise TidakTerbaca(f"No asset list was found in sheet {sheet}." if sheet else
-                           "No asset list was found in this file. The sheet needs a heading row with at least the asset name, purchase date, and price.")
+                           "No asset list was found in this file. The sheet needs a heading row with at least the asset name and its account, type, or code.")
     pilih = max(hasil, key=lambda h: (h["accumulated_to"] or date.min, len(h["assets"])))
     return {**pilih, "sheets": [h["sheet"] for h in hasil] if not sheet else [sheet]}
 

@@ -8,7 +8,7 @@ import {
   Pencil, RotateCcw, Search, Timer,
 } from 'lucide-react';
 import {
-  BUCKET_LABEL, BUCKETS, DOC_STATUS_LABEL, fetchPendingInvoices, fmtDate, money, rupiah, useArApData,
+  BUCKET_LABEL, BUCKETS, DOC_STATUS_LABEL, fetchPendingInvoices, docDate, docMoney, fmtDate, money, rupiah, useArApData,
   type AgingBucket, type ArApDoc, type DocStatus, type PendingInvoice, type Settlement, type SideConfig,
 } from '@/lib/receivablesPayablesStore';
 import { downloadDocsCsv, downloadDocsXlsx } from './arapExport';
@@ -283,18 +283,18 @@ export default function InvoicesTab({ cfg, clientId, clientName, asOf, docs, loa
                     {d.ref_no && d.ref_no !== d.no && <span className="block text-[11px] text-neutral-500">{d.ref_no}</span>}
                   </td>
                   <td className="px-3 py-2.5 whitespace-nowrap text-blue-700">{d.journal_voucher_no || (d.is_opening_balance ? 'Opening balance' : '—')}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-neutral-500">{fmtDate(d.date)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-neutral-500">{docDate(d)}</td>
                   <td className={`whitespace-nowrap px-3 py-2.5 ${d.days_overdue > 0 ? 'text-rose-600' : 'text-neutral-500'}`}>
                     <DueDate doc={d} />
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                    {rupiah(d.total)}
+                    {docMoney(d, d.total)}
                     {d.foreign_total != null && d.currency && d.currency !== 'IDR' && (
                       <span className="block text-[10px] font-normal text-sky-700">{money(d.foreign_total, d.currency)}{d.exchange_rate ? ` @ ${d.exchange_rate.toLocaleString('id-ID', { maximumFractionDigits: 6 })}` : ''}</span>
                     )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold">
-                    {rupiah(d.outstanding)}
+                    {docMoney(d, d.outstanding)}
                     {d.foreign_outstanding != null && d.currency && d.currency !== 'IDR' && (
                       <span className="block text-[10px] font-normal text-sky-700">{money(d.foreign_outstanding, d.currency)}</span>
                     )}

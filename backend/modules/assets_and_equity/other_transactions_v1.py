@@ -48,10 +48,11 @@ import db_client as dbc
 from ..api_response import gagal, sukses
 from ..auth import core as auth
 from ..auth.v1 import get_current_user_v1
+from ..data_versions import lebih_sedikit
 from ..logging_config import get_module_logger
 from ..management.clients_v1 import _require_level_v1
 from ..transactions import bank_cash_helpers as bc
-from ..transactions import duplicate_guard as ganda
+from ..transactions import duplicate_guard as ganda, newer_version as versi
 
 logger = get_module_logger("asset_other_transactions_v1")
 
@@ -1314,6 +1315,30 @@ class ImportRequest(BaseModel):
     rows: List[BarisImport] = Field(..., min_length=1, max_length=1000)
 
 
+def _versi_lama(session, kid: str, p: TransaksiRequest, dilihat: set) -> tuple:
+    """(transaksi tersimpan yang sama, nasib baris ini): None = baru, same, keep = yang tersimpan lebih lengkap, replace = diganti.
+    Dikenali dari jenis dan nomor referensi yang sama. Isian yang kosong di file dilengkapi dari yang tersimpan (data_versions)."""
+    ref = _teks(p.reference_no)
+    if not ref:
+        return None, None
+    calon = [t for t in session.query(TX).filter(TX.client_id == kid, TX.deleted_at.is_(None), TX.type_key == p.type_key, TX.subtype == p.subtype, TX.reference_no == ref,
+                                                 TX.status.in_(("draft", "rejected"))).all() if abs((t.journal_date - p.journal_date).days) <= versi.JARAK_HARI and t.id not in dilihat and t.source != "legacy"]
+    if len(calon) != 1:
+        return None, None
+    t = calon[0]
+    teks = ("counterparty", "description", "branch", "department", "project", "cost_center", "due_date", "notes")
+    lama = {"date": t.journal_date, "party": t.counterparty, "total": float(t.amount or 0) or None}
+    if lebih_sedikit(lama, {"date": p.journal_date, "party": _teks(p.counterparty), "total": p.amount or None}, versi.UTAMA):
+        return t, "keep"
+    for k in teks:
+        if getattr(p, k) in (None, ""):
+            setattr(p, k, getattr(t, k))
+    dilihat.add(t.id)
+    sama = (t.journal_date, float(t.amount or 0), float(t.extra_amount or 0)) == (p.journal_date, p.amount, p.extra_amount) and all((getattr(t, k) or None) == ((_teks(v) if isinstance(v, str) else v) or None) for k in teks for v in (getattr(p, k),)) \
+        and all(getattr(p, f"{r}_coa_id") is None or str(getattr(t, f"{r}_coa_id") or "") == str(getattr(p, f"{r}_coa_id")) for r in PERAN)
+    return t, "same" if sama else "replace"
+
+
 @router.post("/import", summary="Import baris (CSV/Excel diparse di browser) -> transaksi DRAFT; akun kosong = akun aturan template")
 def impor(payload: ImportRequest, current_user: Dict[str, Any] = Depends(_require_level_v1(LEVEL_INPUT))):
     kid = str(payload.client_id)
@@ -1327,7 +1352,7 @@ def impor(payload: ImportRequest, current_user: Dict[str, Any] = Depends(_requir
         per_kode.update({dbc.kode_tampil_akun(a): a for a in list(per_kode.values())})
         tpl = {t.type_key: t for t in session.query(TPL).filter(TPL.client_id == kid, TPL.is_system.is_(True), TPL.deleted_at.is_(None)).all()}
         aturan = {(r.template_id, r.subtype): r for r in session.query(RUL).filter(RUL.client_id == kid).all()}
-        dibuat, gagal_, sudah, ids = [], [], 0, []
+        dibuat, gagal_, sudah, ids, diganti, disimpan, dilihat = [], [], 0, [], [], 0, set()
         for b in payload.rows:
             try:
                 with session.begin_nested():
@@ -1356,13 +1381,20 @@ def impor(payload: ImportRequest, current_user: Dict[str, Any] = Depends(_requir
                                          description=b.description, amount=b.amount, extra_amount=b.extra_amount, branch=b.branch,
                                          department=b.department, project=b.project, cost_center=b.cost_center, due_date=b.due_date,
                                          notes=b.notes, **coa)
+                    lama, nasib = _versi_lama(session, kid, p, dilihat)
+                    if nasib == "keep":
+                        disimpan += 1
+                        continue
+                    if nasib == "same":
+                        raise ganda.DataGanda(f"{ganda.PESAN} Same as {lama.journal_no}.")
                     dbc.set_journal_voucher_origin(session, "IMP")
-                    x = _simpan(session, kid, p, current_user)
-                    x.source = "import"
+                    x = _simpan(session, kid, p, current_user, lama)
+                    if lama is None:
+                        x.source = "import"
                     session.flush()
                     ganda.periksa_tersimpan(session, kid, "other", x.id, ids)
                 ids.append(str(x.id))
-                dibuat.append(x.journal_no)
+                (dibuat if lama is None else diganti).append(x.journal_no)
             except ganda.DataGanda as e:
                 sudah += 1
                 gagal_.append({"row": b.row, "reason": e.message})
@@ -1370,7 +1402,7 @@ def impor(payload: ImportRequest, current_user: Dict[str, Any] = Depends(_requir
                 gagal_.append({"row": b.row, "reason": e.message})
             except ValueError as e:   # validasi pydantic TransaksiRequest
                 gagal_.append({"row": b.row, "reason": str(e).splitlines()[-1]})
-        return {"created": dibuat, "failed": gagal_, "already_in_app": sudah}
+        return {"created": dibuat, "replaced": diganti, "kept": disimpan, "failed": gagal_, "already_in_app": sudah}
 
     try:
         data = bc._jalankan(aksi)
@@ -1380,7 +1412,7 @@ def impor(payload: ImportRequest, current_user: Dict[str, Any] = Depends(_requir
     if data["already_in_app"] and data["already_in_app"] == len(payload.rows):
         return ganda.respon(f"{ganda.PESAN} Every transaction in this file already exists ({len(payload.rows):,}).")
     lain = len(data["failed"]) - data["already_in_app"]
-    pesan += ganda.catatan_sebagian(data["already_in_app"]) + (f" {lain} row(s) skipped." if lain else "")
-    if not data["created"]:
+    pesan += ganda.catatan_sebagian(data["already_in_app"]) + versi.catatan(len(data["replaced"]), data["kept"]) + (f" {lain} row(s) skipped." if lain else "")
+    if not data["created"] and not data["replaced"]:
         return gagal(message=pesan, errors={"code": "NOTHING_DONE", "detail": data["failed"]}, status_code=422)
     return sukses(data=data, message=pesan)

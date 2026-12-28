@@ -6,6 +6,7 @@
 
 import { createV1Api, useV1Data } from '@/lib/v1Api';
 import { readControl, type LedgerLine } from '@/lib/controlStore';
+import { rupiah } from '@/lib/receivablesPayablesStore';
 
 export const INVENTORY_EVENT = 'gouf-inventory-changed';
 const api = createV1Api('/api/v1/asset/inventory', INVENTORY_EVENT);
@@ -19,7 +20,7 @@ export const useInvData = <T,>(key: string | null, fn: (signal: AbortSignal) => 
 
 export type DocType = 'opening' | 'receipt' | 'issue' | 'adjustment' | 'transfer';
 export type DocStatus = 'draft' | 'posted' | 'void';
-export type StockStatus = 'active' | 'low_stock' | 'out_of_stock' | 'inactive';
+export type StockStatus = 'active' | 'low_stock' | 'out_of_stock' | 'no_quantity' | 'inactive';
 export type AdjustmentReason = 'stock_count' | 'damaged' | 'expired' | 'lost' | 'production_variance' | 'system_correction' | 'other';
 export type MovementType = 'opening' | 'purchase' | 'receipt' | 'sales' | 'issue' | 'adjustment' | 'transfer';
 export type InvReportType = 'stock_summary' | 'stock_card' | 'stock_aging' | 'valuation' | 'category_summary' | 'movement' | 'adjustment' | 'transfer' | 'low_stock';
@@ -38,6 +39,7 @@ export interface Item {
   id: string; code: string; name: string; barcode: string | null; category_id: string | null; category: string | null; unit: string;
   min_stock: number; reorder_qty: number | null; default_warehouse_id: string | null; purchase_price: number | null; sale_price: number | null;
   description: string | null; status: 'active' | 'inactive'; stock_status: StockStatus; qty: number; avg_cost: number; value: number;
+  /** false = belum pernah diisi (tampil sebagai "-"), berbeda dari 0. */ has_qty: boolean; has_value: boolean;
   stock_by_warehouse: { warehouse_id: string; warehouse: string; qty: number }[];
 }
 
@@ -176,9 +178,9 @@ export const MOVEMENT_STYLE: Record<MovementType, string> = {
   opening: 'bg-slate-100 text-slate-700', purchase: 'bg-emerald-50 text-emerald-700', receipt: 'bg-emerald-50 text-emerald-700',
   sales: 'bg-sky-50 text-sky-700', issue: 'bg-sky-50 text-sky-700', adjustment: 'bg-amber-50 text-amber-700', transfer: 'bg-violet-50 text-violet-700',
 };
-export const STOCK_STATUS_LABEL: Record<StockStatus, string> = { active: 'Active', low_stock: 'Low Stock', out_of_stock: 'Out of Stock', inactive: 'Inactive' };
+export const STOCK_STATUS_LABEL: Record<StockStatus, string> = { active: 'Active', low_stock: 'Low Stock', out_of_stock: 'Out of Stock', no_quantity: 'No Quantity', inactive: 'Inactive' };
 export const STOCK_STATUS_STYLE: Record<StockStatus, string> = {
-  active: 'bg-emerald-50 text-emerald-700', low_stock: 'bg-amber-50 text-amber-700', out_of_stock: 'bg-rose-50 text-rose-700', inactive: 'bg-slate-100 text-slate-600',
+  active: 'bg-emerald-50 text-emerald-700', low_stock: 'bg-amber-50 text-amber-700', out_of_stock: 'bg-rose-50 text-rose-700', no_quantity: 'bg-slate-100 text-slate-600', inactive: 'bg-slate-100 text-slate-600',
 };
 export const DOC_STATUS_STYLE: Record<DocStatus, string> = { draft: 'bg-amber-50 text-amber-700', posted: 'bg-emerald-50 text-emerald-700', void: 'bg-rose-50 text-rose-700' };
 export const DOC_STATUS_LABEL: Record<DocStatus, string> = { draft: 'Draft', posted: 'Posted', void: 'Void' };
@@ -200,9 +202,16 @@ export const INV_REPORTS: { type: InvReportType; label: string; description: str
 
 const fmtQty = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 4 });
 export const qty = (n: number | null | undefined) => (n === null || n === undefined ? '—' : fmtQty.format(n));
+/** Angka barang, atau "-" kalau datanya belum pernah diisi. */
+export const itemQty = (i: Item) => (i.has_qty ? qty(i.qty) : '-');
+export const itemMoney = (i: Item, k: 'avg_cost' | 'value') => ((k === 'value' ? i.has_value : i.has_qty && i.has_value) ? rupiah(i[k]) : '-');
 
 // Upload daftar stok per tanggal (backend modules/assets_and_equity/stock_import_v1.py): menyamakan kartu stok tanpa jurnal.
-export interface StockRow { row: number; code: string; name: string; unit: string; category: string; qty: number; value: number; action: 'new' | 'update' | 'same' }
+/** qty / value null = kosong di file. `use` = isi yang tersimpan sesudah dibandingkan dengan data di aplikasi. */
+export interface StockRow {
+  row: number; code: string; name: string; unit: string; category: string; qty: number | null; value: number | null; action: 'new' | 'update' | 'same' | 'keep';
+  use: { qty: number | null; value: number | null; unit: string; category: string };
+}
 /** File yang ternyata buku besar persediaan: hanya dibandingkan dengan jurnal, tidak ada yang disimpan. */
 export interface StockLedger {
   kind: 'ledger'; ai: boolean; file_name: string; from: string; to: string; difference: number; balance: number;
@@ -213,8 +222,8 @@ export interface InventoryAccounts { as_of: string; months: string[]; accounts: 
 export const fetchInventoryAccounts = (clientId: string, asOf: string, s?: AbortSignal) => api.get<InventoryAccounts>('/stock-list/accounts', { ...c(clientId), as_of: asOf }, s);
 export interface StockPreview {
   kind: 'list'; ai: boolean;
-  file_name: string; sheet: string; sheets: string[] | null; as_of: string | null; as_of_detected: boolean; warehouse: Warehouse | null; later_movement: string | null; total: number; other_warehouses: number;
-  ledger: number | null; difference: number | null; counts: Record<StockRow['action'], number>; out_of_stock: number; zero_value: number;
+  file_name: string; sheet: string; sheets: string[] | null; as_of: string | null; as_of_detected: boolean; warehouse: Warehouse | null; older: number; total: number; other_warehouses: number;
+  ledger: number | null; difference: number | null; counts: Record<StockRow['action'], number>; empty: { qty: number; value: number }; not_listed: number; not_listed_value: number; zero_suggested: boolean;
   problems: { row: number; name: string; value: number; reason: string }[]; problem_count: number; problem_value: number; items: StockRow[];
 }
 export interface StockUpload { id: string; document_no: string; file_name: string; as_of: string; value: number; created_at: string; created_by_name: string | null }
@@ -228,8 +237,9 @@ export const previewStockList = async (clientId: string, file: File, o: { sheet?
   if (o.ai) f.set('ai', 'true');
   return (await readControl<StockPreview | StockLedger>(await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || ''}/api/v1/asset/inventory/stock-list/preview`, { method: 'POST', body: f }))).data;
 };
-export const saveStockList = (clientId: string, p: StockPreview) => api.send<{ document_no: string | null; items: number; created: number; codes: number; warehouse: string; as_of: string }>('POST', '/stock-list', {
-  client_id: clientId, file_name: p.file_name, as_of: p.as_of, warehouse_id: p.warehouse?.id ?? null,
+export interface StockSaved { document_no: string | null; items: number; created: number; updated: number; unchanged: number; kept: number; codes: number; zeroed: number; empty: number; warehouse: string; as_of: string }
+export const saveStockList = (clientId: string, p: StockPreview, zeroMissing: boolean) => api.send<StockSaved>('POST', '/stock-list', {
+  client_id: clientId, file_name: p.file_name, as_of: p.as_of, warehouse_id: p.warehouse?.id ?? null, zero_missing: zeroMissing,
   items: p.items.map(({ code, name, unit, category, qty, value }) => ({ code, name, unit, category, qty, value })),
 });
 export const fetchStockUploads = (clientId: string, s?: AbortSignal) => api.get<StockUpload[]>('/stock-list', c(clientId), s);

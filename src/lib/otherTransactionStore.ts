@@ -106,7 +106,7 @@ export const saveTemplate = (clientId: string, body: TemplateInput, id?: string)
   api.send<TxTemplate>(id ? 'PUT' : 'POST', id ? `/templates/${id}` : '/templates', { client_id: clientId, ...body });
 export const deleteTemplate = (clientId: string, id: string) => api.send<{ id: string }>('DELETE', `/templates/${id}`, undefined, c(clientId));
 export const importRows = (clientId: string, rows: ImportRow[]) =>
-  api.send<{ created: string[]; failed: { row: number; reason: string }[] }>('POST', '/import', { client_id: clientId, rows });
+  api.send<{ created: string[]; replaced?: string[]; failed: { row: number; reason: string }[] }>('POST', '/import', { client_id: clientId, rows });
 export const deleteAttachment = (clientId: string, id: string) => api.send<OtherTx>('DELETE', `/attachments/${id}`, undefined, c(clientId));
 export const attachmentUrl = (clientId: string, id: string) => `${API_BASE_URL}${BASE}/attachments/${id}${qs(c(clientId))}`;
 

@@ -9,7 +9,7 @@ import * as XLSX from 'xlsx';
 import { ChevronDown, Download, Eye, Loader2, MoreHorizontal, Pencil, Plus, Upload } from 'lucide-react';
 import { fmtDate, rupiah } from '@/lib/receivablesPayablesStore';
 import {
-  deleteItem, fetchItems, fetchWarehouses, importItems, qty, STOCK_STATUS_LABEL, STOCK_STATUS_STYLE, useInvData, type Item, type StockStatus, type Warehouse,
+  deleteItem, fetchItems, fetchWarehouses, importItems, itemMoney, itemQty, STOCK_STATUS_LABEL, STOCK_STATUS_STYLE, useInvData, type Item, type StockStatus, type Warehouse,
 } from '@/lib/inventoryStore';
 import { downloadTable, type ExportColumn, type ExportFormat } from '@/lib/tableExport';
 import { Menu, MenuItem } from '@/components/arap/arapUi';
@@ -20,8 +20,8 @@ import { faTableCls, faRow, tableHeadRow, thCls, tdCls, FaCard, FaPill, FaEmptyR
 
 const KOLOM: ExportColumn<Item>[] = [
   { header: 'Item Code', value: i => i.code }, { header: 'Item Name', value: i => i.name }, { header: 'Category', value: i => i.category },
-  { header: 'Unit', value: i => i.unit }, { header: 'Current Stock', value: i => i.qty, type: 'number' },
-  { header: 'Avg. Cost', value: i => i.avg_cost, type: 'money' }, { header: 'Stock Value', value: i => i.value, type: 'money' },
+  { header: 'Unit', value: i => i.unit }, { header: 'Current Stock', value: i => (i.has_qty ? i.qty : '-'), type: 'number' },
+  { header: 'Avg. Cost', value: i => (i.has_qty && i.has_value ? i.avg_cost : '-'), type: 'money' }, { header: 'Stock Value', value: i => (i.has_value ? i.value : '-'), type: 'money' },
   { header: 'Min. Stock', value: i => i.min_stock, type: 'number' }, { header: 'Barcode', value: i => i.barcode },
   { header: 'Status', value: i => STOCK_STATUS_LABEL[i.stock_status] },
 ];
@@ -104,11 +104,11 @@ export default function ItemListTab({ clientId, clientName, asOf, actions }: { c
                 <td className={tdCls}>{page * pageSize + n + 1}</td>
                 <td className={`${tdCls} font-medium text-blue-700`}>{i.code}</td>
                 <td className={tdCls}>{i.name}</td>
-                <td className={tdCls}>{i.category ?? '—'}</td>
+                <td className={tdCls}>{i.category ?? '-'}</td>
                 <td className={tdCls}>{i.unit}</td>
-                <td className={`${tdCls} text-right`}>{qty(i.qty)}</td>
-                <td className={`${tdCls} text-right`}>{rupiah(i.avg_cost).replace('Rp ', '')}</td>
-                <td className={`${tdCls} text-right`}>{rupiah(i.value).replace('Rp ', '')}</td>
+                <td className={`${tdCls} text-right`}>{itemQty(i)}</td>
+                <td className={`${tdCls} text-right`}>{itemMoney(i, 'avg_cost').replace('Rp ', '')}</td>
+                <td className={`${tdCls} text-right`}>{itemMoney(i, 'value').replace('Rp ', '')}</td>
                 <td className={tdCls}><FaPill label={STOCK_STATUS_LABEL[i.stock_status]} style={STOCK_STATUS_STYLE[i.stock_status]} /></td>
                 <td className={tdCls}>
                   <div className="flex items-center justify-center gap-1">

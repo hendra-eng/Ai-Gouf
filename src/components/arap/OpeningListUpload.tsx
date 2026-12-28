@@ -8,7 +8,7 @@ import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { CheckCircle2, Loader2, Sparkles } from 'lucide-react';
 import ZafebSelect from '@/components/shared/ZafebSelect';
-import { jamak, listThCls, peringatanCls, toneSelisih, UploadDrop, UploadFigures, UploadHistory, UploadProblems, useFilePicker } from '@/components/shared/ListUploadParts';
+import { jamak, listThCls, peringatanCls, toneSelisih, UploadDrop, UploadFigures, UploadHistory, UploadProblems, UploadRule, useFilePicker } from '@/components/shared/ListUploadParts';
 import {
   ControlError, fetchOpeningSummary, fetchOpeningUploads, openingTemplateUrl, previewFromJournals, previewOpening, removeOpeningUpload, saveOpening,
   type OpeningPreview, type OpeningSaved, type OpeningSource, type OpeningSummary, type OpeningUpload,
@@ -36,8 +36,10 @@ export default function OpeningListUpload({ cfg, clientId, onClose }: { cfg: Sid
   const [daftar, setDaftar] = useState(false);
   const [cek, setCek] = useState(false);
   const [sama, setSama] = useState<Record<number, boolean>>({});
+  /** Tagihan yang nilainya kosong ikut disimpan sebagai (-), atau ditinggalkan karena sebenarnya sudah lunas. */
+  const [tanpaNilai, setTanpaNilai] = useState(true);
 
-  const tampilkan = (d: OpeningPreview) => { setData(d); setSama({}); setDaftar(false); };
+  const tampilkan = (d: OpeningPreview) => { setData(d); setTanpaNilai(true); setSama({}); setDaftar(false); };
   const baca = async (f: File, o: { sheet?: string; ai?: boolean } = {}) => {
     setBusy(o.ai ? 'ai' : 'read'); setError(null); setFile(f);
     try {
@@ -54,11 +56,13 @@ export default function OpeningListUpload({ cfg, clientId, onClose }: { cfg: Sid
     try { tampilkan(await previewFromJournals(cfg.side, clientId)); } catch (e) { setError({ text: (e as Error).message, ai: false }); } finally { setBusy(null); }
   };
   const pilih = useFilePicker(f => void baca(f), `Opening ${banyak} file`);
-  const c = data?.counts, isi = c ? c.new + c.update + c.ask : 0, tanya = data?.items.map((i, n) => ({ i, n })).filter(x => x.i.action === 'ask') ?? [];
+  const c = data?.counts, tinggal = (i: OpeningPreview['items'][number]) => !tanpaNilai && i.amount === null,
+    isi = data?.items.filter(i => ['new', 'update', 'ask'].includes(i.action) && !tinggal(i)).length ?? 0, tanya = data?.items.map((i, n) => ({ i, n })).filter(x => x.i.action === 'ask') ?? [];
+  const kosong = data?.items.filter(i => i.action !== 'keep' && (!i.number || !i.date || i.amount === null)).length ?? 0;
   const simpan = async () => {
     if (!data) return;
     setBusy('save');
-    try { setSelesai((await saveOpening(cfg.side, clientId, data, sama)).data); } catch (e) { toast.error((e as Error).message); } finally { setBusy(null); }
+    try { setSelesai((await saveOpening(cfg.side, clientId, data, sama, i => !tinggal(i))).data); } catch (e) { toast.error((e as Error).message); } finally { setBusy(null); }
   };
   const batalkan = async (id: string) => {
     const u = riwayat.data.find(x => x.id === id);
@@ -75,7 +79,7 @@ export default function OpeningListUpload({ cfg, clientId, onClose }: { cfg: Sid
       <Dialog title={`Opening ${banyak} saved`} onClose={onClose} footer={perlu > 0 && <button type="button" onClick={() => setCek(true)} className={btnPrimary}>Check {jamak(perlu, 'line')}</button>}>
         <p className="flex items-center gap-2 text-sm font-semibold text-neutral-900"><CheckCircle2 size={18} className="shrink-0 text-emerald-600" />
           {[selesai.created && `${jamak(selesai.created, satu)} added`, selesai.updated && `${jamak(selesai.updated, satu)} replaced with the new data`, selesai.removed && `${angka(selesai.removed)} no longer needed`,
-            selesai.unchanged && `${angka(selesai.unchanged)} unchanged`, selesai.kept && `${angka(selesai.kept)} kept as they were`].filter(Boolean).join(', ')}</p>
+            selesai.unchanged && `${angka(selesai.unchanged)} unchanged`, selesai.kept && `${angka(selesai.kept)} kept, the saved data is more complete`].filter(Boolean).join(', ')}</p>
         <p className="mt-3 max-w-[75ch] text-sm text-neutral-700">{data.matched_payments ? `${jamak(data.matched_payments, bayar)} from journals, ${rupiah(data.matched_amount)}, matched to these ${banyak} automatically.` : `No ${bayar} in the journals mentions these ${satu} numbers yet.`}</p>
         {Math.abs(data.difference) < 1 ? <p className="mt-2 max-w-[75ch] text-sm text-neutral-700">The {banyak} now add up to the opening balance.</p>
           : data.difference > 0 && <p className="mt-2 max-w-[75ch] text-sm text-neutral-700">{rupiah(data.difference)} of the opening balance still has no {banyak}. Upload more data whenever you have it. {cfg.docs} with the same number are replaced, not added twice.</p>}
@@ -123,6 +127,7 @@ export default function OpeningListUpload({ cfg, clientId, onClose }: { cfg: Sid
           </> : ringkas.error ? <p className={peringatanCls}>{ringkas.error}</p> : <p className="flex items-center gap-2 py-2 text-neutral-600"><Loader2 size={14} className="animate-spin" /> Checking which data is missing…</p>}
           <UploadDrop busy={!!busy} reading={busy === 'read' || busy === 'ai' ? file?.name ?? 'the file' : null} onOpen={pilih.open} onFile={f => void baca(f)} templateUrl={openingTemplateUrl(cfg.side)}
             hint={`Upload what the client has: a list of unpaid ${banyak}, or the ${akunnya} account ledger with debit and credit. The app works out what was unpaid, and you see the result before anything is saved.`} />
+          <UploadRule />
           <UploadHistory busyId={busy} disabled={!!busy} onRemove={id => void batalkan(id)}
             items={riwayat.data.map(u => ({ id: u.id, name: u.file_name, detail: `${jamak(u.count, satu)}, ${rupiah(u.amount)}`, created_at: u.created_at, created_by_name: u.created_by_name }))} />
         </div>
@@ -131,7 +136,7 @@ export default function OpeningListUpload({ cfg, clientId, onClose }: { cfg: Sid
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
             <div>
               <p className="text-sm font-semibold text-neutral-900">{sumber}</p>
-              <p className="text-neutral-600">{[c!.new && `${angka(c!.new)} new`, c!.update && `${angka(c!.update)} replace what is saved`, c!.ask && `${angka(c!.ask)} to answer`, c!.same && `${angka(c!.same)} already saved`, c!.keep && `${angka(c!.keep)} kept, better data is saved`].filter(Boolean).join(', ')}</p>
+              <p className="text-neutral-600">{[c!.new && `${angka(c!.new)} new`, c!.update && `${angka(c!.update)} replace what is saved`, c!.ask && `${angka(c!.ask)} to answer`, c!.same && `${angka(c!.same)} already saved`, c!.keep && `${angka(c!.keep)} kept, the saved data is more complete`].filter(Boolean).join(', ')}</p>
             </div>
             {sheets.length > 1 && data.source !== 'journal' && !data.ai && (
               <label className="block w-60"><span className="mb-1 block font-medium">Sheet</span>
@@ -165,6 +170,10 @@ export default function OpeningListUpload({ cfg, clientId, onClose }: { cfg: Sid
             </fieldset>
           )}
           {data.no_name > 0 && <p className="text-neutral-700">{jamak(data.no_name, satu)} {data.no_name === 1 ? 'has' : 'have'} no {cfg.party.toLowerCase()} name. You can add the names later.</p>}
+          {kosong > 0 && <p className="text-sm text-neutral-800"><b>{jamak(kosong, satu)}</b> {kosong === 1 ? 'has' : 'have'} no {([['number', 'number'], ['date', 'date'], ['amount', 'amount']] as const).filter(([k]) => data.empty[k]).map(([k, l]) => `${l} (${angka(data.empty[k])})`).join(', ')} in the file. {kosong === 1 ? 'It is' : 'They are'} saved with (-), and a later file can fill {kosong === 1 ? 'it' : 'them'} in.</p>}
+          {data.empty.amount > 0 && (
+            <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={!tanpaNilai} onChange={e => setTanpaNilai(!e.target.checked)} className="accent-neutral-800" /> The {banyak} without an amount are already paid, leave them out</label>
+          )}
           <UploadProblems problems={data.problems} count={data.problem_count}>Fix them in Excel and upload the file again.</UploadProblems>
           {data.compare && <LedgerCompareView data={data.compare} />}
           <button type="button" aria-expanded={daftar} onClick={() => setDaftar(x => !x)} className={btnSmall}>{daftar ? `Hide the ${banyak}` : `Show the ${banyak}`}</button>
@@ -174,10 +183,10 @@ export default function OpeningListUpload({ cfg, clientId, onClose }: { cfg: Sid
                 <thead className="sticky top-0"><tr>{[`${cfg.doc} No.`, cfg.party, 'Date', 'Description', 'Unpaid', ''].map((x, i) => <th key={i} className={`${listThCls} ${i === 4 ? 'text-right' : 'text-left'}`}>{x}</th>)}</tr></thead>
                 <tbody>{data.items.slice(0, BATAS_TAMPIL).map((i, n) => (
                   <tr key={n} className="border-b border-neutral-200">
-                    <td className="px-3 py-1.5 font-medium">{i.number}</td><td className="max-w-[180px] truncate px-3 py-1.5" title={i.party}>{i.party || '—'}</td>
-                    <td className="whitespace-nowrap px-3 py-1.5">{fmtDate(i.date)}{i.estimated && <span className="block text-neutral-500">estimated</span>}</td>
+                    <td className="px-3 py-1.5 font-medium">{i.number || '-'}</td><td className="max-w-[180px] truncate px-3 py-1.5" title={i.party}>{i.party || '-'}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5">{i.date ? fmtDate(i.date) : '-'}{i.estimated && <span className="block text-neutral-500">estimated</span>}</td>
                     <td className="max-w-[240px] truncate px-3 py-1.5 text-neutral-600" title={i.notes}>{data.source === 'journal' ? '—' : i.notes || '—'}</td>
-                    <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{rupiah(i.amount)}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{i.amount === null ? '-' : rupiah(i.amount)}</td>
                     <td className="whitespace-nowrap px-3 py-1.5 text-neutral-600">{{ new: 'New', update: 'Replaces', same: 'Saved', keep: 'Kept', ask: 'To answer' }[i.action]}{i.review && <span className="block text-amber-800">to check</span>}</td>
                   </tr>
                 ))}</tbody>

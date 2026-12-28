@@ -67,6 +67,7 @@ class Item:
     asal: Optional[str] = None           # tagihan saldo awal: dari daftar klien (file), buku besar (ledger), atau jurnal (journal)
     tinjau: Optional[str] = None         # yang perlu diperiksa orang, mis. overpaid
     tanggal_kira: bool = False
+    kosong: Tuple[str, ...] = ()         # isian yang belum ada di file: number, date, amount
     pasangan: List[Tuple["Item", Decimal, date, bool]] = field(default_factory=list)   # (lawan, nilai, berlaku sejak, pilihan orang)
 
     @property
@@ -268,7 +269,7 @@ def muat(session, kid: str, sisi: str, pihak_dokumen: Set[str], kode_dokumen: It
 
     # Tagihan yang belum lunas per saldo awal.
     awal = [dict(r._mapping) for r in session.execute(text(
-        "SELECT id::text AS id, import_id::text AS import_id, party, document_no, document_date, due_date, amount, account_code, notes, source, review, date_estimated FROM finance_opening_items "
+        "SELECT id::text AS id, import_id::text AS import_id, party, document_no, document_date, due_date, amount, account_code, notes, source, review, date_estimated, missing FROM finance_opening_items "
         "WHERE client_id = :c AND side = :s AND deleted_at IS NULL"), {"c": kid, "s": sisi}).all()]
     diganti = {str(x["id"]) for x in calon_awal} | set(tanpa_awal)
     for r in [x for x in awal if x["id"] not in diganti] + list(calon_awal):
@@ -276,7 +277,7 @@ def muat(session, kid: str, sisi: str, pihak_dokumen: Set[str], kode_dokumen: It
         nama = norm((t[2] if t else None) or r["party"]) or TANPA_NAMA
         hasil.append(Item(AWAL, r["id"], r["import_id"], r["document_no"], None, r["document_date"], sebut.get(nama, nama), Decimal(r["amount"]), r["account_code"],
                           akun.get(r["account_code"]) or "", r["notes"], (t[3] if t else None) or r["due_date"], t[4] if t else None, bool(t and t[5]), r["document_no"],
-                          r.get("source"), r.get("review"), bool(r.get("date_estimated"))))
+                          r.get("source"), r.get("review"), bool(r.get("date_estimated")), tuple(r.get("missing") or ())))
 
     # Pembayaran yang dicatat di Cash & Bank langsung ke akun kontrol, untuk pihak yang tagihannya memang dari jurnal.
     pihak_jurnal = {i.pihak for i in hasil} - set(pihak_dokumen) - {TANPA_NAMA}
@@ -302,7 +303,7 @@ def ke_dokumen(items: List[Item]) -> List[Any]:
         s = -1 if kredit else 1
         hasil.append(rp.Dok(
             id=i.id, no=i.no, ref_no=(i.ref or "").strip() or None, pihak=i.pihak, npwp=None, tanggal=i.tanggal, jatuh_tempo=i.tempo or i.tanggal,
-            tempo_perkiraan=i.tempo is None, asal=i.asal, tinjau=i.tinjau, tanggal_kira=i.tanggal_kira, total=i.nilai, akun_kode=i.akun_kode, akun_nama=i.akun_nama, keterangan=i.keterangan,
+            tempo_perkiraan=i.tempo is None, asal=i.asal, tinjau=i.tinjau, tanggal_kira=i.tanggal_kira, kosong=i.kosong, total=i.nilai, akun_kode=i.akun_kode, akun_nama=i.akun_nama, keterangan=i.keterangan,
             journal_voucher_no=i.voucher, sumber=i.kind, sumber_id=i.doc_id, kredit=kredit, is_opening_balance=i.kind == AWAL,
             pelunasan=[rp.Pelunasan(tanggal=sejak, nilai=n * s, tx_id=lawan.doc_id, tx_number=lawan.no, status="posted", reversal_date=None,
                                     journal_voucher_no=lawan.voucher, item_id=lawan.id, manual=manual, tanggal_asal=lawan.tanggal)

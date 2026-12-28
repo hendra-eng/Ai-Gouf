@@ -18,9 +18,9 @@ def test_daftar_invoice_satu_baris_per_invoice():
         ["PT CONTOH"], ["No", "Nama Pelanggan", "No Invoice", "Tanggal Invoice", "Jatuh Tempo", "Total", "Sisa Tagihan"],
         [1, "Toko  A", "INV/1/XII/2025", datetime(2025, 12, 5), datetime(2026, 1, 5), 500, 300], [2, "Toko A", "INV/1/XII/2025", datetime(2025, 12, 5), None, 100, 100],
         [3, "Toko B", "INV/2", "31/12/2025", None, 70, 0], [4, "Toko C", None, datetime(2025, 12, 1), None, 10, 10], [5, "Toko D", 1021.0, datetime(2026, 1, 2), None, 9, 9], [None, "Total", None, None, None, 680, 410]])), "ar")
-    assert r["sheet"] == "Piutang" and [(p["row"], p["reason"]) for p in r["problems"]] == [(6, "no document number")]
+    assert r["sheet"] == "Piutang" and [(p["row"], p["reason"]) for p in r["problems"]] == []
     ok, telat = ol.lewat_tanggal(ol.gabung(r["items"]), T)
-    assert [(i["party"], i["number"], i["amount"], i["due_date"]) for i in ok] == [("Toko A", "INV/1/XII/2025", D("400.00"), date(2026, 1, 5))]
+    assert [(i["party"], i["number"], i["amount"], i["due_date"]) for i in ok] == [("Toko A", "INV/1/XII/2025", D("400.00"), date(2026, 1, 5)), ("Toko C", "", D("10.00"), None)]      # tanpa nomor tetap diterima
     assert [t["name"] for t in telat] == ["1021"]
 
 

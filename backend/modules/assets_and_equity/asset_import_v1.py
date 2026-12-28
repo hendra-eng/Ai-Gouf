@@ -9,8 +9,9 @@ Fixed Assets > Upload asset list: daftar aset klien (Excel) masuk ke Asset Regis
     DELETE /api/v1/asset/fixed-assets/import/{id}      batalkan 1 upload (hanya aset yang belum dipakai)
 
 Harga perolehan dan penyusutannya sudah ada di pembukuan (saldo awal / Journal Entry), jadi register hanya diisi rinciannya.
-Mengunggah daftar yang diperbarui aman: aset yang sama (nama, tanggal beli, harga) tidak dibuat dua kali, hanya akumulasinya
-yang maju, selama aset itu belum disusutkan lewat modul ini.
+Mengunggah daftar yang diperbarui aman: aset yang sama tidak dibuat dua kali, dan data yang lebih lengkap menggantikan yang tersimpan
+(data_versions), selama aset itu belum disusutkan lewat modul ini. Aset tanpa tanggal beli, harga, atau akun masuk tab Draft dengan
+tanda (-), lalu pindah ke register sendiri saat daftar yang lebih lengkap diupload.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ..api_response import gagal
 from ..auth.v1 import get_current_user_v1
+from ..data_versions import pilih_versi
 from ..finance import control_accounts
 from ..management.clients_v1 import _require_level_v1
 from ..transactions import bank_cash_helpers as bc
@@ -100,8 +102,8 @@ def _kelompok(session, kid: str, aset: List[Dict[str, Any]], sampai: Optional[da
         if beban is None and akum is not None:
             beban = per_kode.get(jurnal.get(akum.acc_no, "")) or (fa._paling_mirip(a, akun_beban) if akun_beban else None)
         hasil.append({
-            "key": g, "type": jenis, "count": len(isi), "cost": fa._f(sum((x["cost"] for x in isi), NOL)),
-            "accumulated": fa._f(sum((x["accumulated"] for x in isi), NOL)), "depreciable": any(x["accumulated"] or x["life_months"] for x in isi),
+            "key": g, "type": jenis, "count": len(isi), "cost": fa._f(sum((x["cost"] or NOL for x in isi), NOL)),
+            "accumulated": fa._f(sum((x["accumulated"] or NOL for x in isi), NOL)), "depreciable": any(x["accumulated"] or x["life_months"] for x in isi),
             "category": k.name if k is not None else None, "asset_account": fa._akun_ringkas(a), "accum_account": fa._akun_ringkas(akum), "expense_account": fa._akun_ringkas(beban),
             "ledger_cost": round(buku.saldo(a.acc_no, sampai), 2) + 0.0 if buku and a is not None else None,
             "ledger_accumulated": round(-buku.saldo(akum.acc_no, sampai), 2) + 0.0 if buku and akum is not None else None,
@@ -112,11 +114,46 @@ def _kelompok(session, kid: str, aset: List[Dict[str, Any]], sampai: Optional[da
 
 
 # ------------------------------------------------------------------ aset yang sudah ada
-def _yang_ada(session, kid: str) -> Dict[Any, List[Any]]:
-    ada: Dict[Any, List[Any]] = defaultdict(list)
-    for r in session.query(FA).filter(FA.client_id == kid, FA.deleted_at.is_(None)).order_by(FA.asset_code).all():
-        ada[al.kunci(r.name, r.purchase_date, r.cost)].append(r)
-    return ada
+def _yang_ada(session, kid: str) -> List[Any]:
+    return session.query(FA).filter(FA.client_id == kid, FA.deleted_at.is_(None)).order_by(FA.asset_code).all()
+
+
+def _nama(v: Any) -> str:
+    return " ".join(str(v or "").casefold().split())
+
+
+def pasangkan(ada: List[Any], aset: List[Dict[str, Any]]) -> Dict[int, Any]:
+    """{urutan aset di file: aset yang sama di aplikasi}. Yang tepat sama dulu (nama, tanggal, harga), lalu kode yang sama, lalu nama yang sama
+    dengan tanggal atau harga yang kosong di salah satu sisi. Satu aset hanya dipasangkan sekali."""
+    hasil: Dict[int, Any] = {}
+    sisa = {str(r.id): r for r in ada}
+    tepat: Dict[Any, List[Any]] = defaultdict(list)
+    per_kode, per_nama = {(r.asset_code or "").upper(): r for r in ada if r.asset_code}, defaultdict(list)
+    for r in ada:
+        per_nama[_nama(r.name)].append(r)
+        if r.purchase_date and r.cost:
+            tepat[al.kunci(r.name, r.purchase_date, r.cost)].append(r)
+
+    def pasang(n: int, r: Any) -> None:
+        hasil[n] = sisa.pop(str(r.id))
+    for n, a in enumerate(aset):
+        if a["purchase_date"] and a["cost"] and (c := tepat.get(al.kunci(a["name"], a["purchase_date"], a["cost"]))):
+            pasang(n, c.pop(0))
+    # Kode di file klien sering kembar: hanya dipakai kalau di file cuma sekali dan namanya sama.
+    kode = Counter((a["code"] or "").upper() for a in aset)
+    for n, a in enumerate(aset):
+        k = (a["code"] or "").upper()
+        r = per_kode.get(k) if n not in hasil and k and kode[k] == 1 else None
+        if r is not None and str(r.id) in sisa and _nama(r.name) == _nama(a["name"]):
+            pasang(n, r)
+    for n, a in enumerate(aset):
+        if n in hasil:
+            continue
+        nilai = lambda r: ((r.purchase_date, a["purchase_date"]), (fa._dec(r.cost) or None, a["cost"]))  # noqa: E731
+        calon = [r for r in per_nama.get(_nama(a["name"]), ()) if str(r.id) in sisa and any(x is None or y is None for x, y in nilai(r)) and all(x is None or y is None or x == y for x, y in nilai(r))]
+        if calon:
+            pasang(n, max(calon, key=lambda r: sum(x is not None and x == y for x, y in nilai(r))))
+    return hasil
 
 
 def _terkunci(session, kid: str) -> set:
@@ -128,11 +165,29 @@ def _terkunci(session, kid: str) -> set:
         UNION SELECT asset_id FROM asset_fixed_asset_disposals WHERE client_id = :c AND deleted_at IS NULL"""), {"c": kid}).all()}
 
 
-def _tindakan(r: Any, akumulasi: Decimal, sampai: date, terkunci: set) -> str:
-    if str(r.id) in terkunci or r.status == "disposed" or r.is_draft or (r.opening_accumulated_date and r.opening_accumulated_date > sampai):
-        return "keep"
-    sama = fa._dec(r.opening_accumulated_depreciation) == fa._dec(akumulasi) and r.opening_accumulated_date == sampai
-    return "same" if sama else "update"
+def _lengkap(isi: Dict[str, Any]) -> bool:
+    return bool(isi["purchase_date"] and isi["cost"])
+
+
+def _umur_kategori(session, kid: str) -> Dict[Any, Any]:
+    return {i: u for i, u in session.query(CAT.id, CAT.useful_life_months).filter(CAT.client_id == kid).all()}
+
+
+def _rencana(r: Any, a: Dict[str, Any], sampai: date, terkunci: set, umur: Dict[Any, Any]) -> tuple:
+    """(isi yang dipakai, tindakan) untuk aset yang sudah ada: data yang lebih lengkap menang (data_versions)."""
+    ada = _lengkap({"purchase_date": r.purchase_date, "cost": r.cost})
+    lama = {"purchase_date": r.purchase_date, "cost": fa._dec(r.cost) or None, "accumulated": fa._dec(r.opening_accumulated_depreciation) or (NOL if r.opening_accumulated_date and ada else None),
+            "location": r.location, "life_months": r.useful_life_months or umur.get(r.category_id), "residual": fa._dec(r.residual_value) or None}
+    if str(r.id) in terkunci or r.status == "disposed" or (r.is_draft and ada and r.import_id is None):
+        return lama, "keep"
+    # Akumulasi di aplikasi sudah lebih baru dari file ini: angkanya tidak dimundurkan.
+    mundur = bool(r.opening_accumulated_date and r.opening_accumulated_date > sampai)
+    baru = {**{k: a[k] for k in lama}, "residual": a["residual"] or None, "accumulated": None if mundur else a["accumulated"]}
+    isi, t = pilih_versi(lama, baru, ("purchase_date", "cost") if a["accumulated"] is None or mundur else ("purchase_date", "cost", "accumulated"), ("location", "life_months", "residual"))
+    isi.setdefault("accumulated", lama["accumulated"])
+    if t == "same" and not mundur and a["accumulated"] is not None and r.opening_accumulated_date != sampai:
+        t = "update"
+    return isi, "keep" if mundur and t == "same" else t
 
 
 # ------------------------------------------------------------------ endpoint
@@ -154,17 +209,22 @@ async def pratinjau(client_id: UUID = Form(...), file: UploadFile = File(...), s
         bc._wajib_klien(kid)
         sampai = as_of or isi["accumulated_to"]
         ada, terkunci = _yang_ada(session, kid), _terkunci(session, kid)
+        cocok, umur = pasangkan(ada, isi["assets"]), _umur_kategori(session, kid)
         jumlah: Counter = Counter()
-        for a in isi["assets"]:
-            sisa = ada.get(al.kunci(a["name"], a["purchase_date"], a["cost"]))
-            a["action"] = _tindakan(sisa.pop(0), a["accumulated"], sampai or date.today(), terkunci) if sisa else "new"
+        kosong: Counter = Counter()
+        for n, a in enumerate(isi["assets"]):
+            pakai, a["action"] = _rencana(cocok[n], a, sampai or date.today(), terkunci, umur) if n in cocok else (a, "new")
+            a["draft"] = not _lengkap(pakai)
             jumlah[a["action"]] += 1
+            for k in ("purchase_date", "cost"):
+                kosong[k] += pakai[k] is None
+        nilai = lambda v: None if v is None else fa._f(v)  # noqa: E731
         return {
             "file_name": nama, "sheet": isi["sheet"], "sheets": isi["sheets"] if not sheet else None, "as_of": sampai,
             "as_of_detected": isi["accumulated_to"] is not None, "has_accumulated": isi["has_accumulated"],
             "groups": _kelompok(session, kid, isi["assets"], sampai), "problems": isi["problems"][:200], "problem_count": len(isi["problems"]),
-            "counts": {k: jumlah[k] for k in ("new", "update", "same", "keep")}, "not_in_file": sum(len(v) for v in ada.values()),
-            "assets": [{**a, "cost": fa._f(a["cost"]), "residual": fa._f(a["residual"]), "accumulated": fa._f(a["accumulated"])} for a in isi["assets"]],
+            "counts": {k: jumlah[k] for k in ("new", "update", "same", "keep")}, "not_in_file": len(ada) - len(cocok), "empty": {k: kosong[k] for k in ("purchase_date", "cost")},
+            "assets": [{**a, "cost": nilai(a["cost"]), "residual": fa._f(a["residual"]), "accumulated": nilai(a["accumulated"])} for a in isi["assets"]],
         }
     return await run_in_threadpool(fa._respon, aksi)
 
@@ -174,12 +234,12 @@ class BarisAset(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     group: str = Field(..., max_length=200)
     location: str = Field("", max_length=255)
-    purchase_date: date
-    start_date: date
+    purchase_date: Optional[date] = None
+    start_date: Optional[date] = None
     life_months: Optional[int] = Field(None, gt=0, le=1200)
-    cost: Decimal = Field(..., gt=0, max_digits=22, decimal_places=2)
+    cost: Optional[Decimal] = Field(None, gt=0, max_digits=22, decimal_places=2)
     residual: Decimal = Field(NOL, ge=0, max_digits=22, decimal_places=2)
-    accumulated: Decimal = Field(NOL, ge=0, max_digits=22, decimal_places=2)
+    accumulated: Optional[Decimal] = Field(None, ge=0, max_digits=22, decimal_places=2)
 
 
 class AkunKelompok(BaseModel):
@@ -228,41 +288,59 @@ def simpan(session, kid: str, p: SimpanRequest, user: Dict[str, Any]) -> Dict[st
         raise _Gagal("The accumulated depreciation date cannot be in the future.")
     per_grup: Dict[str, List[BarisAset]] = defaultdict(list)
     for a in p.assets:
-        if a.accumulated > a.cost - a.residual:
+        if a.cost and (a.accumulated or NOL) > a.cost - a.residual:
             raise _Gagal(f"Accumulated depreciation of {a.name} is higher than its price.")
         per_grup[a.group].append(a)
-    if kurang := [g for g in per_grup if g not in p.accounts]:
-        raise _Gagal(f"Choose the asset account for {', '.join(kurang[:5])}.")
     ada, terkunci = _yang_ada(session, kid), _terkunci(session, kid)
+    cocok, umur = pasangkan(ada, [a.model_dump() for a in p.assets]), _umur_kategori(session, kid)
     baru: List[BarisAset] = []
     hitung: Counter = Counter()
-    for a in p.assets:
-        sisa = ada.get(al.kunci(a.name, a.purchase_date, a.cost))
-        if not sisa:
+    naik = []                               # draft yang sekarang lengkap: pindah ke register
+    for n, a in enumerate(p.assets):
+        if n not in cocok:
             baru.append(a)
             continue
-        r = sisa.pop(0)
-        t = _tindakan(r, a.accumulated, p.as_of, terkunci)
+        r = cocok[n]
+        isi, t = _rencana(r, a.model_dump(), p.as_of, terkunci, umur)
         hitung[t] += 1
         if t == "update":
-            r.opening_accumulated_depreciation, r.opening_accumulated_date = a.accumulated, p.as_of
+            r.purchase_date, r.cost, r.location = isi["purchase_date"], isi["cost"], isi["location"]
+            r.residual_value = isi["residual"] or NOL
+            if a.life_months and a.life_months != umur.get(r.category_id):
+                r.useful_life_months, r.useful_life_years = a.life_months, a.life_months // 12
+            if a.start_date or r.depreciation_start_date is None:
+                r.depreciation_start_date = max(a.start_date or isi["purchase_date"], isi["purchase_date"]) if isi["purchase_date"] else None
+            if a.accumulated is not None and not (r.opening_accumulated_date and r.opening_accumulated_date > p.as_of):
+                r.opening_accumulated_depreciation, r.opening_accumulated_date = isi["accumulated"] or NOL, p.as_of
+            if isi["cost"] and fa._dec(r.opening_accumulated_depreciation) > isi["cost"] - (isi["residual"] or NOL):
+                raise _Gagal(f"Accumulated depreciation of {a.name} is higher than its price.")
             r.updated_at, r.edited_by = fa._sekarang(), user.get("id")
-    kategori = {g: _kategori(session, kid, p.accounts[g], isi, user) for g, isi in per_grup.items() if any(a.group == g for a in baru)}
+        if r.is_draft and _lengkap(isi) and (t == "update" or r.category_id is None) and (r.category_id or a.group in p.accounts):
+            naik.append((r, a))
+    kategori = {g: _kategori(session, kid, p.accounts[g], isi, user) for g, isi in per_grup.items() if g in p.accounts and any(a.group == g for a in [*baru, *(x for _, x in naik)])}
+    for r, a in naik:
+        if r.category_id is None:
+            k = kategori[a.group]
+            r.category_id, r.category = k.id, k.name
+            r.depreciation_method = "none" if not r.useful_life_months and k.is_depreciable else None
+        r.is_draft, r.opening_accumulated_date = False, r.opening_accumulated_date or p.as_of
     kode = al.kode_unik([a.code for a in baru], {k for (k,) in session.query(FA.asset_code).filter(FA.client_id == kid, FA.deleted_at.is_(None)).all()})
-    impor = str(uuid.uuid4())
+    impor, jadi_draft = str(uuid.uuid4()), 0
     beda = lambda pilih, bawaan: str(pilih) if pilih and str(pilih) != str(bawaan or "") else None
     for a, no in zip(baru, kode):
-        k, akun = kategori[a.group], p.accounts[a.group]
+        k, akun = kategori.get(a.group), p.accounts.get(a.group)
+        draft = k is None or not _lengkap({"purchase_date": a.purchase_date, "cost": a.cost})
+        jadi_draft += draft
         session.add(FA(
-            client_id=kid, asset_code=no, name=" ".join(a.name.split()), category_id=k.id, category=k.name, location=fa._teks(a.location),
-            purchase_date=a.purchase_date, depreciation_start_date=max(a.start_date, a.purchase_date), cost=a.cost, residual_value=a.residual,
-            useful_life_months=a.life_months if a.life_months != k.useful_life_months else None, useful_life_years=a.life_months // 12 if a.life_months else None,
-            depreciation_method="none" if not a.life_months and k.is_depreciable else None, status="active", is_draft=False,
-            opening_accumulated_depreciation=a.accumulated, opening_accumulated_date=p.as_of, import_id=impor, import_name=p.file_name,
-            accum_coa_id=beda(akun.accum_coa_id, k.accum_coa_id), expense_coa_id=beda(akun.expense_coa_id, k.expense_coa_id),
+            client_id=kid, asset_code=no, name=" ".join(a.name.split()), category_id=k.id if k is not None else None, category=k.name if k is not None else None, location=fa._teks(a.location),
+            purchase_date=a.purchase_date, depreciation_start_date=max(a.start_date or a.purchase_date, a.purchase_date) if a.purchase_date else None, cost=a.cost, residual_value=a.residual,
+            useful_life_months=a.life_months if k is None or a.life_months != k.useful_life_months else None, useful_life_years=a.life_months // 12 if a.life_months else None,
+            depreciation_method="none" if k is not None and not a.life_months and k.is_depreciable and not draft else None, status="active", is_draft=draft,
+            opening_accumulated_depreciation=a.accumulated or NOL, opening_accumulated_date=None if draft and a.accumulated is None else p.as_of, import_id=impor, import_name=p.file_name,
+            accum_coa_id=beda(akun.accum_coa_id, k.accum_coa_id) if k is not None else None, expense_coa_id=beda(akun.expense_coa_id, k.expense_coa_id) if k is not None else None,
             created_by=user.get("id"), created_by_name=fa._nama(user)))
     session.flush()
-    return {"import_id": impor if baru else None, "created": len(baru), "updated": hitung["update"], "unchanged": hitung["same"], "kept": hitung["keep"], "as_of": p.as_of}
+    return {"import_id": impor if baru else None, "created": len(baru), "drafts": jadi_draft, "completed": len(naik), "updated": hitung["update"], "unchanged": hitung["same"], "kept": hitung["keep"], "as_of": p.as_of}
 
 
 @router.post("", summary="Simpan daftar aset ke Asset Register tanpa jurnal (Supervisor+)")

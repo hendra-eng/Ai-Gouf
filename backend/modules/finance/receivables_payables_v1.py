@@ -137,6 +137,7 @@ class Dok:
     asal: Optional[str] = None               # tagihan saldo awal: 'file' / 'ledger' / 'journal' (finance_opening_items.source)
     tinjau: Optional[str] = None
     tanggal_kira: bool = False
+    kosong: Tuple[str, ...] = ()             # isian saldo awal yang belum ada di file: number, date, amount (tampil "-")
 
     def dibayar(self, per: date) -> Decimal:
         n = self.lain if self.tanggal <= per else NOL
@@ -183,6 +184,8 @@ def _bucket(hari: int) -> str:
 def _status(d: Dok, per: date) -> str:
     if d.kredit:
         return "unapplied" if d.sisa(per) else "applied"
+    if "amount" in d.kosong:                 # nilainya belum diketahui, jadi belum bisa disebut lunas
+        return "open"
     if d.sisa(per) <= NOL:
         return "paid"
     if d.telat(per) > 0:
@@ -363,7 +366,7 @@ def _dok_dict(d: Dok, per: date) -> Dict[str, Any]:
         "days_overdue": max(hari, 0) if sisa > 0 else 0, "bucket": _bucket(hari) if sisa > 0 else None,
         "status": _status(d, per), "account_code": d.akun_kode, "account_name": d.akun_nama,
         "description": d.keterangan, "last_payment_date": d.bayar_terakhir(per),
-        **({"origin": d.asal, "review": d.tinjau, "date_estimated": d.tanggal_kira} if d.asal else {}),
+        **({"origin": d.asal, "review": d.tinjau, "date_estimated": d.tanggal_kira, "missing": list(d.kosong)} if d.asal else {}),
         **({"matches": [{"id": p.item_id, "no": p.tx_number, "journal_voucher_no": p.journal_voucher_no, "date": p.tanggal_asal,
                          "amount": bc._f(abs(p.nilai)), "manual": p.manual} for p in d.pelunasan if p.tanggal <= per]} if d.sumber else {}),
         **bc._info_fx_dict(d.fx, d.asing, d.effective_total(per), d.dibayar(per), d.pending),
@@ -692,7 +695,7 @@ def _buat_router(sisi: Sisi, prefix: str, tag: str) -> APIRouter:
             for d in docs:
                 if d.tanggal > per or (target and d.pihak != target):
                     continue
-                if not d.sisa(per) and (only_open or d.kredit):    # pembayaran jurnal yang sudah terpasang tampil di tagihannya
+                if not d.sisa(per) and "amount" not in d.kosong and (only_open or d.kredit):    # pembayaran jurnal yang sudah terpasang tampil di tagihannya
                     continue
                 hasil.append(_dok_dict(d, per))
             hasil.sort(key=lambda r: (r["date"], r["no"]), reverse=True)

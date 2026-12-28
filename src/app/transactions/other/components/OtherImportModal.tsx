@@ -67,7 +67,7 @@ export default function OtherImportModal({ clientId, meta, onClose }: { clientId
   const [rows, setRows] = useState<Baris[]>([]);
   const [missing, setMissing] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [hasil, setHasil] = useState<{ created: string[]; failed: { row: number; reason: string }[] } | null>(null);
+  const [hasil, setHasil] = useState<{ created: string[]; replaced?: string[]; failed: { row: number; reason: string }[] } | null>(null);
 
   const jenis = useMemo(() => {
     const m = new Map<string, { key: string; subs: Map<string, string> }>();
@@ -168,7 +168,7 @@ export default function OtherImportModal({ clientId, meta, onClose }: { clientId
       {missing.length > 0 && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">Missing required column(s): {missing.join(', ')}.</p>}
       {hasil && (
         <div className="rounded-xl border border-border p-3 text-xs">
-          <p className="font-semibold text-emerald-700">{hasil.created.length} draft(s) created{hasil.created.length ? `: ${hasil.created.slice(0, 10).join(', ')}${hasil.created.length > 10 ? '…' : ''}` : ''}</p>
+          <p className="font-semibold text-emerald-700">{hasil.created.length} draft(s) created{hasil.created.length ? `: ${hasil.created.slice(0, 10).join(', ')}${hasil.created.length > 10 ? '…' : ''}` : ''}{hasil.replaced?.length ? `, ${hasil.replaced.length} replaced with the newer version` : ''}</p>
           {hasil.failed.map(f => <p key={f.row} className="text-rose-600">Row {f.row}: {f.reason}</p>)}
         </div>
       )}

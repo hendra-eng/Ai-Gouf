@@ -398,8 +398,8 @@ export const postAdjustment = (clientId: string, id: string, body: {
 
 // Upload daftar aset (backend modules/assets_and_equity/asset_import_v1.py): mengisi register tanpa jurnal.
 export interface AssetListRow {
-  row: number; code: string; name: string; group: string; type: string; location: string; purchase_date: string; start_date: string;
-  life_months: number | null; cost: number; residual: number; accumulated: number; action: 'new' | 'update' | 'same' | 'keep';
+  row: number; code: string; name: string; group: string; type: string; location: string; /** null = kosong di file. */ purchase_date: string | null; start_date: string | null;
+  life_months: number | null; cost: number | null; residual: number; accumulated: number | null; action: 'new' | 'update' | 'same' | 'keep'; /** Belum lengkap: masuk tab Draft. */ draft: boolean;
 }
 export interface AssetListGroup {
   key: string; type: string; count: number; cost: number; accumulated: number; depreciable: boolean; category: string | null; name_mismatch: number;
@@ -407,9 +407,9 @@ export interface AssetListGroup {
 }
 export interface AssetListPreview {
   file_name: string; sheet: string; sheets: string[] | null; as_of: string | null; as_of_detected: boolean; has_accumulated: boolean; groups: AssetListGroup[];
-  problems: { row: number; name: string; reason: string }[]; problem_count: number; counts: Record<AssetListRow['action'], number>; not_in_file: number; assets: AssetListRow[];
+  problems: { row: number; name: string; reason: string }[]; problem_count: number; counts: Record<AssetListRow['action'], number>; not_in_file: number; empty: { purchase_date: number; cost: number }; assets: AssetListRow[];
 }
-export interface AssetListResult { import_id: string | null; created: number; updated: number; unchanged: number; kept: number; as_of: string }
+export interface AssetListResult { import_id: string | null; created: number; drafts: number; completed: number; updated: number; unchanged: number; kept: number; as_of: string }
 export interface AssetListUploadLog { id: string; file_name: string; assets: number; cost: number; created_at: string; created_by_name: string | null }
 export interface GroupAccounts { asset_coa_id: string | null; accum_coa_id: string | null; expense_coa_id: string | null }
 export const previewAssetList = async (clientId: string, file: File, sheet?: string, asOf?: string) => {
@@ -421,7 +421,7 @@ export const previewAssetList = async (clientId: string, file: File, sheet?: str
 };
 export const saveAssetList = (clientId: string, p: AssetListPreview, asOf: string, accounts: Record<string, GroupAccounts>) =>
   api.send<AssetListResult>('POST', '/import', {
-    client_id: clientId, file_name: p.file_name, as_of: asOf, accounts,
+    client_id: clientId, file_name: p.file_name, as_of: asOf, accounts: Object.fromEntries(Object.entries(accounts).filter(([, a]) => a.asset_coa_id)),
     assets: p.assets.map(({ code, name, group, location, purchase_date, start_date, life_months, cost, residual, accumulated }) =>
       ({ code, name, group, location, purchase_date, start_date, life_months, cost, residual, accumulated })),
   });

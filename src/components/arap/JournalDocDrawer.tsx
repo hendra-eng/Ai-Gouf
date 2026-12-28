@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { ExternalLink } from 'lucide-react';
-import { fmtDate, rupiah, type ArApDoc, type SideConfig } from '@/lib/receivablesPayablesStore';
+import { docDate, docMoney, fmtDate, rupiah, type ArApDoc, type SideConfig } from '@/lib/receivablesPayablesStore';
 import { matchJournalPayment, updateJournalItems } from '@/lib/controlStore';
 import { kodeAkun } from '@/lib/accountCode';
 import { glLink } from '@/components/control/RegisterCheckCard';
@@ -37,11 +37,11 @@ export default function JournalDocDrawer({ cfg, clientId, doc, onClose }: { cfg:
         {doc.days_overdue > 0 && <span className="text-xs text-rose-600">{doc.days_overdue} days overdue</span>}
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <Field label={awal ? `${cfg.doc} Date` : 'Journal Date'}>{fmtDate(doc.date)}{doc.date_estimated && ' (estimated)'}</Field>
+        <Field label={awal ? `${cfg.doc} Date` : 'Journal Date'}>{docDate(doc)}{doc.date_estimated && ' (estimated)'}</Field>
         <Field label={awal ? `${cfg.doc} No.` : 'Journal No.'}>{awal ? doc.no : doc.journal_voucher_no || '—'}</Field>
-        <Field label={bayar ? `${cfg.settle} Amount` : awal ? 'Opening Amount' : 'Total'}>{rupiah(Math.abs(doc.total))}</Field>
+        <Field label={bayar ? `${cfg.settle} Amount` : awal ? 'Opening Amount' : 'Total'}>{docMoney(doc, Math.abs(doc.total))}</Field>
         <Field label={bayar ? 'Matched' : cfg.settled}>{rupiah(Math.abs(doc.paid))}</Field>
-        <Field label={bayar ? 'Not Matched' : 'Outstanding'}><span className="font-semibold">{rupiah(Math.abs(doc.outstanding))}</span></Field>
+        <Field label={bayar ? 'Not Matched' : 'Outstanding'}><span className="font-semibold">{docMoney(doc, Math.abs(doc.outstanding))}</span></Field>
         <Field label={cfg.side === 'ar' ? 'Receivable Account' : 'Payable Account'}>{kodeAkun(doc.account_code)} · {doc.account_name || '—'}</Field>
       </div>
       {doc.description && <Field label="Description"><span className="whitespace-pre-line text-neutral-500">{doc.description}</span></Field>}

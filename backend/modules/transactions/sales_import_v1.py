@@ -104,7 +104,7 @@ from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 import db_client as dbc
-from . import duplicate_guard as ganda
+from . import duplicate_guard as ganda, newer_version as versi
 from .final_access import require_company, source_access, sales_row_access, source_operation
 from ..auth import core as auth
 from ..auth.v1 import get_current_user_v1
@@ -3256,6 +3256,15 @@ def _buang_yang_sudah_ada(company: str, baris: List[Dict[str, Any]], template: D
     return [r for i, r in enumerate(baris) if i not in buang], len(ada), None
 
 
+def _versi_baru(company: str, baris: List[Dict[str, Any]], template: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[Tuple[str, Optional[str]]], int]:
+    """(baris yang disimpan, versi lama yang diganti, jumlah yang tidak menggantikan). File kumulatif punya aturan pembatalannya sendiri."""
+    resep = template.get("mapping_rules") or {}
+    if any((v.get("mapping_rules") or v).get("file_kumulatif") for v in (resep.get("variants") or [resep])):
+        return baris, [], 0
+    r = versi.rencana("sales", company, [dict(no=b.get("no_invoice"), date=b.get("tanggal"), party=b.get("nama_customer"), total=b.get("total"), valid=bool(b.get("is_valid"))) for b in baris])
+    return [b for i, b in enumerate(baris) if i not in r.lewati], [x for l in r.ganti.values() for x in l], r.disimpan
+
+
 def _jumlah_dari_template(company: str, template_id: str) -> int:
     F, R, S = dbc.SalesSourceFile, dbc.SalesSourceRow, dbc.SalesInvoice
     with dbc.SessionLocal() as s:
@@ -3360,6 +3369,10 @@ async def upload_source_file(
     baris_ekstrak, sudah_ada, tolak = await run_in_threadpool(_buang_yang_sudah_ada, management_client_id, baris_ekstrak, template)
     if tolak:
         return ganda.respon(tolak)
+    # Invoice yang sama dengan isi berbeda: versi yang lebih lengkap menang (newer_version).
+    baris_ekstrak, ganti, disimpan = await run_in_threadpool(_versi_baru, management_client_id, baris_ekstrak, template)
+    if not baris_ekstrak:
+        return ganda.respon("Nothing was changed. The data already in the app is the same or more complete.")
 
     rows_valid = sum(1 for r in baris_ekstrak if r["is_valid"])
     rows_invalid = len(baris_ekstrak) - rows_valid
@@ -3413,14 +3426,15 @@ async def upload_source_file(
         )
 
     await run_in_threadpool(dbc.touch_sales_import_template_usage, template["id"])
+    diganti = await run_in_threadpool(versi.terapkan, "sales", ganti, user_id, current_user.get("nama") or current_user.get("username"))
 
     return sukses(
-        data={**source_file, "template_matched": True, "rows_extracted": len(baris_ekstrak), "already_in_app": sudah_ada},
+        data={**source_file, "template_matched": True, "rows_extracted": len(baris_ekstrak), "already_in_app": sudah_ada, "replaced": diganti, "kept": disimpan},
         message=(
             f"File berhasil diekstrak pakai template yang sudah dipelajari sebelumnya ({len(baris_ekstrak)} baris)."
             + (f" Periode {info_periode['label']} (dari nama file): {info_periode['diambil']} baris diambil, "
                f"{info_periode['dilewati']} baris di luar periode dilewati." if info_periode else "")
-            + ganda.catatan_sebagian(sudah_ada)
+            + ganda.catatan_sebagian(sudah_ada) + versi.catatan(diganti, disimpan)
         ),
         status_code=201,
     )

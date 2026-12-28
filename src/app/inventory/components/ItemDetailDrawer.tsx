@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { fmtDate, rupiah } from '@/lib/receivablesPayablesStore';
-import { fetchItem, MOVEMENT_LABEL, MOVEMENT_STYLE, qty, STOCK_STATUS_LABEL, STOCK_STATUS_STYLE, useInvData, type ItemDetail } from '@/lib/inventoryStore';
+import { fetchItem, itemMoney, itemQty, MOVEMENT_LABEL, MOVEMENT_STYLE, qty, STOCK_STATUS_LABEL, STOCK_STATUS_STYLE, useInvData, type ItemDetail } from '@/lib/inventoryStore';
 import { Drawer, Field } from '@/components/arap/arapUi';
 import { btnPrimary, btnSmall } from './invUi';
 import type { InvActions } from './InventoryWorkspace';
@@ -25,9 +25,9 @@ export default function ItemDetailDrawer({ clientId, itemId, asOf, actions, onCl
       {!i ? <div className="h-40 animate-pulse rounded-xl bg-slate-50" /> : <>
         <FaPill label={STOCK_STATUS_LABEL[i.stock_status]} style={STOCK_STATUS_STYLE[i.stock_status]} />
         <div className="grid grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3 text-center">
-          <div><p className="text-[11px] text-muted-foreground">On Hand</p><p className="text-sm font-bold">{qty(i.qty)} {i.unit}</p></div>
-          <div><p className="text-[11px] text-muted-foreground">Average Cost</p><p className="text-sm font-bold">{rupiah(i.avg_cost)}</p></div>
-          <div><p className="text-[11px] text-muted-foreground">Stock Value</p><p className="text-sm font-bold text-[#0F7D4E]">{rupiah(i.value)}</p></div>
+          <div><p className="text-[11px] text-muted-foreground">On Hand</p><p className="text-sm font-bold">{itemQty(i)} {i.has_qty && i.unit}</p></div>
+          <div><p className="text-[11px] text-muted-foreground">Average Cost</p><p className="text-sm font-bold">{itemMoney(i, 'avg_cost')}</p></div>
+          <div><p className="text-[11px] text-muted-foreground">Stock Value</p><p className="text-sm font-bold text-[#0F7D4E]">{itemMoney(i, 'value')}</p></div>
         </div>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Minimum Stock">{qty(i.min_stock)}</Field>

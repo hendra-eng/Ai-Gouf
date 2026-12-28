@@ -24,6 +24,7 @@ from itertools import combinations
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from ..assets_and_equity import asset_list as al
+from ..data_versions import kosong, lebih_sedikit, pilih_versi
 from ..transactions.je_companion import _angka, norm
 from .journal_items import kunci_nomor, nomor_disebut
 
@@ -386,61 +387,99 @@ def _padat(s: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", (s or "").upper())
 
 
-def rencana(ada: List[Dict[str, Any]], baru: List[Dict[str, Any]], asal: str, lengkap: bool, jawab: Optional[Dict[int, Optional[str]]] = None) -> List[Dict[str, Any]]:
-    """Cocokkan item baru dengan yang sudah tersimpan. Mengisi `action` tiap item baru (new, update, same, keep, ask) dan `target` = id yang
-    diganti; mengembalikan item lama yang tidak dipakai lagi (hanya kalau daftar barunya lengkap).
+UTAMA = ("number", "date", "amount")
 
-    ada   {id, party, document_no, document_date, due_date, amount, source, date_estimated, ...}
+
+def isi_tersimpan(a: Dict[str, Any]) -> Dict[str, Any]:
+    """Isi tagihan yang tersimpan, dengan None untuk yang kosong di file asalnya (kolom missing)."""
+    kurang = a.get("missing") or ()
+    return {"number": None if "number" in kurang else a["document_no"], "date": None if "date" in kurang else a["document_date"], "amount": None if "amount" in kurang else Decimal(a["amount"]),
+            "party": a["party"], "due_date": a["due_date"]}
+
+
+def rencana(ada: List[Dict[str, Any]], baru: List[Dict[str, Any]], asal: str, lengkap: bool, jawab: Optional[Dict[int, Optional[str]]] = None) -> List[Dict[str, Any]]:
+    """Cocokkan item baru dengan yang sudah tersimpan. Mengisi `action` tiap item baru (new, update, same, keep, ask), `target` = id yang
+    diganti, dan `source` = asal data yang dipakai; mengembalikan item lama yang tidak dipakai lagi (hanya kalau daftar barunya lengkap).
+    Untuk update, isi item baru sudah digabung dengan yang tersimpan: data yang lebih lengkap menang (data_versions).
+
+    ada   {id, party, document_no, document_date, due_date, amount, source, date_estimated, missing, ...}
     jawab {indeks item baru: id lama yang ternyata sama | None kalau memang berbeda} untuk item yang tadinya "ask"."""
     from .journal_items import mirip
     jawab = jawab or {}
     tingkat = ASAL[asal]
+    simpan = {a["id"]: isi_tersimpan(a) for a in ada}
+    sandi = lambda nomor: kunci_nomor(nomor or "") or _padat(nomor or "")  # noqa: E731
     per_nomor: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for a in ada:
-        per_nomor[kunci_nomor(a["document_no"]) or _padat(a["document_no"])].append(a)
+        if sandi(simpan[a["id"]]["number"]):
+            per_nomor[sandi(simpan[a["id"]]["number"])].append(a)
     per_id = {a["id"]: a for a in ada}
     dipakai: Set[str] = set()
+    sama_isi = lambda x, y: x is not None and x == y  # noqa: E731
+    jarak = lambda x, y: abs((x - y).days) if x and y else 0  # noqa: E731
 
     def pihak_cocok(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
-        x, y = a["party"], b["party"]
+        x, y, s = a["party"], b["party"], simpan[a["id"]]
         # Nama yang dibaca aplikasi dari teks keterangan belum tentu nama vendornya: nilai atau tanggal yang sama sudah cukup.
-        if (a["source"] != "file" or asal != "file") and (Decimal(a["amount"]) == b["amount"] or a["document_date"] == b["date"]):
+        if (a["source"] != "file" or asal != "file") and (sama_isi(s["amount"], b["amount"]) or sama_isi(s["date"], b["date"])):
             return True
         return not x or not y or norm(x) == norm(y) or mirip(x, y)
 
     def terapkan(b: Dict[str, Any], a: Dict[str, Any]) -> None:
         dipakai.add(a["id"])
         b["target"] = a["id"]
+        s = simpan[a["id"]]
         kuat = tingkat >= ASAL.get(a["source"], 3)
-        if not kuat:                                   # data yang sudah ada lebih bisa dipercaya: hanya melengkapi nama yang kosong
-            b["action"] = "keep"
+        # Tanggal perkiraan aplikasi tidak membuat data lama dianggap lebih lengkap, tetapi tetap dipakai kalau file barunya tidak punya tanggal.
+        nilai_lama = {**s, "date": None if a.get("date_estimated") and not b.get("estimated") else s["date"]}
+        # Data lama yang lebih bisa dipercaya tidak diganti, hanya dilengkapi.
+        kalah = not kuat or lebih_sedikit(nilai_lama, b, UTAMA)
+        if kalah:
+            isi, _ = pilih_versi(s, {k: b.get(k) if kosong(s[k]) else None for k in s}, UTAMA, ("party", "due_date"))
+            berubah = any(kosong(s[k]) and not kosong(isi[k]) for k in UTAMA)
+            b["action"] = "update" if berubah else "keep"
+            if berubah:
+                b.update(isi, source=a["source"], review=a.get("review"), estimated=bool(a.get("date_estimated")) and s["date"] is not None)
+                b["account"], b["party"] = a.get("account_code") or b.get("account"), isi["party"] or ""
             return
-        b["party"] = b["party"] or a["party"]
-        b["due_date"] = b.get("due_date") or a["due_date"]
-        sama = (Decimal(a["amount"]), a["document_date"], a["due_date"], norm(a["party"]), a["source"]) == (b["amount"], b["date"], b["due_date"], norm(b["party"]), asal)
+        isi, _ = pilih_versi(nilai_lama, b, UTAMA, ("party", "due_date"))
+        if isi["date"] is None and s["date"]:
+            isi["date"], b["estimated"] = s["date"], True
+        b.update(isi, party=isi["party"] or "", source=asal)
+        sama = (s["number"] and norm(s["number"]), s["amount"], s["date"], a["due_date"], norm(a["party"]), a["source"]) == (isi["number"] and norm(isi["number"]), isi["amount"], isi["date"], isi["due_date"], norm(isi["party"]), asal)
         b["action"] = "same" if sama else "update"
 
     # Yang tepat sama lebih dulu, supaya tidak direbut calon yang hanya mirip.
-    urut = sorted(range(len(baru)), key=lambda i: 0 if any(norm(a["party"]) == norm(baru[i]["party"]) and a["document_date"] == baru[i]["date"] for a in per_nomor.get(kunci_nomor(baru[i]["number"]) or _padat(baru[i]["number"]), ())) else 1)
+    urut = sorted(range(len(baru)), key=lambda i: 0 if any(norm(a["party"]) == norm(baru[i]["party"]) and simpan[a["id"]]["date"] == baru[i]["date"] for a in per_nomor.get(sandi(baru[i]["number"]), ())) else 1)
     for i in urut:
         b = baru[i]
-        b["action"], b["target"], b["maybe"] = "new", None, None
+        b["action"], b["target"], b["maybe"], b["source"] = "new", None, None, asal
         if i in jawab:
             if jawab[i] in per_id and jawab[i] not in dipakai:
                 terapkan(b, per_id[jawab[i]])
             continue
-        calon = [a for a in per_nomor.get(kunci_nomor(b["number"]) or _padat(b["number"]), ()) if a["id"] not in dipakai and (Decimal(a["amount"]) > 0) == (b["amount"] > 0) and pihak_cocok(a, b)
-                 and (a["date_estimated"] or b.get("estimated") or abs((a["document_date"] - b["date"]).days) <= 200)]
+        calon = [a for a in per_nomor.get(sandi(b["number"]), ()) if a["id"] not in dipakai and (simpan[a["id"]]["amount"] is None or b["amount"] is None or (simpan[a["id"]]["amount"] > 0) == (b["amount"] > 0))
+                 and pihak_cocok(a, b) and (a["date_estimated"] or b.get("estimated") or jarak(simpan[a["id"]]["date"], b["date"]) <= 200)]
         if calon:
-            terapkan(b, min(calon, key=lambda a: (norm(a["party"]) != norm(b["party"]), Decimal(a["amount"]) != b["amount"], abs((a["document_date"] - b["date"]).days))))
+            terapkan(b, min(calon, key=lambda a: (norm(a["party"]) != norm(b["party"]), simpan[a["id"]]["amount"] != b["amount"], jarak(simpan[a["id"]]["date"], b["date"]))))
+    # Salah satunya tanpa nomor: nama dan nilainya sama, tanggalnya tidak bertentangan, dan pasangannya hanya satu.
+    def senada(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+        s = simpan[a["id"]]
+        return (a["id"] not in dipakai and bool(b["party"]) and norm(a["party"]) == norm(b["party"]) and sama_isi(s["amount"], b["amount"])
+                and (s["date"] is None or b["date"] is None or s["date"] == b["date"]) and not (s["number"] and b["number"]))
+    for i, b in enumerate(baru):
+        if b["action"] == "new" and i not in jawab and (not b["number"] or any("number" in (a.get("missing") or ()) for a in ada)):
+            calon = [a for a in ada if senada(a, b)]
+            if len(calon) == 1 or (calon and not b["number"] and all(isi_tersimpan(c) == isi_tersimpan(calon[0]) for c in calon)):
+                terapkan(b, calon[0])
     # Nomor yang tidak persis sama, tetapi nilainya sama dan nomornya mirip: tanyakan.
     sisa: Dict[Decimal, List[Dict[str, Any]]] = defaultdict(list)
     for a in ada:
-        if a["id"] not in dipakai:
+        if a["id"] not in dipakai and simpan[a["id"]]["amount"] is not None and simpan[a["id"]]["number"]:
             sisa[Decimal(a["amount"])].append(a)
     from difflib import SequenceMatcher
     for i, b in enumerate(baru):
-        if b["action"] != "new" or i in jawab:
+        if b["action"] != "new" or i in jawab or not b["number"]:
             continue
         for a in sisa.get(b["amount"], ()):
             # Sumber yang sama menulis nomor dengan cara yang sama: nomor yang berbeda memang tagihan yang berbeda.

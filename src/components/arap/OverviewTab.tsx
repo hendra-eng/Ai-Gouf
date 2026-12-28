@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Filter, MoreHorizontal, RotateCcw, Search, FileText } from 'lucide-react';
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import {
-  BUCKET_COLOR, BUCKET_LABEL, BUCKET_STYLE, fmtDate, fmtMonth, rupiah,
+  BUCKET_COLOR, BUCKET_LABEL, BUCKET_STYLE, docDate, docMoney, fmtDate, fmtMonth, rupiah,
   type ArApDoc, type ArApOverview, type DocStatus, type Settlement, type SideConfig,
 } from '@/lib/receivablesPayablesStore';
 import { REPORT_GROUPS } from './arapExport';
@@ -62,7 +62,7 @@ export default function OverviewTab({ cfg, clientId, asOf, ov, docs, loading, se
   const [lihat, setLihat] = useState<ArApDoc | null>(null);
   const { sort, onSort } = useSort<Kunci>('days_overdue');
 
-  const terbuka = useMemo(() => docs.filter(d => d.outstanding !== 0), [docs]);
+  const terbuka = useMemo(() => docs.filter(d => d.outstanding !== 0 || d.missing?.includes('amount')), [docs]);
   const tersaring = useMemo(() => {
     const kata = q.trim().toLowerCase();
     const r = terbuka.filter(d => (status === 'all' || d.status === status)
@@ -182,9 +182,9 @@ export default function OverviewTab({ cfg, clientId, asOf, ov, docs, loading, se
                 <tr key={d.id} className="hover:bg-neutral-200">
                   <td className="max-w-[220px] truncate px-3 py-2.5 font-medium text-neutral-900" title={d.party}>{d.party}</td>
                   <td className="px-3 py-2.5 text-neutral-900">{(dariJurnal(d) && d.ref_no) || d.no}<JournalTag doc={d} />{dariJurnal(d) && d.ref_no && d.ref_no !== d.no && <span className="block text-[11px] text-neutral-500">{d.no}</span>}</td>
-                  <td className="px-3 py-2.5 text-neutral-500">{fmtDate(d.date)}</td>
+                  <td className="px-3 py-2.5 text-neutral-500">{docDate(d)}</td>
                   <td className={`px-3 py-2.5 ${d.days_overdue > 0 ? 'text-rose-600' : 'text-neutral-500'}`}><DueDate doc={d} /></td>
-                  <td className="px-3 py-2.5 font-semibold text-neutral-900">{rupiah(d.outstanding)}</td>
+                  <td className="px-3 py-2.5 font-semibold text-neutral-900">{docMoney(d, d.outstanding)}</td>
                   <td className="px-3 py-2.5">{d.no_due_date ? <span className="text-xs text-neutral-500">Not known</span> : <AgingBadge bucket={d.bucket} />}</td>
                   <td className="px-3 py-2.5"><DocStatusLabel status={d.status} /></td>
                   <td className="px-3 py-2.5">

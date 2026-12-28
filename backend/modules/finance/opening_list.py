@@ -6,6 +6,8 @@ Pembaca daftar invoice customer / tagihan vendor yang belum lunas per tanggal sa
 Dua bentuk yang dikenali:
     1. satu baris per invoice dengan kolom nama customer / vendor
     2. dikelompokkan per nama (nama di barisnya sendiri, invoice di bawahnya), seperti export aging aplikasi akuntansi
+
+Nomor, tanggal, atau sisa tagihan yang kosong tetap diterima: number "", date None, amount None (ditampilkan sebagai "-").
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from decimal import Decimal
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..assets_and_equity import asset_list as al
+from ..data_versions import kosong
 from ..transactions.je_companion import _angka, _kode, norm
 
 NOL = Decimal("0")
@@ -71,20 +74,24 @@ def baca_baris(rows: List[Tuple[Any, ...]], bernama: bool = True, awal: bool = F
         nomor = ambil(r, "number")
         nomor = str(int(nomor)) if isinstance(nomor, float) and nomor.is_integer() else teks(nomor)
         tgl = al.tanggal(ambil(r, "date"))
-        nilai = _angka(ambil(r, "outstanding")) if "outstanding" in k else _angka(ambil(r, "total")) - abs(_angka(ambil(r, "paid")))
+        nomor = "" if kosong(nomor) else nomor
+        if "outstanding" in k:
+            nilai = None if kosong(ambil(r, "outstanding")) else _angka(ambil(r, "outstanding"))
+        else:
+            nilai = None if kosong(ambil(r, "total")) else _angka(ambil(r, "total")) - abs(_angka(ambil(r, "paid")))
         if "party" not in k and tgl is None and isinstance(terisi[0], str) and len([c for c in terisi if isinstance(c, str)]) <= 2 and not _TOTAL.match(terisi[0]):
             pihak = teks(terisi[0])        # baris nama di atas kelompok invoice-nya
             continue
         if any(isinstance(c, str) and _TOTAL.match(c) for c in terisi[:3]) and tgl is None or not (nomor or tgl):
             continue
-        if not nilai:
+        if nilai is not None and not nilai:
             continue                       # sudah lunas
         nama = teks(ambil(r, "party")) if "party" in k else pihak
-        if not nomor or tgl is None:
-            masalah.append({"row": no, "name": nomor or nama, "reason": "no document number" if not nomor else "no document date"})
+        nama = "" if kosong(nama) else nama
+        if nilai is None and not (nomor and (tgl or nama)):       # hanya nomor urut, catatan kaki, atau tanggal cetak
             continue
         tempo = al.tanggal(ambil(r, "due"))
-        isi.append({"row": no, "party": nama[:200], "number": nomor[:100], "date": tgl, "due_date": tempo if tempo and tempo >= tgl else None, "amount": nilai,
+        isi.append({"row": no, "party": nama[:200], "number": nomor[:100], "date": tgl, "due_date": tempo if tempo and (tgl is None or tempo >= tgl) else None, "amount": nilai,
                     "account": _kode(ambil(r, "account")), "notes": teks(ambil(r, "notes"))[:500]})
     return {"items": isi, "problems": masalah, "has_party": "party" in k or bool(pihak)} if isi or masalah else None
 
@@ -117,15 +124,15 @@ def gabung(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Invoice yang sama di beberapa baris (mis. per barang) dijumlahkan."""
     hasil: Dict[Any, Dict[str, Any]] = {}
     for i in items:
-        k = (i["party"].upper(), i["number"].upper(), i["date"])
-        if k in hasil:
-            hasil[k]["amount"] += i["amount"]
-        else:
+        k = (i["party"].upper(), i["number"].upper(), i["date"]) if i["number"] else ("", i["row"])      # tanpa nomor: tidak ada dasar untuk menggabungkan
+        if k not in hasil:
             hasil[k] = dict(i)
-    return [i for i in hasil.values() if i["amount"]]
+        elif i["amount"] is not None:
+            hasil[k]["amount"] = (hasil[k]["amount"] or NOL) + i["amount"]
+    return [i for i in hasil.values() if i["amount"] is None or i["amount"]]
 
 
 def lewat_tanggal(items: List[Dict[str, Any]], sampai: date) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """(yang bertanggal s.d. saldo awal, masalah untuk yang sesudahnya: tagihan itu sudah ada di jurnal tahun berjalan)."""
-    ok = [i for i in items if i["date"] <= sampai]
-    return ok, [{"row": i["row"], "name": i["number"], "reason": f"dated after the opening balance ({sampai:%d %b %Y})"} for i in items if i["date"] > sampai]
+    ok = [i for i in items if i["date"] is None or i["date"] <= sampai]
+    return ok, [{"row": i["row"], "name": i["number"], "reason": f"dated after the opening balance ({sampai:%d %b %Y})"} for i in items if i["date"] and i["date"] > sampai]

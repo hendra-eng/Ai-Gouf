@@ -397,6 +397,9 @@ export interface UploadPurchaseSourceFileResult {
   skipped_duplicate?: number;
   /** Transaksi yang sudah ada di aplikasi (halaman mana pun) dan tidak diproses. */
   already_in_app?: number;
+  /** Versi lama yang diganti, dan versi baru yang tidak dipakai karena data di aplikasi lebih lengkap. */
+  replaced?: number;
+  kept?: number;
   transactions: PurchaseImportTransactionResult[];
 }
 

@@ -181,6 +181,16 @@ def _muat_mv(session, kid: str, sampai: Optional[date] = None, items: Optional[I
 class Saldo:
     qty: Decimal = NOL
     nilai: Decimal = NOL
+    catatan: int = 0          # jumlah catatan stok yang masih berlaku (yang dibatalkan tidak dihitung)
+
+    @property
+    def ada_qty(self) -> bool:
+        """False = jumlahnya belum pernah diisi (daftar stok yang diupload mengosongkannya). Berbeda dari stok 0."""
+        return self.catatan > 0 and not (self.qty == 0 and abs(self.nilai) >= 1)
+
+    @property
+    def ada_nilai(self) -> bool:
+        return self.catatan > 0 and not (self.qty != 0 and self.nilai == 0)
 
     @property
     def rata(self) -> Decimal:
@@ -197,6 +207,7 @@ def _saldo(mvs: List[Mv], per: Optional[date] = None) -> Tuple[Dict[str, Saldo],
         s = item.setdefault(m.item, Saldo())
         s.qty += m.qin - m.qout
         s.nilai += m.vin - m.vout
+        s.catatan += -1 if m.balik else 1
         gudang[(m.item, m.wh)] = gudang.get((m.item, m.wh), NOL) + m.qin - m.qout
     return item, gudang
 
@@ -440,9 +451,11 @@ def kategori_dari_coa(payload: bc.KlienRequest, current_user: Dict[str, Any] = D
     return sukses(data=data, message=pesan)
 
 
-def _status_stok(it: Any, qty: Decimal) -> str:
+def _status_stok(it: Any, qty: Decimal, ada_qty: bool = True) -> str:
     if it.status != "active":
         return "inactive"
+    if not ada_qty:
+        return "no_quantity"
     if qty <= 0:
         return "out_of_stock"
     if _q(it.min_stock) > 0 and qty <= _q(it.min_stock):
@@ -461,8 +474,8 @@ def _item_dict(it: Any, kat: Dict[str, Any], gudang: Dict[str, Any], s: Optional
         "reorder_qty": _fq(it.reorder_qty) if it.reorder_qty is not None else None,
         "default_warehouse_id": it.default_warehouse_id, "purchase_price": _f(it.purchase_price) if it.purchase_price is not None else None,
         "sale_price": _f(it.sale_price) if it.sale_price is not None else None, "description": it.description,
-        "status": it.status, "stock_status": _status_stok(it, s.qty),
-        "qty": _fq(s.qty), "avg_cost": round(float(s.rata), 4), "value": _f(_uang(s.nilai)) if s.qty else 0.0,
+        "status": it.status, "stock_status": _status_stok(it, s.qty, s.ada_qty), "has_qty": s.ada_qty, "has_value": s.ada_nilai,
+        "qty": _fq(s.qty), "avg_cost": round(float(s.rata), 4), "value": _f(_uang(s.nilai)) if s.qty or not s.ada_qty else 0.0,
         "stock_by_warehouse": stok_wh,
     }
 
@@ -1542,7 +1555,7 @@ def _laporan(session, kid: str, jenis: str, dari: date, sampai: date, category_i
             if i.status != "active":
                 continue
             q = qty_wh(wh_akhir, i.id)
-            st = _status_stok(i, q)
+            st = _status_stok(i, q, s_akhir.get(i.id, Saldo()).ada_qty)
             if st not in ("low_stock", "out_of_stock"):
                 continue
             minimum = _q(i.min_stock)

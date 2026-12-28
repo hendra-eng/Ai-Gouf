@@ -159,6 +159,9 @@ export interface UploadSalesSourceFileResult extends BackendSalesSourceFile {
   rows_extracted: number;
   /** Baris yang sudah ada di aplikasi (halaman mana pun) dan tidak diproses. */
   already_in_app?: number;
+  /** Versi lama yang diganti, dan versi baru yang tidak dipakai karena data di aplikasi lebih lengkap. */
+  replaced?: number;
+  kept?: number;
 }
 
 /**

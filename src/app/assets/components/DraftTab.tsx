@@ -17,14 +17,17 @@ import FilterSelect from '@/app/transactions/purchase/components/FilterSelect';
 import { faTableCls, faRowClickable, tableHeadRow, thCls, tdCls, FaCard, FaEmptyRow, FaSortTh, FaPager, faBtn } from './FaTable';
 import type { FaActions } from './FixedAssetsWorkspace';
 
+/** Belum lengkap (dari daftar aset yang diupload): belum bisa masuk register. */
+const kurang = (a: FixedAsset) => !a.acquisition_date || !a.original_cost || !a.category_id;
+
 type SortKey = 'asset_code' | 'name' | 'acquisition_date' | 'original_cost' | 'edited_at';
 
 const DRAFT_COLUMNS: ExportColumn<FixedAsset>[] = [
   { header: 'Asset Code', value: a => a.asset_code },
   { header: 'Asset Name', value: a => a.name },
   { header: 'Category', value: a => a.category },
-  { header: 'Acquisition Date', value: a => a.acquisition_date },
-  { header: 'Cost', value: a => a.original_cost, type: 'money' },
+  { header: 'Acquisition Date', value: a => a.acquisition_date ?? '-' },
+  { header: 'Cost', value: a => a.original_cost || '-', type: 'money' },
   { header: 'Method', value: a => (a.depreciation_method ? METHOD_LABEL[a.depreciation_method] : '') },
   { header: 'Location', value: a => a.location },
   { header: 'Created By', value: a => a.created_by_name },
@@ -86,12 +89,13 @@ export default function DraftTab({ clientId, clientName = '', actions }: { clien
   };
 
   const registerSemua = async () => {
-    if (!baris.length) return;
-    if (!window.confirm(`Register ${baris.length} draft asset${baris.length === 1 ? '' : 's'}? They will move to the Asset Register and be included in depreciation and reports.`)) return;
+    const siap = baris.filter(a => !kurang(a)), sisa = baris.length - siap.length;
+    if (!siap.length) { toast.error('These drafts have no date, cost, or category yet. Complete them first, or upload a more complete asset list.'); return; }
+    if (!window.confirm(`Register ${siap.length} draft asset${siap.length === 1 ? '' : 's'}?${sisa ? ` ${sisa} incomplete draft${sisa === 1 ? ' stays' : 's stay'} here.` : ''} They will move to the Asset Register and be included in depreciation and reports.`)) return;
     setBusyAll(true);
     let ok = 0;
     const gagal: string[] = [];
-    for (const a of baris) {
+    for (const a of siap) {
       try {
         await saveAsset(clientId, assetToInput(a, false), a.id);
         ok += 1;
@@ -122,7 +126,7 @@ export default function DraftTab({ clientId, clientName = '', actions }: { clien
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 data-zafeb-type="section-title" className="text-2xl font-semibold tracking-tight text-neutral-900">Draft Assets</h3>
-              <p data-zafeb-type="section-description" className="mt-0.5 text-sm text-neutral-500">Assets saved as draft. They are excluded from the register, depreciation and reports until registered.</p>
+              <p data-zafeb-type="section-description" className="mt-0.5 text-sm text-neutral-500">Assets saved as draft. They are excluded from the register, depreciation and reports until registered. A dash (-) means the data was empty in the uploaded list.</p>
             </div>
             <div className="text-right text-xs text-muted-foreground">
               <div>{aset.length} draft{aset.length === 1 ? '' : 's'}</div>
@@ -180,9 +184,9 @@ export default function DraftTab({ clientId, clientName = '', actions }: { clien
                 <tr key={a.id} className={faRowClickable} onClick={() => actions.editAsset(a)}>
                   <td className={`${tdCls} font-medium`}>{a.asset_code}</td>
                   <td className={tdCls}>{a.name}</td>
-                  <td className={tdCls}>{a.category ?? '—'}</td>
-                  <td className={tdCls}>{fmtDate(a.acquisition_date)}</td>
-                  <td className={`${tdCls} text-right`}>{rupiah(a.original_cost)}</td>
+                  <td className={tdCls}>{a.category ?? '-'}</td>
+                  <td className={tdCls}>{a.acquisition_date ? fmtDate(a.acquisition_date) : '-'}</td>
+                  <td className={`${tdCls} text-right`}>{a.original_cost ? rupiah(a.original_cost) : '-'}</td>
                   <td className={tdCls}>{a.depreciation_method ? METHOD_LABEL[a.depreciation_method] : '—'}</td>
                   <td className={tdCls}>{a.location ?? '—'}</td>
                   <td className={tdCls}>{a.created_by_name ?? '—'}</td>
@@ -191,7 +195,7 @@ export default function DraftTab({ clientId, clientName = '', actions }: { clien
                     <Menu width="w-44" button={() => <button type="button" className="rounded p-1 text-neutral-600 transition-colors hover:bg-neutral-300" aria-label="Actions"><MoreHorizontal size={13} /></button>}>
                       {close => <>
                         <MenuItem onClick={() => { close(); actions.editAsset(a); }}>Edit</MenuItem>
-                        <MenuItem onClick={() => { close(); register(a); }} disabled={busyId === a.id}><CircleCheck size={14} /> Register</MenuItem>
+                        <MenuItem onClick={() => { close(); register(a); }} disabled={busyId === a.id || kurang(a)}><CircleCheck size={14} /> Register</MenuItem>
                         <MenuItem danger onClick={() => { close(); hapus(a); }}>Delete</MenuItem>
                       </>}
                     </Menu>

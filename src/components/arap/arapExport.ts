@@ -3,7 +3,7 @@ import autoTable, { type CellHookData, type RowInput } from 'jspdf-autotable';
 import { downloadBlob } from '@/app/transactions/components/exportTemplates/exportExcelShared';
 import { loadLogo } from '@/lib/imageUtils';
 import {
-  amountInWords, BUCKET_LABEL, BUCKETS, DOC_STATUS_LABEL, fmtDate, fmtDateLong, PAYMENT_METHOD_LABEL,
+  amountInWords, BUCKET_LABEL, BUCKETS, DOC_STATUS_LABEL, docDate, fmtDate, fmtDateLong, PAYMENT_METHOD_LABEL,
   type AgingBucket, type AgingReport, type ArApDoc, type PartyStatement, type PaymentMethod, type SideConfig,
 } from '@/lib/receivablesPayablesStore';
 import { kodeAkun } from '@/lib/accountCode';
@@ -37,6 +37,10 @@ const M = 14;
 
 const angka = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 const rp = (n: number) => `${n < 0 ? '-' : ''}Rp ${angka.format(Math.abs(n))}`;
+// Isian saldo awal yang masih kosong di file asalnya ditulis "-", bukan 0 atau tanggal pengganti.
+const ada = (d: ArApDoc, n: number) => (d.missing?.includes('amount') ? '-' : n);
+const rpAda = (d: ArApDoc, n: number) => (d.missing?.includes('amount') ? '-' : rp(n));
+const tglAda = (d: ArApDoc) => (d.missing?.includes('date') ? '-' : d.date);
 const pct = (n: number, total: number) => (total ? `${((n / total) * 100).toFixed(1).replace('.', ',')}%` : '0%');
 const hex = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
@@ -308,7 +312,7 @@ export async function buildDocListPdf(o: {
     ...tabelDasar,
     startY: y,
     head: [[o.cfg.party, `${o.cfg.doc} No.`, 'Journal No.', 'Date', 'Due Date', 'Total', 'Paid', 'Outstanding', 'Aging', 'Status']],
-    body: o.docs.length ? o.docs.map(d => [d.party, d.no, d.journal_voucher_no ?? '', fmtDate(d.date), tempoTeks(d, fmtDate), rp(d.total), rp(d.paid), rp(d.outstanding),
+    body: o.docs.length ? o.docs.map(d => [d.party, d.no, d.journal_voucher_no ?? '', docDate(d), tempoTeks(d, fmtDate), rpAda(d, d.total), rp(d.paid), rpAda(d, d.outstanding),
       d.bucket ? BUCKET_LABEL[d.bucket] : '—', DOC_STATUS_LABEL[d.status]])
       : [[{ content: `No open ${o.cfg.docs.toLowerCase()}.`, colSpan: 10, styles: { halign: 'center', textColor: ABU } }]],
     foot: [['Total', '', '', '', '', rp(total.t), rp(total.p), rp(total.o), '', '']],
@@ -378,7 +382,7 @@ export async function buildStatementPdf(o: {
       head: [[`${o.cfg.doc} Date`, `${o.cfg.doc} No.`, 'Journal No.', 'Due Date', 'Days Overdue', 'Total', o.cfg.settled, 'Outstanding', 'Balance']],
       body: s.open_invoices.map(d => {
         jalan += d.outstanding;
-        return [fmtDate(d.date), d.no, d.journal_voucher_no ?? '', tempoTeks(d, fmtDate), d.days_overdue ? String(d.days_overdue) : '-', rp(d.total), rp(d.paid), rp(d.outstanding), rp(jalan)];
+        return [docDate(d), d.no, d.journal_voucher_no ?? '', tempoTeks(d, fmtDate), d.days_overdue ? String(d.days_overdue) : '-', rpAda(d, d.total), rp(d.paid), rpAda(d, d.outstanding), rp(jalan)];
       }),
       foot: [['', '', '', '', '', '', `Open items as of ${fmtDate(s.date_to)}`, '', rp(s.closing_balance)]],
       footStyles: { fillColor: TINT, textColor: HIJAU_TUA, fontStyle: 'bold' },
@@ -517,7 +521,7 @@ export async function downloadDocsXlsx(cfg: SideConfig, clientName: string, asOf
     { key: 'telat', header: 'Days Overdue', type: 'number' }, { key: 'aging', header: 'Aging', type: 'code' }, { key: 'status', header: 'Status', type: 'code' }, { key: 'akun', header: 'Account', type: 'text' },
   ];
   const rows: LedgerRow[] = docs.map(d => ({ values: {
-    party: d.party, no: d.no, ref: d.ref_no, journal: d.journal_voucher_no, date: d.date, due: tempoTeks(d), total: d.total, paid: d.paid, proses: d.in_process, sisa: d.outstanding,
+    party: d.party, no: d.no, ref: d.ref_no, journal: d.journal_voucher_no, date: tglAda(d), due: tempoTeks(d), total: ada(d, d.total), paid: d.paid, proses: d.in_process, sisa: ada(d, d.outstanding),
     telat: d.days_overdue, aging: d.bucket ? BUCKET_LABEL[d.bucket] : null, status: DOC_STATUS_LABEL[d.status], akun: `${kodeAkun(d.account_code)} ${d.account_name}`,
   } }));
   downloadBlob(await ledgerFile({ sheet: cfg.docs, title: `${cfg.title} - ${cfg.docs}`, clientName, subtitle: `As of ${fmtDateLong(asOf)}`, columns, rows,
@@ -543,7 +547,7 @@ export function downloadDocsCsv(cfg: SideConfig, asOf: string, docs: ArApDoc[]) 
     return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const head = [cfg.party, `${cfg.doc} No.`, 'Journal No.', 'Date', 'Due Date', 'Total', 'Paid', 'Outstanding', 'Days Overdue', 'Aging', 'Status'];
-  const rows = docs.map(d => [d.party, d.no, d.journal_voucher_no ?? '', d.date, tempoTeks(d), d.total, d.paid, d.outstanding, d.days_overdue,
+  const rows = docs.map(d => [d.party, d.no, d.journal_voucher_no ?? '', tglAda(d), tempoTeks(d), ada(d, d.total), d.paid, ada(d, d.outstanding), d.days_overdue,
     d.bucket ? BUCKET_LABEL[d.bucket] : '', DOC_STATUS_LABEL[d.status]]);
   const csv = [head, ...rows].map(r => r.map(sel).join(',')).join('\n');
   downloadBlob(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }), `${cfg.short}-${cfg.docs}-${asOf}.csv`);

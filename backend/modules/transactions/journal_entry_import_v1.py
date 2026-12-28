@@ -50,6 +50,7 @@ import json
 import re
 import time
 from calendar import monthrange
+from collections import Counter
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -63,7 +64,7 @@ from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
 from .. import document_files
 from . import je_companion_v1, je_workbook
-from . import duplicate_guard as ganda
+from . import duplicate_guard as ganda, newer_version as versi
 from .journal_entry_v1 import _require_level_v1  # dependency level-3 yang sama, hindari duplikasi
 from .sales_import_v1 import (  # algoritma baca-file & signature SAMA PERSIS, tidak ada alasan duplikasi
     MAX_UPLOAD_BYTES,
@@ -770,38 +771,116 @@ def _tanda_baris(tgl: Any, l: Dict[str, Any]) -> Tuple[Any, ...]:
             round(float(l.get("credit") or 0), 2), " ".join(str(l.get("description") or "").lower().split()))
 
 
-def _saring_sudah_masuk(groups: List[Dict[str, Any]], company: str) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """Lewati jurnal yang isinya persis sama dengan yang sudah masuk dari file sebelumnya. Jurnal yang di file sebelumnya berisi
-    lain (voucher sama di bulan yang sama, sebagian barisnya sama, atau akun + tanggalnya sama) ditahan, supaya
-    satu transaksi tidak tercatat dua kali. Jurnal yang draft-nya sudah dihapus dianggap belum pernah masuk."""
+def _tanda_longgar(l: Dict[str, Any]) -> Optional[Tuple[Any, ...]]:
+    """Baris tanpa melihat tanggal dan akunnya, untuk jurnal yang tanggal atau akunnya kosong di salah satu versi."""
+    ket = " ".join(str(l.get("description") or "").lower().split())
+    return (ket, round(float(l.get("debit") or 0), 2), round(float(l.get("credit") or 0), 2)) if len(ket) >= 4 else None
+
+
+def _lengkapi_dari_lama(g: Dict[str, Any], lama: Dict[str, Any]) -> None:
+    """Keterangan, nama, dan nomor voucher yang kosong di versi baru diambil dari versi lama."""
+    if not any(l.get("description") for l in g["lines"]):      # tanpa keterangan, judulnya hanya nama sheet
+        g["description"] = lama.get("description") or g.get("description")
+    g["reference"] = g.get("reference") or lama.get("reference")
+    akun = lambda l: str(l.get("original_account_code") or l.get("account_code") or "").lower()  # noqa: E731
+    sekali = lambda ls: {a for a, n in Counter(akun(l) for l in ls).items() if n == 1}  # noqa: E731
+    satu = {akun(l): l for l in lama.get("lines") or []}
+    satu = {a: satu[a] for a in sekali(g["lines"]) & sekali(lama.get("lines") or [])}
+    stok: Dict[Any, List[Dict[str, Any]]] = {}
+    kunci = lambda l: (akun(l), round(float(l.get("debit") or 0), 2), round(float(l.get("credit") or 0), 2))  # noqa: E731
+    for l in lama.get("lines") or []:
+        stok.setdefault(kunci(l), []).append(l)
+    for l in g["lines"]:
+        x = stok.get(kunci(l))
+        a = x.pop(0) if x else satu.get(akun(l))         # nilainya berubah: dikenali dari akunnya, asal akun itu hanya sekali
+        if a:
+            for k in ("description", "party", "cost_center", "branch", "department", "project"):
+                if not l.get(k) and a.get(k):
+                    l[k] = a[k]
+
+
+def _saring_sudah_masuk(groups: List[Dict[str, Any]], company: str) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], int]:
+    """(jurnal yang diproses, jurnal yang sudah masuk, jumlah yang tidak menggantikan karena yang tersimpan lebih lengkap).
+
+    Jurnal yang isinya persis sama dengan yang sudah masuk dilewati. Jurnal yang di file sebelumnya berisi lain dikenali dari voucher yang sama
+    di bulan yang sama atau baris yang sama, satu lawan satu:
+      - versi lamanya belum approved / posted: diganti (g["replaces"]), kecuali versi barunya lebih kosong (newer_version, data_versions)
+      - versi lamanya sudah approved / posted, atau pasangannya tidak pasti: ditahan, supaya satu transaksi tidak tercatat dua kali
+    Jurnal yang draft-nya sudah dihapus dianggap belum pernah masuk."""
     F, R, D = dbc.JournalEntrySourceFile, dbc.JournalEntrySourceRow, dbc.JournalEntryDraft
     with dbc.SessionLocal() as s:
-        lama = s.query(R.payload, R.tanggal, R.je_number, R.is_valid, R.draft_id).join(F, F.id == R.source_file_id).outerjoin(D, D.id == R.draft_id).filter(
+        lama = s.query(R.id, R.payload, R.tanggal, R.je_number, R.is_valid, R.draft_id, D.status).join(F, F.id == R.source_file_id).outerjoin(D, D.id == R.draft_id).filter(
             F.management_client_id == company, F.deleted_at.is_(None), R.deleted_at.is_(None),
             R.payload["fingerprint"].astext.isnot(None), (R.draft_id.is_(None)) | (D.deleted_at.is_(None))).all()
     ada = {r.payload["fingerprint"] for r in lama}
     baru = [g for g in groups if g["fingerprint"] not in ada]
     sekarang = {g["fingerprint"] for g in groups}
-    berubah = [(r.payload, r.tanggal, r.je_number) for r in lama if r.payload["fingerprint"] not in sekarang and (r.is_valid or r.draft_id)]
-    per_voucher = {(p["reference"].lower(), tgl.year, tgl.month): no for p, tgl, no in berubah if p.get("reference") and tgl}
-    per_akun: Dict[Any, List[str]] = {}
-    per_baris: Dict[Any, str] = {}
-    for p, tgl, no in berubah:
-        per_akun.setdefault(_tanda_akun(tgl, p.get("lines") or []), []).append(no)
-        for l in p.get("lines") or []:
-            per_baris.setdefault(_tanda_baris(tgl, l), no)
-    for g in baru:
+    berubah = [r for r in lama if r.payload["fingerprint"] not in sekarang and not (r.payload or {}).get("left_out")]
+    dipakai = {r.id: bool(r.is_valid or r.draft_id) for r in berubah}
+    per_voucher: Dict[Any, List[Any]] = {}
+    per_akun: Dict[Any, List[Any]] = {}
+    per_baris: Dict[Any, List[Any]] = {}
+    longgar: Dict[Any, List[Any]] = {}
+    for r in berubah:
+        p, baris_lama = r.payload, r.payload.get("lines") or []
+        if p.get("reference") and r.tanggal:
+            per_voucher.setdefault((p["reference"].lower(), r.tanggal.year, r.tanggal.month), []).append(r)
+        if dipakai[r.id]:
+            per_akun.setdefault(_tanda_akun(r.tanggal, baris_lama), []).append(r)
+        for t in {_tanda_baris(r.tanggal, l) for l in baris_lama}:
+            per_baris.setdefault(t, []).append(r)
+        for t in {_tanda_longgar(l) for l in baris_lama} - {None}:
+            longgar.setdefault(t, []).append(r)
+
+    def calon(g: Dict[str, Any]) -> List[Any]:
         tgl = g["entry_date"]
-        no = per_voucher.get((str(g.get("reference") or "").lower(), tgl.year, tgl.month)) if tgl else None
-        if no is None:
-            no = next((per_baris[t] for t in (_tanda_baris(tgl, l) for l in g["lines"]) if t in per_baris), None)
-        if no is None:
-            calon = per_akun.get(_tanda_akun(tgl, g["lines"]))
-            no = calon.pop(0) if calon else None
-        if no:
+        voucher = per_voucher.get((str(g.get("reference") or "").lower(), tgl.year, tgl.month), []) if tgl else []
+        sebaris: Counter = Counter()
+        objek = {}
+        for t in {_tanda_baris(tgl, l) for l in g["lines"]}:
+            for r in per_baris.get(t, ()):
+                sebaris[r.id] += 1
+                objek[r.id] = r
+        if len(voucher) == 1:
+            return voucher
+        if voucher:                          # satu voucher untuk beberapa jurnal: yang barisnya juga sama
+            sama = [r for r in voucher if r.id in sebaris]
+            return sama or voucher
+        if sebaris:
+            banyak = max(sebaris.values())
+            return [objek[i] for i, n in sebaris.items() if n == banyak]
+        temu = {r.id: r for t in {_tanda_longgar(l) for l in g["lines"]} - {None} for r in longgar.get(t, ()) if r.tanggal is None or tgl is None or not r.is_valid or not g["balanced"]}
+        return [r for r in temu.values() if r.tanggal is None or tgl is None or abs((r.tanggal - tgl).days) <= 31]
+
+    pasangan = {id(g): calon(g) for g in baru}
+    direbut = Counter(r.id for c in pasangan.values() for r in c)
+    lanjut, disimpan = [], 0
+    for g in baru:
+        c = pasangan[id(g)]
+        satu = c[0] if len(c) == 1 and direbut[c[0].id] == 1 else None
+        if satu is not None:
+            kunci = satu.draft_id is not None and (satu.status or "").lower() not in versi.BISA_DIGANTI
+            if not g["balanced"] and dipakai[satu.id]:           # versi baru tanpa tanggal, akun, atau tidak seimbang
+                disimpan += 1
+                continue
+            if not kunci:
+                _lengkapi_dari_lama(g, satu.payload)
+                g["replaces"] = (str(satu.id), str(satu.draft_id) if satu.draft_id else None)
+                g["replaces_number"] = satu.je_number
+                lanjut.append(g)
+                continue
+        tertahan = [r for r in c if dipakai[r.id]]
+        if not tertahan and not c:
+            x = per_akun.get(_tanda_akun(g["entry_date"], g["lines"]))
+            tertahan = [x.pop(0)] if x else []
+        if tertahan:
+            no = tertahan[0].je_number
+            sudah = tertahan[0].draft_id is not None and (tertahan[0].status or "").lower() not in versi.BISA_DIGANTI
             g["balanced"] = False
-            g["errors"].append(f"This looks like a changed version of {no} from an earlier upload. Correct or delete that journal, then upload the file again.")
-    return baru, [g for g in groups if g["fingerprint"] in ada]
+            g["errors"].append(f"This looks like a changed version of {no}, which is already {str(tertahan[0].status).lower()}. A {str(tertahan[0].status).lower()} journal is never replaced by an upload. Correct that journal, or leave this one out."
+                               if sudah else f"This looks like a changed version of {no} from an earlier upload. Correct or delete that journal, then upload the file again.")
+        lanjut.append(g)
+    return lanjut, [g for g in groups if g["fingerprint"] in ada], disimpan
 
 
 def _buang_yang_sudah_ada(groups: List[Dict[str, Any]], lewat: List[Dict[str, Any]], company: str) -> Tuple[List[Dict[str, Any]], List[Any]]:
@@ -815,7 +894,7 @@ def _buang_yang_sudah_ada(groups: List[Dict[str, Any]], lewat: List[Dict[str, An
         def acc(x: Any) -> str:
             x = str(x or "").strip().lower()
             return kode.get(x) or alias.get(x) or x
-        idx = [i for i, g in enumerate(groups) if g.get("balanced") and g.get("entry_date")]
+        idx = [i for i, g in enumerate(groups) if g.get("balanced") and g.get("entry_date") and not g.get("replaces")]
         dok = [ganda.dok_jurnal(groups[i].get("je_number"), groups[i]["entry_date"], groups[i].get("description"),
                                 [dict(l, account_code=acc(l.get("account_code"))) for l in groups[i]["lines"]], kelas, groups[i].get("reference")) for i in idx]
         ada = ganda.sudah_ada(s, company, dok, kelas)
@@ -840,6 +919,9 @@ def _nomori(groups: List[Dict[str, Any]], company: str) -> None:
                 akhir[awalan] = max((int(n[len(awalan):]) for n in ada if n[len(awalan):].isdigit()), default=0)
             akhir[awalan] += 1
             g["je_number"] = f"{awalan}{akhir[awalan]:05d}"
+            if str(g.get("replaces_number") or "").startswith(awalan):       # versi baru memakai nomor versi lamanya
+                g["je_number"] = g["replaces_number"]
+                akhir[awalan] -= 1
 
 
 # ============================================================
@@ -899,12 +981,14 @@ async def upload_journal_entry_import(
         logger.warning(f"Gagal mencocokkan template Journal Entry Import untuk file {file.filename}: {e}")
 
     otomatis: Optional[Dict[str, Any]] = None
-    sudah_masuk, lewat = 0, []
+    sudah_masuk, lewat, disimpan = 0, [], 0
     if cocok is None and file_type != "PDF":
         try:
             otomatis = await run_in_threadpool(_baca_otomatis, content, file.filename or "file", pilihan or None)
-            otomatis["groups"], lewat = await run_in_threadpool(_saring_sudah_masuk, otomatis["groups"], management_client_id)
+            otomatis["groups"], lewat, disimpan = await run_in_threadpool(_saring_sudah_masuk, otomatis["groups"], management_client_id)
             sudah_masuk = len(lewat)
+            if not otomatis["groups"] and disimpan:
+                return ganda.respon(f"Nothing was changed. The journals already in the app are the same or more complete ({sudah_masuk + disimpan:,}).")
             if not otomatis["groups"]:
                 return ganda.respon(f"{ganda.PESAN} Every journal in this file already exists ({sudah_masuk:,}).")
         except je_workbook.PilihSheet as e:
@@ -1120,6 +1204,8 @@ async def upload_journal_entry_import(
             status_code=500,
         )
 
+    diganti = await run_in_threadpool(versi.terapkan, "journal-entry", [g["replaces"] for g in groups if g.get("replaces")], client_id, created_by_name)
+
     if template["id"]:
         await run_in_threadpool(dbc.touch_je_import_template_usage, template["id"])
 
@@ -1149,6 +1235,8 @@ async def upload_journal_entry_import(
             "skipped_by_period": info_periode["dilewati"] if info_periode else 0,
             "file_name_period": info_periode["label"] if info_periode else None,
             "already_uploaded": sudah_masuk,
+            "replaced": diganti,
+            "kept": disimpan,
             "created": 0,  # draft baru dibuat lewat "Create Journal" (promote-to-journals)
             "drafts": drafts_result,
             "coa_unmatched_count": len(akun_tidak_cocok),
@@ -1162,6 +1250,7 @@ async def upload_journal_entry_import(
         message=(
             f"{len(baris)} journal entries extracted ({rows_valid} valid, {rows_invalid} need review). "
             + (f"{sudah_masuk} were already uploaded before and were skipped. " if sudah_masuk else "")
+            + (versi.catatan(diganti, disimpan).strip() + " " if diganti or disimpan else "")
             + (f"{len(akun_otomatis)} account code(s) were matched automatically from your saved mappings. " if akun_otomatis else "")
             + (f"{len(akun_tidak_cocok)} account code(s) in {baris_coa_bermasalah} journal entries are not in the Chart of Accounts -- match them in Source Data before creating journals. " if akun_tidak_cocok else "")
             + (f"{baris_aset} journal line(s) touch fixed asset accounts -- " + ("match them to the asset register in Source Data (Match Assets) before creating journals. " if dbc.JE_ASSET_MATCH_REQUIRED else "review them against the asset register in Source Data. ") if baris_aset else "")

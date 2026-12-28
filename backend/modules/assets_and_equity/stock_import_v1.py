@@ -10,7 +10,11 @@ Inventory > Upload stock list: jumlah dan nilai semua barang pada satu tanggal, 
     GET    /api/v1/asset/inventory/stock-list/accounts   nilai persediaan per akun per bulan, dari jurnal
 
 Untuk perusahaan yang persediaannya sudah dijurnal lewat Journal Entry: kartu stok disamakan dengan daftarnya. Upload pertama menjadi
-Opening Stock; upload berikutnya hanya mencatat perubahan jumlah dan nilainya. Barang yang tidak ada di daftar dianggap habis.
+Opening Stock; upload berikutnya hanya mencatat perubahan jumlah dan nilainya.
+
+Jumlah atau nilai yang kosong di file tetap diterima: barangnya masuk ke Item List dengan tanda (-). Saat daftar yang lebih lengkap diupload,
+barang yang sama diganti; daftar yang lebih kosong atau bertanggal lebih lama tidak menimpa apa pun (data_versions, dipakai semua upload).
+Barang di aplikasi yang tidak ada di daftar dibiarkan, kecuali pengguna memilih menganggapnya habis.
 File yang ternyata buku besar persediaan (hanya nilai, tanpa jumlah barang) tidak disimpan: isinya dibandingkan dengan jurnal per akun.
 Upload dibatalkan lewat void dokumennya (inventory_v1), per tanggal dokumen itu sendiri.
 """
@@ -29,6 +33,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from ..auth.v1 import get_current_user_v1
+from ..data_versions import pilih_versi
 from ..finance import control_accounts, data_ai, ledger_items as li
 from ..finance.opening_items_v1 import _semua_akun, baris_jurnal, buat_template, isi_file, kirim_template
 from ..management.clients_v1 import _require_level_v1
@@ -47,7 +52,8 @@ def template(_u: Dict[str, Any] = Depends(get_current_user_v1)):
     return kirim_template(buat_template("Stock list", [
         ("Item Code", 18, "FOOD-001", "PACK-010"), ("Item Name", 36, "Example item A", "Example item B"), ("Category", 20, "Food", "Packaging"), ("Quantity", 14, 12.5, 200),
         ("Unit", 10, "Kg", "Pcs"), ("Unit Cost", 16, 40000, 1500), ("Value", 18, 500000, 300000), ("Date", 14, date(2026, 11, 30), date(2026, 11, 30))],
-        "List every item in stock on one date. Items that are not listed are treated as out of stock.\nValue is the total value of the quantity. If it is empty, delete the column and Quantity x Unit Cost is used.\n"
+        "List the items in stock on one date. Leave a cell empty if you do not have the data yet: the app shows (-), and a later upload fills it in.\n"
+        "Value is the total value of the quantity. Delete the Value column to use Quantity x Unit Cost.\n"
         "Use the same item code in every upload, so changes are recorded on the same item. Delete the two example rows."), "stock-list-template.xlsx")
 
 
@@ -59,8 +65,10 @@ def _keadaan(session, kid: str, gudang: Optional[str], sampai: date) -> Dict[str
     di_sini = [m for m in mvs if wh is not None and m.wh == wh.id]
     saldo, _ = inv._saldo(di_sini, sampai)
     semua, _ = inv._saldo(mvs, sampai)
+    terkini, _ = inv._saldo(di_sini)
     items = session.query(inv.IT).filter(inv.IT.client_id == kid, inv.IT.deleted_at.is_(None)).order_by(inv.IT.code).all()
-    return {"wh": wh, "saldo": saldo, "nanti": max((m.tanggal for m in di_sini if m.tanggal > sampai), default=None), "ada_kartu": bool(di_sini),
+    return {"wh": wh, "saldo": saldo, "terkini": terkini, "nanti": {m.item for m in di_sini if m.tanggal > sampai}, "ada_kartu": bool(di_sini),
+            "kat": {c.id: c.name for c in session.query(inv.CAT).filter(inv.CAT.client_id == kid).all()},
             "nilai_lain": sum((s.nilai for s in semua.values()), NOL) - sum((s.nilai for s in saldo.values()), NOL),
             "kode": {i.code.upper(): i for i in items}, "nama": {" ".join(i.name.casefold().split()): i for i in reversed(items)}, "items": {i.id: i for i in items}}
 
@@ -73,10 +81,43 @@ def _cari(k: Dict[str, Any], kode: str, nama: str) -> Any:
     return k["kode"].get(kode.upper()) or (per_nama if per_nama is not None and KODE_APLIKASI.fullmatch(per_nama.code) and kode.upper() not in k["kode"] else None)
 
 
-def _cek_tanggal(k: Dict[str, Any], sampai: date) -> None:
-    if k["nanti"]:
-        raise _Gagal(f"{k['wh'].name} already has stock movements after {sampai:%d %b %Y} (up to {k['nanti']:%d %b %Y}). Upload a list with a later date, or void those documents first.",
-                     kode="LATER_MOVEMENTS", status_code=409)
+def _punya(k: Dict[str, Any], it: Any, saldo: str = "saldo") -> Dict[str, Any]:
+    """Data barang yang tersimpan. Jumlah atau nilai yang belum pernah diisi = None."""
+    s = k[saldo].get(it.id) or inv.Saldo()
+    return {"qty": s.qty if s.ada_qty else None, "value": s.nilai if s.ada_nilai else None, "name": it.name, "unit": it.unit, "category": k["kat"].get(it.category_id)}
+
+
+_qty = lambda v: None if v is None else inv._fq(v)          # noqa: E731
+_nilai = lambda v: None if v is None else bc._f(v)          # noqa: E731
+
+
+def rencana(k: Dict[str, Any], barang: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Mengisi tiap barang di file: `item` (barang yang sama di aplikasi), `pakai` (isi yang dipakai), `action` (new, update, same, keep).
+    Mengembalikan barang bersaldo yang tidak ada di file. Dipakai pratinjau dan simpan, jadi hasilnya sama."""
+    dipakai = {}
+    for b in barang:
+        it = b["item"] = _cari(k, b["code"], b["name"])
+        b["maju"] = False
+        baru = {x: b[x] for x in ("qty", "value", "name", "unit", "category")}
+        if baru["qty"] and not baru["value"]:         # ada barangnya tetapi nilainya 0: nilainya belum diketahui
+            baru["value"] = None
+        if it is None:
+            b["pakai"], b["action"] = baru, "new"
+            continue
+        if it.id in dipakai:
+            raise _Gagal(f"{it.code} {it.name} is listed twice: row {dipakai[it.id]} and row {b.get('row', '-')}. Keep one of them in the file.")
+        dipakai[it.id] = b.get("row", "-")
+        lama = _punya(k, it, "terkini" if it.id in k["nanti"] else "saldo")
+        # Barang yang sudah punya catatan sesudah tanggal file ini: angka di file ini versi lama.
+        b["maju"] = it.id in k["nanti"]
+        if b["maju"]:
+            baru = {x: None if lama[x] or x in ("qty", "value") else v for x, v in baru.items()}
+        b["pakai"], b["action"] = pilih_versi(lama, baru, ("qty", "value"), ("name", "unit", "category"))
+        if b["maju"] and b["action"] == "same":
+            b["action"] = "keep"
+        if b["action"] != "update" and b["code"] and it.code != b["code"]:         # kode buatan aplikasi diganti kode aslinya
+            b["action"] = "update"
+    return [{"id": i, "value": s.nilai} for i, s in k["saldo"].items() if i not in dipakai and i not in k["nanti"] and (s.qty or s.nilai)]
 
 
 def _banding_buku(session, kid: str, nama_file: str, isi: Dict[str, Any], akun_semua: Dict[str, Dict[str, str]]) -> Dict[str, Any]:
@@ -144,7 +185,7 @@ async def pratinjau(client_id: UUID = Form(...), file: UploadFile = File(...), s
         except TidakTerbaca:
             if buku := li.baca_buku(raw, [k for d in akun_semua.values() for k in d]):
                 return {"buku": buku}
-            raise
+            return sl.baca(raw, sheet, longgar=True)
     try:
         raw = await isi_file(file)
         akun_semua = await run_in_threadpool(bc._jalankan, lambda s: _semua_akun(s, kid))
@@ -163,27 +204,25 @@ async def pratinjau(client_id: UUID = Form(...), file: UploadFile = File(...), s
         bc._wajib_klien(kid)
         sampai = as_of or isi["as_of"]
         k = _keadaan(session, kid, str(warehouse_id) if warehouse_id else None, sampai or date.today())
-        jumlah, dipakai = Counter(), set()
-        for b in isi["items"]:
-            it = _cari(k, b["code"], b["name"])
-            s = k["saldo"].get(it.id) if it is not None else None
-            ganti_kode = it is not None and b["code"] and it.code != b["code"]
-            b["action"] = "new" if s is None or not (s.qty or s.nilai) else "same" if (s.qty, s.nilai) == (b["qty"], b["value"]) and not ganti_kode else "update"
-            jumlah[b["action"]] += 1
-            if it is not None:
-                dipakai.add(it.id)
-        habis = [i for i, s in k["saldo"].items() if i not in dipakai and (s.qty or s.nilai)]
+        lain = rencana(k, isi["items"])
+        jumlah = Counter(b["action"] for b in isi["items"])
+        kosong = Counter(x for b in isi["items"] for x in ("qty", "value") if b["pakai"][x] is None)
         akun = control_accounts.peta(session, kid)["roles"]["inventory"]
         buku = fs_store.buat_buku(kid, pakai_cache=True) if sampai else None
         besar = Decimal(str(round(sum(buku.saldo(a, sampai) for a in akun), 2))) if buku else None
-        total = sum((b["value"] for b in isi["items"]), NOL)
+        total = sum(((k["saldo"].get(b["item"].id) or inv.Saldo()).nilai if b["maju"] else b["pakai"]["value"] or NOL for b in isi["items"]), NOL)
+        nilai_lain = sum((x["value"] for x in lain), NOL)
+        selisih = besar - total - k["nilai_lain"] if besar is not None else None
         return {
             "kind": "list", "ai": bool(isi.get("ai")), "file_name": file.filename, "sheet": isi["sheet"], "sheets": isi["sheets"] if not sheet else None, "as_of": sampai, "as_of_detected": isi["as_of"] is not None,
-            "warehouse": inv._wh_dict(k["wh"]) if k["wh"] is not None else None, "later_movement": k["nanti"], "total": bc._f(total), "other_warehouses": bc._f(k["nilai_lain"]),
-            "ledger": bc._f(besar) if besar is not None else None, "difference": bc._f(besar - total - k["nilai_lain"]) if besar is not None else None,
-            "counts": {x: jumlah[x] for x in ("new", "update", "same")}, "out_of_stock": len(habis), "zero_value": sum(1 for b in isi["items"] if not b["value"]),
+            "warehouse": inv._wh_dict(k["wh"]) if k["wh"] is not None else None, "older": sum(1 for b in isi["items"] if b["maju"]), "total": bc._f(total), "other_warehouses": bc._f(k["nilai_lain"]),
+            "ledger": bc._f(besar) if besar is not None else None, "difference": bc._f(selisih) if selisih is not None else None,
+            "counts": {x: jumlah[x] for x in ("new", "update", "same", "keep")}, "empty": {x: kosong[x] for x in ("qty", "value")}, "not_listed": len(lain), "not_listed_value": bc._f(nilai_lain),
+            # Kalau daftarnya sendiri sudah sama dengan Trial Balance, barang yang tidak disebut memang sudah habis.
+            "zero_suggested": bool(lain) and selisih is not None and total > 0 and abs(selisih) < 1,
             "problems": [{**p, "value": bc._f(p["value"])} for p in isi["problems"][:200]], "problem_count": len(isi["problems"]), "problem_value": bc._f(sum((p["value"] for p in isi["problems"]), NOL)),
-            "items": [{**b, "qty": inv._fq(b["qty"]), "value": bc._f(b["value"])} for b in isi["items"]],
+            "items": [{"row": b["row"], "code": b["code"], **{x: b[x] for x in ("name", "unit", "category")}, "action": b["action"], "qty": _qty(b["qty"]), "value": _nilai(b["value"]),
+                       "use": {"qty": _qty(b["pakai"]["qty"]), "value": _nilai(b["pakai"]["value"]), "unit": b["pakai"]["unit"] or "", "category": b["pakai"]["category"] or ""}} for b in isi["items"]],
         }
     return await run_in_threadpool(inv._respon, aksi)
 
@@ -193,8 +232,8 @@ class BarisStok(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     unit: str = Field("", max_length=30)
     category: str = Field("", max_length=150)
-    qty: Decimal = Field(..., gt=0, max_digits=18, decimal_places=4)
-    value: Decimal = Field(..., ge=0, max_digits=22, decimal_places=2)
+    qty: Optional[Decimal] = Field(None, gt=0, max_digits=18, decimal_places=4)
+    value: Optional[Decimal] = Field(None, ge=0, max_digits=22, decimal_places=2)
 
 
 class SimpanStok(BaseModel):
@@ -202,6 +241,7 @@ class SimpanStok(BaseModel):
     file_name: str = Field(..., max_length=255)
     as_of: date
     warehouse_id: Optional[UUID] = None
+    zero_missing: bool = Field(False, description="Barang di aplikasi yang tidak ada di daftar dianggap habis")
     items: List[BarisStok] = Field(..., min_length=1, max_length=20000)
 
 
@@ -209,49 +249,53 @@ def simpan(session, kid: str, p: SimpanStok, user: Dict[str, Any]) -> Dict[str, 
     if p.as_of > inv._akhir_bulan(date.today()):
         raise _Gagal("The stock date cannot be in the future.")
     k = _keadaan(session, kid, str(p.warehouse_id) if p.warehouse_id else None, p.as_of)
-    _cek_tanggal(k, p.as_of)
     wh = k["wh"] or inv._simpan_gudang(session, kid, inv.GudangRequest(client_id=kid, name="Main Warehouse"), user)
+    daftar = [{"code": b.code.strip().upper(), "name": " ".join(b.name.split()), "unit": b.unit.strip(), "category": " ".join(b.category.split()), "qty": b.qty, "value": b.value} for b in p.items]
+    lain = rencana(k, daftar)
     kat = {c.name.upper(): c for c in session.query(inv.CAT).filter(inv.CAT.client_id == kid, inv.CAT.deleted_at.is_(None)).all()}
     urut = inv._kode_berikut(session, inv.IT, inv.IT.code, kid, "ITM", 4)
-    nomor, baru, ganti, tujuan = int(urut.rsplit("-", 1)[1]), 0, 0, {}
-    for b in p.items:
-        nama_kat = b.category.strip()
-        if nama_kat and nama_kat.upper() not in kat:
-            c = inv.CAT(client_id=kid, name=nama_kat, created_by=user.get("id"))
+    nomor, akhir, baru_di_file = int(urut.rsplit("-", 1)[1]), {}, {}
+    n = Counter(b["action"] for b in daftar)
+    n["codes"] = 0
+    for b in daftar:
+        isi, it = b["pakai"], b["item"]
+        nama_kat = (isi["category"] or "").upper()
+        if nama_kat and nama_kat not in kat:
+            c = inv.CAT(client_id=kid, name=isi["category"], created_by=user.get("id"))
             session.add(c)
             session.flush()
-            kat[nama_kat.upper()] = c
-        it = _cari(k, b.code.strip(), b.name)
+            kat[nama_kat] = c
         if it is None:
-            kode = b.code.strip().upper() or f"ITM-{nomor:04d}"
-            nomor += 0 if b.code.strip() else 1
-            it = inv.IT(client_id=kid, code=kode, name=" ".join(b.name.split()), unit=b.unit.strip() or "Pcs", category_id=kat[nama_kat.upper()].id if nama_kat else None,
-                        default_warehouse_id=wh.id, created_by=user.get("id"))
+            kunci = b["code"] or b["name"].casefold()
+            if kunci in baru_di_file:
+                raise _Gagal(f"{b['code']} {b['name']} is listed twice.")
+            kode = b["code"] or f"ITM-{nomor:04d}"
+            nomor += 0 if b["code"] else 1
+            # Satuan yang kosong di file disimpan "-", bukan ditebak.
+            it = baru_di_file[kunci] = inv.IT(client_id=kid, code=kode, name=b["name"], unit=isi["unit"] or "-", category_id=kat[nama_kat].id if nama_kat else None,
+                                              default_warehouse_id=wh.id, created_by=user.get("id"))
             session.add(it)
-            k["kode"][kode] = it
-            k["nama"].setdefault(" ".join(b.name.casefold().split()), it)
-            baru += 1
-        else:
-            if nama_kat and not it.category_id:
-                it.category_id = kat[nama_kat.upper()].id
-            if b.code.strip() and KODE_APLIKASI.fullmatch(it.code) and it.code != b.code.strip().upper():
-                k["kode"].pop(it.code, None)
-                it.code = b.code.strip().upper()
-                k["kode"][it.code] = it
-                ganti += 1
-        if id(it) in tujuan:
-            raise _Gagal(f"{it.code} {it.name} is listed twice.")
-        tujuan[id(it)] = (it, b.qty, b.value)
+            session.flush()
+        elif b["action"] == "update":
+            it.name, it.unit = isi["name"], isi["unit"] or it.unit
+            if nama_kat:
+                it.category_id = kat[nama_kat].id
+            if b["code"] and it.code != b["code"]:
+                it.code = b["code"]
+                n["codes"] += 1
+            it.edited_at, it.edited_by = inv._sekarang(), user.get("id")
+        if not b["maju"]:
+            akhir[it.id] = (isi["qty"] or NOL, isi["value"] or NOL)
     session.flush()
-    akhir = {it.id: (q, v) for it, q, v in tujuan.values()}
-    for i, s in k["saldo"].items():
-        if i not in akhir and (s.qty or s.nilai):
-            akhir[i] = (NOL, NOL)
+    habis = {x["id"]: (NOL, NOL) for x in lain} if p.zero_missing else {}
+    akhir.update(habis)
     ubah = {i: (q - s.qty, v - s.nilai) for i, (q, v) in akhir.items() for s in (k["saldo"].get(i) or inv.Saldo(),) if (q, v) != (s.qty, s.nilai)}
-    if not ubah and ganti:
-        return {"document_id": None, "document_no": None, "items": 0, "created": 0, "codes": ganti, "warehouse": wh.name, "as_of": p.as_of}
+    hasil = {"document_id": None, "document_no": None, "items": len(ubah), "created": n["new"], "updated": n["update"], "unchanged": n["same"], "kept": n["keep"], "codes": n["codes"], "zeroed": len(habis),
+             "empty": sum(1 for b in daftar if b["pakai"]["qty"] is None or b["pakai"]["value"] is None), "warehouse": wh.name, "as_of": p.as_of}
     if not ubah:
-        raise _Gagal("The stock in the app is already the same as this list.", kode="NOTHING_TO_SAVE", status_code=409)
+        if n["new"] or n["update"]:
+            return hasil
+        raise _Gagal("The stock in the app is already the same as this list, or more complete.", kode="NOTHING_TO_SAVE", status_code=409)
     jenis = "adjustment" if k["ada_kartu"] else "opening"
     waktu = inv._sekarang()
     d = inv.DOC(client_id=kid, doc_no=inv._nomor_dok(session, kid, jenis, p.as_of), doc_type=jenis, doc_date=p.as_of, warehouse_id=wh.id, reason="system_correction" if jenis == "adjustment" else None,
@@ -273,7 +317,7 @@ def simpan(session, kid: str, p: SimpanStok, user: Dict[str, Any]) -> Dict[str, 
         tv += dv
     d.total_qty, d.total_value = tq, tv
     session.flush()
-    return {"document_id": d.id, "document_no": d.doc_no, "items": len(ubah), "created": baru, "codes": ganti, "warehouse": wh.name, "as_of": p.as_of}
+    return {**hasil, "document_id": d.id, "document_no": d.doc_no}
 
 
 @router.post("", summary="Simpan daftar stok tanpa jurnal (Manager+)")

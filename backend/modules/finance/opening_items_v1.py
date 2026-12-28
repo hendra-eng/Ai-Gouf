@@ -19,6 +19,7 @@ jurnal tahun berjalan yang menyebut nomor invoice-nya terpasang sendiri (journal
 
 Tiap baris mencatat asalnya: file (daftar dari klien), ledger (disusun dari buku besar), journal (disusun dari pembayaran di jurnal). Data yang
 asalnya lebih bisa dipercaya menggantikan baris bernomor sama; idnya tetap, jadi nama dan pasangan yang diatur orang tidak hilang (ledger_items.rencana).
+Nomor, tanggal, atau nilai yang kosong di file tetap disimpan (kolom missing) dan ditampilkan sebagai "-", sampai file yang lebih lengkap mengisinya.
 """
 
 from __future__ import annotations
@@ -40,6 +41,7 @@ from starlette.concurrency import run_in_threadpool
 import db_client as dbc
 from ..assets_and_equity.asset_list import TidakTerbaca
 from ..auth.v1 import get_current_user_v1
+from ..data_versions import kosong
 from ..management.clients_v1 import _require_level_v1
 from ..transactions import bank_cash_helpers as bc
 from ..transactions.je_controls import company_access
@@ -100,7 +102,7 @@ def template(side: Sisi = Query(...), _u: Dict[str, Any] = Depends(get_current_u
         (f"{p} Name", 32, f"Example {p} A", f"Example {p} B"), (f"{d} No", 24, f"{t}101", f"{t}102"), (f"{d} Date", 14, date(2025, 12, 5), date(2025, 12, 18)),
         ("Due Date", 14, date(2026, 1, 4), date(2026, 1, 17)), ("Outstanding", 20, 1500000, 750000), ("Notes", 36, "", "")],
         f"List every {d.lower()} that was not fully paid on the opening balance date.\nOutstanding is the amount still unpaid on that date, not the original total.\n"
-        f"Write the {d.lower()} number exactly as it is written in the payment description, so the payments are matched automatically.\nDue Date and Notes may be left empty. Delete the two example rows.")
+        f"Write the {d.lower()} number exactly as it is written in the payment description, so the payments are matched automatically.\nLeave a cell empty if you do not have the data yet: the app shows (-), and a later upload fills it in. Delete the two example rows.")
     return kirim_template(isi, f"opening-{'invoices' if ar else 'bills'}-template.xlsx")
 
 
@@ -133,7 +135,7 @@ def _akun(session, kid: str, sisi: str, sampai: date) -> tuple:
 
 def _yang_ada(session, kid: str, sisi: str) -> List[Dict[str, Any]]:
     return [dict(r._mapping) for r in session.execute(text(
-        "SELECT id::text AS id, import_id::text AS import_id, party, document_no, document_date, due_date, amount, account_code, notes, source, date_estimated, review FROM finance_opening_items "
+        "SELECT id::text AS id, import_id::text AS import_id, party, document_no, document_date, due_date, amount, account_code, notes, source, date_estimated, review, missing FROM finance_opening_items "
         "WHERE client_id = :c AND side = :s AND deleted_at IS NULL ORDER BY document_date, document_no, id"), {"c": kid, "s": sisi}).all()]
 
 
@@ -230,6 +232,10 @@ def _pihak_dipakai(session, kid: str, ada: List[Dict[str, Any]]) -> None:
             a["party"] = nama.get(a["id"]) or a["party"]
 
 
+def _kosong(i: Dict[str, Any]) -> List[str]:
+    return [k for k in li.UTAMA if kosong(i[k])]
+
+
 def _pratinjau(session, kid: str, sisi: str, asal: str, isi: Dict[str, Any], sampai: date, nama_file: str) -> Dict[str, Any]:
     docs = _tolak_dokumen_awal(session, kid, sisi)
     akun, saldo, bawaan = _akun(session, kid, sisi, sampai)
@@ -240,16 +246,16 @@ def _pratinjau(session, kid: str, sisi: str, asal: str, isi: Dict[str, Any], sam
         i.setdefault("due_date", None)
     ada = _yang_ada(session, kid, sisi)
     _pihak_dipakai(session, kid, ada)
-    total, besar = sum((i["amount"] for i in items), NOL), sum(saldo.values(), NOL)
+    total, besar = sum((i["amount"] or NOL for i in items), NOL), sum(saldo.values(), NOL)
     lengkap = asal != "journal" and abs(besar - total) < 1
     buang = li.rencana(ada, items, asal, lengkap)
     per_id = {a["id"]: a for a in ada}
     jumlah = Counter(i["action"] for i in items)
-    calon = [{"id": i["target"] or str(uuid.uuid4()), "import_id": "", "party": i["party"], "document_no": i["number"], "document_date": i["date"], "due_date": i["due_date"], "amount": i["amount"],
-              "account_code": i["account"], "notes": i["notes"], "source": asal} for i in items if i["action"] != "keep"]
+    calon = [{"id": i["target"] or str(uuid.uuid4()), "import_id": "", "party": i["party"], "document_no": i["number"] or "-", "document_date": i["date"] or sampai, "due_date": i["due_date"],
+              "amount": i["amount"] or NOL, "account_code": i["account"], "notes": i["notes"], "source": i["source"], "missing": _kosong(i)} for i in items if i["action"] != "keep"]
     tersentuh = {i["target"] for i in items if i["target"]}
     tetap = [a for a in ada if a["id"] not in tersentuh and a not in buang]
-    masuk = sum((per_id[i["target"]]["amount"] if i["action"] == "keep" else i["amount"] for i in items), NOL)
+    masuk = sum((per_id[i["target"]]["amount"] if i["action"] == "keep" else i["amount"] or NOL for i in items), NOL)
     lain = sum((Decimal(a["amount"]) for a in tetap), NOL)
     id_awal = {c["id"] for c in calon} | {a["id"] for a in ada}
     muat = ji.muat(session, kid, sisi, {d.pihak for d in docs}, {d.akun_kode for d in docs}, calon, {a["id"] for a in buang})
@@ -260,10 +266,11 @@ def _pratinjau(session, kid: str, sisi: str, asal: str, isi: Dict[str, Any], sam
         "total": bc._f(masuk), "already_there": bc._f(lain), "already_there_count": len(tetap), "ledger": bc._f(besar), "difference": bc._f(besar - masuk - lain),
         "accounts": [{"code": k, "name": akun[k], "balance": bc._f(v)} for k, v in sorted(saldo.items()) if v],
         "matched_payments": len(terpasang), "matched_amount": bc._f(sum(terpasang, NOL)), "no_name": sum(1 for i in items if not i["party"]),
+        "empty": {k: sum(1 for i in items if i["action"] != "keep" and k in _kosong(i)) for k in li.UTAMA},
         "counts": {k: jumlah[k] for k in ("new", "update", "same", "keep", "ask")}, "replaced": sum(1 for i in items if i["action"] == "update" and per_id[i["target"]]["source"] != asal),
         "removed": {"count": len(buang), "amount": bc._f(sum((Decimal(a["amount"]) for a in buang), NOL))}, "reading": isi.get("reading"), "compare": isi.get("compare"), "unclear": isi.get("unclear", 0),
         "problems": masalah[:200], "problem_count": len(masalah),
-        "items": [{k: v for k, v in {**i, "amount": bc._f(i["amount"]), "review": i.get("review"), "estimated": bool(i.get("estimated"))}.items() if k != "target"} for i in items],
+        "items": [{k: v for k, v in {**i, "amount": None if i["amount"] is None else bc._f(i["amount"]), "review": i.get("review"), "estimated": bool(i.get("estimated"))}.items() if k != "target"} for i in items],
     }
 
 
@@ -331,12 +338,15 @@ def ringkasan(client_id: UUID = Query(...), side: Sisi = Query(...), u: Dict[str
     return bc._respon(aksi)
 
 
+Hari = date          # nama lain: di dalam model ini `date` adalah nama isiannya
+
+
 class BarisAwal(BaseModel):
     party: str = Field("", max_length=200)
-    number: str = Field(..., min_length=1, max_length=100)
-    date: date
-    due_date: Optional[date] = None
-    amount: Decimal = Field(..., max_digits=22, decimal_places=2)
+    number: str = Field("", max_length=100)
+    date: Optional[Hari] = None
+    due_date: Optional[Hari] = None
+    amount: Optional[Decimal] = Field(None, max_digits=22, decimal_places=2)
     account: str = Field(..., min_length=1, max_length=50)
     notes: str = Field("", max_length=500)
     review: Optional[Literal["overpaid", "no_bill", "old"]] = None
@@ -370,11 +380,12 @@ def simpan(p: SimpanAwal, u: Dict[str, Any] = Depends(_SUPERVISOR)):
         ada, impor, items, jawab, terlihat = _yang_ada(session, kid, p.side), str(uuid.uuid4()), [], {}, set()
         for n, i in enumerate(p.items):
             nama, nomor = " ".join(i.party.split()), " ".join(i.number.split())
-            if i.date > sampai or not i.amount or not nomor:
-                raise _Gagal(f"{nomor or 'A row'} cannot be saved: it needs a number, an amount, and a date up to {sampai:%d %b %Y}.")
+            nomor = "" if kosong(nomor) else nomor
+            if (i.date and i.date > sampai) or (i.amount is not None and not i.amount) or not (nomor or i.date):
+                raise _Gagal(f"{nomor or 'A row'} cannot be saved: it needs a number or a date, and the date cannot be after {sampai:%d %b %Y}.")
             if i.account not in akun:
                 raise _Gagal(f"Account {i.account} is not a {'receivable' if p.side == 'ar' else 'payable'} account.")
-            if (nama.upper(), nomor.upper(), i.date) in terlihat:
+            if nomor and (nama.upper(), nomor.upper(), i.date) in terlihat:
                 raise _Gagal(f"{nomor} is listed twice.")
             terlihat.add((nama.upper(), nomor.upper(), i.date))
             items.append({"party": nama, "number": nomor, "date": i.date, "due_date": i.due_date, "amount": i.amount, "account": i.account, "notes": i.notes.strip(), "review": i.review, "estimated": i.estimated})
@@ -382,24 +393,24 @@ def simpan(p: SimpanAwal, u: Dict[str, Any] = Depends(_SUPERVISOR)):
                 jawab[n] = str(i.same_as) if i.same_as else None
         asli = {a["id"]: a["party"] for a in ada}
         _pihak_dipakai(session, kid, ada)
-        total, besar = sum((i["amount"] for i in items), NOL), sum(saldo.values(), NOL)
+        total, besar = sum((i["amount"] or NOL for i in items), NOL), sum(saldo.values(), NOL)
         buang = li.rencana(ada, items, p.source, p.source != "journal" and abs(besar - total) < 1, jawab)
         if tanya := [i["number"] for i in items if i["action"] == "ask"]:
             raise _Gagal(f"Choose whether {tanya[0]} is the same as the one already saved.", kode="NEEDS_ANSWER", status_code=409)
         orang = {"u": u.get("id"), "un": bc._nama(u)}
-        kolom = lambda i: {"c": kid, "s": p.side, "p": i["party"], "n": i["number"], "d": i["date"], "t": i["due_date"], "a": i["amount"], "k": i["account"], "ket": i["notes"] or None, "src": p.source,  # noqa: E731
+        kolom = lambda i: {"c": kid, "s": p.side, "p": i["party"], "n": i["number"] or "-", "d": i["date"] or sampai, "t": i["due_date"], "a": i["amount"] or NOL, "k": i["account"], "ket": i["notes"] or None, "src": i["source"], "m": _kosong(i),  # noqa: E731
                            "e": i["estimated"], "r": i["review"], "i": impor, "f": p.file_name, **orang}
         if buang:
             session.execute(text("UPDATE finance_opening_items SET deleted_at = now(), deleted_by = :u WHERE id = :id"), [{"id": a["id"], "u": u.get("id")} for a in buang])
         # Id barisnya tetap, sehingga nama, jatuh tempo, dan pasangan yang sudah diatur orang tidak hilang.
         if ubah := [{**kolom(i), "id": i["target"]} for i in items if i["action"] == "update"]:
             session.execute(text("UPDATE finance_opening_items SET party = :p, document_no = :n, document_date = :d, due_date = :t, amount = :a, account_code = :k, notes = coalesce(:ket, notes), source = :src, "
-                                 "date_estimated = :e, review = :r, import_id = :i, import_name = :f, edited_at = now(), edited_by = :u WHERE id = :id"), ubah)
+                                 "date_estimated = :e, review = :r, missing = :m, import_id = :i, import_name = :f, edited_at = now(), edited_by = :u WHERE id = :id"), ubah)
         if nama := [{"id": i["target"], "p": i["party"], "u": u.get("id")} for i in items if i["action"] == "keep" and i["party"] and not asli[i["target"]]]:
             session.execute(text("UPDATE finance_opening_items SET party = :p, edited_at = now(), edited_by = :u WHERE id = :id"), nama)
         if baru := [kolom(i) for i in items if i["action"] == "new"]:
-            session.execute(text("INSERT INTO finance_opening_items (client_id, side, party, document_no, document_date, due_date, amount, account_code, notes, source, date_estimated, review, import_id, import_name, created_by, created_by_name) "
-                                 "VALUES (:c, :s, :p, :n, :d, :t, :a, :k, :ket, :src, :e, :r, :i, :f, :u, :un)"), baru)
+            session.execute(text("INSERT INTO finance_opening_items (client_id, side, party, document_no, document_date, due_date, amount, account_code, notes, source, date_estimated, review, missing, import_id, import_name, created_by, created_by_name) "
+                                 "VALUES (:c, :s, :p, :n, :d, :t, :a, :k, :ket, :src, :e, :r, :m, :i, :f, :u, :un)"), baru)
         n = Counter(i["action"] for i in items)
         return {"import_id": impor if baru or ubah else None, "created": len(baru), "updated": len(ubah), "unchanged": n["same"], "kept": n["keep"], "named": len(nama), "removed": len(buang)}
     return bc._respon(aksi, "List saved.")

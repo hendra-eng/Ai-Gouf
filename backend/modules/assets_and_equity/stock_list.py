@@ -2,6 +2,9 @@
 modules/assets_and_equity/stock_list.py
 =======================================
 Pembaca daftar stok akhir (Excel): kode, nama, jumlah, satuan, nilai. Murni Python, tanpa database.
+
+Jumlah atau nilai yang kosong di file dibaca None (ditampilkan sebagai "-"), bukan 0. File yang bahkan tidak punya kolom jumlah tetap
+terbaca lewat baca(longgar=True), asalkan jelas berisi daftar barang.
 """
 
 from __future__ import annotations
@@ -12,6 +15,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import asset_list as al
+from ..data_versions import kosong
 from ..transactions.je_companion import _angka, norm
 
 NOL, SEN, QTY = Decimal("0"), Decimal("0.01"), Decimal("0.0001")
@@ -30,7 +34,7 @@ _SHEET = re.compile(r"st[oc]c?k|persediaan|inventor")
 _TGL = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d\d)\b|\b(20\d\d)-(\d\d)-(\d\d)\b")
 
 
-def _judul(rows: List[Tuple[Any, ...]]) -> Optional[Tuple[int, Dict[str, int]]]:
+def _judul(rows: List[Tuple[Any, ...]], longgar: bool = False, bernama: bool = True) -> Optional[Tuple[int, Dict[str, int]]]:
     terbaik = None
     for i, r in enumerate(rows[:al.BARIS_JUDUL]):
         isi = {norm(c) for c in r if isinstance(c, str)}
@@ -42,7 +46,11 @@ def _judul(rows: List[Tuple[Any, ...]]) -> Optional[Tuple[int, Dict[str, int]]]:
             k["unit"] = k.pop("cost")
             sisa = al._kolom(tuple(None if j in k.values() else c for j, c in enumerate(r)), [p for p in _KOLOM if p[0] == "cost"])
             k.update(sisa)
-        if "name" in k and "qty" in k and ("value" in k or "cost" in k) and (terbaik is None or len(k) > len(terbaik[1])):
+        cukup = "name" in k and "qty" in k and ("value" in k or "cost" in k)
+        # Tanpa kolom jumlah atau nilai: harus jelas daftar barang (nama kolomnya menyebut barang, atau ada kode dan sheetnya bernama stok).
+        if longgar and not cukup:
+            cukup = "name" in k and len(k) >= 2 and (re.search(rf"\b{_BRG}\b", norm(r[k["name"]])) is not None or ("code" in k and bernama))
+        if cukup and (terbaik is None or len(k) > len(terbaik[1])):
             terbaik = (i, k)
     return terbaik
 
@@ -57,8 +65,9 @@ def _jumlah(v: Any) -> Decimal:
     return _angka(v)
 
 
-def baca_baris(rows: List[Tuple[Any, ...]], bernama: bool = True, awal: bool = False, ketemu: Optional[Tuple[int, Dict[str, int]]] = None) -> Optional[Dict[str, Any]]:
-    ketemu = ketemu or _judul(rows)
+def baca_baris(rows: List[Tuple[Any, ...]], bernama: bool = True, awal: bool = False, ketemu: Optional[Tuple[int, Dict[str, int]]] = None,
+               longgar: bool = False) -> Optional[Dict[str, Any]]:
+    ketemu = ketemu or _judul(rows, longgar, bernama)
     if ketemu is None or (not bernama and "code" not in ketemu[1]):
         return None
     if awal:
@@ -72,23 +81,33 @@ def baca_baris(rows: List[Tuple[Any, ...]], bernama: bool = True, awal: bool = F
         nama, kode = teks(ambil(r, "name"))[:255], teks(ambil(r, "code"))[:50].upper()
         if not nama or re.match(r"(grand |sub ?)?total\b", nama, re.I):
             continue
-        qty = _jumlah(ambil(r, "qty"))
-        nilai = _angka(ambil(r, "value")) if "value" in k else (qty * _jumlah(ambil(r, "cost"))).quantize(SEN)
+        qty = None if kosong(ambil(r, "qty")) else _jumlah(ambil(r, "qty"))
+        # Kolom nilainya ada tetapi selnya kosong: dibiarkan kosong. Menghitungnya sendiri bisa menambah nilai yang sengaja tidak dicatat klien.
+        if "value" in k:
+            nilai = None if kosong(ambil(r, "value")) else _angka(ambil(r, "value"))
+        else:
+            nilai = None if qty is None or kosong(ambil(r, "cost")) else (qty * _jumlah(ambil(r, "cost"))).quantize(SEN)
         if t := al.tanggal(ambil(r, "date")):
             tanggal.append(t)
-        if not qty and not nilai:
+        satuan, kategori = teks(ambil(r, "unit"))[:30], ambil(r, "category")
+        kategori = "" if isinstance(kategori, (int, float)) or kosong(kategori) else teks(kategori)[:150]
+        satuan = "" if kosong(satuan) else satuan
+        if not qty and not nilai and (qty is not None or nilai is not None):       # stok 0: tidak ada barangnya
+            continue
+        if qty is None and nilai is None and not (kode or satuan or kategori):     # hanya teks: judul kelompok, bukan barang
             continue
         # Barang yang sama di beberapa baris (gudang / batch) dijumlahkan.
-        g = gabung.setdefault(kode or nama.casefold(), {"row": no, "code": kode, "name": nama, "unit": teks(ambil(r, "unit"))[:30], "category": teks(ambil(r, "category"))[:150] if not isinstance(ambil(r, "category"), (int, float)) else "",
-                                                        "qty": NOL, "value": NOL})
-        g["qty"] += qty
-        g["value"] += nilai
+        g = gabung.setdefault(kode or nama.casefold(), {"row": no, "code": kode, "name": nama, "unit": satuan, "category": kategori, "qty": None, "value": None})
+        g["qty"] = g["qty"] if qty is None else (g["qty"] or NOL) + qty
+        g["value"] = g["value"] if nilai is None else (g["value"] or NOL) + nilai
+        g["unit"], g["category"] = g["unit"] or satuan, g["category"] or kategori
     barang, masalah = [], []
     for g in gabung.values():
-        if g["qty"] > 0 and g["value"] >= 0:
+        qty, nilai = g["qty"], g["value"]
+        if (qty is None or qty > 0) and (nilai is None or nilai >= 0):
             barang.append(g)
-        elif abs(g["value"]) >= 1 or g["qty"] < 0:
-            masalah.append({"row": g["row"], "name": g["name"], "value": g["value"], "reason": f"quantity {g['qty'].normalize():f}, value {g['value']:,.2f}"})
+        elif abs(nilai or NOL) >= 1 or (qty or NOL) < 0:
+            masalah.append({"row": g["row"], "name": g["name"], "value": nilai or NOL, "reason": f"quantity {'-' if qty is None else format(qty.normalize(), 'f')}, value {'-' if nilai is None else format(nilai, ',.2f')}"})
     if not barang and not masalah:
         return None
     if not tanggal:
@@ -114,8 +133,8 @@ def baca_susunan(raw: bytes, susunan: Dict[str, Any]) -> Dict[str, Any]:
     return {**isi, "sheet": susunan["sheet"], "sheets": [susunan["sheet"]]}
 
 
-def baca(raw: bytes, sheet: Optional[str] = None) -> Dict[str, Any]:
-    hasil = al.baca_sheet(raw, sheet, _SHEET, baca_baris,
+def baca(raw: bytes, sheet: Optional[str] = None, longgar: bool = False) -> Dict[str, Any]:
+    hasil = al.baca_sheet(raw, sheet, _SHEET, (lambda rows, bernama=True, awal=False: baca_baris(rows, bernama, awal, longgar=True)) if longgar else baca_baris,
                           f"No stock list was found in {'sheet ' + sheet if sheet else 'this file'}. The sheet needs a heading row with at least the item name, "
                           "quantity, and value (or unit cost). Download the template to see the layout.")
     pilih = max(hasil, key=lambda h: (h["as_of"] or date.min, len(h["items"])))

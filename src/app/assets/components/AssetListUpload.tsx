@@ -8,7 +8,7 @@ import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import ZafebSelect from '@/components/shared/ZafebSelect';
-import { jamak as hitung, listThCls as thCls, UploadDrop, UploadHistory, useFilePicker } from '@/components/shared/ListUploadParts';
+import { jamak as hitung, listThCls as thCls, UploadDrop, UploadHistory, UploadRule, useFilePicker } from '@/components/shared/ListUploadParts';
 import { Dialog } from '@/components/arap/JournalItemDialogs';
 import { btnOutline, btnPrimary, btnSmall, inputCls } from '@/components/arap/arapSalesUi';
 import { AccountSelect, isAccumAccount, isDepExpense } from '@/components/shared/moduleUi';
@@ -56,13 +56,14 @@ export default function AssetListUpload({ clientId, onClose, onOpenRegister }: {
 
   const pilihFile = useFilePicker(f => void baca(f), 'Asset list file');
 
-  const kurang = (g: AssetListGroup) => { const p = pilih[g.key]; return !p?.asset_coa_id || (g.depreciable && (!p.accum_coa_id || !p.expense_coa_id)); };
+  const kurang = (g: AssetListGroup) => { const p = pilih[g.key]; return !!p?.asset_coa_id && (g.depreciable && (!p.accum_coa_id || !p.expense_coa_id)); };
   const adaKurang = !!data?.groups.some(kurang);
   const total = useMemo(() => {
     const g = data?.groups ?? [];
     const jml = (f: (x: AssetListGroup) => number | null) => (g.some(x => f(x) === null) ? null : g.reduce((n, x) => n + (f(x) ?? 0), 0));
     return { cost: jml(x => x.cost) ?? 0, tbCost: jml(x => x.ledger_cost), accum: jml(x => x.accumulated) ?? 0, tbAccum: jml(x => x.ledger_accumulated) };
   }, [data]);
+  const keDraft = data?.assets.filter(a => a.action !== 'keep' && (a.draft || (a.action === 'new' && !pilih[a.group]?.asset_coa_id))).length ?? 0;
   const isi = (data?.counts.new ?? 0) + (data?.counts.update ?? 0);
 
   const simpan = async () => {
@@ -83,8 +84,10 @@ export default function AssetListUpload({ clientId, onClose, onOpenRegister }: {
     return (
       <Dialog title="Asset list saved" onClose={onClose} footer={<button type="button" onClick={onOpenRegister} className={btnPrimary}>Open Asset Register</button>}>
         <p className="flex items-center gap-2 text-sm font-semibold text-neutral-900"><CheckCircle2 size={18} className="shrink-0 text-emerald-600" />
-          {[hasil.created && `${jamak(hasil.created)} added`, hasil.updated && `${jamak(hasil.updated)} updated`, hasil.unchanged && `${jamak(hasil.unchanged)} unchanged`, hasil.kept && `${jamak(hasil.kept)} kept as is`].filter(Boolean).join(', ')}
+          {[hasil.created && `${jamak(hasil.created)} added`, hasil.updated && `${jamak(hasil.updated)} updated`, hasil.unchanged && `${jamak(hasil.unchanged)} unchanged`, hasil.kept && `${jamak(hasil.kept)} kept, the saved data is more complete or already used`].filter(Boolean).join(', ')}
         </p>
+        {hasil.drafts > 0 && <p className="mt-3 max-w-[75ch] text-sm text-neutral-700">{jamak(hasil.drafts)} {hasil.drafts === 1 ? 'is' : 'are'} not complete yet, so {hasil.drafts === 1 ? 'it is' : 'they are'} in the Draft tab with (-). Fill in the Excel file and upload it again: the same assets are replaced and move to the register.</p>}
+        {hasil.completed > 0 && <p className="mt-3 max-w-[75ch] text-sm text-neutral-700">{jamak(hasil.completed)} {hasil.completed === 1 ? 'is' : 'are'} now complete and moved from Draft to the register.</p>}
         <p className="mt-3 max-w-[75ch] text-sm text-neutral-700">Depreciation up to {fmtDate(hasil.as_of)} is already included, so the app will not depreciate those months again.</p>
         <p className="mt-2 max-w-[75ch] text-sm text-neutral-700">Record each following month once: with Run Depreciation here, or in the journal file you upload in Journal Entry. If it is in the journal file, upload the updated asset list again afterwards.</p>
       </Dialog>
@@ -109,6 +112,7 @@ export default function AssetListUpload({ clientId, onClose, onOpenRegister }: {
         <div className="space-y-5">
           <UploadDrop busy={!!busy} reading={busy === 'read' ? file?.name ?? 'the file' : null} onOpen={pilihFile.open} onFile={f => void baca(f)}
             hint="The client's full workbook is fine. The app finds the asset list sheet by itself and shows the result before anything is saved." />
+          <UploadRule>Assets without a purchase date, cost, or account wait in the Draft tab.</UploadRule>
           <UploadHistory busyId={busy} disabled={!!busy} onRemove={id => { const u = riwayat.data.find(x => x.id === id); if (u) void batalkan(u); }}
             items={riwayat.data.map(u => ({ id: u.id, name: u.file_name, detail: `${jamak(u.assets)}, ${rupiah(u.cost)}`, created_at: u.created_at, created_by_name: u.created_by_name }))} />
         </div>
@@ -145,7 +149,7 @@ export default function AssetListUpload({ clientId, onClose, onOpenRegister }: {
                       <td className="whitespace-nowrap px-3 py-2">{rupiah(g.cost)}</td><td className="whitespace-nowrap px-3 py-2"><Selisih v={pilih[g.key]?.asset_coa_id === g.asset_account?.id ? beda(g.cost, g.ledger_cost) : null} /></td>
                       <td className="whitespace-nowrap px-3 py-2">{rupiah(g.accumulated)}</td><td className="whitespace-nowrap px-3 py-2"><Selisih v={pilih[g.key]?.accum_coa_id === g.accum_account?.id ? beda(g.accumulated, g.ledger_accumulated) : null} /></td>
                     </tr>
-                    {(ubahAkun || kurang(g)) && (
+                    {(ubahAkun || kurang(g) || !pilih[g.key]?.asset_coa_id) && (
                       <tr className="border-b border-neutral-300 bg-neutral-50"><td colSpan={6} className="px-3 py-2.5">
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                           <label className="block"><span className="mb-1 block font-medium">Asset account</span>
@@ -171,7 +175,8 @@ export default function AssetListUpload({ clientId, onClose, onOpenRegister }: {
 
           <ul className="space-y-1 text-neutral-700">
             {data.groups.filter(g => g.name_mismatch).map(g => <li key={g.key}>{jamak(g.name_mismatch)} use account number {g.key}, but the type name in the file belongs to another account. The account number is used.</li>)}
-            {data.counts.keep > 0 && <li>{jamak(data.counts.keep)} already have depreciation, a journal, or a disposal in the app, so they are not changed.</li>}
+            {data.counts.keep > 0 && <li>{jamak(data.counts.keep)} stay as they are: the saved data is more complete, or it already has depreciation, a journal, or a disposal in the app.</li>}
+            {keDraft > 0 && <li><b>{jamak(keDraft)}</b> {keDraft === 1 ? 'has' : 'have'} no purchase date, cost, or account yet. {keDraft === 1 ? 'It goes' : 'They go'} to the Draft tab with (-) until a more complete list is uploaded.</li>}
             {data.not_in_file > 0 && <li>{jamak(data.not_in_file)} in the Asset Register are not in this file. They stay in the register.</li>}
             {data.problem_count > 0 && (
               <li className="text-rose-800"><b>{jamak(data.problem_count, 'row')} cannot be saved.</b> Fix them in Excel and upload again:
@@ -188,9 +193,9 @@ export default function AssetListUpload({ clientId, onClose, onOpenRegister }: {
                 <thead className="sticky top-0 bg-white text-left"><tr className="border-b border-neutral-800">{['Asset', 'Location', 'Purchased', 'Useful life', 'Cost', 'Depreciation', ''].map((x, i) => <th key={i} className={`px-3 py-2 ${i === 4 || i === 5 ? 'text-right' : ''}`}>{x}</th>)}</tr></thead>
                 <tbody>{data.assets.map(a => (
                   <tr key={a.row} className="border-b border-neutral-200">
-                    <td className="max-w-[260px] truncate px-3 py-1.5" title={a.name}>{a.name}</td><td className="max-w-[150px] truncate px-3 py-1.5">{a.location || '—'}</td>
-                    <td className="whitespace-nowrap px-3 py-1.5">{fmtDate(a.purchase_date)}</td><td className="whitespace-nowrap px-3 py-1.5">{lifeLabel(a.life_months)}</td>
-                    <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{rupiah(a.cost)}</td><td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{rupiah(a.accumulated)}</td>
+                    <td className="max-w-[260px] truncate px-3 py-1.5" title={a.name}>{a.name}</td><td className="max-w-[150px] truncate px-3 py-1.5">{a.location || '-'}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5">{a.purchase_date ? fmtDate(a.purchase_date) : '-'}</td><td className="whitespace-nowrap px-3 py-1.5">{lifeLabel(a.life_months)}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{a.cost === null ? '-' : rupiah(a.cost)}</td><td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{a.accumulated === null ? '-' : rupiah(a.accumulated)}</td>
                     <td className="whitespace-nowrap px-3 py-1.5 text-neutral-600">{AKSI[a.action]}</td>
                   </tr>
                 ))}</tbody>

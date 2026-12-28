@@ -42,6 +42,8 @@ export interface ArApDoc {
   origin?: 'file' | 'ledger' | 'journal';
   review?: 'overpaid' | 'no_bill' | 'old' | null;
   date_estimated?: boolean;
+  /** Isian saldo awal yang masih kosong di file yang diupload: ditampilkan sebagai "-". */
+  missing?: ('number' | 'date' | 'amount')[];
   /** Jurnal tidak punya jatuh tempo, jadi umurnya belum diketahui. */
   no_due_date?: boolean;
   /** Pembayaran jurnal yang mengurangi tagihan ini (atau tagihan yang dikurangi pembayaran ini). */
@@ -845,6 +847,8 @@ export const rupiah = (n: number | null | undefined) => {
   const v = n || 0;
   return `${v < 0 ? '-' : ''}Rp ${fmtAngka.format(Math.abs(v))}`;
 };
+export const docDate = (d: ArApDoc) => (d.missing?.includes('date') ? '-' : fmtDate(d.date));
+export const docMoney = (d: ArApDoc, n: number) => (d.missing?.includes('amount') ? '-' : rupiah(n));
 
 /** Nominal dalam mata uang tertentu: IDR -> "Rp 1.000"; lainnya -> "USD 1,234.56". */
 export const money = (n: number | null | undefined, currency?: string | null) => {

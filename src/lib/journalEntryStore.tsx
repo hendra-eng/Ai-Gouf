@@ -322,6 +322,9 @@ export interface UploadJeSourceFileResult extends Partial<BackendJeSourceFile> {
   drafts: JeImportDraftResult[];
   /** Jurnal yang persis sama sudah pernah di-upload dan dilewati (file kumulatif). */
   already_uploaded?: number;
+  /** Versi lama yang diganti, dan versi baru yang tidak dipakai karena data di aplikasi lebih lengkap. */
+  replaced?: number;
+  kept?: number;
   /** Pesan tambahan dari backend (mis. ekstraksi gagal walau template cocok). */
   note?: string;
   /** Jumlah kode akun unik di file yang TIDAK ada / nonaktif di COA company (0 = semua cocok). */

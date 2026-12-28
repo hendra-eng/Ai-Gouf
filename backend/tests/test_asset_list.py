@@ -44,7 +44,8 @@ def test_baca_daftar_aset_dan_bulan_akumulasi():
 
 def test_baris_bermasalah_dilaporkan_dan_file_lain_ditolak():
     r = al.baca(buku(("Aset", daftar(aset(), aset("Tanpa tanggal", beli=None), aset("Lebih", harga=100), aset("Gratis", harga=0)))))
-    assert [p["reason"] for p in r["problems"]] == ["no purchase date", "accumulated depreciation is higher than the price", "no price"] and len(r["assets"]) == 1
+    assert [p["reason"] for p in r["problems"]] == ["accumulated depreciation is higher than the price", "price is zero or below"]
+    assert [(a["name"], a["purchase_date"] is None) for a in r["assets"]][1] == ("Tanpa tanggal", True) and len(r["assets"]) == 2      # tanpa tanggal: diterima, masuk Draft
     for isi in (b"bukan excel", buku(("Sheet1", [["Tanggal", "Keterangan"], ["x", "y"]]))):
         with pytest.raises(al.TidakTerbaca):
             al.baca(isi)
