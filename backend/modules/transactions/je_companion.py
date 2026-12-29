@@ -85,9 +85,9 @@ def _periode(teks: str) -> Tuple[Optional[int], Optional[int]]:
     return (int(th.group(1)) if th else None), next((i for p, i in _BULAN if p.search(teks)), None)
 
 
-def baca_coa(rows: List[Tuple[Any, ...]]) -> Optional[List[Dict[str, Any]]]:
+def baca_coa(rows: List[Tuple[Any, ...]], tanpa_jenis: bool = False) -> Optional[List[Dict[str, Any]]]:
     """[{code, name, type, category}] atau None bila bukan daftar akun. Tanpa kolom jenis akun, jenisnya dibaca dari nomor akun dan
-    ditandai `guessed` (lihat jenis_dari_nomor)."""
+    ditandai `guessed` (lihat jenis_dari_nomor). `tanpa_jenis` = tetap dikembalikan walau jenisnya belum diketahui (diisi dari judul di TB)."""
     for i, r in enumerate(rows[:20]):
         t = [norm(c) for c in r]
         kode = next((j for j, x in enumerate(t) if _KODE.match(x)), None)
@@ -107,7 +107,10 @@ def baca_coa(rows: List[Tuple[Any, ...]]) -> Optional[List[Dict[str, Any]]]:
             if k and ambil(b, nama):
                 hasil.setdefault(k.lower(), dict(code=k, name=ambil(b, nama)[:255], type=ambil(b, tipe)[:60], category=ambil(b, kat)[:60]))
         if tebakan and not _jenis_dari_kolom_polos(rows[i + 1:], kode, nama, hasil) and not jenis_dari_nomor(list(hasil.values())):
-            continue
+            if not (tanpa_jenis and hasil):
+                continue
+            for a in hasil.values():
+                a.update(classification=None, guessed=True)
         return list(hasil.values()) or None
     return None
 
@@ -144,13 +147,43 @@ def jenis_dari_nomor(akun: List[Dict[str, Any]]) -> bool:
     """Isi `classification` dari angka pertama nomor akun (1 aset, 2 utang, 3 modal, 4 pendapatan, 5 beban pokok, 6 beban, 7-9 lain-lain).
     False kalau nomornya tidak mengikuti susunan itu: aset, utang, modal, dan pendapatan harus ada semua."""
     angka = [next((c for c in a["code"] if c.isdigit()), "") for a in akun]
-    if not {"1", "2", "3", "4"} <= set(angka):
+    if not {"1", "2", "3", "4"} <= set(angka) or sum(x in _NOMOR for x in angka) < 0.9 * len(angka):
         return False
     for a, x in zip(akun, angka):
         klas, nama = _NOMOR.get(x), norm(a["name"])
         if x in "789" and klas:   # susunan 7-9 berbeda antar perusahaan: namanya lebih dipercaya
             klas = "OTHER EXPENSE" if _NAMA_BEBAN.search(nama) else "OTHER INCOME" if _NAMA_HASIL.search(nama) else klas
         a.update(classification=klas, guessed=True)
+    return True
+
+
+_JUDUL_TB = (("ASSET", r"(aset|asset|assets|aktiva|harta)\b"), ("LIABILITY", r"(liabilitas|liabilit(y|ies)|kewajiban|utang|hutang)\b"), ("EQUITY", r"(ekuitas|equity|modal)\b"),
+             ("COST OF SALES", r"(beban|biaya|harga) pokok|cost of (sales|goods|revenue)|hpp\b"), ("OTHER INCOME", r"(pendapatan|penghasilan) (lain|di ?luar|non)|other (income|revenue)|non operating income"),
+             ("OTHER EXPENSE", r"(beban|biaya) (lain|di ?luar|non)|other expenses?|non operating expense"), ("REVENUE", r"(pendapatan|penjualan|revenues?|sales|income)\b"), ("EXPENSE", r"(beban|biaya|expenses?|operating expenses?)\b"))
+_GABUNG = re.compile(r"\b(dan|and)\b.*\b(ekuitas|equity|modal)\b")
+
+
+def judul_kelompok(teks: str) -> Optional[str]:
+    """Jenis akun dari judul kelompok di TB: "ASET LANCAR", "LIABILITAS", "BEBAN OPERASIONAL". "LIABILITAS DAN EKUITAS" bukan satu jenis."""
+    n = norm(teks)
+    return None if not n or len(n) > 45 or _JUMLAH.match(n) or _GABUNG.search(n) else next((k for k, p in _JUDUL_TB if re.match(p, n)), None)
+
+
+def jenis_dari_judul_tb(akun: List[Dict[str, Any]], tb: Optional[Dict[str, Any]]) -> bool:
+    """Isi `classification` dari judul kelompok di sheet TB. Pendapatan dan beban dirinci lagi dari nama akunnya. False kalau TB-nya tidak
+    berjudul lengkap atau sebagian besar akun tidak ada di situ."""
+    judul = {r["code"].lower(): r["heading"] for r in (tb or {}).get("rows", []) if r.get("heading")}
+    isi = {a["code"].lower(): judul_kelompok(judul.get(a["code"].lower(), "")) for a in akun}
+    if sum(v is not None for v in isi.values()) < 0.9 * len(akun) or not {"ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"} <= set(isi.values()):
+        return False
+    for a in akun:
+        klas, n = isi[a["code"].lower()], norm(a["name"])
+        if klas == "REVENUE" and (re.search(r"\bbunga\b|\binterest\b|\bgiro\b|dividen|\bkurs\b", n) or re.fullmatch(r"(pendapatan|penghasilan) (lain( lain)?|lainnya)|other income", n)):
+            klas = "OTHER INCOME"
+        elif klas == "EXPENSE":
+            klas = ("INCOME TAX" if re.search(r"pajak penghasilan|income tax|pajak tangguhan|deferred tax", n) else "OTHER EXPENSE" if re.search(r"\bbunga\b|\binterest\b|\bkurs\b|penghapusan aktiva|loss on disposal", n)
+                    or re.fullmatch(r"(biaya|beban) (lain( lain)?|lainnya)|other expenses?", n) else klas)
+        a.update(classification=klas, guessed=True, category=a["category"] or (judul[a["code"].lower()] if kepala(klas, judul[a["code"].lower()]) in ("NON-CURRENT ASSET", "NON-CURRENT LIABILITY") else ""))
     return True
 
 
@@ -235,15 +268,19 @@ def baca_tb(rows: List[Tuple[Any, ...]]) -> Optional[Dict[str, Any]]:
         k_awal = kolom(awal[-1][0]) if awal else None
         k_bulan = [kolom(bulan[p]) for p in urut] or ([kolom(akhir)] if akhir is not None else [])
         hasil: Dict[str, Dict[str, Any]] = {}
+        judul = ""
         blok = 0   # naik di setiap baris jumlah; akun di antara dua baris jumlah = satu kelompok
         for b in rows[i + 1:]:
             k = _kode(b[kode]) if kode < len(b) else ""
             if not k:
                 blok += any(isinstance(x, str) and _JUMLAH.match(norm(x)) for x in b[:8])
+                teks = [x for x in b if x not in (None, "")]
+                if teks and len({norm(x) for x in teks}) == 1 and isinstance(teks[0], str) and judul_kelompok(teks[0]):
+                    judul = " ".join(teks[0].split())[:60]
                 continue
             if k.lower() in hasil:
                 continue
-            hasil[k.lower()] = dict(code=k, block=blok, name=str(b[nama] or "").strip()[:255] if nama is not None and nama < len(b) else "",
+            hasil[k.lower()] = dict(code=k, block=blok, heading=judul, name=str(b[nama] or "").strip()[:255] if nama is not None and nama < len(b) else "",
                                     opening=float(nilai(b, k_awal)) if k_awal else None, closing=[float(nilai(b, x)) for x in k_bulan])
         if not hasil:
             return None
@@ -264,12 +301,15 @@ def baca(raw: bytes) -> Dict[str, Any]:
                 continue
             ws.reset_dimensions()
             rows = [tuple(r[:MAKS_KOLOM]) for _, r in zip(range(MAKS_BARIS), ws.iter_rows(values_only=True))]
-            isi = baca_coa(rows) if j == "coa" else baca_tb(rows)
+            isi = baca_coa(rows, tanpa_jenis=True) if j == "coa" else baca_tb(rows)
             if isi:
                 hasil[j] = {"sheet": ws.title, "accounts": isi} if j == "coa" else {"sheet": ws.title, **isi}
     finally:
         b.close()
-    if hasil["coa"]:
+    if hasil["coa"] and any("classification" in a and a["classification"] is None for a in hasil["coa"]["accounts"]) and not any(a.get("classification") or a.get("type") for a in hasil["coa"]["accounts"]) \
+            and not jenis_dari_judul_tb(hasil["coa"]["accounts"], hasil["tb"]):
+        hasil["coa"] = None   # jenis akunnya tidak bisa diketahui dari file ini
+    elif hasil["coa"]:
         sesuaikan_dengan_tb(hasil["coa"]["accounts"], hasil["tb"])
     return hasil
 

@@ -149,3 +149,28 @@ def test_buku_bank_satu_sisi_dipecah_per_transaksi():
     # total mutasinya tidak menutup, atau akun bank dipakai di tengah: tidak disentuh
     assert not any(x["how"] == "bank" for x in susun([dict(r) for r in rows[:3]] + [_baris_bank(4, t(31), "1139", "Bank Permata 8993", 291, 0)]))
     assert not any(x["how"] == "bank" for x in susun([_baris_bank(1, t(2), "1139", "Bank Permata 8993", 0, 700)] + [dict(r) for r in rows[1:3]] + [_baris_bank(4, t(31), "1139", "Bank Permata 8993", 1690, 0)]))
+
+
+def test_buku_kas_kecil_dikenali_dari_baris_mutasi():
+    """Nama buku dan nama akun ditulis berbeda, baris totalnya tertanggal sebelum transaksi terakhir, dan ada tambahan dengan totalnya sendiri."""
+    t = lambda h: date(2026, 5, h)  # noqa: E731
+    b = lambda no, h, akun, nama, d, k, ket: dict(_baris_bank(no, t(h), akun, nama, d, k), bank="petty cash kafe kapu", desc=ket)  # noqa: E731
+    rows = [b(1, 2, "011.36", "Biaya Bahan Baku", 100, 0, "Es"), b(2, 30, "000.11", "Piutang Usaha", 0, 40, "Penjualan"), b(3, 26, "011.1100", "Pety Cash - Café Kapu Soemantri", 0, 60, "Murasi Transaksi - Petty Cash"),
+            b(4, 31, "000.11", "Piutang Usaha", 0, 38, "Tambahan"), b(5, 31, "011.1100", "Pety Cash - Café Kapu Soemantri", 38, 0, "Mutasi Transaksi")]
+    j = w.susun([dict(r) for r in rows])
+    assert [x["how"] for x in j] == ["bank"] * 3 and all(x["rows"][1]["account"] == "011.1100" for x in j)
+    assert not any(x["how"] == "bank" for x in w.susun([dict(r, desc="Setoran") for r in rows]))                                   # tanpa kata mutasi dan nama berbeda: tidak ditebak
+    assert not any(x["how"] == "bank" for x in w.susun([dict(r) for r in rows[:2]] + [dict(rows[2], name="Biaya Lain")]))      # bukan akun kas / bank
+
+
+def test_salah_ketik_kode_tahun_pembulatan_dan_baris_tanpa_bulan():
+    def b(akun, tgl, d, c, bln=1, nama="Piutang"):
+        return [None, akun, nama, bln, tgl, "Sewa", None, d, c, None, None]
+    isi_biasa = [x for n in range(60) for x in (b("000.110", A, 1000 + n, 0), b("000.220", A, 0, 1000 + n, nama="Utang"), [])]
+    h = baca(ADJ=[H, *isi_biasa, b(0.11, A, 50000, 0), b("000.220", A, 0, 50000, nama="Utang"), [], b("000.110", date(2025, 1, 9), 70000, 0), b("000.220", date(2025, 1, 9), 0, 70000, nama="Utang"), [],
+                  b("000.110", B, 266759.2, 0), b("000.220", B, 0, 266760, nama="Utang"), [],
+                  b("000.110", B, 90000, 0), b("000.220", B, 0, 90000, nama="Utang"), b("000.110", B, 80000, 0, bln=None), b("000.220", B, 0, 80000, bln=None, nama="Utang")])
+    g = {x["total_debit"]: x for x in h["groups"]}
+    assert all(not x["errors"] and [l["account_code"] for l in x["lines"]] == ["000.110", "000.220"] for x in h["groups"])
+    assert "0.11 on row" in g[50000]["notes"] and g[70000]["entry_date"] == date(2026, 1, 9) and "09 Jan 2025" in g[70000]["notes"]
+    assert "differ by 0.80" in g[266759.2]["notes"] and g[90000]["month_blank"] is None and g[80000]["month_blank"]

@@ -19,6 +19,8 @@ _KAS = re.compile(
     r"\bcash\b|\bkas\b|\bbank\b|\brekening\b|\bpetty\b|\bcashier\b|\bkasir\b|"
     r"\b(bca|bni|bri|mandiri|bsi|btn|cimb|permata|danamon|ocbc|uob|maybank|panin|bukopin|dbs|jenius|bpd)\b|"
     r"\b(xendit|midtrans|doku|paypal|stripe|gopay|ovo|shopeepay|linkaja|payoneer|wise|e-?wallet)\b", _I)
+_DEPOSITO = re.compile(r"\bdeposito\b|\btime deposits?\b", _I)         # simpanan berjangka, bukan uang jaminan ("deposit")
+_BUKAN_DEPOSITO = re.compile(r"bunga|interest|pajak|tax|jaminan|receivable|piutang", _I)
 _KEPALA_KAS = re.compile(r"\bcash\b|\bkas\b", _I)
 
 _ASET = (
@@ -29,7 +31,7 @@ _ASET = (
     (re.compile(r"tax|pajak|\bppn\b|\bpph\b|\bvat\b", _I), "std_asset_current_tax"),
     (re.compile(r"prepa|dibayar di ?muka|advance|uang muka|kas ?bon", _I), "std_asset_current_prepayment"),
     (re.compile(r"fixed asset|aset tetap|aktiva tetap|equipment|peralatan|perlengkapan kantor|computer|komputer|vehicle|kendaraan|"
-                r"building|bangunan|\bland\b|\btanah\b|machine|mesin|furniture|perabot|leasehold|renovasi|property, plant", _I), "std_asset_noncurrent_ppe"),
+                r"building|bangunan|\bland\b|\btanah\b|machine|mesin|furniture|perabot|leasehold|renovasi|property, plant|\binventaris\b|\bcip\b|construction in progress|dalam (penyelesaian|pengerjaan|pembangunan)", _I), "std_asset_noncurrent_ppe"),
     (re.compile(r"investment|investasi", _I), "std_asset_noncurrent_investment"),
 )
 _LIABILITAS = (
@@ -47,7 +49,7 @@ _EKUITAS = (
     (re.compile(r"retained|laba ditahan|saldo laba|laba usaha|dicadangkan", _I), "std_equity_retained_earnings"),
     (re.compile(r"dividend|di?e?viden", _I), "std_equity_dividend"),
     (re.compile(r"drawing|prive|penarikan", _I), "std_equity_owner_drawing"),
-    (re.compile(r"additional paid|agio|premium", _I), "std_equity_additional_paid_in_capital"),
+    (re.compile(r"additional paid|tambahan modal|agio|premium", _I), "std_equity_additional_paid_in_capital"),
     (re.compile(r"capital|modal", _I), "std_equity_share_capital"),
     (re.compile(r"comprehensive|komprehensif|revaluation|revaluasi", _I), "std_equity_oci"),
 )
@@ -122,6 +124,8 @@ def kas(nomor: Any, nama: Optional[str], klasifikasi: Optional[str], awalan: Ite
     if (klasifikasi or "").strip().upper() != "ASSET":
         return False
     nama = nama or ""
+    if _DEPOSITO.search(nama) and not _BUKAN_DEPOSITO.search(nama):
+        return True
     if _BUKAN_KAS.search(nama):
         return False
     n = re.sub(r"\D", "", str(nomor or ""))
