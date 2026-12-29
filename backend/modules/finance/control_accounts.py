@@ -35,7 +35,7 @@ _NAMA = {
     "ar": re.compile(r"receivable|piutang", re.I),
     "ap": re.compile(r"(account|trade|vendor|supplier)s? payable|payables? to (vendor|supplier)|(utang|hutang) (usaha|dagang|vendor|supplier|pemasok)", re.I),
     "inventory": re.compile(r"inventor|persediaan|\bstock\b|\bstok\b", re.I),
-    "fa_accum": re.compile(r"accum\w* deprec|akumulasi penyusutan|akum\w*\.? peny", re.I),
+    "fa_accum": re.compile(r"accum\w* deprec|akumulasi penyusutan|akum\w*\.? (peny|aktiva tetap|aset tetap|fixed asset)", re.I),
 }
 # Standard code yang terlalu umum untuk menentukan peran: nama akunnya masih dibaca.
 _UMUM = re.compile(r"std_(asset|liability)_current(_other|_(receivable|payable)(_other)?)?")

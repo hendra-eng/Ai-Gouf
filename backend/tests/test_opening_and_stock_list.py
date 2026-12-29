@@ -50,3 +50,12 @@ def test_daftar_stok():
     assert [p["name"] for p in r["problems"]] == ["Air"]
     r = sl.baca(buku(("Stock", [["Item Name", "Quantity", "Unit Cost", "Date"], ["Cup", 200, 1500, datetime(2026, 11, 30)]])))
     assert (r["items"][0]["value"], r["as_of"]) == (D("300000.00"), date(2026, 11, 30))
+
+
+def test_nama_pihak_dari_akun_per_pelanggan():
+    akun = {"1": "Piutang - ASF", "2": "Piutang - CSDI", "3": "Piutang - Lain-lain", "4": "Piutang Usaha - USD", "5": "Piutang Karyawan", "6": "Hutang Pajak - Pph 21", "7": "Hutang Usaha: PT Maju"}
+    assert ji.pihak_dari_akun(akun) == {"1": "ASF", "2": "CSDI", "7": "PT MAJU"}
+    assert ji.pihak_dari_akun({"1": "Piutang - Tokopedia", "4": "Piutang Usaha"}) == {}      # satu akun saja: bisa jadi hanya nama golongan
+    from modules.finance import opening_items_v1 as oi
+    h = oi._saldo_per_pihak(akun, {k: D(100) for k in akun}, [{"account_code": "1", "amount": D(100)}], [{"account": "2", "amount": D(30)}], T)
+    assert [(x["party"], x["amount"], x["account"]) for x in h] == [("CSDI", D(70), "2"), ("PT MAJU", D(100), "7")]

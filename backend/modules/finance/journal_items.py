@@ -230,6 +230,22 @@ def alias(session, kid: str, sisi: str) -> Dict[str, str]:
 # BACA DARI DATABASE
 # ============================================================
 
+_AKUN_PIHAK = re.compile(r"\s*(?:piutang|hutang|utang|(?:accounts? )?receivables?|(?:accounts? )?payables?|a/?[rp])(?: usaha| dagang)?\s*(?:[-–—:]\s*)(\S.*?)\s*", re.I)
+_BUKAN_PIHAK = re.compile(r"(?:usaha|dagang|trade|lain|other|karyawan|pegawai|staff|employee|direksi|direktur|director|pemegang|shareholder|pihak|related|afiliasi|affiliat|third part|belum|unbilled|accrued|akrual|pajak|tax|ppn|pph|bpjs|bank|"
+                          r"jangka|current|non|long|short|lokal|local|import|impor|ekspor|export|idr|usd|eur|aud|sgd|nzd|jpy|rupiah|dollar)\b.*|[\W\d]*", re.I)
+
+
+def pihak_dari_akun(akun: Dict[str, str]) -> Dict[str, str]:
+    """Perusahaan yang punya satu akun piutang / utang per pihak ("Piutang - ASF", "Piutang - CSDI"): {kode akun: nama pihak}. Kosong kalau
+    hanya satu akun yang berbentuk begitu, karena bisa jadi itu hanya nama golongan."""
+    hasil = {}
+    for k, n in akun.items():
+        m = _AKUN_PIHAK.fullmatch(n or "")
+        if m and not _BUKAN_PIHAK.fullmatch(m.group(1)):
+            hasil[k] = norm(m.group(1))
+    return hasil if len(set(hasil.values())) > 1 else {}
+
+
 def _tambahan(session, kid: str) -> Dict[Tuple[str, str], Any]:
     return {(r[0], r[1]): r for r in session.execute(text(
         "SELECT source_kind, line_id::text, party, due_date, match_line_id::text, no_auto_match FROM finance_journal_items WHERE client_id = :c"),
@@ -244,14 +260,14 @@ def muat(session, kid: str, sisi: str, pihak_dokumen: Set[str], kode_dokumen: It
     if not akun:
         return []
     tanda = 1 if sisi == "ar" else -1
-    lain, sebut = _tambahan(session, kid), alias(session, kid, sisi)
+    lain, sebut, dari_akun = _tambahan(session, kid), alias(session, kid, sisi), pihak_dari_akun(akun)
 
     def buat(kind: str, line: Any, doc_id: str, no: str, voucher: Optional[str], tgl: date, pihak: Optional[str], ket: Optional[str], ref: Optional[str] = None) -> Optional[Item]:
         n = (Decimal(line.debit or 0) - Decimal(line.credit or 0)) * tanda
         if not n:
             return None
         t = lain.get((kind, str(line.id)))
-        nama = norm((t[2] if t else None) or pihak) or TANPA_NAMA
+        nama = norm((t[2] if t else None) or pihak) or dari_akun.get(line.account_code) or TANPA_NAMA
         return Item(kind, str(line.id), str(doc_id), no, voucher, tgl, sebut.get(nama, nama), n, line.account_code, akun.get(line.account_code) or line.account_name or "",
                     ket, t[3] if t else None, t[4] if t else None, bool(t and t[5]), ref)
 
@@ -274,7 +290,7 @@ def muat(session, kid: str, sisi: str, pihak_dokumen: Set[str], kode_dokumen: It
     diganti = {str(x["id"]) for x in calon_awal} | set(tanpa_awal)
     for r in [x for x in awal if x["id"] not in diganti] + list(calon_awal):
         t = lain.get((AWAL, r["id"]))
-        nama = norm((t[2] if t else None) or r["party"]) or TANPA_NAMA
+        nama = norm((t[2] if t else None) or r["party"]) or dari_akun.get(r["account_code"]) or TANPA_NAMA
         hasil.append(Item(AWAL, r["id"], r["import_id"], r["document_no"], None, r["document_date"], sebut.get(nama, nama), Decimal(r["amount"]), r["account_code"],
                           akun.get(r["account_code"]) or "", r["notes"], (t[3] if t else None) or r["due_date"], t[4] if t else None, bool(t and t[5]), r["document_no"],
                           r.get("source"), r.get("review"), bool(r.get("date_estimated")), tuple(r.get("missing") or ())))

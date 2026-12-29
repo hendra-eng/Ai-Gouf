@@ -103,13 +103,15 @@ export interface LedgerCompare {
   from: string; to: string; file: number; journals: number; difference: number; only_file: LedgerLine[]; only_file_count: number; only_file_total: number; only_journals: LedgerLine[]; only_journals_count: number; only_journals_total: number;
 }
 export interface OpeningPreview {
+  /** Baris yang merupakan saldo satu akun per pelanggan / vendor, bukan satu invoice. */
+  balances?: number;
   file_name: string; source: OpeningSource; ai: boolean; sheet: string | null; sheets: string[] | null; as_of: string; has_party: boolean; complete: boolean; total: number; already_there: number; already_there_count: number; ledger: number; difference: number;
   matched_payments: number; matched_amount: number; no_name: number; empty: { number: number; date: number; amount: number }; counts: Record<OpeningRow['action'], number>; replaced: number; removed: { count: number; amount: number };
   reading: { documents: number; settled: number; by_number: number; by_amount: number; to_check: number } | null; compare: LedgerCompare | null; unclear: number;
   problems: { row: number; name: string; reason: string }[]; problem_count: number; items: OpeningRow[];
 }
 export interface OpeningSummary {
-  as_of: string; ledger: number; listed: number; difference: number; sources: { source: OpeningSource; count: number; amount: number }[]; to_check: number; no_name: number; from_journals: { count: number; amount: number }; ai: boolean;
+  as_of: string; ledger: number; listed: number; difference: number; sources: { source: OpeningSource; count: number; amount: number }[]; to_check: number; no_name: number; from_journals: { count: number; balances?: number; amount: number }; ai: boolean;
 }
 export interface OpeningUpload { id: string; file_name: string; count: number; amount: number; created_at: string; created_by_name: string | null }
 export interface OpeningSaved { import_id: string | null; created: number; updated: number; unchanged: number; kept: number; named: number; removed: number }

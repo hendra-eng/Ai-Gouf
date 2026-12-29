@@ -88,13 +88,13 @@ export default function OpeningListUpload({ cfg, clientId, onClose }: { cfg: Sid
   }
 
   const r = ringkas.data;
-  const sumber = data?.source === 'journal' ? `${jamak(data.items.length, satu)} found in the ${bayar}s` : data?.source === 'ledger' ? `${jamak(data.items.length, 'open line')} worked out from the ledger in ${data.file_name}` : `${jamak(data?.items.length ?? 0, satu)} found in ${data?.file_name}`;
+  const sumber = data?.source === 'journal' && data.balances === data.items.length ? `${jamak(data.items.length, 'opening balance')}, one for each ${cfg.party.toLowerCase()}` : data?.source === 'journal' ? `${jamak(data.items.length, satu)} found in the ${bayar}s` : data?.source === 'ledger' ? `${jamak(data.items.length, 'open line')} worked out from the ledger in ${data.file_name}` : `${jamak(data?.items.length ?? 0, satu)} found in ${data?.file_name}`;
   return (
     <Dialog wide={!!data} title={data ? `Check the opening ${banyak}` : `Complete the ${cfg.title.toLowerCase()} data`} onClose={onClose}
       description={`The ${banyak} that were not fully paid when the opening balance was made. No journal is made, because the total is already recorded.`}
       footer={data && <>
         <button type="button" disabled={!!busy} onClick={() => { setData(null); setError(null); }} className={btnOutline}>Back</button>
-        <button type="button" disabled={!!busy || !isi} onClick={simpan} className={btnPrimary}>{busy === 'save' && <Loader2 size={14} className="animate-spin" />} {isi ? `Save ${jamak(isi, satu)}` : 'Nothing to save'}</button>
+        <button type="button" disabled={!!busy || !isi} onClick={simpan} className={btnPrimary}>{busy === 'save' && <Loader2 size={14} className="animate-spin" />} {isi ? `Save ${jamak(isi, data.balances && data.balances === data.items.length ? 'balance' : satu)}` : 'Nothing to save'}</button>
       </>}>
       {pilih.input}
       {error && (
@@ -113,9 +113,9 @@ export default function OpeningListUpload({ cfg, clientId, onClose }: { cfg: Sid
             ]} />
             {r.from_journals.count > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-neutral-300 bg-neutral-50 px-4 py-3">
-                <p className="min-w-0 flex-1 basis-72"><b className="text-sm text-neutral-900">{jamak(r.from_journals.count, `older ${satu}`)} can be filled in now, {rupiah(r.from_journals.amount)}</b>
-                  <span className="mt-0.5 block text-neutral-600">Their numbers are written in the {bayar}s of the journals you already have. No file needed.</span></p>
-                <button type="button" disabled={!!busy} onClick={dariJurnal} className={btnPrimary}>{busy === 'journal' && <Loader2 size={14} className="animate-spin" />} Fill in from the journals</button>
+                <p className="min-w-0 flex-1 basis-72"><b className="text-sm text-neutral-900">{jamak(r.from_journals.count, r.from_journals.balances === r.from_journals.count ? `opening balance` : `older ${satu}`)} can be filled in now, {rupiah(r.from_journals.amount)}</b>
+                  <span className="mt-0.5 block text-neutral-600">{r.from_journals.balances === r.from_journals.count ? `This company has one account for each ${cfg.party.toLowerCase()}, so the balance of each one is already known. No file needed.` : `Their numbers are written in the ${bayar}s of the journals you already have. No file needed.`}</span></p>
+                <button type="button" disabled={!!busy} onClick={dariJurnal} className={btnPrimary}>{busy === 'journal' && <Loader2 size={14} className="animate-spin" />} {r.from_journals.balances === r.from_journals.count ? `Fill in per ${cfg.party.toLowerCase()}` : 'Fill in from the journals'}</button>
               </div>
             )}
             {r.to_check > 0 && (r.sources.length > 0) && (
@@ -151,7 +151,8 @@ export default function OpeningListUpload({ cfg, clientId, onClose }: { cfg: Sid
           ]} />
           {data.reading && <p className="text-sm text-neutral-800">The ledger has <b>{angka(data.reading.documents)} {banyak}</b> up to {fmtDate(data.as_of)}. {angka(data.reading.settled)} were already settled, and the rest is listed here.{data.reading.to_check ? ` ${jamak(data.reading.to_check, 'line')} ${data.reading.to_check === 1 ? 'needs' : 'need'} a check after saving.` : ''}</p>}
           <p className="text-sm text-neutral-800">{data.matched_payments ? <><b>{jamak(data.matched_payments, bayar)}</b> already in the journals, {rupiah(data.matched_amount)}, will be matched to these {banyak}.</> : `No ${bayar} in the journals mentions these ${satu} numbers.`}</p>
-          {data.source === 'journal' && <p className="text-neutral-700">These are only the {banyak} that were paid later. {cfg.docs} that are still unpaid do not appear in the {bayar}s, and the dates are estimated from the numbers. A list or ledger you upload later replaces these lines.</p>}
+          {!!data.balances && <p className="text-neutral-700">{data.balances === data.items.length ? 'Each line' : jamak(data.balances, 'line')} is the balance of one {cfg.party.toLowerCase()} account, not a single {satu}, so its age is not exact. A list of unpaid {banyak} you upload later replaces it.</p>}
+          {data.source === 'journal' && data.balances !== data.items.length && <p className="text-neutral-700">These are only the {banyak} that were paid later. {cfg.docs} that are still unpaid do not appear in the {bayar}s, and the dates are estimated from the numbers. A list or ledger you upload later replaces these lines.</p>}
           {data.unclear > 0 && <p className="text-neutral-700">{jamak(data.unclear, bayar)} {data.unclear === 1 ? 'mentions' : 'mention'} several {banyak} at once, so the amount of each one is not known. They are left out.</p>}
           {data.removed.count > 0 && <p className="text-neutral-700">This data covers the whole opening balance, so {jamak(data.removed.count, `other ${satu}`)} saved before, {rupiah(data.removed.amount)}, will be taken out.</p>}
           {data.difference >= 1 && data.source !== 'journal' && <p className={peringatanCls}>These do not add up to the opening balance yet. You can save them now and add the missing {banyak} later, but ask the client what the difference is.</p>}

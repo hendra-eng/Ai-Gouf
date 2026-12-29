@@ -29,7 +29,7 @@ _NAMA_SHEET = re.compile(r"(list|daftar|register|schedule|rincian|detail)?.*(fix
 # (kolom, pola judul). Judul pertama yang cocok dipakai; satu kolom Excel hanya untuk satu arti.
 _KOLOM: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
     ("start", re.compile(r"(depreciation|depr|dep|penyusutan|susut)( start)?( date)|(tanggal|tgl|mulai|start)( mulai)? (penyusutan|susut|depreciation)")),
-    ("life", re.compile(r"((estimated?|useful|economic) )?(life|useful life)( years?| months?| yrs?)?|(umur|masa)( ekonomis| manfaat)?( tahun| bulan| thn| bln)?")),
+    ("life", re.compile(r"((estimated?|useful|economic) )?(life|useful life)( years?| months?| yrs?)?|u ?e|(umur|masa)( ekonomis| manfaat)?( tahun| bulan| thn| bln)?")),
     ("account", re.compile(r"(no|nomor|kode|code) (account|akun|coa)|(asset )?(account|akun|coa)( no| number| code| kode)?")),
     ("code", re.compile(r"(asset |aset |kode |no )?(code|kode|tag)( asset| aset| barang| inventaris| no)?|no (asset|aset|inventaris)|asset (no|id|number)")),
     ("purchase", re.compile(r"(purchase|acquisition|acquired|buy|invoice)( date)?|date( of)? (purchase|acquisition|acquired)|(tanggal|tgl) (beli|pembelian|perolehan)|date|tanggal")),
@@ -118,6 +118,15 @@ def _akumulasi(rows: List[Tuple[Any, ...]], ij: int, isi: List[Tuple[int, Tuple[
         return None, None
     tahun, kol = max(calon)
     atas = rows[ij - 1] if ij else ()
+    bawah = rows[ij + 1] if ij + 1 < len(rows) else ()
+    if not any(_judul_bulan(c) for c in judul) and sum(1 for c in bawah if _judul_bulan(c)) >= 2:
+        # Judul dua tingkat: "PENYUSUTAN 2026" di baris judul (hanya di kolom pertamanya), JAN, FEB, ... di baris bawahnya.
+        th, tahunnya = None, []
+        for i in range(len(bawah)):
+            m = re.search(r"\b(20\d\d)\b", norm(judul[i])) if i < len(judul) else None
+            th = int(m.group(1)) if m else th
+            tahunnya.append(th)
+        judul, atas = bawah, tahunnya
     bulan: Dict[int, Decimal] = {}
     for i, c in enumerate(judul):
         b = _judul_bulan(c)

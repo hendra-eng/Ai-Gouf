@@ -301,6 +301,17 @@ async def pratinjau(client_id: UUID = Form(...), side: Sisi = Form(...), file: U
 NAMA_JURNAL = "Payments in the journals"
 
 
+def _saldo_per_pihak(akun: Dict[str, str], saldo: Dict[str, Decimal], ada: List[Dict[str, Any]], jurnal: List[Dict[str, Any]], sampai: date) -> List[Dict[str, Any]]:
+    """Perusahaan dengan satu akun per pelanggan / vendor: sisa saldo awal tiap akun yang belum dirinci = satu baris untuk pihak itu."""
+    hasil = []
+    for k, nama in sorted(ji.pihak_dari_akun(akun).items()):
+        sisa = saldo[k] - sum((Decimal(a["amount"]) for a in ada if a["account_code"] == k), NOL) - sum((i["amount"] for i in jurnal if i["account"] == k), NOL)
+        if sisa >= 1:
+            hasil.append({"row": len(jurnal) + len(hasil) + 1, "party": nama, "number": f"OB {sampai.year} {nama}"[:100], "date": sampai, "amount": sisa, "account": k,
+                          "notes": "Opening balance of this account. The documents behind it are not listed one by one.", "review": None, "estimated": True})
+    return hasil
+
+
 @router.get("/from-journals", summary="Susun invoice lama dari pembayaran di jurnal, tanpa menyimpan (Supervisor+)")
 def dari_jurnal(client_id: UUID = Query(...), side: Sisi = Query(...), u: Dict[str, Any] = Depends(_SUPERVISOR)):
     kid = str(client_id)
@@ -311,9 +322,12 @@ def dari_jurnal(client_id: UUID = Query(...), side: Sisi = Query(...), u: Dict[s
         sampai = _cut_off(session, kid)
         docs = _tolak_dokumen_awal(session, kid, side)
         h = li.dari_jurnal(ji.muat(session, kid, side, {d.pihak for d in docs}, {d.akun_kode for d in docs}), sampai, side)
+        akun, saldo, _ = _akun(session, kid, side, sampai)
+        per_pihak = _saldo_per_pihak(akun, saldo, _yang_ada(session, kid, side), h["items"], sampai)
+        h["items"] += per_pihak
         if not h["items"]:
             raise _Gagal(f"No payment in the journals mentions {'an invoice' if side == 'ar' else 'a bill'} from before {sampai:%d %b %Y} that is not listed yet.", kode="NOTHING_FOUND", status_code=409)
-        return _pratinjau(session, kid, side, "journal", {**h, "problems": []}, sampai, NAMA_JURNAL)
+        return {**_pratinjau(session, kid, side, "journal", {**h, "problems": []}, sampai, NAMA_JURNAL), "balances": len(per_pihak)}
     return bc._respon(aksi)
 
 
@@ -325,16 +339,18 @@ def ringkasan(client_id: UUID = Query(...), side: Sisi = Query(...), u: Dict[str
     def aksi(session):
         sampai = _cut_off(session, kid)
         docs = _tolak_dokumen_awal(session, kid, side)
-        _, saldo, _ = _akun(session, kid, side, sampai)
+        akun, saldo, _ = _akun(session, kid, side, sampai)
         ada = _yang_ada(session, kid, side)
         muat = ji.muat(session, kid, side, {d.pihak for d in docs}, {d.akun_kode for d in docs})
         besar, rinci = sum(saldo.values(), NOL), sum((Decimal(a["amount"]) for a in ada), NOL)
         # Kalau rinciannya sudah pas, tidak ada lagi yang perlu ditambah dari jurnal.
         jurnal = li.dari_jurnal(muat, sampai, side)["items"] if abs(besar - rinci) >= 1 else []
+        per_pihak = _saldo_per_pihak(akun, saldo, ada, jurnal, sampai)
+        jurnal = jurnal + per_pihak
         return {"as_of": sampai, "ledger": bc._f(besar), "listed": bc._f(rinci), "difference": bc._f(besar - rinci),
                 "sources": [{"source": s, "count": sum(1 for a in ada if a["source"] == s), "amount": bc._f(sum((Decimal(a["amount"]) for a in ada if a["source"] == s), NOL))} for s in ("file", "ledger", "journal") if any(a["source"] == s for a in ada)],
                 "to_check": len(_perlu_dicek(muat)), "no_name": sum(1 for i in muat if i.kind == ji.AWAL and i.pihak == ji.TANPA_NAMA),
-                "from_journals": {"count": len(jurnal), "amount": bc._f(sum((i["amount"] for i in jurnal), NOL))}, "ai": data_ai.siap()}
+                "from_journals": {"count": len(jurnal), "balances": len(per_pihak), "amount": bc._f(sum((i["amount"] for i in jurnal), NOL))}, "ai": data_ai.siap()}
     return bc._respon(aksi)
 
 

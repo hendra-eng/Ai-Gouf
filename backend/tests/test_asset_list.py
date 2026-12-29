@@ -74,3 +74,11 @@ def test_akumulasi_awal_mundur_per_bulan():
     assert a.susut_awal(date(2026, 1, 1), date(2026, 12, 31)) == 220 and a.susut_awal(date(2026, 12, 1), date(2026, 12, 31)) == 0
     assert _aset(date(2026, 11, 30), akum="60").akumulasi(date(2026, 10, 31)) == 40 and _aset(date(2026, 11, 30), akum="60").akumulasi(date(2026, 6, 30)) == 0   # baru dibukukan 3 bulan terakhir
     assert _aset(None).akumulasi(date(2026, 1, 1)) == 600 and _aset(None).susut_awal(date(2026, 1, 1), date(2026, 12, 31)) == 0                              # aturan lama tidak berubah
+
+
+def test_judul_dua_tingkat_dan_umur_ue():
+    judul = ["No", "COA", "Keterangan Akun", "Tanggal Transaksi", "Tanggal Penyusutan", "Keterangan", "PRICE", "UE", "PENYUSUTAN 2025", None, "AKUM PENYU 2025", "PENYUSUTAN 2026", None, None, "AKUM PENYU 2026"]
+    bulan = [None] * 8 + ["NOV", "DES", None, "JAN", "FEB", "MAR", None]
+    beli = datetime(2025, 11, 1)
+    r = al.baca(buku(("FA FIX", [["DAFTAR FIXED ASSETS"], judul, bulan, [1, 181001, "Aktiva tetap", beli, beli, "Laptop", 4800, 4, 100, 100, 200, 100, 100, None, 400]])))
+    assert r["accumulated_to"] == date(2026, 2, 28) and r["assets"][0]["life_months"] == 48 and r["assets"][0]["accumulated"] == D(400) and r["assets"][0]["name"] == "Laptop"
