@@ -14,7 +14,7 @@ salinannya di Documents. Semua pencocokan dihitung saat dibuka, jadi selalu meng
 from __future__ import annotations
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -33,6 +33,7 @@ from ..logging_config import get_module_logger
 from ..management import opening_balance_v1 as ob
 from ..management.clients_v1 import _require_level_v1
 from . import je_companion as jc
+from . import je_file
 from .final_access import source_access, source_operation
 
 logger = get_module_logger("je_companion_v1")
@@ -49,9 +50,7 @@ def baca_aman(content: bytes, filename: str) -> Dict[str, Any]:
     """Isi sheet COA dan TB. Gagal membaca tidak pernah menggagalkan upload jurnalnya."""
     nama = filename.lower()
     try:
-        if nama.endswith(".xls") and content.lstrip()[:1] != b"<":
-            from .journal_entry_import_v1 import _pastikan_xlsx
-            content, nama = _pastikan_xlsx(content), nama + "x"
+        content, nama = je_file.ke_xlsx(content, nama)
         return jc.baca(content) if nama.endswith((".xlsx", ".xlsm")) else dict(KOSONG)
     except Exception as e:  # noqa: BLE001
         logger.warning("Sheet COA / TB di %s tidak terbaca: %s", filename, e)
@@ -172,6 +171,8 @@ def _jenis(a: Dict[str, Any]) -> Optional[str]:
 def _tujuan(a: Dict[str, Any], klas: str) -> Dict[str, Any]:
     """Jenis, kelompok laporan, dan saldo normal yang benar untuk akun di sheet COA."""
     kepala, std = jc.kepala(klas, a["category"]), _kode_standar(a["code"], a["name"], klas, a["category"])
+    if klas == "ASSET" and jc.norm(a["type"]) in ("bank", "cash and bank", "kas dan bank") and coa_guess.kelompok(klas, a["name"], coa_guess.tebak(dict(standard_account_code=None, account_classification=klas, account_name=a["name"], acc_no=a["code"]))) == "OTHER CURRENT ASSETS":
+        std = "std_asset_current_cash_bank"   # "Jose Personal Funds" berjenis Bank di file
     tebakan = std or coa_guess.tebak(dict(standard_account_code=None, account_classification=klas, account_name=a["name"], acc_no=a["code"]))
     if "noncurrent" in (tebakan or "") or coa_guess.kelompok(klas, a["name"], None).startswith("DEFERRED TAX"):
         kepala = f"NON-CURRENT {klas}"
@@ -229,7 +230,8 @@ def _ringkas_akun(kid: str, coa: Optional[Dict[str, Any]], tb: Optional[Dict[str
     for x in per_acc.values():
         if x["code"].lower() not in kode_file:   # nama yang sama dengan kode lain: akunnya sudah ada, hanya nomornya yang berbeda
             per_nama[jc.norm(x["name"])].append(x)
-    ada = lambda a: next(iter(z), None) if len(z := [x for x in per_nama.get(jc.norm(a["name"]), []) if x["klas"] == _jenis(a)]) == 1 else None  # noqa: E731
+    kembar = Counter(jc.norm(a["name"]) for a in coa["accounts"])   # "Insurance" di dua nomor: tidak jelas yang mana, jadi dibuat dua akun
+    ada = lambda a: next(iter(z), None) if kembar[jc.norm(a["name"])] == 1 and len(z := [x for x in per_nama.get(jc.norm(a["name"]), []) if x["klas"] == _jenis(a)]) == 1 else None  # noqa: E731
     baru = [{**a, "classification": _jenis(a), "conflict": (bentrok.get(a["code"].lower()) or {}).get("name"), "existing": (lambda x: x and dict(acc_no=x["acc_no"], code=x["code"], name=x["name"]))(ada(a)), "used": a["code"].lower() in dipakai} for a in coa["accounts"] if a["code"].lower() not in peta and a["code"].lower() not in lewat]
     return {"sheet": coa["sheet"], "total": len(coa["accounts"]), "matched": cocok, "missing": [a for a in baru if a["classification"]],
             "no_type": [a["code"] for a in baru if not a["classification"]], "guessed": any(a.get("guessed") for a in baru)}
@@ -278,6 +280,12 @@ def _ringkas_awal(session, kid: str, tb: Optional[Dict[str, Any]], tahun_jurnal:
     return hasil, h["lines"]
 
 
+def _akun_penutup(session, file_id: Any) -> List[str]:
+    """Akun lawan di jurnal penutup yang tidak dibuat ("Dummy For PL Account"). Saldonya di TB hanya berasal dari penutupan itu."""
+    return [str(k) for (k,) in session.execute(text("""SELECT DISTINCT l->>'account_code' FROM financial_transaction_journal_entry_source_rows r, jsonb_array_elements(r.payload->'lines') l
+        WHERE r.source_file_id = :f AND r.deleted_at IS NULL AND r.payload ? 'closing_entry' AND r.payload ? 'left_out'"""), {"f": str(file_id)}).all() if k]
+
+
 def susun(session, f: Any) -> Dict[str, Any]:
     kid = str(f.management_client_id)
     isi = _isi(session, f)
@@ -290,13 +298,13 @@ def susun(session, f: Any) -> Dict[str, Any]:
     awal, baris = _ringkas_awal(session, kid, tb, akhir.year if akhir else None, akun)
     cek = None
     if tb and akhir:
-        sampai = _akhir_bulan(akhir)
+        sampai = jc.bulan_terisi(tb, _akhir_bulan(akhir))
         saldo, belum = _saldo_aplikasi(session, kid, sampai, per_acc)
         pakai_awal = bool(awal) and awal["status"] in ("ready", "draft", "accounts_missing", "not_balanced", "no_retained_earnings")
         if pakai_awal:
             for l in baris:
                 saldo[l["acc_no"]] = saldo.get(l["acc_no"], NOL) + Decimal(str(l["net"]))
-        cek = jc.cocokkan_saldo(tb, sampai, peta, saldo, berjalan)
+        cek = jc.cocokkan_saldo(tb, sampai, peta, saldo, [*berjalan, *_akun_penutup(session, f.id)])
         if cek:
             tunda = session.query(func.count(R.id)).filter(R.source_file_id == f.id, R.deleted_at.is_(None), R.draft_id.is_(None), R.is_valid.is_(False),
                                                               ~func.coalesce(R.validation_notes, "").startswith(dbc.JE_LEFT_OUT_PREFIX)).scalar() or 0

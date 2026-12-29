@@ -162,7 +162,7 @@ export function JournalEntryShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="flex items-center gap-2">
           <DateRangeButton module="journal" disabled={activeTab === 'source'} />
-          <input ref={fileInputRef} type="file" multiple accept=".xlsx,.xls,.csv,.pdf,.txt" className="hidden" onChange={handleFilesSelected} />
+          <input ref={fileInputRef} type="file" multiple accept=".xlsx,.xls,.xlsb,.xlsm,.xltx,.xltm,.ods,.fods,.csv,.tsv,.txt,.prn,.dat,.xml,.htm,.html,.mht,.json,.jsonl,.docx,.pdf,.zip,.gz" className="hidden" onChange={handleFilesSelected} />
           <button
             type="button"
             onClick={handleUploadClick}

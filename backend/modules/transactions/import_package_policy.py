@@ -59,7 +59,7 @@ FIELDS: Dict[str, Tuple[Tuple[str, ...], Tuple[str, ...]]] = {
 _TAMBAHAN = {
     "reference": ("reference_no", "document", "no_dokumen", "nomor_dokumen", "no_voucher", "voucher", "voucher_no", "nomor_voucher", "no_jurnal",
                   "nomor_jurnal", "journal_number", "no_bukti", "nomor_bukti", "no_faktur", "nomor_faktur", "no_invoice", "nomor_invoice",
-                  "invoice_no", "invoice_number", "bill_no", "no_ref", "no_referensi", "referensi", "transaction_no", "transaction_id", "receipt_number", "receipt_no", "no_struk", "no_nota", "nomor_nota", "nota", "bill_number", "order_no", "order_id", "order_number", "sales_number", "no_kwitansi", "kwitansi", "journal_id", "entry_no", "bukti", "no_faktur_pajak", "po_number", "kode_transaksi", "no"),
+                  "invoice_no", "invoice_number", "bill_no", "no_ref", "no_referensi", "referensi", "transaction_no", "transaction_id", "receipt_number", "receipt_no", "no_struk", "no_nota", "nomor_nota", "nota", "bill_number", "order_no", "order_id", "order_number", "sales_number", "no_kwitansi", "kwitansi", "journal_id", "entry_no", "bukti", "ref", "reff", "no_faktur_pajak", "po_number", "kode_transaksi", "no"),
     "date": ("tanggal_transaksi", "tanggal_nota", "tanggal_jurnal", "tanggal_bayar", "tanggal_beli", "payment_date", "sales_date", "trx_date", "tx_date", "value_date", "created_at", "datetime", "tanggal_waktu", "date_time", "hari_tanggal", "day", "tgl", "tgl_transaksi", "tanggal_invoice", "tanggal_faktur", "bill_date", "posting_date"),
     "customer_name": ("customer", "nama_customer", "guest_name", "nama_tamu", "guest", "tenant", "penyewa", "nama_penyewa", "patient", "murid", "siswa", "member", "outlet", "channel", "bill_to", "sold_to", "pelanggan", "nama_pelanggan", "client", "buyer", "pembeli"),
     "customer_code": ("code_customer", "customer_no", "customer_id"),
@@ -341,6 +341,8 @@ def _judul(cells: List[str]) -> List[str]:
     hasil, ada = [], set()
     for i, c in enumerate(cells):
         nama = " ".join(str(c).split()) or f"Column {i + 1}"
+        if re.fullmatch(r"(?:[A-Za-z] ){3,}[A-Za-z]?(?: ?\W+)?", nama + " "):   # "D E B I T" = "DEBIT"
+            nama = re.sub(r"[^A-Za-z]", "", nama)
         dasar, k = nama, 2
         while p.norm(nama) in ada or not p.norm(nama):
             nama = f"{dasar} ({k})" if p.norm(dasar) else f"Column {i + 1}"

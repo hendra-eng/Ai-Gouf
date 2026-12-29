@@ -19,10 +19,14 @@ Selain total mutasi bank tadi, akun dan nominal tiap baris tidak pernah diubah, 
 from __future__ import annotations
 
 import re
+import zipfile
+from calendar import monthrange
 from collections import Counter, OrderedDict, defaultdict
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
+from html import unescape
+from io import BytesIO
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 try:
@@ -35,7 +39,7 @@ SEN = Decimal("0.01")
 MAKS_BLOK = 200        # blok satu tanggal yang lebih panjang dari ini adalah daftar, bukan satu jurnal
 SELISIH_BULAT = Decimal("0.05")
 
-_KUNCI = re.compile(r"voucher|bukti|jurnal|journal|^je(_|$)|referen|^ref(_|$)|no_ref|dokumen|document|payment_id|transaction_id|^no$|^nomor$")
+_KUNCI = re.compile(r"voucher|bukti|jurnal|journal|^je(_|$)|referen|^reff?(_|$)|no_ref|dokumen|document|payment_id|transaction_id|^no$|^nomor$")
 _BUKAN_KUNCI = re.compile(r"tanggal|date|keterangan|description|nama|name|order|akun|account|type|tipe|jenis|lookup|check|notes?|bantu_di")
 _REF = re.compile(r"^(order_id|order_no|no_order|invoice.*|no_invoice|no_faktur)$")
 _ADJ = re.compile(r"\badj\b|adjust|penyesuaian|\bajp\b", re.I)
@@ -100,10 +104,10 @@ def _baris_sheet(b: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[int]]:
     kol = {h: i for i, h in enumerate(b["headers"])}
     m = b["mapping"]
     ambil = lambda sel, f: sel[kol[m[f]]] if f in m else ""
-    kunci = [h for h in b["headers"] if h not in b["kosong"] and _KUNCI.search(n := k.p.norm(h)) and not _BUKAN_KUNCI.search(n)]
+    kunci = [h for h in b["headers"] if h not in b["kosong"] and h != m.get("account") and _KUNCI.search(n := k.p.norm(h)) and not _BUKAN_KUNCI.search(n)]
     ref = next((h for h in b["headers"] if h not in b["kosong"] and _REF.match(k.p.norm(h))), None)
     bln = next((h for h in b["headers"] if h not in b["kosong"] and k.p.norm(h) in ("month", "bulan", "bln")), None)
-    bank = next((h for h in b["headers"] if h not in b["kosong"] and k.p.norm(h) in ("bank", "rekening", "bank_account", "akun_bank", "nama_bank", "book", "buku", "nama_buku")), None)
+    bank = next((h for h in b["headers"] if h not in b["kosong"] and k.p.norm(h) in ("bank", "rekening", "bank_account", "akun_bank", "nama_bank", "p_cash_bank", "cash_bank", "kas_bank", "petty_cash_bank", "book", "buku", "nama_buku")), None)
     if bln is None:
         bln = _kolom_bulan(b, kol)
     nama_akun = m.get("account_name") or next((h for h in b["headers"] if h not in b["kosong"] and h != m.get("account") and k.p.norm(h) in ("ket_coa", "keterangan_coa", "nama_coa", "ket_akun")), None)
@@ -125,6 +129,9 @@ def _baris_sheet(b: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[int]]:
                 nilai[sisi] = nilai[sisi + "_asli"] = NOL
                 galat.append(f'"{e}" is not a number')
         akun, tgl, ket, pihak = str(ambil(sel, "account")).strip(), _tanggal(ambil(sel, "date")), str(ambil(sel, "description")).strip(), str(ambil(sel, "party")).strip()
+        rekap = bool(_REKAP.match(_norm(ket)))
+        if rekap and tgl is None:   # baris jumlah di buku besar cetakan; isinya sudah ada di baris-baris di atasnya
+            continue
         if not nilai["debit"] and not nilai["credit"] and not galat:
             teks = [str(c) for c in sel if c and not isinstance(c, k.Angka)]
             if not akun and len(teks) == 1 or akun and tgl is None and len([c for c in sel if c]) == 1:
@@ -135,6 +142,9 @@ def _baris_sheet(b: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[int]]:
         if not akun and tgl is None and not ket:
             asing.append(r["row"])  # total / hitungan bantu di bawah tabel
             continue
+        if rekap:   # transaksi asli yang keterangannya "SUB TOTAL": pakai teks lain di baris itu
+            lain = [str(sel[i]).strip() for h, i in kol.items() if h.startswith("Column ") and i < len(sel) and not isinstance(sel[i], k.Angka)]
+            ket = max((x for x in lain if len(x) > 6), key=len, default="")
         # Nominal minus = sisi sebaliknya.
         d, c, da, ca = nilai["debit"], nilai["credit"], nilai["debit_asli"], nilai["credit_asli"]
         if d < 0:
@@ -149,6 +159,7 @@ def _baris_sheet(b: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[int]]:
     for a, r in zip(out, out[1:]):  # tanggal kosong pada baris lanjutan blok yang sama
         if r["date"] is None and a["blok"] == r["blok"]:
             r["date"] = a["date"]
+    _tanggal_dari_bulan(out)
     # Kode akun yang diketik sebagai angka: 0.11004101 = 000.11004101. Hanya kalau tulisan lainnya jauh lebih sering, namanya sama, dan hanya satu.
     sering = Counter((r["account"], _norm(r["name"])) for r in out if re.fullmatch(r"\d+\.\d+", r["account"]))
     if len(sering) > 1:
@@ -173,6 +184,35 @@ def _baris_sheet(b: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[int]]:
         for r in out:
             r["bulan"] = "-"
     return out, asing
+
+
+def _tanggal_dari_bulan(out: List[Dict[str, Any]]) -> None:
+    """Baris tanpa tanggal yang kolom Month-nya terisi: dipakai akhir bulan itu. Hanya kalau baris lain di sheet ini satu tahun yang sama."""
+    tahun = Counter(r["date"].year for r in out if r["date"])
+    if not tahun or tahun.most_common(1)[0][1] < 0.98 * sum(tahun.values()):
+        return
+    th = tahun.most_common(1)[0][0]
+    for r in out:
+        if r["date"] is None and r["account"] and re.fullmatch(r"0?[1-9]|1[0-2]", r["bulan"]):
+            r["date"] = r["tanggal_bulan"] = date(th, int(r["bulan"]), monthrange(th, int(r["bulan"]))[1])
+
+
+def _akun_dari_isi(b: Dict[str, Any], m: Dict[str, str]) -> Dict[str, str]:
+    """Kolom nomor akun yang judulnya tidak jelas ("NO" lalu "DESC"): dikenali dari isinya. Nomornya berpola 11.01.00.01 / 1-1001, berulang,
+    dan kolom sebelahnya selalu berisi nama yang sama untuk nomor yang sama."""
+    kol = {h: i for i, h in enumerate(b["headers"])}
+    baris = [r["cells"] for r in b["rows"] if r["cells"][kol[m["debit"]]] or r["cells"][kol[m["credit"]]]]
+    for h, i in kol.items():
+        if h in b["kosong"] or h in (m["debit"], m["credit"], m["date"]) or i + 1 >= len(b["headers"]):
+            continue
+        isi = [(c[i], _norm(c[i + 1])) for c in baris if c[i]]
+        if len(isi) < 20 or len(isi) < 0.8 * len(baris) or sum(bool(re.fullmatch(r"\d[\d]*([.\-][\dA-Za-z]+)+", x)) for x, _ in isi) < 0.95 * len(isi):
+            continue
+        nama = Counter(isi)
+        if len({x for x, _ in nama}) > 0.5 * len(isi) or sum(max(n for (y, _), n in nama.items() if y == x) for x in {x for x, _ in nama}) < 0.9 * len(isi):
+            continue
+        return {**{f: x for f, x in m.items() if x not in (h, b["headers"][i + 1])}, "account": h, "account_name": b["headers"][i + 1]}
+    return m
 
 
 def _kolom_bulan(b: Dict[str, Any], kol: Dict[str, int]) -> Optional[str]:
@@ -221,6 +261,11 @@ def _imbang(rs: List[Dict[str, Any]]) -> bool:
     return len(rs) > 1 and abs(_selisih(rs)) < SEN and any(r["debit"] for r in rs)
 
 
+def _pindah_sendiri(rs: List[Dict[str, Any]]) -> bool:
+    """Satu voucher yang semua barisnya berisi debit = kredit di akun yang sama, mis. barang pindah gudang."""
+    return len({r["account"] for r in rs}) == 1 and all(r["debit"] and r["debit"] == r["credit"] and r["date"] and not r["galat"] for r in rs)
+
+
 def _kelompok(rs, kunci: Callable) -> "OrderedDict[Any, List[Dict[str, Any]]]":
     g: "OrderedDict[Any, List[Dict[str, Any]]]" = OrderedDict()
     for r in rs:
@@ -230,6 +275,7 @@ def _kelompok(rs, kunci: Callable) -> "OrderedDict[Any, List[Dict[str, Any]]]":
     return g
 
 
+_REKAP = re.compile(r"(sub ?total|total|jumlah|opening balance|ending balance|saldo (awal|akhir))( transactions?| transaksi)?$")
 _MUTASI = re.compile(r"\bmu[tr]asi\b", re.I)          # "Mutasi Transaksi Petty Cash - Omah": baris total di akhir buku kas / bank (juga salah ketik "murasi")
 _BUKU_KAS = re.compile(r"\b(bank|kas|cash|pett?y)\b", re.I)
 
@@ -319,6 +365,34 @@ class _Susun:
             self.sisa = [r for r in self.sisa if not any(r is x for x in rs)]
         self.jurnal += [dict(rows=rs, how="bank", note=ct) for rs, ct in hasil]
 
+    def rekap_bank(self) -> None:
+        """Buku bank satu sisi yang total bulannya ditulis dalam satu baris berisi debit DAN kredit ("ADJ BANK BNI": masuk 80 jt, keluar 16 jt).
+        Dalam satu bagian dan satu nilai kolom Bank, akun total itu hanya muncul di baris totalnya. Dipakai hanya kalau totalnya tiap bulan persis
+        menutup transaksinya. Tiap transaksi menjadi jurnal sendiri dengan lawan akun bank itu."""
+        hasil, pakai = [], set()
+        for (_, nama), rs in _kelompok(self.sisa, lambda r: (r["bagian"], r["bank"]) if r["bank"] and r["date"] and r["account"] else None).items():
+            akun = [r for r in rs if (n := _norm(r["name"])) and (nama.startswith(n) or n.startswith(nama))]
+            kode = Counter(r["account"] for r in akun).most_common(1)
+            tot = [r for r in rs if kode and r["account"] == kode[0][0]]
+            if not any(r["debit"] and r["credit"] for r in tot):
+                continue
+            bulan = lambda r: r["bulan"].lstrip("0") if r["bulan"] not in ("", "-") else str(r["date"].month)
+            per: Dict[str, List[List[Dict[str, Any]]]] = defaultdict(lambda: [[], []])
+            for r in rs:
+                per[bulan(r)][0 if r["account"] == kode[0][0] else 1].append(r)
+            for t, isi in per.values():
+                if len(t) != 1 or not isi or any(bool(r["debit"]) == bool(r["credit"]) or r["galat"] for r in isi):
+                    continue
+                t = t[0]
+                if max(abs(t["da"] - sum((r["ca"] for r in isi), NOL)), abs(t["ca"] - sum((r["da"] for r in isi), NOL))) >= SELISIH_BULAT:
+                    continue
+                pakai |= {id(t), *map(id, isi)}
+                for r in isi:
+                    lawan = dict(r, account=t["account"], name=t["name"], debit=r["credit"], credit=r["debit"], da=r["ca"], ca=r["da"], galat=[])
+                    hasil.append(([r, lawan], f"The file has one side only. The other side is {t['name']}, from its monthly total on row {t['row']}."))
+        self.sisa = [r for r in self.sisa if id(r) not in pakai]
+        self.jurnal += [dict(rows=rs, how="bank", note=ct) for rs, ct in hasil]
+
     def nomor(self) -> None:
         judul = OrderedDict((h, None) for r in self.sisa for h in r["kunci"])
         nilai = []
@@ -331,6 +405,8 @@ class _Susun:
         for _, _, h in sorted(nilai, key=lambda x: (-x[0], -x[1])):
             hasil = []
             for v, rs in _kelompok(self.sisa, lambda r: r["kunci"].get(h) or None).items():
+                if _pindah_sendiri(rs):
+                    hasil.append((rs, "number", "Moved within the same account (for example between two stores), so the balance does not change."))
                 if not _imbang(rs):
                     continue
                 hari = _kelompok(rs, lambda r: r["date"])
@@ -383,6 +459,7 @@ def susun(rows: List[Dict[str, Any]], dobel: Optional[List[Any]] = None) -> List
     if dobel is not None:
         dobel += s.dobel
     s.bank()
+    s.rekap_bank()
     s.nomor()
     s.blok()
     bagian = lambda f: (lambda r: None if (x := f(r)) is None else (r["bagian"], x))
@@ -421,6 +498,16 @@ def _rentang(nomor: List[int]) -> str:
     return ", ".join(out[:12]) + (f" and {len(out) - 12} more" if len(out) > 12 else "")
 
 
+_LABA_BERJALAN = re.compile(r"(profit|laba) ?(&|/|and|dan)? ?(loss|rugi)?.*(current|berjalan)|current (year|period) earnings?|(ikhtisar|summary of) (laba|profit)", re.I)
+_PENUTUP = re.compile(r"\bpost p ?/ ?l\b|\bclosing (entry|entries|journal|p ?/? ?l)\b|(jurnal|ayat) penutup|tutup buku", re.I)
+
+
+def _penutup(rs: List[Dict[str, Any]]) -> bool:
+    """Jurnal penutup: laba bulan itu dipindah ke akun laba berjalan. Aplikasi menghitung laba berjalan sendiri, jadi jurnal ini akan membuat
+    laba terhitung dua kali. Keterangannya harus menyebut penutupan DAN salah satu akunnya akun laba berjalan."""
+    return len(rs) <= 60 and any(_LABA_BERJALAN.search(r["name"]) for r in rs) and all(_PENUTUP.search(r["desc"]) for r in rs)
+
+
 def _jadi(j: Dict[str, Any], sheet: str, adj_sheet: bool) -> Dict[str, Any]:
     rs = j["rows"]
     baris = [dict(r, d=r["da"].quantize(SEN), c=r["ca"].quantize(SEN)) for r in rs]
@@ -433,6 +520,9 @@ def _jadi(j: Dict[str, Any], sheet: str, adj_sheet: bool) -> Dict[str, Any]:
             x["d"] -= beda
         else:
             x["c"] += beda
+    if any(r["d"] and r["c"] for r in baris) and j["how"] != "open" and (_pindah_sendiri(rs) or not all(r["d"] and r["c"] for r in baris)):
+        # Baris berisi debit dan kredit sekaligus di jurnal yang seimbang: dua baris, nilainya tetap.
+        baris = [x for r in baris for x in ([dict(r, c=NOL), dict(r, d=NOL)] if r["d"] and r["c"] else [r])]
     d, c = sum((r["d"] for r in baris), NOL), sum((r["c"] for r in baris), NOL)
     tgl = [r["date"] for r in rs if r["date"]]
     galat = list(OrderedDict.fromkeys(f"Row {r['row']}: {g}." for r in rs for g in r["galat"]))
@@ -456,6 +546,7 @@ def _jadi(j: Dict[str, Any], sheet: str, adj_sheet: bool) -> Dict[str, Any]:
     ref = list(OrderedDict.fromkeys(r["ref"] for r in rs if r["ref"]))
     catatan = [f"Sheet {sheet}, row {_rentang([r['row'] for r in rs])}", *([f"Voucher {', '.join(nomor[:3])}"] if nomor else []), *([f"Ref {', '.join(ref[:3])}"] if ref else []), *([j["note"]] if j["note"] else []),
                *([f"Debit and credit differ by {abs(beda):.2f} in the file; the largest line was rounded."] if bulat else []),
+               *([f"No date in the file on row {_rentang([r['row'] for r in rs if r.get('tanggal_bulan')])}; the end of its month is used."] if any(r.get("tanggal_bulan") for r in rs) else []),
                *(f"The file writes account {r['kode_salah']} on row {r['row']}; {r['account']} is used." for r in rs if r.get("kode_salah")),
                *(f"The file has {r['tahun_salah']:%d %b %Y} on row {r['row']}. The Month column and the other rows say {r['date']:%Y}, so {r['date']:%Y} is used." for r in rs if r.get("tahun_salah"))]
     return dict(
@@ -463,7 +554,8 @@ def _jadi(j: Dict[str, Any], sheet: str, adj_sheet: bool) -> Dict[str, Any]:
         reference=(nomor or [None])[0], is_adjustment=adj, adjustment_category=next((x for x, pola in _KATEGORI if re.search(pola, teks, re.I)), "Other") if adj else None,
         lines=[dict(account_code=r["account"], account_name=r["name"] or None, description=" - ".join(OrderedDict.fromkeys(x for x in (r["desc"].strip(" -"), r["party"]) if x)) or None,
                     debit=float(r["d"]), credit=float(r["c"]), **({"party": r["party"][:200]} if r["party"] else {}), cost_center=r["dim"].get("cost_center"), **{x: r["dim"][x] for x in ("branch", "department", "project") if x in r["dim"]}) for r in baris],
-        total_debit=float(d), total_credit=float(c), balanced=not galat, errors=galat, month_blank=_rentang([r["row"] for r in rs if not r["bulan"]]) or None, notes=" | ".join(catatan), sheet=sheet, first_row=rs[0]["row"], how=j["how"])
+        total_debit=float(d), total_credit=float(c), balanced=not galat, errors=galat, month_blank=_rentang([r["row"] for r in rs if not r["bulan"]]) or None, notes=" | ".join(catatan), sheet=sheet, first_row=rs[0]["row"], how=j["how"],
+        **({"closing_entry": True} if _penutup(rs) else {}))
 
 
 def sidik(groups: List[Dict[str, Any]]) -> None:
@@ -488,6 +580,8 @@ def _calon(raw: bytes, filename: str, hanya: Optional[Callable[[str], bool]]) ->
         tersembunyi = str(b["reason"] or "").startswith("Hidden")
         if b["rows"] and not tersembunyi and b["module"] != "journal-entry":  # nama sheet "Bank"/"Kas" pun bisa berisi jurnal
             m = k.cocokkan("journal-entry", b["headers"], b["kosong"])
+            if "account" not in m and {"date", "debit", "credit"} <= set(m):
+                m = _akun_dari_isi(b, m)
             if {"date", "account", "debit", "credit"} <= set(m):
                 b = {**b, "mapping": m, "module": "journal-entry"}
         b = _satu_nominal(b) if b["rows"] and b["module"] == "journal-entry" else b
@@ -507,13 +601,50 @@ def _calon(raw: bytes, filename: str, hanya: Optional[Callable[[str], bool]]) ->
     return calon, ringkas
 
 
+_TAHUN = re.compile(r"(?<!\d)20\d\d(?!\d)")
+
+
+def nama_sheet(raw: bytes) -> List[str]:
+    """Nama sheet yang tampak, dibaca cepat dari daftar isi .xlsx tanpa membuka isinya. [] bila bukan .xlsx."""
+    try:
+        with zipfile.ZipFile(BytesIO(raw)) as z:
+            teks = z.read("xl/workbook.xml").decode("utf-8", errors="replace")
+    except (zipfile.BadZipFile, KeyError, RuntimeError):
+        return []
+    tag = re.findall(r"<(?:\w+:)?sheet\s[^>]*>", teks)
+    return [unescape(n.group(1)) for t in tag if not re.search(r'state="(hidden|veryHidden)"', t) and (n := re.search(r'\bname="([^"]*)"', t))]
+
+
+def tahun_sheet(nama: str) -> Optional[int]:
+    t = _TAHUN.findall(str(nama))
+    return int(t[-1]) if t else None
+
+
+def _baca_tahun_terbaru(raw: bytes, filename: str) -> Optional[Tuple[Any, Any, int]]:
+    """File multi-tahun (GL 2024, GL 2025, GL 2026): hanya tahun terakhir yang berisi. Saldo tahun-tahun sebelumnya sudah masuk lewat saldo awal
+    di Trial Balance tahun terakhir; menjurnalkannya lagi membuat semua saldo dobel. None = file ini bukan multi-tahun."""
+    nama = [n for n in nama_sheet(raw) if sheet_jurnal(n)]
+    tahun = sorted({t for n in nama if (t := tahun_sheet(n))}, reverse=True)
+    if len(tahun) < 2:
+        return None
+    for th in tahun:
+        calon, ringkas = _calon(raw, filename, lambda n, th=th: sheet_jurnal(n) and tahun_sheet(n) in (None, th))
+        if any(not _ADJ.search(x[0]["sheet"]) for x in calon):
+            for x in ringkas:
+                if sheet_jurnal(x["sheet"]) and (t := tahun_sheet(x["sheet"])) and t != th and x["reason"] == HANYA_GL_ADJ:
+                    x["reason"] = f"{t} is an earlier year. Its balances come in through the opening balance of {th}." if t < th else f"No journals for {t} yet."
+            return calon, ringkas, th
+    return None
+
+
 def baca(raw: bytes, filename: str, pilihan: Optional[List[str]] = None) -> Dict[str, Any]:
     """{"groups": [...], "sheets": [{sheet, used, rows, journals, problems, debit, credit, reason}]}. ValueError bila tidak ada jurnal.
     `pilihan` = nama sheet yang dipilih pengguna; menggantikan aturan nama GL / ADJ."""
     # Sheet jurnal saja yang dibuka isinya (buku kerja besar: jauh lebih cepat). Kalau tidak ada yang cocok, semua sheet dibaca.
     dicari = {_norm(x) for x in pilihan or []}
     pilih = (lambda n: _norm(n) in dicari) if pilihan else sheet_jurnal
-    calon, ringkas = _calon(raw, filename, pilih)
+    terbaru = None if pilihan else _baca_tahun_terbaru(raw, filename)
+    calon, ringkas = terbaru[:2] if terbaru else _calon(raw, filename, pilih)
     if not calon and not pilihan:
         calon, ringkas = _calon(raw, filename, None)
     # Hanya sheet jurnal. File CSV, atau file dengan satu sheet berisi jurnal, tidak perlu bernama GL.
@@ -559,7 +690,7 @@ def baca(raw: bytes, filename: str, pilihan: Optional[List[str]] = None) -> Dict
             continue
         adj = bool(_ADJ.search(info["sheet"].replace("_", " ")))
         dobel: List[Any] = []
-        hasil = [_jadi(j, info["sheet"], adj) for j in susun(rows, dobel)]
+        hasil = [_jadi(j, info["sheet"], adj) for j in susun(rows, dobel) if any(abs(r["da"]) >= SEN or abs(r["ca"]) >= SEN for r in j["rows"])]   # sisa pecahan sen bukan jurnal
         n_buku = sum(g["how"] == "book" for g in hasil)
         n_bank = sum(g["how"] == "bank" for g in hasil)
         info.update(used=True, journals=len(hasil), problems=sum(bool(g["errors"]) for g in hasil))

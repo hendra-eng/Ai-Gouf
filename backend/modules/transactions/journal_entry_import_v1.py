@@ -63,7 +63,7 @@ from ..api_response import gagal, sukses
 from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
 from .. import document_files
-from . import je_companion_v1, je_workbook
+from . import je_companion_v1, je_file, je_workbook
 from . import duplicate_guard as ganda, newer_version as versi
 from .journal_entry_v1 import _require_level_v1  # dependency level-3 yang sama, hindari duplikasi
 from .sales_import_v1 import (  # algoritma baca-file & signature SAMA PERSIS, tidak ada alasan duplikasi
@@ -75,7 +75,6 @@ from .sales_import_v1 import (  # algoritma baca-file & signature SAMA PERSIS, t
     _hash_baris,
     _label_periode,
     _nama_sheet_excel,
-    _pastikan_xlsx,
     _parse_angka,
     _parse_tanggal,
     _periode_filter_dari_nama_file,
@@ -756,10 +755,11 @@ def _saring_periode_nama_file(groups: List[Dict[str, Any]], mapping_rules: Dict[
 # 3) Tanpa template: baca otomatis (je_workbook) + cocokkan dengan jurnal yang sudah pernah masuk
 # ============================================================
 
+PENUTUP = "the app (closing entry, the app moves profit to equity itself)"
+
+
 def _baca_otomatis(content: bytes, filename: str, pilihan: Optional[List[str]] = None) -> Dict[str, Any]:
-    if filename.lower().endswith(".xls") and content.lstrip()[:1] != b"<":
-        content, filename = _pastikan_xlsx(content), filename + "x"
-    return je_workbook.baca(content, filename, pilihan)
+    return je_workbook.baca(content, filename, pilihan)   # sudah lewat je_file.ke_xlsx
 
 
 def _tanda_akun(tgl: Any, lines: List[Dict[str, Any]]) -> Tuple[str, Tuple[str, ...]]:
@@ -982,9 +982,10 @@ async def upload_journal_entry_import(
 
     otomatis: Optional[Dict[str, Any]] = None
     sudah_masuk, lewat, disimpan = 0, [], 0
-    if cocok is None and file_type != "PDF":
+    if cocok is None:
         try:
-            otomatis = await run_in_threadpool(_baca_otomatis, content, file.filename or "file", pilihan or None)
+            content, nama_baca = await run_in_threadpool(je_file.ke_xlsx, content, file.filename or "file")   # .ods, .xlsb, PDF, dst. -> .xlsx
+            otomatis = await run_in_threadpool(_baca_otomatis, content, nama_baca, pilihan or None)
             otomatis["groups"], lewat, disimpan = await run_in_threadpool(_saring_sudah_masuk, otomatis["groups"], management_client_id)
             sudah_masuk = len(lewat)
             if not otomatis["groups"] and disimpan:
@@ -1057,7 +1058,7 @@ async def upload_journal_entry_import(
         await run_in_threadpool(_nomori, groups, management_client_id)
         template["mapping_rules"]["already_uploaded"] = sudah_masuk
         # Sheet COA dan TB di file yang sama: untuk akun baru, saldo awal, dan pencocokan (bukan jurnal).
-        template["mapping_rules"]["companion"] = await run_in_threadpool(je_companion_v1.baca_aman, content, file.filename or "file")
+        template["mapping_rules"]["companion"] = await run_in_threadpool(je_companion_v1.baca_aman, content, nama_baca)
 
     # Kode akun di file boleh kode tampilan (Source Account Code, migration 50) -> disimpan sebagai acc_no.
     ke_acc_no = {kode.lower(): acc for acc, kode in dbc.peta_kode_tampil(management_client_id).items()}
@@ -1134,7 +1135,10 @@ async def upload_journal_entry_import(
                 catatan.append(f"{dbc.JE_COA_NOTE_PREFIX}: " + ", ".join(sorted(masalah_coa)) + ".")
             if g.get("month_blank"):
                 catatan.append(dbc.je_catatan_bulan_kosong(g["month_blank"]))
-            valid = bool(g.get("balanced")) and bool(no) and tgl is not None and not masalah_coa and not g.get("month_blank")
+            penutup = bool(g.get("closing_entry"))   # tidak dibuat, tetapi tetap bisa dikembalikan pengguna (Put back)
+            if penutup:
+                catatan.insert(0, f"{dbc.JE_LEFT_OUT_PREFIX} by {PENUTUP}")
+            valid = bool(g.get("balanced")) and bool(no) and tgl is not None and not masalah_coa and not g.get("month_blank") and not penutup
             hasil.append({
                 "row_no": i,
                 "tanggal": tgl,
@@ -1154,7 +1158,8 @@ async def upload_journal_entry_import(
                     "source_type": g.get("source_type"),
                     "currency": currency,
                     "notes": g.get("notes") or None,
-                    **{k: g[k] for k in ("auto_number", "fingerprint", "reference", "is_adjustment", "adjustment_category", "month_blank") if g.get(k)},
+                    **{k: g[k] for k in ("auto_number", "fingerprint", "reference", "is_adjustment", "adjustment_category", "month_blank", "closing_entry") if g.get(k)},
+                    **({"left_out": PENUTUP} if penutup else {}),
                     # Masalah dari pembacaan otomatis tidak hilang walau debit = kredit (cek ulang COA menghitung ulang validitas).
                     **({"blocked": True} if g.get("auto_number") and g.get("errors") else {}),
                     "lines": json.loads(json.dumps(g.get("lines") or [], default=str)),
@@ -1164,7 +1169,8 @@ async def upload_journal_entry_import(
 
     baris = await run_in_threadpool(_susun_baris_staging)
     rows_valid = sum(1 for b in baris if b["is_valid"])
-    rows_invalid = len(baris) - rows_valid
+    n_penutup = sum(1 for b in baris if b["payload"].get("left_out"))
+    rows_invalid = len(baris) - rows_valid - n_penutup
     n_bulan_kosong = sum(1 for b in baris if b["payload"].get("month_blank"))
     duplicate_count = sum(1 for b in baris if b["is_duplicate_candidate"])
     tanggal_ada = sorted(b["tanggal"] for b in baris if b["tanggal"])
@@ -1261,6 +1267,7 @@ async def upload_journal_entry_import(
             + (f"{len(akun_tidak_cocok)} account code(s) in {baris_coa_bermasalah} journal entries are not in the Chart of Accounts -- match them in Source Data before creating journals. " if akun_tidak_cocok else "")
             + (f"{baris_aset} journal line(s) touch fixed asset accounts -- " + ("match them to the asset register in Source Data (Match Assets) before creating journals. " if dbc.JE_ASSET_MATCH_REQUIRED else "review them against the asset register in Source Data. ") if baris_aset else "")
             + (f"{n_bulan_kosong} journal entries have a blank Month in the file -- decide in Source Data whether to create them. " if n_bulan_kosong else "")
+            + (f"{n_penutup} closing entries were left out, because the app moves profit to equity itself. " if n_penutup else "")
             + (f"{info_periode['dilewati']} entries outside {info_periode['label']} (from the file name) were skipped. " if info_periode and info_periode["dilewati"] else "")
             + "Open Source Data and click Create Journal to create them."
         ),

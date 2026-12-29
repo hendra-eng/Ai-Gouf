@@ -14,7 +14,8 @@ import re
 from typing import Any, Dict, Iterable, Optional, Set
 
 _I = re.I
-_BUKAN_KAS = re.compile(r"receivable|piutang|advance|uang muka|kas ?bon|prepa|dibayar di ?muka|loan|pinjaman|interest|\bbunga\b|charge|deposit|jaminan|escrow|tax|pajak", _I)
+_AR = r"\ba ?/ ?r\b|^\s*ar\s*(-|$)"      # "A/R - City Ledger", "AR - Transferred to Mandiri"
+_BUKAN_KAS = re.compile(_AR + r"|\ba ?/ ?[pe]\b|receivable|piutang|advance|uang muka|kas ?bon|prepa|dibayar di ?muka|loan|pinjaman|interest|\bbunga\b|charge|deposit|jaminan|escrow|tax|pajak", _I)
 _KAS = re.compile(
     r"\bcash\b|\bkas\b|\bbank\b|\brekening\b|\bpetty\b|\bcashier\b|\bkasir\b|"
     r"\b(bca|bni|bri|mandiri|bsi|btn|cimb|permata|danamon|bjb|niaga|victoria|ocbc|uob|maybank|panin|bukopin|dbs|jenius|bpd)\b|"
@@ -24,10 +25,10 @@ _BUKAN_DEPOSITO = re.compile(r"bunga|interest|pajak|tax|jaminan|receivable|piuta
 _KEPALA_KAS = re.compile(r"\bcash\b|\bkas\b", _I)
 
 _ASET = (
-    (re.compile(r"accum\w*\.? (dep|amor)|akum\w*\.? (peny|dep|amor)", _I), "std_asset_noncurrent_ppe_accum_depreciation"),
+    (re.compile(r"accum\w*\.? (dep|amor)|\bacc\w{0,3}\.? (depr|dep\b|amor)|akum\w*\.? (peny|dep|amor)", _I), "std_asset_noncurrent_ppe_accum_depreciation"),
     (re.compile(r"goodwill|intangible|tak berwujud|trademark|patent|software licen", _I), "std_asset_noncurrent_intangible"),
     (re.compile(r"^\s*(investasi|investment)\b|setoran saham", _I), "std_asset_noncurrent_investment"),
-    (re.compile(r"receivable|piutang", _I), None),   # dibagi lagi di bawah
+    (re.compile(_AR + r"|receivable|piutang", _I), None),   # dibagi lagi di bawah
     (re.compile(r"inventor|persediaan|\bstock\b|\bstok\b", _I), "std_asset_current_inventory"),
     (re.compile(r"tax(?!i)|pajak|\bppn\b|\bpph\b|\bvat\b", _I), "std_asset_current_tax"),
     (re.compile(r"prepa|dibayar di ?muka|advance|uang muka|kas ?bon", _I), "std_asset_current_prepayment"),
@@ -40,10 +41,10 @@ _LIABILITAS = (
     (re.compile(r"long.?term|jangka panjang", _I), "std_liability_noncurrent_borrowing"),
     (re.compile(r"\bloans?\b|borrowing|pinjaman|(hutang|utang) +(bank|bpr|bpd|lpd|koperasi)|bank (loan|debt)|obligasi|overdraft", _I), "std_liability_current_borrowing"),
     (re.compile(r"tax(?!i)|pajak|\bppn\b|\bpph\b|\bvat\b", _I), "std_liability_current_tax"),
-    (re.compile(r"accru|akru|masih harus dibayar|\bymh\b|bpjs|salary|gaji|dividend|dividen", _I), "std_liability_current_accrued"),
+    (re.compile(r"\ba ?/ ?e\b|accru|akru|masih harus dibayar|\bymh\b|bpjs|salary|gaji|dividend|dividen", _I), "std_liability_current_accrued"),
     (re.compile(r"deposit|unearned|deferred|diterima di ?muka|uang muka", _I), "std_liability_current_deferred_revenue"),
-    (re.compile(r"(account|trade|vendor|supplier)s? payable|(hutang|utang) (usaha|dagang|vendor|supplier|pemasok)", _I), "std_liability_current_payable_trade"),
-    (re.compile(r"payable|hutang|utang", _I), "std_liability_current_payable"),
+    (re.compile(r"\ba ?/ ?p ?-? ?trade|(account|trade|vendor|supplier)s? payable|(hutang|utang) (usaha|dagang|vendor|supplier|pemasok)", _I), "std_liability_current_payable_trade"),
+    (re.compile(r"\ba ?/ ?p\b|payable|hutang|utang", _I), "std_liability_current_payable"),
 )
 _EKUITAS = (
     (re.compile(r"current year|tahun berjalan|current period|profit ?/ ?loss|ikhtisar|income summary", _I), "std_equity_current_period_earnings"),
@@ -145,7 +146,7 @@ def tebak(c: Dict[str, Any], awalan: Iterable[str] = ()) -> Optional[str]:
             if pola.search(nama):
                 if kode:
                     return kode
-                if re.search(r"shareholder|pemegang saham|related|afiliasi|director|direksi", nama, _I):
+                if re.search(r"shareholder|pemegang saham|related|afiliasi|istimewa|berelasi|director|direksi", nama, _I):
                     return "std_asset_current_receivable_related_party"
                 lain = re.search(r"employee|karyawan|staff|other|lain|tax|pajak|interest|bunga", nama, _I)
                 return "std_asset_current_receivable" if lain else "std_asset_current_receivable_trade"
