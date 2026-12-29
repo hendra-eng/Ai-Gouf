@@ -540,7 +540,7 @@ export interface JeCoaUnmatchedAccount {
   /** Kode akun persis seperti tertulis di file. */
   code: string;
   /** missing = tidak ada di COA; inactive = ada tapi nonaktif. */
-  reason: 'missing' | 'inactive';
+  reason: 'missing' | 'inactive' | 'conflict';
   /** Nama akun di file (bisa kosong). */
   name: string;
   je_count: number;
@@ -592,7 +592,8 @@ export interface JeCompanionLine { acc_no: string; name: string; net: number }
 export interface JeCompanionDiff { code: string; name: string; file: number; app: number; difference?: number }
 export type JeOpeningStatus = 'ready' | 'matched' | 'different' | 'draft' | 'has_history' | 'mid_year' | 'accounts_missing' | 'no_retained_earnings' | 'not_balanced';
 export interface JeCompanion {
-  accounts: { sheet: string; total: number; matched: { code: string; name: string; acc_no: string; account_name: string }[]; missing: { code: string; name: string; type: string; classification: string; used: boolean }[]; no_type: string[]; guessed?: boolean } | null;
+  accounts: { sheet: string; total: number; matched: { code: string; name: string; acc_no: string; account_name: string }[]; missing: { code: string; name: string; type: string; classification: string; used: boolean; conflict?: string | null; existing?: { acc_no: string; code: string; name: string } | null }[]; no_type: string[]; guessed?: boolean } | null;
+  types?: { sheet: string; guessed: boolean; rows: { code: string; name: string; acc_no: string; file_type: string; file_group: string; app_type: string; app_group: string | null }[] } | null;
   opening: { sheet: string; label: string | null; fiscal_year: number; as_of: string; status: JeOpeningStatus; lines: JeCompanionLine[]; moved: number; difference: number; total_debit: number;
     unknown: { code: string; name: string; amount: number }[]; existing: { id: string; status: string; fiscal_year: number; as_of: string } | null; differences: JeCompanionDiff[] } | null;
   check: { sheet: string; period: string; as_of: string; matched: number; differences: JeCompanionDiff[]; not_posted: number; undecided: number; with_opening: boolean } | null;
@@ -611,6 +612,13 @@ export async function matchJeCompanionAccounts(sourceFileId: string): Promise<{ 
 
 export async function addJeCompanionAccounts(sourceFileId: string, codes: string[]): Promise<{ added: number; rejected: string[] }> {
   const r = await post<{ added: number; rejected: string[] }>(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/companion/accounts`, { codes });
+  notifyJeChanged();
+  return r;
+}
+
+/** Samakan jenis dan kelompok akun dengan sheet COA. Jurnal dan laba bersih tidak berubah. */
+export async function alignJeCompanionTypes(sourceFileId: string, codes: string[]): Promise<{ changed: number }> {
+  const r = await post<{ changed: number }>(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/companion/types`, { codes });
   notifyJeChanged();
   return r;
 }

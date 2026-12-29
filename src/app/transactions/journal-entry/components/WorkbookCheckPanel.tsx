@@ -11,7 +11,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, CircleDashed, Loader2 } from 
 import { btnOutline, btnPrimary } from '@/components/arap/arapSalesUi';
 import { fmtDate, rupiah } from '@/lib/receivablesPayablesStore';
 import { COA_CHANGED_EVENT } from '@/lib/coaStore';
-import { addJeCompanionAccounts, matchJeCompanionAccounts, getJeCompanion, postJeCompanionOpening, type JeCompanion, type JeCompanionDiff } from '@/lib/journalEntryStore';
+import { addJeCompanionAccounts, alignJeCompanionTypes, matchJeCompanionAccounts, getJeCompanion, postJeCompanionOpening, type JeCompanion, type JeCompanionDiff } from '@/lib/journalEntryStore';
 
 type Nada = 'ok' | 'todo' | 'idle';
 const th = 'whitespace-nowrap border-y border-neutral-800 px-3 py-2 font-bold';
@@ -78,7 +78,9 @@ export default function WorkbookCheckPanel({ fileId, version, canEdit, onShowUnd
 
   const kosong = data && !data.accounts && !data.opening && !data.check;
   if (kosong) return null;
-  const { accounts: a, opening: o, check: c } = data ?? {};
+  const { accounts: a, opening: o, check: c, types: y } = data ?? {};
+  const bentrok = a?.missing.filter(m => m.conflict).length ?? 0;
+  const jenis = (x: string, g: string | null) => `${x.charAt(0)}${x.slice(1).toLowerCase()}${g ? `, ${g.toLowerCase()}` : ''}`;
   const putar = <Loader2 size={13} className="animate-spin" />;
 
   return (
@@ -103,13 +105,24 @@ export default function WorkbookCheckPanel({ fileId, version, canEdit, onShowUnd
           {a && (a.matched.length === 0 || a.missing.length + a.no_type.length > 0) && (a.missing.length === 0 && a.no_type.length === 0
             ? <Bagian nada="ok" judul="All accounts exist" teks={`The ${n(a.total)} accounts on sheet ${a.sheet} are in the Chart of Accounts.`} />
             : <Bagian nada={a.no_type.length > 0 || a.missing.some(m => m.used) ? 'todo' : 'idle'} judul={`${jamak(a.missing.length + a.no_type.length, 'account')} not in the Chart of Accounts`} labelRincian="Show accounts"
-                teks={<>{a.missing.some(m => m.used) ? 'Some of them have a balance in the Trial Balance. Add them so their journals and balances can be recorded.' : 'No balance in the Trial Balance. Add them only if you need them.'}{a.no_type.length > 0 && ` ${jamak(a.no_type.length, 'account')} without a type must be added by hand: ${a.no_type.slice(0, 6).join(', ')}.`}{a.guessed && a.missing.length > 0 && ' The sheet has no account type, so the type was read from the account number and the Trial Balance. Open Show accounts to check it first.'}</>}
+                teks={<>{a.missing.some(m => m.used) ? 'Some of them have a balance in the Trial Balance. Add them so their journals and balances can be recorded.' : 'No balance in the Trial Balance. Add them only if you need them.'}{a.no_type.length > 0 && ` ${jamak(a.no_type.length, 'account')} without a type must be added by hand: ${a.no_type.slice(0, 6).join(', ')}.`}{bentrok > 0 && <> <b className="font-semibold">{jamak(bentrok, 'number')} {bentrok === 1 ? 'is' : 'are'} used by a different account in the app</b>, for example {a.missing.find(m => m.conflict)!.code} is “{a.missing.find(m => m.conflict)!.conflict}”. The journals wait until you add the right accounts.</>}{a.guessed && a.missing.length > 0 && ' The sheet has no account type, so the type was read from the account number and the Trial Balance. Open Show accounts to check it first.'}</>}
                 aksi={a.missing.length > 0 && <button type="button" disabled={!canEdit || !!sibuk} title={canEdit ? undefined : 'Only a Supervisor or above can add accounts.'} onClick={() => jalan('akun', async () => { await addJeCompanionAccounts(fileId, a.missing.map(m => m.code)); window.dispatchEvent(new Event(COA_CHANGED_EVENT)); }, 'Accounts added')} className={a.missing.some(m => m.used) ? btnPrimary : btnOutline}>{sibuk === 'akun' && putar} Add {jamak(a.missing.length, 'account')}</button>}
                 rincian={a.missing.length > 0 && (
                   <table className="w-full min-w-[420px] text-xs">
-                    <thead><tr className="bg-neutral-300 text-left text-black"><th className={th}>Code</th><th className={th}>Name</th><th className={th}>Type</th></tr></thead>
-                    <tbody>{a.missing.map(m => <tr key={m.code} className="border-b border-neutral-200"><td className="px-3 py-2 font-medium">{m.code}</td><td className="px-3 py-2">{m.name}</td><td className="px-3 py-2 text-neutral-600">{m.classification}</td></tr>)}</tbody>
+                    <thead><tr className="bg-neutral-300 text-left text-black"><th className={th}>Code</th><th className={th}>Name</th><th className={th}>Type</th><th className={th}>What happens</th></tr></thead>
+                    <tbody>{a.missing.map(m => <tr key={m.code} className="border-b border-neutral-200"><td className="px-3 py-2 font-medium">{m.code}</td><td className="px-3 py-2">{m.name}</td><td className="px-3 py-2 text-neutral-600">{m.classification}</td><td className="px-3 py-2 text-neutral-600">{m.existing ? `Already in the app as ${m.existing.code}. Its number changes to ${m.code}.` : m.conflict ? `New account, kept apart from “${m.conflict}”` : 'New account'}</td></tr>)}</tbody>
                   </table>)} />)}
+
+          {y && y.rows.length > 0 && (
+            <Bagian nada="todo" judul={`${jamak(y.rows.length, 'account')} of a different type than in the file`} labelRincian="Show accounts"
+              teks={<>The type decides where an account stands in the reports, for example in gross profit or in other expenses. Net profit does not change.{y.guessed && ' This sheet has no account type, so the type was read from the account number and the Trial Balance. Check the list first.'}</>}
+              aksi={<button type="button" disabled={!canEdit || !!sibuk} title={canEdit ? undefined : 'Only a Supervisor or above can change accounts.'} className={btnOutline}
+                onClick={() => { if (window.confirm(`Use the type from sheet ${y.sheet} for ${jamak(y.rows.length, 'account')}?\n\nJournals and net profit stay the same. Gross profit, operating profit and the groups in the Balance Sheet can change.`)) void jalan('jenis', async () => { await alignJeCompanionTypes(fileId, y.rows.map(r => r.code)); window.dispatchEvent(new Event(COA_CHANGED_EVENT)); }, 'Account types changed'); }}>{sibuk === 'jenis' && putar} Use the types in the file</button>}
+              rincian={
+                <table className="w-full min-w-[620px] text-xs">
+                  <thead><tr className="bg-neutral-300 text-left text-black"><th className={th}>Account</th><th className={th}>In the app now</th><th className={th}>In the file</th></tr></thead>
+                  <tbody>{y.rows.map(r => <tr key={r.code} className="border-b border-neutral-200"><td className="px-3 py-2"><span className="mr-2 text-neutral-500">{r.code}</span>{r.name}</td><td className="px-3 py-2 text-neutral-600">{jenis(r.app_type, r.app_group)}</td><td className="px-3 py-2 font-medium">{jenis(r.file_type, r.file_group)}</td></tr>)}</tbody>
+                </table>} />)}
 
           {o && (() => {
             const tabel = (

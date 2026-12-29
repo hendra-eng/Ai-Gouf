@@ -13,6 +13,7 @@ salinannya di Documents. Semua pencocokan dihitung saat dibuka, jadi selalu meng
 """
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
@@ -78,20 +79,24 @@ def _isi(session, f: Any) -> Dict[str, Any]:
 _BERJALAN = ("current period earnings", "current year earnings", "laba tahun berjalan", "laba periode berjalan", "laba berjalan", "laba rugi tahun berjalan")
 
 
-def _akun(kid: str) -> Tuple[Dict[str, Dict[str, Any]], List[str], Optional[str], Dict[str, str]]:
-    """(kode huruf kecil -> {acc_no, name, klas, id}, akun laba berjalan, akun laba ditahan, acc_no -> id). Kode lama dan pemetaan
-    yang pernah disimpan di Match Accounts ikut dikenali."""
+def _nama_di_file(isi: Dict[str, Any]) -> Dict[str, str]:
+    return {a["code"]: a["name"] for a in [*(isi.get("tb") or {}).get("rows", []), *(isi.get("coa") or {}).get("accounts", [])] if a.get("name")}
+
+
+def _akun(kid: str, nama_file: Optional[Dict[str, str]] = None) -> Tuple[Dict[str, Dict[str, Any]], List[str], Optional[str], Dict[str, str], Dict[str, Dict[str, Any]]]:
+    """(kode DI FILE huruf kecil -> {acc_no, name, klas, id}, akun laba berjalan, akun laba ditahan, acc_no -> id, acc_no -> akun). Kode lama
+    dan pemetaan yang pernah disimpan di Match Accounts ikut dikenali. Kode klien menang atas nomor bawaan ZAFEB yang kebetulan sama, dan
+    nomor bawaan yang namanya beda dengan di `nama_file` tidak dianggap akun yang sama."""
     C = dbc.ManagementClientCoa
     with dbc.SessionLocal() as s:
         rows = s.query(C).filter(C.client_id == kid, C.deleted_at.is_(None)).order_by(C.acc_no).all()
         peta: Dict[str, Dict[str, Any]] = {}
         berjalan: List[str] = []   # bisa lebih dari satu: akun bawaan ZAFEB dan akun klien sendiri
         ditahan = None
-        for utama in (False, True):   # acc_no menang atas kode lama yang kebetulan sama
-            for c in rows:
-                k = str((c.acc_no if utama else c.source_acc_no) or "").strip().lower()
-                if k:
-                    peta[k] = dict(acc_no=str(c.acc_no), name=c.account_name or "", klas=(c.account_classification or "").upper(), id=str(c.id))
+        per_acc = {str(c.acc_no).lower(): dict(acc_no=str(c.acc_no), name=c.account_name or "", klas=(c.account_classification or "").upper(), id=str(c.id), code=(c.source_acc_no or "").strip() or str(c.acc_no),
+                                               head=c.account_head, sub=c.account_sub, std=c.standard_account_code) for c in rows}
+        peta.update(per_acc)
+        peta.update({a["code"].lower(): a for a in per_acc.values()})
         for c in rows:
             std = (c.standard_account_code or "").strip().lower() or coa_guess.tebak(
                 dict(standard_account_code=None, account_classification=c.account_classification, account_name=c.account_name, acc_no=c.acc_no)) or ""
@@ -99,11 +104,13 @@ def _akun(kid: str) -> Tuple[Dict[str, Dict[str, Any]], List[str], Optional[str]
                 berjalan.append(str(c.acc_no))
             elif std == "std_equity_retained_earnings":
                 ditahan = ditahan or str(c.acc_no)
+    for k in dbc.bentrok_kode_nama(kid, nama_file or {}):
+        peta.pop(k, None)
     for k, v in dbc.peta_alias_coa(kid).items():
-        t = peta.get(str(v["acc_no"]).lower())
+        t = per_acc.get(str(v["acc_no"]).lower())
         if t and k not in peta:
             peta[k] = t
-    return peta, berjalan, ditahan, {v["acc_no"]: v["id"] for v in peta.values()}
+    return peta, berjalan, ditahan, {v["acc_no"]: v["id"] for v in per_acc.values()}, per_acc
 
 
 def _akhir_bulan(t: date) -> date:
@@ -151,14 +158,67 @@ def _cocok_kode(kid: str, coa: Optional[Dict[str, Any]], tb: Optional[Dict[str, 
             for k, v in sorted(nama.items()) if ketemu.get(k.lower(), (None, False))[1]]
 
 
-def _ringkas_akun(coa: Optional[Dict[str, Any]], tb: Optional[Dict[str, Any]], peta: Dict[str, Dict[str, Any]], cocok: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+def _jenis(a: Dict[str, Any]) -> Optional[str]:
+    return a.get("classification") or jc.klasifikasi(a["type"])
+
+
+def _tujuan(a: Dict[str, Any], klas: str) -> Dict[str, Any]:
+    """Jenis, kelompok laporan, dan saldo normal yang benar untuk akun di sheet COA."""
+    kepala, std = jc.kepala(klas, a["category"]), _kode_standar(a["code"], a["name"], klas, a["category"])
+    tebakan = std or coa_guess.tebak(dict(standard_account_code=None, account_classification=klas, account_name=a["name"], acc_no=a["code"]))
+    if "noncurrent" in (tebakan or "") or coa_guess.kelompok(klas, a["name"], None).startswith("DEFERRED TAX"):
+        kepala = f"NON-CURRENT {klas}"
+    kontra = "contra" in jc.norm(a["type"]) or "kontra" in jc.norm(a["type"]) or klas == "ASSET" and (coa_guess.akumulasi(a["name"]) or coa_guess.akumulasi(a["category"]))
+    return dict(account_classification=klas, account_head=kepala, account_sub=coa_guess.kelompok(klas, a["name"], tebakan, kepala), standard_account_code=std,
+                normal_balance="DEBIT" if (klas in jc._DEBIT) != kontra else "CREDIT")
+
+
+_KATA = {g: re.compile(p, re.I) for g, p in {   # kata yang harus ada di nama akun kelompok neraca itu
+    "TRADE RECEIVABLES": r"piutang|receivable|tagihan", "OTHER RECEIVABLES": r"lain|other|karyawan|employee|staff|direksi|holder|pemegang|related|afiliasi|pinjaman|loan",
+    "PREPAYMENTS": r"muka|prepa|advance", "OTHER CURRENT ASSETS": r"lain|other|deposit|jaminan|muka|prepa|advance", "INVESTMENTS": r"invest", "INVENTORIES": r"persediaan|inventor|stok|stock|barang",
+    "TRADE PAYABLES": r"usaha|dagang|trade|payable|vendor|supplier|pemasok", "BORROWINGS": r"pinjaman|loan|kredit|bank|borrow", "TAX PAYABLES": r"pajak|\bpph\b|\bppn\b|tax", "DEFERRED TAX LIABILITY": r"tangguhan|deferred",
+    "SHARE CAPITAL": r"modal|capital|saham|share", "ADDITIONAL PAID-IN CAPITAL": r"tambahan|agio|additional|premium|paid", "RETAINED EARNINGS": r"laba|rugi|earning|profit", "OWNER DRAWINGS": r"prive|drawing|dividen|pemilik|owner",
+    "OTHER COMPREHENSIVE INCOME": r"komprehensif|comprehensive|\boci\b|revaluas|translat"}.items()}
+
+
+def _beda_jenis(coa: Optional[Dict[str, Any]], peta: Dict[str, Dict[str, Any]], per_acc: Dict[str, Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Akun yang sudah ada tetapi jenisnya, atau kelompoknya di neraca, berbeda dari sheet COA. Laba bersih tidak terpengaruh; yang berubah
+    letaknya di laporan (mis. bunga pinjaman di beban pokok). Neraca dan laba rugi tidak pernah ditukar otomatis."""
+    if not coa:
+        return None
+    hasil, dilihat = [], set()
+    for a in coa["accounts"]:
+        x, klas = peta.get(a["code"].lower()), _jenis(a)
+        if x is None or klas is None or x["acc_no"] in dilihat or (klas in jc.NERACA) != (x["klas"] in jc.NERACA) or klas in jc.NERACA and klas != x["klas"]:
+            continue
+        dilihat.add(x["acc_no"])
+        t = _tujuan(a, klas)
+        baru, lama = t["account_sub"], (x["sub"] or "").strip().upper()
+        if klas in jc.NERACA:
+            # Kelompok yang dipilih orang biasanya lebih teliti daripada tebakan dari nama; disarankan hanya kalau jelas bertentangan.
+            if baru == lama or lama not in _KATA or baru not in _KATA or _KATA[lama].search(a["name"]) or not _KATA[baru].search(a["name"]):
+                continue
+        elif klas == x["klas"]:
+            continue
+        hasil.append(dict(code=a["code"], name=a["name"], acc_no=x["acc_no"], file_type=klas, file_group=baru, app_type=x["klas"], app_group=lama or None))
+    return {"sheet": coa["sheet"], "guessed": any(a.get("guessed") for a in coa["accounts"]), "rows": hasil}
+
+
+def _ringkas_akun(kid: str, coa: Optional[Dict[str, Any]], tb: Optional[Dict[str, Any]], peta: Dict[str, Dict[str, Any]], cocok: List[Dict[str, Any]], per_acc: Dict[str, Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     if not coa and not cocok:
         return None
     if not coa:
         return {"sheet": tb["sheet"], "total": len(tb["rows"]), "matched": cocok, "missing": [], "no_type": []}
     lewat = {c["code"].lower() for c in cocok}
     dipakai = {r["code"].lower() for r in (tb or {}).get("rows", []) if r.get("opening") or any(r["closing"])}
-    baru = [{**a, "classification": a.get("classification") or jc.klasifikasi(a["type"]), "used": a["code"].lower() in dipakai} for a in coa["accounts"] if a["code"].lower() not in peta and a["code"].lower() not in lewat]
+    bentrok = dbc.bentrok_kode_nama(kid, {a["code"]: a["name"] for a in coa["accounts"]})
+    kode_file = {a["code"].lower() for a in coa["accounts"]}
+    per_nama: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for x in per_acc.values():
+        if x["code"].lower() not in kode_file:   # nama yang sama dengan kode lain: akunnya sudah ada, hanya nomornya yang berbeda
+            per_nama[jc.norm(x["name"])].append(x)
+    ada = lambda a: next(iter(z), None) if len(z := [x for x in per_nama.get(jc.norm(a["name"]), []) if x["klas"] == _jenis(a)]) == 1 else None  # noqa: E731
+    baru = [{**a, "classification": _jenis(a), "conflict": (bentrok.get(a["code"].lower()) or {}).get("name"), "existing": (lambda x: x and dict(acc_no=x["acc_no"], code=x["code"], name=x["name"]))(ada(a)), "used": a["code"].lower() in dipakai} for a in coa["accounts"] if a["code"].lower() not in peta and a["code"].lower() not in lewat]
     return {"sheet": coa["sheet"], "total": len(coa["accounts"]), "matched": cocok, "missing": [a for a in baru if a["classification"]],
             "no_type": [a["code"] for a in baru if not a["classification"]], "guessed": any(a.get("guessed") for a in baru)}
 
@@ -167,7 +227,7 @@ def _ringkas_awal(session, kid: str, tb: Optional[Dict[str, Any]], tahun_jurnal:
     """(ringkasan saldo awal, barisnya). Baris dipakai juga untuk pencocokan selama saldo awalnya belum diposting."""
     if not tb or not any(r.get("opening") for r in tb["rows"]):
         return None, []
-    peta, berjalan, ditahan, _ = akun
+    peta, berjalan, ditahan = akun[:3]
     awal = tb.get("first_month")
     tahun = int(awal[:4]) if awal else (tb["opening_year"] + 1 if tb.get("opening_year") else tahun_jurnal)
     if tahun is None:
@@ -181,7 +241,7 @@ def _ringkas_awal(session, kid: str, tb: Optional[Dict[str, Any]], tahun_jurnal:
         for b, c in session.query(ob.OBL, ob.COA).join(ob.COA, ob.COA.id == ob.OBL.coa_id).filter(ob.OBL.opening_balance_id == lama.id).all():
             ada[str(c.acc_no)] += Decimal(b.debit or 0) - Decimal(b.credit or 0)
         di_file = {l["acc_no"]: Decimal(str(l["net"])) for l in h["lines"]}
-        nama = {v["acc_no"]: v["name"] for v in peta.values()}
+        nama = {v["acc_no"]: v["name"] for v in akun[4].values()}
         hasil["existing"] = {"id": str(lama.id), "status": lama.status, "fiscal_year": lama.fiscal_year, "as_of": lama.as_of_date.isoformat()}
         hasil["differences"] = [dict(code=k, name=nama.get(k, ""), file=float(di_file.get(k, NOL)), app=float(ada.get(k, NOL)))
                                 for k in sorted({*ada, *di_file}) if abs(di_file.get(k, NOL) - ada.get(k, NOL)) >= 1]
@@ -211,15 +271,15 @@ def susun(session, f: Any) -> Dict[str, Any]:
     isi = _isi(session, f)
     coa, tb = isi.get("coa"), isi.get("tb")
     if not coa and not tb:
-        return {"accounts": None, "opening": None, "check": None}
-    akun = _akun(kid)
-    peta, berjalan, _, _ = akun
+        return {"accounts": None, "types": None, "opening": None, "check": None}
+    akun = _akun(kid, _nama_di_file(isi))
+    peta, berjalan, per_acc = akun[0], akun[1], akun[4]
     akhir = session.query(func.max(R.tanggal)).filter(R.source_file_id == f.id, R.deleted_at.is_(None)).scalar()
     awal, baris = _ringkas_awal(session, kid, tb, akhir.year if akhir else None, akun)
     cek = None
     if tb and akhir:
         sampai = _akhir_bulan(akhir)
-        saldo, belum = _saldo_aplikasi(session, kid, sampai, peta)
+        saldo, belum = _saldo_aplikasi(session, kid, sampai, per_acc)
         pakai_awal = bool(awal) and awal["status"] in ("ready", "draft", "accounts_missing", "not_balanced", "no_retained_earnings")
         if pakai_awal:
             for l in baris:
@@ -229,7 +289,7 @@ def susun(session, f: Any) -> Dict[str, Any]:
             tunda = session.query(func.count(R.id)).filter(R.source_file_id == f.id, R.deleted_at.is_(None), R.draft_id.is_(None), R.is_valid.is_(False),
                                                               ~func.coalesce(R.validation_notes, "").startswith(dbc.JE_LEFT_OUT_PREFIX)).scalar() or 0
             cek.update(sheet=tb["sheet"], as_of=sampai.isoformat(), not_posted=belum, undecided=int(tunda), with_opening=pakai_awal)
-    return {"accounts": _ringkas_akun(coa, tb, peta, _cocok_kode(kid, coa, tb, peta)), "opening": awal, "check": cek}
+    return {"accounts": _ringkas_akun(kid, coa, tb, peta, _cocok_kode(kid, coa, tb, peta), per_acc), "types": _beda_jenis(coa, peta, per_acc), "opening": awal, "check": cek}
 
 
 def _file(session, source_file_id: str) -> Any:
@@ -255,6 +315,30 @@ def _kode_standar(kode: str, nama: str, klas: str, kategori: str) -> Optional[st
     return dari_grup if (dari_nama or "").endswith("_other") and dari_grup and not dari_grup.endswith("_other") else None
 
 
+def _kosongkan_kode(kid: str, kode: str, per_acc: Dict[str, Dict[str, Any]], u: Dict[str, Any]) -> bool:
+    """Kode ini harus tampil sebagai kode akun dari file. Akun bawaan ZAFEB yang selama ini tampil dengan nomor itu diberi kode tampilan
+    "Z<nomor>"; nomor aslinya, isinya, dan pemakaiannya di pengaturan tidak berubah. False kalau akun itu sudah punya transaksi."""
+    x = next((v for v in per_acc.values() if v["code"].lower() == kode.lower()), None)
+    if x is None:
+        return True
+    with dbc.SessionLocal() as s:
+        terpakai = s.execute(text("SELECT 1 FROM gl_entries WHERE client_id = :c AND account_code = :a LIMIT 1"), {"c": kid, "a": x["acc_no"]}).first() is not None or s.query(L.id).join(D, D.id == L.draft_id).filter(
+            D.management_client_id == kid, D.deleted_at.is_(None), L.deleted_at.is_(None), L.account_code == x["acc_no"]).first() is not None
+    if terpakai or dbc.update_management_client_coa(x["id"], {"source_acc_no": f"Z{x['acc_no']}"}, updated_by=u.get("id")) is None:
+        return False
+    x["code"] = f"Z{x['acc_no']}"
+    return True
+
+
+def _nomor_kosong(per_acc: Dict[str, Dict[str, Any]], sub: str, kode: str) -> str:
+    """Nomor ZAFEB berikutnya di kelompok yang sama, untuk akun yang kode filenya sudah dipakai sebagai nomor bawaan akun lain."""
+    angka = [int(v["acc_no"]) for v in per_acc.values() if (v["sub"] or "").upper() == sub and v["acc_no"].isdigit()]
+    n = max(angka, default=0) + 1
+    while n > 1 and str(n) in per_acc:
+        n += 1
+    return str(n) if n > 1 else f"{kode}-1"
+
+
 class AccountsIn(BaseModel):
     codes: List[str] = Field(..., min_length=1, max_length=2000)
 
@@ -265,7 +349,7 @@ def pasangkan_akun(source_file_id: str, u: Dict[str, Any] = Depends(_require_lev
         kid = source_access(u, F, source_file_id, LEVEL_UBAH)
         with dbc.SessionLocal() as s:
             isi = _isi(s, _file(s, source_file_id))
-        cocok = _cocok_kode(kid, isi.get("coa"), isi.get("tb"), _akun(kid)[0])
+        cocok = _cocok_kode(kid, isi.get("coa"), isi.get("tb"), _akun(kid, _nama_di_file(isi))[0])
         if not cocok:
             return gagal(message="There are no accounts left to match.", errors={"code": "NOTHING_TO_MATCH"}, status_code=409)
         h = dbc.je_coa_terapkan_pemetaan(source_file_id, [dict(from_code=c["code"], to_acc_no=c["acc_no"], name=c["name"]) for c in cocok], updated_by=u.get("id"))
@@ -279,32 +363,51 @@ def tambah_akun(source_file_id: str, p: AccountsIn, u: Dict[str, Any] = Depends(
     kid = source_access(u, F, source_file_id, LEVEL_UBAH)
     with dbc.SessionLocal() as s:
         isi = _isi(s, _file(s, source_file_id))
-    coa, tb, peta = isi.get("coa"), isi.get("tb"), _akun(kid)[0]
-    r = _ringkas_akun(coa, tb, peta, _cocok_kode(kid, coa, tb, peta))   # akun yang bisa dipasangkan tidak pernah ditambahkan dobel
+    coa, tb, akun = isi.get("coa"), isi.get("tb"), _akun(kid, _nama_di_file(isi))
+    peta, per_acc = akun[0], akun[4]
+    r = _ringkas_akun(kid, coa, tb, peta, _cocok_kode(kid, coa, tb, peta), per_acc)   # akun yang bisa dipasangkan tidak pernah ditambahkan dobel
     minta = {c.strip().lower() for c in p.codes}
-    dibuat, ditolak = 0, []
+    dibuat, ditolak, petakan = 0, [], []
     for a in (r or {}).get("missing", []):
-        if a["code"].lower() not in minta:
+        kode = a["code"].strip()
+        if kode.lower() not in minta:
             continue
-        klas = a["classification"]
-        kontra = "contra" in jc.norm(a["type"]) or "kontra" in jc.norm(a["type"]) or klas == "ASSET" and (coa_guess.akumulasi(a["name"]) or coa_guess.akumulasi(a["category"]))
-        normal = "DEBIT" if (klas in jc._DEBIT) != kontra else "CREDIT"
-        kepala, std = jc.kepala(klas, a["category"]), _kode_standar(a["code"], a["name"], klas, a["category"])
-        tebakan = std or coa_guess.tebak(dict(standard_account_code=None, account_classification=klas, account_name=a["name"], acc_no=a["code"]))
-        if "noncurrent" in (tebakan or ""):
-            kepala = f"NON-CURRENT {klas}"
-        res = buat_coa(CoaCreateRequest(client_id=kid, acc_no=a["code"], account_name=a["name"], account_classification=klas,
-                                        account_head=kepala, account_sub=coa_guess.kelompok(klas, a["name"], tebakan, kepala), normal_balance=normal,
-                                        standard_account_code=std), u)
-        if res.status_code < 300:
-            dibuat += 1
+        if not _kosongkan_kode(kid, kode, per_acc, u):
+            ditolak.append(kode)
+            continue
+        if a["existing"]:   # akunnya sudah ada dengan nomor lain: nomornya disamakan dengan file, tidak dibuat dobel
+            ok, acc = dbc.update_management_client_coa(akun[3][a["existing"]["acc_no"]], {"source_acc_no": kode}, updated_by=u.get("id")) is not None, a["existing"]["acc_no"]
         else:
-            ditolak.append(a["code"])
+            t = _tujuan(a, a["classification"])
+            acc = kode if kode.lower() not in per_acc else _nomor_kosong(per_acc, t["account_sub"], kode)
+            ok = buat_coa(CoaCreateRequest(client_id=kid, acc_no=acc, source_acc_no=None if acc == kode else kode, account_name=a["name"], **t), u).status_code < 300
+            if ok:
+                per_acc[acc.lower()] = dict(acc_no=acc, name=a["name"], klas=a["classification"], code=kode, sub=t["account_sub"], id="", head=None, std=None)
+        if ok:
+            dibuat += 1
+            petakan.append(dict(from_code=kode, to_acc_no=acc, name=a["name"]))
+        else:
+            ditolak.append(kode)
     if not dibuat:
         return gagal(message="No account was added. They may already be in the Chart of Accounts.", errors={"code": "NOTHING_ADDED"}, status_code=409)
-    dbc.je_coa_terapkan_pemetaan(source_file_id, [], updated_by=u.get("id"), remember=False)   # baris yang menunggu akun ini langsung valid
+    dbc.je_coa_terapkan_pemetaan(source_file_id, petakan, updated_by=u.get("id"), remember=False)   # baris yang menunggu akun ini langsung valid
     return sukses(data={"added": dibuat, "rejected": ditolak},
                   message=f"{dibuat} account{'' if dibuat == 1 else 's'} added to the Chart of Accounts." + (f" {len(ditolak)} could not be added: {', '.join(ditolak[:5])}." if ditolak else ""))
+
+
+@router.post("/source-files/{source_file_id}/companion/types", summary="Samakan jenis dan kelompok akun dengan sheet COA (Supervisor ke atas)")
+def samakan_jenis(source_file_id: str, p: AccountsIn, u: Dict[str, Any] = Depends(_require_level_v1(LEVEL_UBAH))):
+    """Hanya jenis, kelompok, dan saldo normal akun. Jurnal, saldo, dan laba bersih tidak berubah."""
+    kid = source_access(u, F, source_file_id, LEVEL_UBAH)
+    with dbc.SessionLocal() as s:
+        isi = _isi(s, _file(s, source_file_id))
+    akun = _akun(kid, _nama_di_file(isi))
+    beda = _beda_jenis(isi.get("coa"), akun[0], akun[4]) or {"rows": []}
+    minta, sumber = {c.strip().lower() for c in p.codes}, {a["code"]: a for a in (isi.get("coa") or {}).get("accounts", [])}
+    n = sum(dbc.update_management_client_coa(akun[3][b["acc_no"]], _tujuan(sumber[b["code"]], b["file_type"]), updated_by=u.get("id")) is not None for b in beda["rows"] if b["code"].lower() in minta)
+    if not n:
+        return gagal(message="There are no account types left to change.", errors={"code": "NOTHING_TO_CHANGE"}, status_code=409)
+    return sukses(data={"changed": n}, message=f"{n} account{'' if n == 1 else 's'} changed. Journals and net profit stay the same.")
 
 
 @router.post("/source-files/{source_file_id}/companion/opening-balance", summary="Buat dan post saldo awal dari sheet TB (Supervisor ke atas)")
@@ -314,7 +417,7 @@ def post_saldo_awal(source_file_id: str, u: Dict[str, Any] = Depends(_require_le
         f = _file(s, source_file_id)
         nama_file = f.file_name
         isi = _isi(s, f)
-        akun = _akun(kid)
+        akun = _akun(kid, _nama_di_file(isi))
         akhir = s.query(func.max(R.tanggal)).filter(R.source_file_id == f.id, R.deleted_at.is_(None)).scalar()
         awal, baris = _ringkas_awal(s, kid, isi.get("tb"), akhir.year if akhir else None, akun)
     if awal is None or awal["status"] != "ready":

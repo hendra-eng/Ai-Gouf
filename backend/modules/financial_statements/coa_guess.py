@@ -71,6 +71,7 @@ _KELOMPOK = (
     ("std_equity_oci", "OTHER COMPREHENSIVE INCOME"), ("std_equity_owner_drawing", "OWNER DRAWINGS"), ("std_equity_dividend", "OWNER DRAWINGS"), ("std_equity", "OTHER EQUITY"),
 )
 _PPH = re.compile(r"\bpph\b|income tax|pajak penghasilan", _I)
+_TANGGUHAN = re.compile(r"pajak tangguhan|deferred tax", _I)
 _KURS = re.compile(r"\bkurs\b|foreign exchange|\bforex\b|\bfx\b", _I)
 _BUNGA = re.compile(r"\bbunga\b|\binterest\b|jasa giro", _I)
 _PAJAK = re.compile(r"\btax\b|pajak|\bpph\b", _I)
@@ -82,6 +83,8 @@ def kelompok(klasifikasi: str, nama: Optional[str], kode: Optional[str], kepala:
     """account_sub untuk akun baru. `kode` = kode standar (atau tebakannya), `kepala` = CURRENT / NON-CURRENT."""
     klas, nama = (klasifikasi or "").upper(), nama or ""
     if klas in ("ASSET", "LIABILITY", "EQUITY"):
+        if _TANGGUHAN.search(nama) and klas != "EQUITY":
+            return "DEFERRED TAX ASSET" if klas == "ASSET" else "DEFERRED TAX LIABILITY"
         if (kode or "").startswith("std_asset_current_tax") and _PPH.search(nama):
             return "INCOME TAX RECEIVABLE"
         ketemu = next((g for awal, g in _KELOMPOK if (kode or "").startswith(awal)), None)

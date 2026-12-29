@@ -7297,6 +7297,36 @@ def kode_akun_polos(kode: Any) -> str:
     return re.sub(r"[^0-9a-z]", "", str(kode or "").lower())
 
 
+def nama_akun_mirip(a: Any, b: Any) -> bool:
+    """Nama akun yang sama walau beda huruf besar, tanda baca, atau sedikit ejaan. Salah satu kosong = tidak bisa dibandingkan, dianggap sama."""
+    import difflib
+    x, y = (" ".join(re.findall(r"[0-9a-z]+", str(n or "").lower())) for n in (a, b))
+    return not x or not y or x == y or f" {x} " in f" {y} " or f" {y} " in f" {x} " or difflib.SequenceMatcher(None, x, y).ratio() >= 0.8
+
+
+def bentrok_kode_nama(client_id: Optional[str], akun_file: Dict[str, str]) -> Dict[str, Dict[str, Any]]:
+    """Kode di file yang kebetulan sama dengan nomor BAWAAN ZAFEB milik akun lain, mis. 140001 = "Piutang - ASF" di file tetapi
+    "Advances and Down Payments" di aplikasi. `akun_file` = kode -> nama. Return kode (huruf kecil) -> {acc_no, name}.
+    Kode yang memang diisi sebagai kode klien (source_acc_no) tidak pernah dianggap bentrok. Klien yang tidak punya satu pun kode sendiri
+    memakai nomor ZAFEB, jadi hanya akun yang tampil dengan kode lain yang diperiksa."""
+    if not client_id or not akun_file:
+        return {}
+    with SessionLocal() as s:
+        C = ManagementClientCoa
+        rows = [(str(a or "").strip(), (b or "").strip(), n or "") for a, b, n in
+                s.query(C.acc_no, C.source_acc_no, C.account_name).filter(C.client_id == client_id, C.deleted_at.is_(None)).all()]
+    sendiri = {b.lower() for _, b, _ in rows if b}
+    per_acc = {a.lower(): (a, b, n) for a, b, n in rows}
+    hasil: Dict[str, Dict[str, Any]] = {}
+    for kode, nama in akun_file.items():
+        k = str(kode or "").strip().lower()
+        a = per_acc.get(k)
+        if a is None or k in sendiri or not sendiri or nama_akun_mirip(nama, a[2]):
+            continue
+        hasil[k] = {"acc_no": a[0], "name": a[2]}
+    return hasil
+
+
 def cari_akun_kode_lama(daftar: List[Dict[str, str]], akun_file: Iterable[Tuple[str, str]]) -> Dict[str, Tuple[Dict[str, str], bool]]:
     """Akun COA yang kode tampilannya (kode lama klien, kosong -> kode ZAFEB) sama dengan kode di file, hanya beda tanda pemisah.
     `daftar` = daftar akun aktif dari peta_coa_untuk_import, `akun_file` = (kode, nama). Return kode (huruf kecil) -> (akun, yakin).
@@ -7317,7 +7347,8 @@ def cari_akun_kode_lama(daftar: List[Dict[str, str]], akun_file: Iterable[Tuple[
 
 
 def je_akun_bermasalah(lines: Optional[List[Dict[str, Any]]], peta: Dict[str, Dict[str, Any]]) -> Dict[str, str]:
-    """kode -> 'missing' (tidak ada di COA) | 'inactive' (ada tapi nonaktif) untuk baris yang kodenya bermasalah.
+    """kode -> 'missing' (tidak ada di COA) | 'inactive' (ada tapi nonaktif) | 'conflict' (nomornya dipakai akun lain, bentrok_kode_nama)
+    untuk baris yang kodenya bermasalah.
     Kode kosong tidak dihitung (sudah ditangani validasi lain). COA company kosong = pengecekan dilewati."""
     if not peta:
         return {}
@@ -7327,7 +7358,9 @@ def je_akun_bermasalah(lines: Optional[List[Dict[str, Any]]], peta: Dict[str, Di
         if not kode:
             continue
         a = peta.get(kode.lower())
-        if a is None:
+        if l.get("code_conflict"):
+            hasil.setdefault(kode, "conflict")
+        elif a is None:
             hasil.setdefault(kode, "missing")
         elif not a["aktif"]:
             hasil.setdefault(kode, "inactive")
@@ -7523,7 +7556,8 @@ def je_coa_terapkan_pemetaan(source_file_id: str, mappings: List[Dict[str, Any]]
                 kode = str(l.get("account_code") or "").strip()
                 tujuan = peta_ganti.get(kode.lower())
                 a = peta.get(kode.lower()) if kode else None
-                if tujuan and (a is None or not a["aktif"]):
+                if tujuan and (a is None or not a["aktif"] or l.get("code_conflict") or kode.lower() in eksplisit and a["acc_no"] != kode):
+                    l.pop("code_conflict", None)
                     nama_di_file.setdefault(kode.lower(), str(l.get("account_name") or ""))
                     if not l.get("original_account_code"):
                         l["original_account_code"] = kode

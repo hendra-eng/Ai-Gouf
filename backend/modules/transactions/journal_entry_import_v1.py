@@ -890,7 +890,7 @@ def _buang_yang_sudah_ada(groups: List[Dict[str, Any]], lewat: List[Dict[str, An
     with dbc.SessionLocal() as s:
         kelas = ganda.kelas_akun(s, company)
         alias = {k: str(v["acc_no"]) for k, v in dbc.peta_alias_coa(company).items()}
-        kode = {k: v[0] for k, v in dbc.peta_kode_ke_acc_no(company, session=s).items()}
+        kode = {**{k: v[0] for k, v in dbc.peta_kode_ke_acc_no(company, session=s).items()}, **{v.lower(): k for k, v in dbc.peta_kode_tampil(company).items()}}
         def acc(x: Any) -> str:
             x = str(x or "").strip().lower()
             return kode.get(x) or alias.get(x) or x
@@ -1061,10 +1061,15 @@ async def upload_journal_entry_import(
 
     # Kode akun di file boleh kode tampilan (Source Account Code, migration 50) -> disimpan sebagai acc_no.
     ke_acc_no = {kode.lower(): acc for acc, kode in dbc.peta_kode_tampil(management_client_id).items()}
+    # Nomor yang sama tetapi namanya milik akun lain: ditahan, tidak pernah dianggap akun yang sama.
+    nama_file = {str(l.get("account_code") or "").strip(): str(l.get("account_name") or "") for g in groups for l in g["lines"] if l.get("account_code") and l.get("account_name")}
+    bentrok = await run_in_threadpool(dbc.bentrok_kode_nama, management_client_id, nama_file)
     for g in groups:
         for l in g["lines"]:
             kode = str(l.get("account_code") or "").strip()
-            if kode:  # kode tampilan menang (sama dengan accNoDariKode di frontend)
+            if kode.lower() in bentrok:
+                l["code_conflict"] = True
+            elif kode:  # kode tampilan menang (sama dengan accNoDariKode di frontend)
                 l["account_code"] = ke_acc_no.get(kode.lower(), kode)
 
     # Pencocokan akun ke COA company (tahap 1): kode akun yang tidak ada / nonaktif di COA -> baris TIDAK VALID
@@ -1105,10 +1110,11 @@ async def upload_journal_entry_import(
             for l in lines_g:  # alias permanen: hanya untuk kode yang tidak ada / nonaktif di COA
                 kode_l = str(l.get("account_code") or "").strip()
                 a_l = peta_coa.get(kode_l.lower()) if kode_l else None
-                if kode_l and (a_l is None or not a_l["aktif"]):
+                if kode_l and (a_l is None or not a_l["aktif"] or l.get("code_conflict")):
                     al_l = alias_coa.get(kode_l.lower())
                     tujuan_l = aktif_coa_by_acc.get(str(al_l["acc_no"]).lower()) if al_l else None
                     if tujuan_l is not None:
+                        l.pop("code_conflict", None)
                         l["original_account_code"] = kode_l  # supaya pemetaan bisa di-reset
                         l["original_account_name"] = str(l.get("account_name") or "")
                         l["account_code"] = tujuan_l["acc_no"]
@@ -1116,7 +1122,7 @@ async def upload_journal_entry_import(
                         akun_otomatis.add(kode_l)
             for l in lines_g:  # kode lama klien (source_acc_no) -> acc_no; nama kosong diisi dari COA
                 a = peta_coa.get(str(l.get("account_code") or "").strip().lower())
-                if a:
+                if a and not l.get("code_conflict"):
                     l["account_code"] = a["acc_no"]
                     if not str(l.get("account_name") or "").strip():
                         l["account_name"] = a["name"]

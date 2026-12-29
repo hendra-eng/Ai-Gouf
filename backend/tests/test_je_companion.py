@@ -121,3 +121,48 @@ def test_coa_jenis_di_kolom_tanpa_judul():
     k = {x["code"]: x["classification"] for x in c.baca_coa(rows)}
     assert k == {"113993": "ASSET", "182001": "ASSET", "221001": "LIABILITY", "311001": "EQUITY", "411001": "REVENUE", "431001": "OTHER INCOME", "511001": "OTHER EXPENSE", "701001": "EXPENSE", "821001": "INCOME TAX"}
     assert c.kepala("ASSET", "Akumulasi Penyusutan") == "NON-CURRENT ASSET"
+
+
+def _palsu(monkeypatch, rows):
+    import db_client as d
+
+    class S:
+        __enter__ = lambda x: x
+        __exit__ = lambda *a: None
+        query = filter = lambda x, *a: x
+        all = lambda x: rows
+    monkeypatch.setattr(d, "SessionLocal", S)
+    return d
+
+
+def test_nomor_sama_nama_lain_bukan_akun_yang_sama(monkeypatch):
+    rows = [("140001", None, "Advances and Down Payments"), ("140005", "150010", "Persediaan"), ("140008", "140014", "Piutang - AAD"), ("110001", "112000", "Cash on Hand"), ("110002", None, "Petty Cash")]
+    d = _palsu(monkeypatch, rows)
+    file = {"140001": "Piutang - ASF", "140005": "Piutang - AAF", "140014": "Nama apa pun", "110002": "PETTY CASH", "112000": "Kas", "999": "Tidak ada"}
+    assert d.bentrok_kode_nama("k", file) == {"140001": {"acc_no": "140001", "name": "Advances and Down Payments"}, "140005": {"acc_no": "140005", "name": "Persediaan"}}
+    # company yang seluruhnya memakai nomor ZAFEB, dan file tanpa nama akun, tidak pernah ditahan
+    d = _palsu(monkeypatch, [(a, None, n) for a, _, n in rows])
+    assert d.bentrok_kode_nama("k", file) == {}
+    d = _palsu(monkeypatch, rows)
+    assert d.bentrok_kode_nama("k", {"140001": ""}) == {}
+    assert d.je_akun_bermasalah([{"account_code": "140001", "code_conflict": True}], {"140001": {"acc_no": "140001", "aktif": True}}) == {"140001": "conflict"}
+
+
+def test_saran_jenis_akun_hanya_kalau_jelas_bertentangan():
+    from modules.transactions import je_companion_v1 as v
+    app = {"1": ("ASSET", "TRADE RECEIVABLES"), "2": ("ASSET", "ALLOWANCE FOR CREDIT LOSSES"), "3": ("LIABILITY", "TRADE PAYABLES"), "4": ("EQUITY", "ADDITIONAL PAID-IN CAPITAL"), "5": ("COST OF SALES", "PURCHASE RETURN"),
+           "6": ("EXPENSE", "SELLING EXPENSES"), "7": ("ASSET", "OTHER CURRENT ASSETS"), "8": ("LIABILITY", "DEFERRED TAX LIABILITY")}
+    file = [("1", "Prepaid Expenses", "ASSET"), ("2", "Cadangan Kerugian Piutang", "ASSET"), ("3", "Pinjaman - Bank", "LIABILITY"), ("4", "Tambahan Modal Disetor", "EQUITY"), ("5", "Biaya bunga pinjaman", "OTHER EXPENSE"),
+            ("6", "Biaya Gaji", "EXPENSE"), ("7", "Beban dibayar", "EXPENSE"), ("8", "Hutang pajak tangguhan", "LIABILITY")]
+    per_acc = {k: dict(acc_no=k, name=n, klas=app[k][0], sub=app[k][1], id=k, code=k) for k, n, _ in file}
+    coa = {"sheet": "COA", "accounts": [dict(code=k, name=n, type="", category="", classification=j) for k, n, j in file]}
+    h = {x["code"]: (x["file_type"], x["file_group"]) for x in v._beda_jenis(coa, per_acc, per_acc)["rows"]}
+    assert h == {"1": ("ASSET", "PREPAYMENTS"), "3": ("LIABILITY", "BORROWINGS"), "5": ("OTHER EXPENSE", "INTEREST EXPENSE")}   # neraca <-> laba rugi (7) tidak pernah ditukar
+    t = v._tujuan(dict(code="1", name="Aset pajak tangguhan", type="", category=""), "ASSET")
+    assert (t["account_head"], t["account_sub"], t["normal_balance"]) == ("NON-CURRENT ASSET", "DEFERRED TAX ASSET", "DEBIT")
+
+
+def test_nomor_kosong_di_kelompok_yang_sama():
+    from modules.transactions import je_companion_v1 as v
+    p = {k: dict(acc_no=k, sub=s) for k, s in {"130001": "TRADE RECEIVABLES", "130009": "TRADE RECEIVABLES", "130010": "LAIN"}.items()}
+    assert v._nomor_kosong(p, "TRADE RECEIVABLES", "140001") == "130011" and v._nomor_kosong({}, "INVENTORIES", "150001") == "150001-1"

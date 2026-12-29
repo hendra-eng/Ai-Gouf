@@ -363,7 +363,7 @@ function UnmatchedRow({
       <td className="px-3 py-2 whitespace-nowrap">
         <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${u.reason === 'inactive' ? 'border-neutral-300 bg-neutral-100 text-neutral-700' : 'border-amber-300 bg-amber-100 text-amber-900'}`}>
           <span className={`h-1.5 w-1.5 rounded-full ${u.reason === 'inactive' ? 'bg-neutral-500' : 'bg-amber-600'}`} />
-          {u.reason === 'inactive' ? 'Inactive in COA' : 'Not in COA'}
+          {u.reason === 'inactive' ? 'Inactive in COA' : u.reason === 'conflict' ? 'Number used by another account' : 'Not in COA'}
         </span>
       </td>
       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap" title={u.je_numbers.join(', ')}>{u.je_count}</td>
