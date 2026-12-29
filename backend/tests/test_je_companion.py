@@ -168,3 +168,17 @@ def test_nomor_kosong_di_kelompok_yang_sama():
     from modules.transactions import je_companion_v1 as v
     p = {k: dict(acc_no=k, sub=s) for k, s in {"130001": "TRADE RECEIVABLES", "130009": "TRADE RECEIVABLES", "130010": "LAIN"}.items()}
     assert v._nomor_kosong(p, "TRADE RECEIVABLES", "140001") == "130011" and v._nomor_kosong({}, "INVENTORIES", "150001") == "150001-1"
+
+
+def test_coa_tanpa_jenis_dibaca_dari_judul_tb():
+    coa = [("NO ACCOUNT", "ACCOUNT"), ("001.110", "Kas"), ("000.120", "Inventaris - Omah"), ("000.210", "Hutang Dagang"), ("AUD-4", "Tambahan Modal Disetor"), ("000.300", "Pendapatan Lain-Lain - Pusat"),
+           ("000.310", "Pendapatan Jasa Giro/Bunga"), ("000.350", "Biaya Listrik"), ("AUD-9", "Pajak Atas Bunga"), ("000.700", "Pajak Penghasilan Badan")]
+    assert c.baca_coa(coa) is None
+    a = c.baca_coa(coa, tanpa_jenis=True)
+    tb = c.baca_tb([("NO ACCOUNT", "ACCOUNT", "BEGINNING BALANCE 2025", "BALANCE JANUARI 2026"), ("ASET",), ("ASET LANCAR",), coa[1] + (1, 1), ("ASET TETAP",), coa[2] + (1, 1), ("LIABILITAS DAN EKUITAS",), ("LIABILITAS",), coa[3] + (1, 1),
+                    ("EKUITAS",), coa[4] + (1, 1), ("TOTAL LIABILITAS DAN EKUITAS",), ("PENDAPATAN",), *(x + (1, 1) for x in coa[5:7]), ("BEBAN OPERASIONAL",), *(x + (1, 1) for x in coa[7:])])
+    assert not c.jenis_dari_judul_tb([dict(x) for x in a], None) and c.jenis_dari_judul_tb(a, tb)
+    assert [x["classification"] for x in a] == ["ASSET", "ASSET", "LIABILITY", "EQUITY", "REVENUE", "OTHER INCOME", "EXPENSE", "OTHER EXPENSE", "INCOME TAX"]
+    assert a[1]["category"] == "ASET TETAP" and a[0]["category"] == ""
+    from modules.financial_statements import coa_guess as g
+    assert g.kas("1", "Deposito", "ASSET") and g.kas("1", "Time Deposit - PMT", "ASSET") and not g.kas("1", "Deposit Sewa", "ASSET") and not g.kas("1", "Bunga Deposito", "ASSET")
