@@ -16,6 +16,7 @@ tanda (-), lalu pindah ke register sendiri saat daftar yang lebih lengkap diuplo
 
 from __future__ import annotations
 
+import difflib
 import re
 import uuid
 from collections import Counter, defaultdict
@@ -69,7 +70,9 @@ def _cari_akun_aset(group: str, jenis: str, akun: List[Any]) -> Any:
             if a is not None:
                 return a
     nama = " ".join((jenis or group).casefold().split())
-    return next((a for a in akun if " ".join((a.account_name or "").casefold().split()) == nama), None)
+    per_nama = {" ".join((a.account_name or "").casefold().split()): a for a in reversed(akun)}
+    salah_ketik = difflib.get_close_matches(nama, list(per_nama), n=1, cutoff=0.9) if len(nama) >= 6 and not re.search(r"\d", nama) else []   # mis. "Motobike" untuk Motorbike
+    return per_nama.get(nama) or (per_nama[salah_ketik[0]] if salah_ketik else None)
 
 
 def _kelompok(session, kid: str, aset: List[Dict[str, Any]], sampai: Optional[date]) -> List[Dict[str, Any]]:
@@ -80,6 +83,8 @@ def _kelompok(session, kid: str, aset: List[Dict[str, Any]], sampai: Optional[da
     akun_aset = [a for a in semua if a.acc_no in peran["fa_cost"]] or [a for a in semua if a.account_classification == "ASSET"]
     akun_akum = [a for a in semua if a.acc_no in peran["fa_accum"]]
     akun_beban = [a for a in semua if re.search(r"deprec|amorti", a.standard_account_code or "", re.I) and a.account_classification in ("EXPENSE", "COST OF SALES")]
+    if not akun_beban:   # kode standarnya masih umum: pakai nama akunnya
+        akun_beban = [a for a in semua if re.search(r"deprec|penyusutan", a.account_name or "", re.I) and a.account_classification in ("EXPENSE", "COST OF SALES")]
     per_kode, per_id = {a.acc_no: a for a in semua}, {a.id: a for a in semua}
     kategori = {c.asset_coa_id: c for c in session.query(CAT).filter(CAT.client_id == kid, CAT.deleted_at.is_(None)).order_by(CAT.created_at.desc()).all()}
     jurnal = _beban_dari_jurnal(session, kid)

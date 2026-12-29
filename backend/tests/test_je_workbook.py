@@ -1,6 +1,6 @@
 """Upload Journal Entry tanpa template: buku kerja Excel -> jurnal (tanpa database)."""
 import sys
-from datetime import date
+from datetime import date, datetime
 from io import BytesIO
 from pathlib import Path
 
@@ -174,3 +174,23 @@ def test_salah_ketik_kode_tahun_pembulatan_dan_baris_tanpa_bulan():
     assert all(not x["errors"] and [l["account_code"] for l in x["lines"]] == ["000.110", "000.220"] for x in h["groups"])
     assert "0.11 on row" in g[50000]["notes"] and g[70000]["entry_date"] == date(2026, 1, 9) and "09 Jan 2025" in g[70000]["notes"]
     assert "differ by 0.80" in g[266759.2]["notes"] and g[90000]["month_blank"] is None and g[80000]["month_blank"]
+
+
+def test_satu_daftar_semua_buku_kas_dan_bank():
+    kepala = ["NO", "COA", "Tanggal", None, "Ket. COA", "KETERANGAN", "DEBET", "KREDIT", None, "BOOK"]
+    t = lambda bln, h=5, th=2026: datetime(th, bln, h)  # noqa: E731
+    x = lambda akun, bln, nama, ket, d, k, buku=None, th=2026: [None, akun, t(bln, th=th), bln, nama, ket, d, k, None, buku]  # noqa: E731
+    jumlah = [x(100, 1, "Kas", "BHK", 500, 320, th=2025), x(100, 2, "Kas", "BHK", 0, 40, th=2025), x(110, 1, "Bank BCA", "BCA giro", 300, 0, th=2025)]
+    isi = [x(400, 1, "Pendapatan", "Sewa", 0, 500, "BHK"), x(110, 1, "Bank BCA", "Setor", 300, 0, "BHK"), *[x(500, 1, "Biaya", f"B{n}", 1, 0, "BHK") for n in range(20)], x(500, 2, "Biaya", "Materai", 40, 0, "BHK", th=5626),
+           x(100, 1, "Kas", "terima dari kas", 0, 300, "BCA giro")]
+    h = baca(GL=[kepala, *jumlah, [], *isi, *[x(500, 1, "Biaya", "z", 0, 0, "BHK") for _ in range(4)]])
+    assert len(h["groups"]) == 24 and not any(g["errors"] for g in h["groups"]) and {g["entry_date"].year for g in h["groups"]} == {2026}
+    saldo = {}
+    for g in h["groups"]:
+        for l in g["lines"]:
+            saldo[l["account_code"]] = saldo.get(l["account_code"], 0) + l["debit"] - l["credit"]
+    assert saldo == {"100": 500 - 320 - 40 - 300, "110": 300 + 300, "400": -500, "500": 60}     # sama dengan menjumlah semua baris di file
+    assert "1 transfers" in h["sheets"][0]["reason"] and "both books" in h["sheets"][0]["reason"]
+    # jumlah satu buku tidak cocok dengan barisnya: buku itu tidak ditebak
+    salah = baca(GL=[kepala, x(100, 1, "Kas", "BHK", 500, 321, th=2025), *jumlah[1:], [], *isi])
+    assert any(g["errors"] for g in salah["groups"])

@@ -34,7 +34,8 @@ _KOLOM: Tuple[Tuple[str, "re.Pattern[str]"], ...] = (
     ("code", re.compile(r"(asset |aset |kode |no )?(code|kode|tag)( asset| aset| barang| inventaris| no)?|no (asset|aset|inventaris)|asset (no|id|number)")),
     ("purchase", re.compile(r"(purchase|acquisition|acquired|buy|invoice)( date)?|date( of)? (purchase|acquisition|acquired)|(tanggal|tgl) (beli|pembelian|perolehan)|date|tanggal")),
     ("cost", re.compile(r"(purchase |acquisition |unit |total |asset |original )?(price|cost|value)|(harga|nilai|biaya)( beli| perolehan| pembelian)|harga|amount|jumlah")),
-    ("name", re.compile(r"(asset |aset )?(description|name|item)|(nama|keterangan|uraian|deskripsi)( asset| aset| barang| aktiva)?")),
+    ("name", re.compile(r"(asset |aset )?(description|name|item)|(description|name) of (the )?assets?|(nama|keterangan|uraian|deskripsi)( asset| aset| barang| aktiva)?")),
+    ("type", re.compile(r"account name|nama akun( aset)?")),   # mis. "KELOMPOK | ACCOUNT NAME": nama akunnya lebih jelas dari kelompok pajaknya
     ("type", re.compile(r"(asset )?(type|category|class|group)|(jenis|kategori|kelompok)( asset| aset| aktiva)?")),
     ("location", re.compile(r"outlet|location|lokasi|branch|cabang|store|site")),
     ("residual", re.compile(r"(residual|salvage|scrap)( value)?|(nilai )?(residu|sisa)")),

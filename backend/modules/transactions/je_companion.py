@@ -20,7 +20,7 @@ _NAMA = {
     "coa": re.compile(r"^(coa|chart of accounts?|daftar akun|bagan akun|kode akun|master (coa|akun))( \d{4})?$"),
     "tb": re.compile(r"^(tb|trial balance|neraca saldo|neraca percobaan)( \d{4})?$"),
 }
-_KODE = re.compile(r"^((no|nomor|kode|code|number) (akun|account|acc|coa|perkiraan)|(akun|account|acc|coa) (no|nomor|kode|code|number)|coa|kode|code|acc no)$")
+_KODE = re.compile(r"^((no|nomor|kode|code|number) (akun|account|acct|acc|coa|perkiraan)|(akun|account|acct|acc|coa) (no|nomor|kode|code|number)|coa|kode|code|acc no)$")
 _NAMA_AKUN = re.compile(r"^((nama|name) (akun|account|perkiraan)|(akun|account|perkiraan) name|akun|account|nama|name|keterangan|description)$")
 _TIPE = re.compile(r"^((account|acc|akun) type|type|tipe( akun)?|jenis( akun)?|klasifikasi|classification|account classification)$")
 _KATEGORI = re.compile(r"^((category|kategori)( name| nama)?( ori)?|sub ?(type|tipe|kategori)|group|kelompok|account head)$")
@@ -112,6 +112,19 @@ def baca_coa(rows: List[Tuple[Any, ...]], tanpa_jenis: bool = False) -> Optional
             for a in hasil.values():
                 a.update(classification=None, guessed=True)
         return list(hasil.values()) or None
+    return _coa_tanpa_judul(rows)
+
+
+def _coa_tanpa_judul(rows: List[Tuple[Any, ...]]) -> Optional[List[Dict[str, Any]]]:
+    """Daftar akun tanpa baris judul kolom: kolom pertama yang isinya nomor akun, namanya di kolom sebelahnya. Jenisnya dari nomor akun."""
+    for j in range(4):
+        hasil: Dict[str, Dict[str, Any]] = {}
+        for b in rows:
+            k, nama = _kode(b[j]) if j < len(b) else "", b[j + 1] if j + 1 < len(b) else None
+            if k and re.fullmatch(r"[\d.\-]{4,}", k) and isinstance(nama, str) and nama.strip():
+                hasil.setdefault(k.lower(), dict(code=k, name=" ".join(nama.split())[:255], type="", category=""))
+        if len(hasil) >= 20 and jenis_dari_nomor(list(hasil.values())):
+            return list(hasil.values())
     return None
 
 
@@ -139,6 +152,7 @@ def _jenis_dari_kolom_polos(rows: List[Tuple[Any, ...]], kode: int, nama: int, a
 
 
 _NOMOR = {"1": "ASSET", "2": "LIABILITY", "3": "EQUITY", "4": "REVENUE", "5": "COST OF SALES", "6": "EXPENSE", "7": "OTHER INCOME", "8": "OTHER EXPENSE", "9": "OTHER EXPENSE"}
+_NAMA_MODAL = re.compile(r"\b(modal|equity|ekuitas|laba|saham|di?e?viden|prive)\b")
 _NAMA_BEBAN = re.compile(r"\b(expenses?|charges?|beban|biaya|loss|rugi|kerugian)\b")
 _NAMA_HASIL = re.compile(r"\b(income|revenue|pendapatan|penghasilan|gain|laba)\b")
 
@@ -147,10 +161,20 @@ def jenis_dari_nomor(akun: List[Dict[str, Any]]) -> bool:
     """Isi `classification` dari angka pertama nomor akun (1 aset, 2 utang, 3 modal, 4 pendapatan, 5 beban pokok, 6 beban, 7-9 lain-lain).
     False kalau nomornya tidak mengikuti susunan itu: aset, utang, modal, dan pendapatan harus ada semua."""
     angka = [next((c for c in a["code"] if c.isdigit()), "") for a in akun]
-    if not {"1", "2", "3", "4"} <= set(angka) or sum(x in _NOMOR for x in angka) < 0.9 * len(angka):
+    # Tanpa kelompok 3: modal dan laba ditulis di antara nomor 2 (mis. 240001 Laba Tahun Lalu).
+    modal_di_2 = "3" not in angka and any(x == "2" and _NAMA_MODAL.search(norm(a["name"])) for a, x in zip(akun, angka))
+    if not ({"1", "2", "4"} if modal_di_2 else {"1", "2", "3", "4"}) <= set(angka) or sum(x in _NOMOR for x in angka) < 0.9 * len(angka):
         return False
+    tanpa_6 = "6" not in angka
     for a, x in zip(akun, angka):
         klas, nama = _NOMOR.get(x), norm(a["name"])
+        if modal_di_2:
+            if x == "2" and _NAMA_MODAL.search(nama) and not re.search(r"\b(hutang|utang|pinjaman|piutang)\b", nama):
+                klas = "EQUITY"
+            elif x == "4" and re.search(r"\bbunga\b|\bgiro\b|di?e?viden|\bkurs\b|\blain\b", nama):
+                klas = "OTHER INCOME"
+            elif x == "5" and tanpa_6 and not re.search(r"pokok|\bhpp\b", nama):
+                klas = "OTHER EXPENSE" if re.search(r"\bbunga\b|\bkurs\b", nama) else "INCOME TAX" if re.search(r"pajak penghasilan", nama) else "EXPENSE"
         if x in "789" and klas:   # susunan 7-9 berbeda antar perusahaan: namanya lebih dipercaya
             klas = "OTHER EXPENSE" if _NAMA_BEBAN.search(nama) else "OTHER INCOME" if _NAMA_HASIL.search(nama) else klas
         a.update(classification=klas, guessed=True)
@@ -407,6 +431,8 @@ def cocokkan_saldo(tb: Dict[str, Any], sampai: date, akun: Dict[str, Dict[str, A
     kenal = {r["code"].lower() for r in tb["rows"]} & set(akun)
     semua_debit = debit_positif(tb["rows"], {k: akun[k]["klas"] for k in kenal}, lambda r: r["closing"][i])
     buang = set(abaikan)
+    # Laba tahun lalu yang di file tetap di akun laba berjalan (aplikasi memindahkannya ke laba ditahan saat saldo awal): bukan selisih.
+    laba_lalu = sum((ke_debit(r.get("opening"), "EQUITY", semua_debit) for r in tb["rows"] if (akun.get(r["code"].lower()) or {}).get("acc_no") in buang), NOL)
 
     def bandingkan(jumlah_bulan: bool) -> Tuple[int, List[Dict[str, Any]]]:
         di_file: Dict[str, List[Any]] = {}
@@ -428,6 +454,9 @@ def cocokkan_saldo(tb: Dict[str, Any], sampai: date, akun: Dict[str, Dict[str, A
             app = Decimal(str(saldo.get(acc, 0))).quantize(SEN)
             if abs(n - app) < 1 or klas == "ASSET" and not semua_debit and app < 0 and abs(n + app) < 1:   # akumulasi penyusutan boleh ditulis positif
                 sama += bool(n or app)
+                continue
+            if klas == "EQUITY" and laba_lalu and abs(app - n - laba_lalu) < 1:
+                sama += 1
                 continue
             t = 1 if klas in _DEBIT or not klas else -1   # ditampilkan positif di sisi normal akunnya
             beda.append(dict(code=kode, name=nama, file=float(n * t), app=float(app * t), difference=float((app - n) * t)))

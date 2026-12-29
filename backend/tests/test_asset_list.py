@@ -82,3 +82,9 @@ def test_judul_dua_tingkat_dan_umur_ue():
     beli = datetime(2025, 11, 1)
     r = al.baca(buku(("FA FIX", [["DAFTAR FIXED ASSETS"], judul, bulan, [1, 181001, "Aktiva tetap", beli, beli, "Laptop", 4800, 4, 100, 100, 200, 100, 100, None, 400]])))
     assert r["accumulated_to"] == date(2026, 2, 28) and r["assets"][0]["life_months"] == 48 and r["assets"][0]["accumulated"] == D(400) and r["assets"][0]["name"] == "Laptop"
+
+
+def test_nama_akun_dan_uraian_aset_menang_dari_kelompok():
+    k = al._kolom(("No.", "KELOMPOK", "ACCOUNT NAME", "CODE", "DESCRIPTION OF ASSETS", "PURCHASE DATE", "PRICE"))
+    assert (k["type"], k["name"], k["code"], k["cost"]) == (2, 4, 3, 6)
+    assert al._kolom(("KELOMPOK", "NAMA ASET"))["type"] == 0

@@ -168,6 +168,7 @@ def test_nomor_kosong_di_kelompok_yang_sama():
     from modules.transactions import je_companion_v1 as v
     p = {k: dict(acc_no=k, sub=s) for k, s in {"130001": "TRADE RECEIVABLES", "130009": "TRADE RECEIVABLES", "130010": "LAIN"}.items()}
     assert v._nomor_kosong(p, "TRADE RECEIVABLES", "140001") == "130011" and v._nomor_kosong({}, "INVENTORIES", "150001") == "150001-1"
+    assert v._nomor_kosong(p, "TRADE RECEIVABLES", "140001", {"130011", "130012"}) == "130013"      # nomor yang dipakai file tidak diambil
 
 
 def test_coa_tanpa_jenis_dibaca_dari_judul_tb():
@@ -182,3 +183,36 @@ def test_coa_tanpa_jenis_dibaca_dari_judul_tb():
     assert a[1]["category"] == "ASET TETAP" and a[0]["category"] == ""
     from modules.financial_statements import coa_guess as g
     assert g.kas("1", "Deposito", "ASSET") and g.kas("1", "Time Deposit - PMT", "ASSET") and not g.kas("1", "Deposit Sewa", "ASSET") and not g.kas("1", "Bunga Deposito", "ASSET")
+
+
+def test_coa_tanpa_judul_kolom_dan_modal_di_nomor_2():
+    a = c.baca_coa([(None, "CHART OF ACCOUNT"), *[(None, 110000 + n, f"Bank {n}") for n in range(15)], (None, 210001, "Hutang Bank"), (None, 230009, "Hutang saham"), (None, 240001, "Laba Tahun Lalu"), (None, 240003, "laba berjalan"),
+                    (None, 410000, "Pendapatan Bunga Deposito"), (None, 410005, "Pendapatan Penjualan"), (None, 500002, "Biaya Bunga Pinjaman"), (None, 500016, "Biaya Gaji")])
+    assert {x["code"]: x["classification"] for x in a[15:]} == {"210001": "LIABILITY", "230009": "LIABILITY", "240001": "EQUITY", "240003": "EQUITY", "410000": "OTHER INCOME", "410005": "REVENUE", "500002": "OTHER EXPENSE", "500016": "EXPENSE"}
+
+
+def test_laba_lalu_yang_belum_dipindah_bukan_selisih():
+    tb = dict(months=["2026-01"], rows=[dict(code="1", name="Kas", opening=300.0, closing=[350.0]), dict(code="2", name="Laba Tahun Lalu", opening=200.0, closing=[200.0]), dict(code="3", name="laba berjalan", opening=100.0, closing=[150.0])])
+    akun = {"1": dict(acc_no="1", name="Kas", klas="ASSET"), "2": dict(acc_no="2", name="Laba Tahun Lalu", klas="EQUITY"), "3": dict(acc_no="3", name="laba berjalan", klas="EQUITY")}
+    r = c.cocokkan_saldo(tb, date(2026, 1, 31), akun, {"1": Decimal(350), "2": Decimal(-300)}, ["3"])
+    assert r["matched"] == 2 and r["differences"] == []
+    assert c.cocokkan_saldo(tb, date(2026, 1, 31), akun, {"1": Decimal(350), "2": Decimal(-290)}, ["3"])["differences"]
+
+
+def test_kolom_account_code_menang_dari_account():
+    import import_package_policy as k
+    j = ["NO", "MONTH", "DATE", "JOURNAL ID", "ACCOUNT CODE", "ACCOUNT", "NARRATION", "DESCRIPTION", "DEBIT", "CREDIT"]
+    h = k.cocokkan("journal-entry", j)
+    assert (h["account"], h["account_name"]) == ("ACCOUNT CODE", "ACCOUNT")
+    assert k.cocokkan("journal-entry", ["Date", "Account", "Debit", "Credit"])["account"] == "Account"
+
+
+def test_modal_di_kelompok_liabilities_tetap_ekuitas():
+    from modules.transactions import je_companion_v1 as v
+    f = lambda n, t: v._jenis({"name": n, "type": t, "category": t, "classification": None})
+    for n in ("Owner A Share Capital", "Unpaid Capital", "Retained Earnings", "Current Year Earnings", "Historical Adjustment"):
+        assert f(n, "Non-current Liabilities") == "EQUITY", n
+    assert f("Loan", "Non-current Liabilities") == "LIABILITY"
+    assert f("Income Tax Payable", "Current Liability") == "LIABILITY"
+    assert f("Income Tax Expense", "Expense") == "INCOME TAX"
+    assert f("Other Tax Expense", "Expense") == "EXPENSE"

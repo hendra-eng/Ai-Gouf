@@ -18,7 +18,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -158,8 +158,15 @@ def _cocok_kode(kid: str, coa: Optional[Dict[str, Any]], tb: Optional[Dict[str, 
             for k, v in sorted(nama.items()) if ketemu.get(k.lower(), (None, False))[1]]
 
 
+_EKUITAS = re.compile(r"\b(share capital|paid (in|up) capital|unpaid capital|capital stock|retained earnings?|current (year|period) earnings?|historical adjustment|modal (saham|disetor)|setoran modal|laba ditahan|laba (tahun |periode )?berjalan)\b")
+
+
 def _jenis(a: Dict[str, Any]) -> Optional[str]:
-    return a.get("classification") or jc.klasifikasi(a["type"])
+    """Jenis akun di file. Modal dan laba yang ditulis di kelompok Liabilities, dan pajak penghasilan di kelompok Expense, mengikuti namanya."""
+    klas, nama = a.get("classification") or jc.klasifikasi(a["type"]), jc.norm(a["name"])
+    if klas == "LIABILITY" and _EKUITAS.search(nama) and not re.search(r"\b(loan|hutang|utang|pinjaman|payable)\b", nama):
+        return "EQUITY"
+    return "INCOME TAX" if klas == "EXPENSE" and re.fullmatch(r"(corporate |current |deferred )?income tax( expenses?)?|(beban |biaya )?pajak penghasilan( badan)?", nama) else klas
 
 
 def _tujuan(a: Dict[str, Any], klas: str) -> Dict[str, Any]:
@@ -335,11 +342,13 @@ def _kosongkan_kode(kid: str, kode: str, per_acc: Dict[str, Dict[str, Any]], u: 
     return True
 
 
-def _nomor_kosong(per_acc: Dict[str, Dict[str, Any]], sub: str, kode: str) -> str:
-    """Nomor ZAFEB berikutnya di kelompok yang sama, untuk akun yang kode filenya sudah dipakai sebagai nomor bawaan akun lain."""
+def _nomor_kosong(per_acc: Dict[str, Dict[str, Any]], sub: str, kode: str, di_file: Iterable[str] = ()) -> str:
+    """Nomor ZAFEB berikutnya di kelompok yang sama, untuk akun yang kode filenya sudah dipakai sebagai nomor bawaan akun lain. Nomor yang
+    juga dipakai di file (`di_file`) dilewati: baris jurnal bernomor itu akan terbaca sebagai akun yang salah."""
+    pakai = {*per_acc, *di_file}
     angka = [int(v["acc_no"]) for v in per_acc.values() if (v["sub"] or "").upper() == sub and v["acc_no"].isdigit()]
     n = max(angka, default=0) + 1
-    while n > 1 and str(n) in per_acc:
+    while n > 1 and str(n) in pakai:
         n += 1
     return str(n) if n > 1 else f"{kode}-1"
 
@@ -373,6 +382,7 @@ def tambah_akun(source_file_id: str, p: AccountsIn, u: Dict[str, Any] = Depends(
     r = _ringkas_akun(kid, coa, tb, peta, _cocok_kode(kid, coa, tb, peta), per_acc)   # akun yang bisa dipasangkan tidak pernah ditambahkan dobel
     minta = {c.strip().lower() for c in p.codes}
     dibuat, ditolak, petakan = 0, [], []
+    di_file = {str(a["code"]).strip().lower() for a in [*(coa or {}).get("accounts", []), *(tb or {}).get("rows", [])]}
     for a in (r or {}).get("missing", []):
         kode = a["code"].strip()
         if kode.lower() not in minta:
@@ -384,7 +394,7 @@ def tambah_akun(source_file_id: str, p: AccountsIn, u: Dict[str, Any] = Depends(
             ok, acc = dbc.update_management_client_coa(akun[3][a["existing"]["acc_no"]], {"source_acc_no": kode}, updated_by=u.get("id")) is not None, a["existing"]["acc_no"]
         else:
             t = _tujuan(a, a["classification"])
-            acc = kode if kode.lower() not in per_acc else _nomor_kosong(per_acc, t["account_sub"], kode)
+            acc = kode if kode.lower() not in per_acc else _nomor_kosong(per_acc, t["account_sub"], kode, di_file)
             ok = buat_coa(CoaCreateRequest(client_id=kid, acc_no=acc, source_acc_no=None if acc == kode else kode, account_name=a["name"], **t), u).status_code < 300
             if ok:
                 per_acc[acc.lower()] = dict(acc_no=acc, name=a["name"], klas=a["classification"], code=kode, sub=t["account_sub"], id="", head=None, std=None)

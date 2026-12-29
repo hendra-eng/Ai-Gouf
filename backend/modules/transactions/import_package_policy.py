@@ -306,6 +306,12 @@ def cocokkan(module: str, headers: List[str], kosong: frozenset = frozenset()) -
     if module in ("sales", "purchase") and p.norm(hasil.get("amount", "")) in ("total", "total_harga") and ("tax_amount" in hasil or "unit_price" in hasil) and "total_amount" not in hasil:
         hasil["total_amount"] = hasil.pop("amount")
     # Kolom "PPN"/"Pajak" bisa berisi kode atau nominal; keduanya diputuskan dari isinya saat dibaca (lihat _pajak_nominal).
+    # "ACCOUNT CODE | ACCOUNT": yang berjudul ACCOUNT saja adalah namanya.
+    kode = next((normal[k] for k in ("account_code", "acc_code", "kode_akun", "account_no", "account_number", "acc_no", "no_akun", "nomor_akun", "no_account", "kode_coa", "coa_code") if k in normal), None)
+    if module == "journal-entry" and kode and p.norm(hasil.get("account", "")) in ("account", "akun") and kode not in hasil.values():
+        if "account_name" not in hasil:
+            hasil["account_name"] = hasil["account"]
+        hasil["account"] = kode
     if module == "journal-entry" and "account" not in hasil and "account_name" in hasil:
         hasil["account"] = hasil.pop("account_name")  # file hanya punya nama akun
     return hasil
