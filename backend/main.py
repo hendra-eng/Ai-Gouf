@@ -143,6 +143,7 @@ from modules.financial_statements import statements_v1 as reports_fs_statements_
 from modules.financial_statements import ringkasan_v1 as fs_ringkasan_v1  # Ringkasan bulanan & KPI Overview dari mesin FS: .../monthly-summary|overview-kpi
 from modules.financial_statements import dimensi_v1 as fs_dimensi_v1  # Dimensi cabang dst. & penandaan dokumen posted: /api/v1/management/dimensions
 from modules.financial_statements import ledger_v1 as fs_ledger_v1  # Buku besar permanen (gl_entries): /api/v1/reports/ledger
+from modules.financial_statements import psak118_v1 as fs_psak118_v1  # halaman PSAK 118: /api/v1/reports/psak-118
 from modules.financial_statements import fs_mapping_v1 as management_fs_mapping_v1  # [BARU] master mapping FS per klien: /api/v1/management/fs-mapping
 from modules.financial_statements import isi_ai_v1 as reports_isi_ai_v1  # [BARU] Reports > Isi AI untuk Download Excel: /api/v1/reports/ai-fill
 from modules.financial_statements import saldo_rk_v1 as reports_saldo_rk_v1  # [BARU] Reports > Saldo RK (TB): /api/v1/reports/bank-statement-balances
@@ -501,6 +502,7 @@ app.include_router(reports_adjustment_v1.router)  # [BARU] /api/v1/reports/adjus
 app.include_router(reports_isi_ai_v1.router)  # [BARU] /api/v1/reports/ai-fill -- prefix sudah di router-nya sendiri
 app.include_router(reports_saldo_rk_v1.router)  # [BARU] /api/v1/reports/bank-statement-balances -- prefix sudah di router-nya sendiri
 app.include_router(reports_fs_statements_v1.router)  # [BARU] /api/v1/reports/financial-statements/balance-sheet|profit-loss|changes-in-equity|cash-flow|segments|notes
+app.include_router(fs_psak118_v1.router)  # /api/v1/reports/psak-118 -- laporan menurut PSAK 118 + pengaturannya
 app.include_router(fs_ringkasan_v1.router)  # /api/v1/reports/financial-statements/monthly-summary|overview-kpi
 app.include_router(fs_ledger_v1.router)  # /api/v1/reports/ledger/status|check|sync|mode|corrections|document
 app.include_router(fs_dimensi_v1.router)  # /api/v1/management/dimensions -- cabang, departemen, proyek, cost center

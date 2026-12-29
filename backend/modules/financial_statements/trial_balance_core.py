@@ -12,10 +12,11 @@ dihapus tidak ikut. Tiap baris membawa
 `status` transaksi sumbernya, jadi TB bisa menampilkan berapa nominal yang
 BELUM posted per akun dan ringkasan per status.
 
-Susunan meniru sheet "TB" di Excel PT BIT (tanpa kolom ADJ -- adjustment
-nanti dibuat di aplikasi terpisah):
+Susunan meniru sheet "TB" di Excel PT BIT dan PT NBM:
 
-    No Account | Account | Saldo Awal | (Debet, Kredit, Balance) Jan..Des | YTD
+    No Account | Account | Saldo Awal | (Debet, Kredit, Balance, ADJ Debet, ADJ Kredit, Balance After Adj) Jan..Des | YTD
+
+`debit` / `kredit` tiap bulan adalah SELURUH mutasi; bagian jurnal penyesuaian ada di `adj_debit` / `adj_kredit`.
 
 Aturan saldo:
     - Akun NERACA (kepala kode 1-3): Balance = saldo kumulatif (saldo awal 1 Jan
@@ -205,6 +206,7 @@ def susun_trial_balance(
     penyesuaian: Optional[Dict[str, Tuple[float, float]]] = None,
     tujuan: Optional[Dict[str, Dict[str, Any]]] = None,
     jumlah_jurnal: Optional[int] = None,
+    penyesuaian_bulanan: Optional[Dict[str, Dict[int, Tuple[float, float]]]] = None,
 ) -> Dict[str, Any]:
     """Susun Trial Balance `tahun` s.d. akhir `sampai_bulan` dari baris jurnal
     datar ({sumber, jurnal_id, nomor, tanggal, account_code, account_name,
@@ -213,7 +215,8 @@ def susun_trial_balance(
     Baris boleh juga saldo yang sudah dijumlah per akun per bulan / hari (tb_sumber): `jumlah` = banyaknya baris jurnal di
     dalamnya, dan `jumlah_jurnal` = banyaknya jurnal seluruhnya.
     `mulai` / `sampai`: periode tampilan ringkas (`range` tiap akun: saldo awal, debit, kredit, saldo akhir). `sampai` boleh
-    di tengah bulan. `penyesuaian` {kode: (debit, kredit)} dan `tujuan` {kode: tempat di laporan} ditempelkan ke akunnya."""
+    di tengah bulan. `penyesuaian` {kode: (debit, kredit)} dan `tujuan` {kode: tempat di laporan} ditempelkan ke akunnya.
+    `penyesuaian_bulanan` {kode: {bulan: (debit, kredit)}} = bagian mutasi tiap bulan yang berasal dari jurnal penyesuaian."""
     sampai_bulan = max(1, min(12, int(sampai_bulan)))
     batas = akhir_bulan(tahun, sampai_bulan)
     if sampai is not None:
@@ -321,6 +324,7 @@ def susun_trial_balance(
         awal = tanda * a["_awal"] if neraca else 0.0
         jalan = a["_awal"] if neraca else 0.0
         bulan: List[Dict[str, float]] = []
+        adj = (penyesuaian_bulanan or {}).get(kode, {})
         ytd_pnl = 0.0
         for i in bulan_ke:
             d, k = a["_debit"][i], a["_kredit"][i]
@@ -330,7 +334,8 @@ def susun_trial_balance(
             else:
                 balance = tanda * (d - k)
                 ytd_pnl += balance
-            bulan.append({"debit": _r(d), "kredit": _r(k), "balance": _r(balance)})
+            ad, ak = adj.get(i + 1, (0.0, 0.0))
+            bulan.append({"debit": _r(d), "kredit": _r(k), "balance": _r(balance), "adj_debit": _r(ad), "adj_kredit": _r(ak)})
         ytd = _r(tanda * jalan) if neraca else _r(ytd_pnl)
         tot_d = sum(a["_debit"][i] for i in bulan_ke)
         tot_k = sum(a["_kredit"][i] for i in bulan_ke)
@@ -382,6 +387,8 @@ def susun_trial_balance(
             total_bulan.append({
                 "debit": _r(sum(x["months"][i]["debit"] for x in daftar)),
                 "kredit": _r(sum(x["months"][i]["kredit"] for x in daftar)),
+                "adj_debit": _r(sum(x["months"][i]["adj_debit"] for x in daftar)),
+                "adj_kredit": _r(sum(x["months"][i]["adj_kredit"] for x in daftar)),
                 "balance": _r(sum(dlm(x, x["months"][i]["balance"]) for x in daftar)),
             })
         groups.append({

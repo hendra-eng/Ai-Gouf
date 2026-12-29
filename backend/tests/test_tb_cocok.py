@@ -53,6 +53,20 @@ def test_penyesuaian_dipisah():
     assert r["range"]["profit_before_adjustment"] - r["range"]["profit_ending"] == 30
 
 
+def test_penyesuaian_per_bulan_untuk_kolom_worksheet():
+    sampai = date(2026, 3, 31)
+    lain = BARIS + [b(date(2026, 2, 5), "6101", 4, is_adjustment=True), b(date(2026, 2, 5), "1101", 0, 4, is_adjustment=True),
+                    b(date(2025, 12, 5), "6101", 9, is_adjustment=True), b(date(2025, 12, 5), "1101", 0, 9, is_adjustment=True)]
+    per_bulan = tb_sumber.penyesuaian_per_bulan(lain, sampai)
+    assert per_bulan == {"6101": {2: (4, 0), 3: (30, 0)}, "1101": {2: (0, 4), 3: (0, 30)}}  # tahun lalu tidak ikut
+    r = tbc.susun_trial_balance(lain, COA, 2026, 3, penyesuaian_bulanan=per_bulan)
+    kas = next(a for a in r["groups"][0]["accounts"] if a["account_code"] == "1101")["months"]
+    assert [(m["debit"], m["kredit"], m["adj_debit"], m["adj_kredit"]) for m in kas] == [(50, 0, 0, 0), (0, 4, 0, 4), (7, 30, 0, 30)]
+    assert r["groups"][0]["total"]["months"][2]["adj_kredit"] == 30
+    # berhenti di tengah bulan: penyesuaian sesudah tanggal akhir tidak ikut
+    assert tb_sumber.penyesuaian_per_bulan(lain, date(2026, 3, 9)) == {"6101": {2: (4, 0)}, "1101": {2: (0, 4)}}
+
+
 def test_tanpa_parameter_baru_hasil_bulanan_tetap():
     r = tbc.susun_trial_balance(BARIS, COA, 2026, 3)
     kas = next(a for a in r["groups"][0]["accounts"] if a["account_code"] == "1101")
@@ -117,8 +131,8 @@ def test_tabel_saldo_sama_dengan_membaca_semua_jurnal(skema, benih):
         t = tb_sumber.baca(k.id, dari, sampai, dikenal)
         assert t["sumber"] == "ledger"
         arg = dict(mulai=dari, sampai=sampai)
-        baru = tbc.susun_trial_balance(t["baris"], coa, sampai.year, sampai.month, penyesuaian=t["penyesuaian"], jumlah_jurnal=t["jurnal"], **arg)
-        harap = tbc.susun_trial_balance(semua, coa, sampai.year, sampai.month, penyesuaian=tb_sumber.penyesuaian_dari_baris(semua, dari, sampai), **arg)
+        baru = tbc.susun_trial_balance(t["baris"], coa, sampai.year, sampai.month, penyesuaian=t["penyesuaian"], penyesuaian_bulanan=t["penyesuaian_bulanan"], jumlah_jurnal=t["jurnal"], **arg)
+        harap = tbc.susun_trial_balance(semua, coa, sampai.year, sampai.month, penyesuaian=tb_sumber.penyesuaian_dari_baris(semua, dari, sampai), penyesuaian_bulanan=tb_sumber.penyesuaian_per_bulan(semua, sampai), **arg)
         for x in (baru, harap):  # baris gabungan: rincian status hanya jumlahnya yang dibandingkan
             x["status_summary"] = [(z["status"], z["journals"], z["lines"], round(z["debit"], 2)) for z in x["status_summary"]]
         assert _sama(baru, harap) is None

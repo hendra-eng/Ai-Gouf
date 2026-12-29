@@ -1,17 +1,17 @@
 {
  "ringkas": {
-  "dibuat": "2026-12-27T20:43:55",
-  "jumlah_halaman": 106,
+  "dibuat": "2026-12-29T13:59:48",
+  "jumlah_halaman": 107,
   "jumlah_menu": 0,
   "jumlah_grup_menu": 0,
-  "jumlah_file_tsx": 468,
-  "jumlah_tag_button": 1611,
+  "jumlah_file_tsx": 484,
+  "jumlah_tag_button": 1678,
   "total": {
-   "tombol": 2600,
-   "tanpa_label": 123,
-   "link": 403,
-   "tab": 353,
-   "field": 2000
+   "tombol": 2716,
+   "tanpa_label": 130,
+   "link": 409,
+   "tab": 374,
+   "field": 2068
   }
  },
  "menu": [],
@@ -413,9 +413,10 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/accounts-payable/page.tsx",
-   "jumlah_file_komponen": 22,
+   "jumlah_file_komponen": 26,
    "komponen": [
     "ArApWorkspace",
+    "OpeningListUpload",
     "arapSalesUi",
     "PageHeading",
     "LedgerCheckBar",
@@ -427,10 +428,13 @@
     "CollectionsTab",
     "SimpleKpiCard",
     "ZafebSelect",
+    "ListUploadParts",
+    "LedgerCompareView",
+    "JournalItemDialogs",
+    "DataToCheckDialog",
     "JournalDocDrawer",
     "ControlCard",
     "RegisterCheckCard",
-    "JournalItemDialogs",
     "FilterSelect",
     "InteractiveDonutChart",
     "SettlementForm",
@@ -452,6 +456,7 @@
     "Collected This Month",
     "Promise to Pay",
     "High Priority Accounts",
+    "Difference",
     "All open",
     "Overdue",
     "Partially paid",
@@ -496,6 +501,14 @@
      "dinamis": false
     },
     {
+     "label": "More actions",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "Retry",
      "tipe": "button",
      "tujuan": "",
@@ -510,6 +523,62 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": true
+    },
+    {
+     "label": "Check line",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Back",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Save … / Nothing to save",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Let AI find the columns",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Fill in from the journals",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Check them",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide the … / Show the …",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
     },
     {
      "label": "[label dari data: label]",
@@ -569,14 +638,6 @@
     },
     {
      "label": "View",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "More actions",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
@@ -856,7 +917,7 @@
      "dinamis": true
     },
     {
-     "label": "Save",
+     "label": "Reading …… / Choose the Excel file, or drop it here <hint>",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
@@ -872,7 +933,7 @@
      "dinamis": false
     },
     {
-     "label": "Hide / See what causes it",
+     "label": "Hide them / Show them",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
@@ -880,12 +941,12 @@
      "dinamis": false
     },
     {
-     "label": "[label dari data: n.action.label]",
+     "label": "Hide the lines / Show the lines",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
      "tooltip": "",
-     "dinamis": true
+     "dinamis": false
     },
     {
      "label": "Combine",
@@ -928,6 +989,14 @@
      "dinamis": false
     },
     {
+     "label": "Save",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "Set for",
      "tipe": "button",
      "tujuan": "",
@@ -958,6 +1027,94 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "<b.number> open No description",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Use all <jumlahSaran> suggestions",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "ai / Reading the lines… / Ask AI again / Ask AI for suggestions",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Use this",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Ignore",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Match with <b.number> , same amount , dated later (…)",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Choose <se> <satu>",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "This is correct",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Show more",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide / See what causes it",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: n.action.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     },
     {
      "label": "[ikon Chevron Down]",
@@ -1054,6 +1211,10 @@
    "field": [
     "date",
     "label:As of",
+    "radio:sama-…",
+    "checkbox",
+    "label:Sheet",
+    "label:⟨l⟩",
     "textarea:e.g. Recorded against the wrong customer",
     "label:Rows per page:",
     "label:Reversal date",
@@ -1063,7 +1224,6 @@
     "input",
     "checkbox:Select page",
     "checkbox:Select …",
-    "checkbox",
     "label:Include zero balance",
     "input:Search number, …, …...",
     "date:Period start",
@@ -1092,16 +1252,18 @@
     "label:Notes",
     "select",
     "input:Search...",
-    "label:⟨cfg.party⟩ name Save",
-    "label:Due date Save",
-    "radio",
     "file",
+    "radio",
     "input:… name for …",
     "label:⟨n⟩",
     "label:Change this name Choose a name",
     "label:to Choose a name",
     "label:⟨cfg.party⟩ All without a due date",
     "label:Days after the journal date",
+    "input:Number, description, or amount",
+    "input:… name",
+    "label:⟨cfg.party⟩ name Save",
+    "label:Due date Save",
     "input:0",
     "input:Transfer / cheque number",
     "textarea:ar / e.g. Partial settlement of invoices / e.g. Payment for J",
@@ -1935,9 +2097,10 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/accounts-receivable/page.tsx",
-   "jumlah_file_komponen": 22,
+   "jumlah_file_komponen": 26,
    "komponen": [
     "ArApWorkspace",
+    "OpeningListUpload",
     "arapSalesUi",
     "PageHeading",
     "LedgerCheckBar",
@@ -1949,10 +2112,13 @@
     "CollectionsTab",
     "SimpleKpiCard",
     "ZafebSelect",
+    "ListUploadParts",
+    "LedgerCompareView",
+    "JournalItemDialogs",
+    "DataToCheckDialog",
     "JournalDocDrawer",
     "ControlCard",
     "RegisterCheckCard",
-    "JournalItemDialogs",
     "FilterSelect",
     "InteractiveDonutChart",
     "SettlementForm",
@@ -1974,6 +2140,7 @@
     "Collected This Month",
     "Promise to Pay",
     "High Priority Accounts",
+    "Difference",
     "All open",
     "Overdue",
     "Partially paid",
@@ -2018,6 +2185,14 @@
      "dinamis": false
     },
     {
+     "label": "More actions",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "Retry",
      "tipe": "button",
      "tujuan": "",
@@ -2032,6 +2207,62 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": true
+    },
+    {
+     "label": "Check line",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Back",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Save … / Nothing to save",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Let AI find the columns",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Fill in from the journals",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Check them",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide the … / Show the …",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
     },
     {
      "label": "[label dari data: label]",
@@ -2091,14 +2322,6 @@
     },
     {
      "label": "View",
-     "tipe": "button",
-     "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "",
-     "dinamis": false
-    },
-    {
-     "label": "More actions",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
@@ -2378,7 +2601,7 @@
      "dinamis": true
     },
     {
-     "label": "Save",
+     "label": "Reading …… / Choose the Excel file, or drop it here <hint>",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
@@ -2394,7 +2617,7 @@
      "dinamis": false
     },
     {
-     "label": "Hide / See what causes it",
+     "label": "Hide them / Show them",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
@@ -2402,12 +2625,12 @@
      "dinamis": false
     },
     {
-     "label": "[label dari data: n.action.label]",
+     "label": "Hide the lines / Show the lines",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
      "tooltip": "",
-     "dinamis": true
+     "dinamis": false
     },
     {
      "label": "Combine",
@@ -2450,6 +2673,14 @@
      "dinamis": false
     },
     {
+     "label": "Save",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "Set for",
      "tipe": "button",
      "tujuan": "",
@@ -2480,6 +2711,94 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": false
+    },
+    {
+     "label": "<b.number> open No description",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Use all <jumlahSaran> suggestions",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "ai / Reading the lines… / Ask AI again / Ask AI for suggestions",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Use this",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Ignore",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Match with <b.number> , same amount , dated later (…)",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Choose <se> <satu>",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "This is correct",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Show more",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide / See what causes it",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: n.action.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
     },
     {
      "label": "[ikon Chevron Down]",
@@ -2576,6 +2895,10 @@
    "field": [
     "date",
     "label:As of",
+    "radio:sama-…",
+    "checkbox",
+    "label:Sheet",
+    "label:⟨l⟩",
     "textarea:e.g. Recorded against the wrong customer",
     "label:Rows per page:",
     "label:Reversal date",
@@ -2585,7 +2908,6 @@
     "input",
     "checkbox:Select page",
     "checkbox:Select …",
-    "checkbox",
     "label:Include zero balance",
     "input:Search number, …, …...",
     "date:Period start",
@@ -2614,16 +2936,18 @@
     "label:Notes",
     "select",
     "input:Search...",
-    "label:⟨cfg.party⟩ name Save",
-    "label:Due date Save",
-    "radio",
     "file",
+    "radio",
     "input:… name for …",
     "label:⟨n⟩",
     "label:Change this name Choose a name",
     "label:to Choose a name",
     "label:⟨cfg.party⟩ All without a due date",
     "label:Days after the journal date",
+    "input:Number, description, or amount",
+    "input:… name",
+    "label:⟨cfg.party⟩ name Save",
+    "label:Due date Save",
     "input:0",
     "input:Transfer / cheque number",
     "textarea:ar / e.g. Partial settlement of invoices / e.g. Payment for J",
@@ -4360,7 +4684,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/assets/page.tsx",
-   "jumlah_file_komponen": 36,
+   "jumlah_file_komponen": 41,
    "komponen": [
     "FixedAssetsWorkspace",
     "arapUi",
@@ -4379,6 +4703,7 @@
     "AssetDetailDrawer",
     "RunDepreciationModal",
     "DisposalFormDrawer",
+    "AssetListUpload",
     "ZafebSelect",
     "SimpleKpiCard",
     "ControlCard",
@@ -4391,9 +4716,13 @@
     "DepreciationReviewPanel",
     "NextRunPreview",
     "FaReportArt",
+    "ListUploadParts",
+    "JournalItemDialogs",
+    "arapSalesUi",
     "BsMono",
     "InteractiveDonutChart",
     "salesStyleKit",
+    "JournalDocDrawer",
     "DownloadMenu",
     "kit",
     "BsToolbar",
@@ -4868,6 +5197,46 @@
      "dinamis": false
     },
     {
+     "label": "Open Asset Register",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Choose another file",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Save … / Nothing to save",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide the assets / Show the assets",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide the accounts / Check the accounts",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "[label dari data: isi]",
      "tipe": "button",
      "tujuan": "",
@@ -4980,6 +5349,110 @@
      "dinamis": false
     },
     {
+     "label": "Reading …… / Choose the Excel file, or drop it here <hint>",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Remove",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide them / Show them",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Combine",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Not the same",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Separate",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "file / Reading the file… / Read names from the original file",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Choose the file myself",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Save",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Set for",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Match",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Automatic",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "Same amount first, then the oldest",
+     "dinamis": false
+    },
+    {
+     "label": "Check for a different spelling",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "[label dari data: current?.label]",
      "tipe": "button",
      "tujuan": "",
@@ -5028,7 +5501,7 @@
      "dinamis": false
     }
    ],
-   "tombol_tanpa_label": 3,
+   "tombol_tanpa_label": 4,
    "link": [
     {
      "label": "View Journal",
@@ -5076,11 +5549,26 @@
     "label:Depreciable (untick for land or construction in progress)",
     "input:ADJ-0001",
     "month",
+    "label:Sheet",
+    "label:Depreciation recorded up to",
+    "label:Asset account",
+    "label:Accumulated depreciation",
+    "label:Depreciation expense",
     "select",
     "input:Search...",
     "label:Baris per halaman",
     "label:Chart Type",
-    "input:Cari..."
+    "file",
+    "radio",
+    "input:… name for …",
+    "label:⟨n⟩",
+    "label:Change this name Choose a name",
+    "label:to Choose a name",
+    "label:⟨cfg.party⟩ All without a due date",
+    "label:Days after the journal date",
+    "input:Cari...",
+    "label:⟨cfg.party⟩ name Save",
+    "label:Due date Save"
    ],
    "navigasi": [],
    "hak_akses": [],
@@ -9099,6 +9587,7 @@
     "Cash Flow",
     "Changes in Equity",
     "Notes (CALK)",
+    "PSAK 118",
     "Mapping",
     "Branch Tagging",
     "Closed Years",
@@ -9330,6 +9819,7 @@
     "Cash Flow",
     "Changes in Equity",
     "Notes (CALK)",
+    "PSAK 118",
     "Mapping",
     "Branch Tagging",
     "Closed Years",
@@ -9547,6 +10037,7 @@
     "Cash Flow",
     "Changes in Equity",
     "Notes (CALK)",
+    "PSAK 118",
     "Mapping",
     "Branch Tagging",
     "Closed Years",
@@ -9754,6 +10245,7 @@
     "Cash Flow",
     "Changes in Equity",
     "Notes (CALK)",
+    "PSAK 118",
     "Mapping",
     "Branch Tagging",
     "Closed Years",
@@ -9897,6 +10389,7 @@
     "Cash Flow",
     "Changes in Equity",
     "Notes (CALK)",
+    "PSAK 118",
     "Mapping",
     "Branch Tagging",
     "Closed Years",
@@ -10077,6 +10570,7 @@
     "Cash Flow",
     "Changes in Equity",
     "Notes (CALK)",
+    "PSAK 118",
     "Mapping",
     "Branch Tagging",
     "Closed Years",
@@ -10270,6 +10764,7 @@
     "Cash Flow",
     "Changes in Equity",
     "Notes (CALK)",
+    "PSAK 118",
     "Mapping",
     "Branch Tagging",
     "Closed Years",
@@ -10618,6 +11113,7 @@
     "Cash Flow",
     "Changes in Equity",
     "Notes (CALK)",
+    "PSAK 118",
     "Mapping",
     "Branch Tagging",
     "Closed Years",
@@ -10814,6 +11310,433 @@
    "catatan": ""
   },
   {
+   "rute": "/financial-statements/psak-118",
+   "menu": null,
+   "grup_menu": null,
+   "file": "app/financial-statements/psak-118/page.tsx",
+   "jumlah_file_komponen": 19,
+   "komponen": [
+    "Psak118Client",
+    "SimpleKpiCard",
+    "DownloadMenu",
+    "FsShell",
+    "BsMono",
+    "BsPeriodFilter",
+    "PeriodFilter",
+    "kit",
+    "StatementView",
+    "PositionView",
+    "CashView",
+    "NotesView",
+    "RulesView",
+    "BsToolbar",
+    "TbLink",
+    "psakUi",
+    "moduleUi",
+    "ZafebSelect",
+    "arapUi"
+   ],
+   "judul": [],
+   "tab": [
+    "Trial Balance",
+    "Profit & Loss",
+    "Balance Sheet",
+    "Cash Flow",
+    "Changes in Equity",
+    "Notes (CALK)",
+    "PSAK 118",
+    "Mapping",
+    "Branch Tagging",
+    "Closed Years",
+    "Ledger Check"
+   ],
+   "label_lain": [
+    "Year to Date",
+    "This Month",
+    "Last Month",
+    "This Quarter",
+    "Last Quarter",
+    "This Year",
+    "Last Year",
+    "Custom"
+   ],
+   "tombol": [
+    {
+     "label": "Print",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "Print",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: c.title]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: isi]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "Download",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: it.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: current?.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: o.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "[label dari data: label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "Apply",
+     "tipe": "submit",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Reset to year to date",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "Reset to year to date",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: r.label]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "Show in the statement",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide accounts / Show accounts",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Change the rules",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Add measure",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Only what changed / Show every line",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Edit …",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Remove …",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Cancel",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Save measure",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Remove",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Another item",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Copy",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Add to Notes (CALK)",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Saved / Save answers",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Reading the accounts… / Set the rules with AI",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Accept <count>",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "This is right",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Undo",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Use the built-in rule",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Discard",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Save changes",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide / Show",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: confirmLabel]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "Previous page",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Next page",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "[label dari data: children]",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": true
+    },
+    {
+     "label": "Close",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Reverse",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    }
+   ],
+   "tombol_tanpa_label": 4,
+   "link": [
+    {
+     "label": "FY ⟨last.fiscal_year⟩ closed · locked through",
+     "href": "/year-end-closing"
+    },
+    {
+     "label": "Open Mapping",
+     "href": "/financial-statements/mapping"
+    },
+    {
+     "label": "Open Ledger Check",
+     "href": "/financial-statements/ledger"
+    },
+    {
+     "label": "⟨cfg.party⟩ Statement",
+     "href": "…?tab=statements&party=…"
+    },
+    {
+     "label": "Record ⟨cfg.settle⟩",
+     "href": "…?party=…&invoice=…"
+    },
+    {
+     "label": "Open in Cash & Bank",
+     "href": "/transactions/bank-cash/posted"
+    }
+   ],
+   "field": [
+    "date",
+    "label:Start date",
+    "label:End date",
+    "input:Adjusted operating profit",
+    "select",
+    "input:Shows the result without costs that will not happen again",
+    "input:Restructuring costs",
+    "number",
+    "input:Find an account",
+    "checkbox",
+    "label:Name",
+    "label:Start from",
+    "label:Why management uses it",
+    "label:What it is",
+    "label:Tax rate %",
+    "label:⟨a.name⟩",
+    "select:Category of …",
+    "select:Expense type of …",
+    "input:Built-in name",
+    "label:Main business: ⟨r.profile.reason⟩",
+    "label:⟨s.name⟩",
+    "label:Find an account",
+    "textarea",
+    "label:⟨label⟩ ⟨children⟩",
+    "input:Search...",
+    "textarea:e.g. Recorded against the wrong customer",
+    "label:Rows per page:",
+    "label:Reversal date",
+    "label:Reason"
+   ],
+   "navigasi": [],
+   "hak_akses": [],
+   "catatan": ""
+  },
+  {
    "rute": "/financial-statements/tagging",
    "menu": null,
    "grup_menu": null,
@@ -10839,6 +11762,7 @@
     "Cash Flow",
     "Changes in Equity",
     "Notes (CALK)",
+    "PSAK 118",
     "Mapping",
     "Branch Tagging",
     "Closed Years",
@@ -11047,7 +11971,7 @@
    ],
    "judul": [
     "Check before using the statements",
-    "summary / Accounts / monthly / Balance at the end of each month / Balances before and after adjustme"
+    "summary / Accounts / monthly / Accounts by month / Balances before and after adjustments"
    ],
    "tab": [
     "Trial Balance",
@@ -11056,6 +11980,7 @@
     "Cash Flow",
     "Changes in Equity",
     "Notes (CALK)",
+    "PSAK 118",
     "Mapping",
     "Branch Tagging",
     "Closed Years",
@@ -11078,11 +12003,11 @@
    ],
    "tombol": [
     {
-     "label": "Print",
+     "label": "monthly",
      "tipe": "button",
      "tujuan": "",
-     "nonaktif": false,
-     "tooltip": "Print",
+     "nonaktif": true,
+     "tooltip": "monthly",
      "dinamis": false
     },
     {
@@ -11148,6 +12073,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": true
+    },
+    {
+     "label": "Print",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "Print",
+     "dinamis": false
     },
     {
      "label": "Apply",
@@ -11770,7 +12703,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/inventory/page.tsx",
-   "jumlah_file_komponen": 35,
+   "jumlah_file_komponen": 42,
    "komponen": [
     "InventoryWorkspace",
     "arapUi",
@@ -11788,6 +12721,8 @@
     "SetupDrawer",
     "DocumentFormDrawer",
     "DocumentDrawer",
+    "StockListUpload",
+    "InventoryAccounts",
     "ZafebSelect",
     "FilterSelect",
     "SimpleKpiCard",
@@ -11799,10 +12734,15 @@
     "InvTopTreemap",
     "InvTable",
     "DimensionFields",
+    "ListUploadParts",
+    "JournalItemDialogs",
+    "arapSalesUi",
+    "LedgerCompareView",
     "BsMono",
     "InteractiveDonutChart",
     "salesStyleKit",
     "FaTable",
+    "JournalDocDrawer",
     "DownloadMenu",
     "kit",
     "BsToolbar",
@@ -11824,8 +12764,13 @@
     "Total Stock Value",
     "Low Stock Items",
     "Out of Stock",
+    "Difference",
     "Column & Line",
-    "Line"
+    "Line",
+    "Last update",
+    "1 month",
+    "3 months",
+    "This year"
    ],
    "tombol": [
     {
@@ -12269,6 +13214,54 @@
      "dinamis": false
     },
     {
+     "label": "Hide / different line",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Open Item List",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Choose another file",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Save … / Nothing to save",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Let AI find the columns",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide the items / Show the items",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "[ikon Chevron Down]",
      "tipe": "button",
      "tujuan": "",
@@ -12309,12 +13302,124 @@
      "dinamis": true
     },
     {
-     "label": "[label dari data: it.name]",
+     "label": "[label dari data: p.label]",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": false,
      "tooltip": "",
      "dinamis": true
+    },
+    {
+     "label": "Reading …… / Choose the Excel file, or drop it here <hint>",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Remove",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide them / Show them",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Combine",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Not the same",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Separate",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "file / Reading the file… / Read names from the original file",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Choose the file myself",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Save",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Set for",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Match",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Automatic",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "Same amount first, then the oldest",
+     "dinamis": false
+    },
+    {
+     "label": "Check for a different spelling",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Hide the lines / Show the lines",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
     },
     {
      "label": "[label dari data: current?.label]",
@@ -12373,7 +13478,7 @@
      "dinamis": false
     }
    ],
-   "tombol_tanpa_label": 2,
+   "tombol_tanpa_label": 4,
    "link": [
     {
      "label": "⟨cfg.party⟩ Statement",
@@ -12413,12 +13518,26 @@
     "input:e.g. Raw Materials",
     "label:Active",
     "input:PO / SO / delivery note no.",
+    "radio:tidak-ada",
+    "label:Sheet",
+    "label:Warehouse",
+    "label:Stock on",
+    "label:⟨l⟩",
     "select",
     "input:Search...",
     "label:Chart Type",
     "label:⟨DIMENSION_LABEL[k]⟩",
+    "radio",
+    "input:… name for …",
+    "label:⟨n⟩",
+    "label:Change this name Choose a name",
+    "label:to Choose a name",
+    "label:⟨cfg.party⟩ All without a due date",
+    "label:Days after the journal date",
     "input:Cari...",
-    "label:Baris per halaman"
+    "label:Baris per halaman",
+    "label:⟨cfg.party⟩ name Save",
+    "label:Due date Save"
    ],
    "navigasi": [],
    "hak_akses": [],

@@ -20,16 +20,18 @@ import { useActivePeriod } from '@/lib/activePeriod';
 import { useAuth } from '@/lib/auth';
 import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import { reportPeriodRange } from '@/lib/reportPeriodQuery';
-import { PRIOR_LABEL, PROFIT_LABEL, accountValue, buildTrialBalanceReport, goesTo, groupLabel, groupTotal, hasAdj, tbColumns, type TbCol, type TbView } from '@/lib/trialBalanceExport';
+import { PRIOR_LABEL, PROFIT_LABEL, accountValue, buildTrialBalanceReport, goesTo, groupLabel, groupTotal, hasAdj, hasMonthlyAdj, tbColumns, type TbCol, type TbDetail, type TbView } from '@/lib/trialBalanceExport';
+import { fetchControlStatus, type ControlSummary } from '@/lib/controlStore';
 import { fetchTrialBalance, type TbAccount, type TbCheck, type TbGoesTo, type TbInclude, type TbStatusFilter, type TrialBalance } from '@/lib/trialBalanceStore';
 
 // Trial Balance: semua saldo akun yang menjadi sumber laporan keuangan, sekaligus tempat memeriksa sebelum laporan dibuka.
 //   Transaksi -> Post -> General Ledger -> Trial Balance -> Balance Sheet, P&L, Cash Flow, Changes in Equity
 // Angka "Posted only" dibaca dari saldo per akun yang sama dengan laporan (backend tb_sumber.py).
-// Tiga tampilan: Summary (periode terpilih), Monthly (per bulan), Adjustments (sebelum dan sesudah penyesuaian).
+// Tiga tampilan: Monthly (utama; seperti worksheet Excel, tiap bulan punya kolom debit, credit, saldo, dan penyesuaian sendiri),
+// Summary (periode terpilih digabung), Adjustments (sebelum dan sesudah penyesuaian).
 
 type View = TbView;
-const VIEWS = [['summary', 'Summary'], ['monthly', 'Monthly'], ['adjustments', 'Adjustments']] as const;
+const VIEWS = [['monthly', 'Monthly'], ['summary', 'Summary'], ['adjustments', 'Adjustments']] as const;
 const INCLUDE: { value: TbInclude; label: string }[] = [
   { value: 'non_zero', label: 'With a balance' }, { value: 'with_activity', label: 'With transactions' }, { value: 'all', label: 'All accounts' },
 ];
@@ -51,21 +53,22 @@ export default function TrialBalanceClient() {
   const params = useSearchParams();
   const period = useBsPeriod(todayIso());
   const { from, to } = period;
-  const [view, setView] = useState<View>('summary');
+  const [view, setView] = useState<View>('monthly');
   const [include, setInclude] = useState<TbInclude>('non_zero');
   const [status, setStatus] = useState<TbStatusFilter>('posted');
   const [search, setSearch] = useState('');
 
   // Tautan masuk: ?start=&end= atau ?year=&month= (halaman Reports), dan ?account= dari angka di laporan.
-  const linkDone = useRef(false);
+  const linkDone = useRef<string | null>(null);
   useEffect(() => {
-    if (linkDone.current) return;
-    linkDone.current = true;
+    if (linkDone.current === params.toString()) return;
+    linkDone.current = params.toString();
     const ok = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
     const s = params.get('start'), e = params.get('end'), y = Number(params.get('year')), m = Number(params.get('month'));
     if (ok(s) && ok(e) && s <= e) setCustom(s, e);
     else if (y >= 1900 && y <= 9999) { const r = reportPeriodRange(y, m >= 1 && m <= 12 ? m : 12); setCustom(r.start, r.end); }
-    if (params.get('view') === 'adjustments') setView('adjustments');
+    const v = params.get('view');
+    if (v === 'adjustments' || v === 'summary') setView(v);
     const acc = params.get('account');
     if (acc) setSearch(acc);
   }, [params, setCustom]);
@@ -77,6 +80,13 @@ export default function TrialBalanceClient() {
     placeholderData: (prev, q) => (q?.queryKey[2] === activeClientId ? prev : undefined),
   });
   const check = useTbCheck(true);
+  // AR, AP, Fixed Assets, dan Inventory dibandingkan dengan akunnya di sini, per tanggal akhir periode.
+  const modules = useQuery({
+    queryKey: ['fs', 'control-status', activeClientId, to],
+    queryFn: ({ signal }) => fetchControlStatus(String(activeClientId), to, signal),
+    enabled: hydrated && !!activeClientId && period.valid,
+    placeholderData: (prev, q) => (q?.queryKey[2] === activeClientId ? prev : undefined),
+  });
   const tb = tbQuery.data ?? null;
   const loading = tbQuery.isFetching;
   const company = activeClientName ?? '';
@@ -97,7 +107,7 @@ export default function TrialBalanceClient() {
             <div className={filterLabelCls}>Transactions<BsDropdown value={status} onChange={v => setStatus(v as TbStatusFilter)} options={STATUS} align="right" /></div>
           </PeriodFilter>
           <FsActions>
-            <button type="button" onClick={() => window.print()} className={btnIcon} title="Print" aria-label="Print"><Printer size={15} /></button>
+            <button type="button" onClick={() => window.print()} disabled={view === 'monthly'} className={`${btnIcon} disabled:cursor-not-allowed disabled:opacity-40`} title={view === 'monthly' ? 'Too wide for one page. Download the Excel file, which is already split into pages.' : 'Print'} aria-label="Print"><Printer size={15} /></button>
             <DownloadMenu variant="mono" disabled={!tb?.has_data || loading} build={build} sections={sections} />
           </FsActions>
           {!period.valid && <ErrorBlock message="The start date must be on or before the end date." />}
@@ -105,10 +115,10 @@ export default function TrialBalanceClient() {
           {!tb && loading && <LoadingBlock />}
           {tb && (
             <div className={`space-y-4 motion-safe:transition-opacity ${loading ? 'opacity-60' : ''}`}>
-              <Summary tb={tb} check={check.data} checking={check.isFetching} failed={check.isError} />
+              <Summary tb={tb} check={check.data} modules={modules.data} to={to} checking={check.isFetching} failed={check.isError} />
               <Kpis tb={tb} check={check.data} to={to} />
-              <Issues tb={tb} check={check.data} from={tb.periode.range_start} to={to} />
               <Accounts key={activeClientId} tb={tb} view={view} search={search} setSearch={setSearch} />
+              <Issues tb={tb} check={check.data} modules={modules.data} from={tb.periode.range_start} to={to} />
             </div>
           )}
         </>
@@ -123,7 +133,7 @@ const rangeLabel = (tb: TrialBalance) => `${fmtDate(tb.periode.range_start)} –
 
 const isBalanced = (tb: TrialBalance) => tb.balance_check.debit_equals_kredit && Math.abs(tb.range.debit - tb.range.kredit) < 1;
 
-function Summary({ tb, check, checking, failed }: { tb: TrialBalance; check?: TbCheck; checking: boolean; failed: boolean }) {
+function Summary({ tb, check, modules, to, checking, failed }: { tb: TrialBalance; check?: TbCheck; modules?: ControlSummary[]; to: string; checking: boolean; failed: boolean }) {
   const working = tb.filter.status_filter === 'all';
   const count = tb.groups.reduce((s, g) => s + g.accounts.length, 0);
   const ok = isBalanced(tb);
@@ -132,7 +142,7 @@ function Summary({ tb, check, checking, failed }: { tb: TrialBalance; check?: Tb
     <StatementSummary
       status={tb.has_data ? { ok, label: ok ? 'Balanced' : 'Not balanced' } : undefined}
       note={<>{rangeLabel(tb)}. {working ? 'Transactions that are not posted yet are included, so these figures differ from the financial statements.' : 'Only posted transactions are counted, the same as in the financial statements.'}</>}
-      aside={working ? undefined : <Checks check={check} checking={checking} failed={failed} />}
+      aside={working ? undefined : <Checks check={check} modules={modules} to={to} checking={checking} failed={failed} />}
     >
       {!tb.has_data ? 'There are no posted transactions up to this date.'
         : ok ? <>{plural(count, 'account')} in balance. Debits and credits in this period are both {fmtRp(tb.range.debit)}.</>
@@ -142,7 +152,9 @@ function Summary({ tb, check, checking, failed }: { tb: TrialBalance; check?: Tb
 }
 
 /** Jalur angka: General Ledger -> Trial Balance -> empat laporan, masing-masing dengan hasil pencocokan. */
-function Checks({ check, checking, failed }: { check?: TbCheck; checking: boolean; failed: boolean }) {
+const moduleHref = (m: ControlSummary, to: string) => (m.status === 'not_set' ? '/settings/control-accounts' : `${m.href}?as_of=${to}`);
+
+function Checks({ check, modules, to, checking, failed }: { check?: TbCheck; modules?: ControlSummary[]; to: string; checking: boolean; failed: boolean }) {
   if (!check) return <p className="text-xs text-white/70">{failed ? 'The statements could not be compared just now. Reload the page to try again.' : checking ? 'Comparing the statements with these balances…' : null}</p>;
   const l = check.ledger;
   const items: { label: string; href: string; ok: boolean | null; text: string }[] = [
@@ -150,6 +162,10 @@ function Checks({ check, checking, failed }: { check?: TbCheck; checking: boolea
     ...check.statements.map(s => ({
       label: s.label, href: s.needs_mapping ? '/financial-statements/mapping' : STATEMENT_HREF[s.key], ok: s.needs_mapping || !check.has_data ? null : s.matched,
       text: !check.has_data ? 'No data' : s.needs_mapping ? 'Choose the cash accounts' : s.matched ? 'Matches' : `Differs by ${fmtRp(Math.abs(s.difference))}`,
+    })),
+    // Halaman yang memang tidak dipakai perusahaan (tanpa akun atau tanpa saldo) tidak perlu disebut.
+    ...(modules ?? []).filter(m => m.status !== 'empty' && m.status !== 'not_set').map(m => ({
+      label: m.label, href: moduleHref(m, to), ok: m.status === 'matched', text: m.status === 'matched' ? 'Matches' : m.status === 'no_details' ? 'No details yet' : `Differs by ${fmtRp(Math.abs(m.difference))}`,
     })),
   ];
   return (
@@ -190,7 +206,7 @@ function Kpis({ tb, check, to }: { tb: TrialBalance; check?: TbCheck; to: string
   );
 }
 
-function Issues({ tb, check, from, to }: { tb: TrialBalance; check?: TbCheck; from: string; to: string }) {
+function Issues({ tb, check, modules, from, to }: { tb: TrialBalance; check?: TbCheck; modules?: ControlSummary[]; from: string; to: string }) {
   const i = check?.issues;
   if (!i) return null;
   const unposted = i.unposted.reduce((s, x) => s + x.count, 0);
@@ -206,6 +222,12 @@ function Issues({ tb, check, from, to }: { tb: TrialBalance; check?: TbCheck; fr
   if (i.negative_cash.length) rows.push({ key: 'c', red: true, title: `${plural(i.negative_cash.length, 'cash or bank account')} below zero`, body: <>{acc(i.negative_cash, gl)}. A receipt or an opening balance may be missing.</>, href: gl(i.negative_cash[0].code), action: 'Open General Ledger' });
   const odd = unusual(tb);
   if (odd.length) rows.push({ key: 'o', title: `${plural(odd.length, 'account')} with a balance on the opposite side`, body: <>{odd.slice(0, 6).map((a, x) => <React.Fragment key={a.code}>{x > 0 && ', '}<Link href={gl(a.code)} className="font-medium text-neutral-900 underline-offset-2 hover:underline">{code(a.code)} {a.name}</Link> {fmtRp(a.balance)}</React.Fragment>)}{odd.length > 6 && ` and ${n(odd.length - 6)} more`}. A bill, an expense or an opening balance may be missing.</>, href: gl(odd[0].code), action: 'Open General Ledger' });
+  (modules ?? []).filter(m => m.status === 'difference' || m.status === 'no_details').forEach(m => rows.push({
+    key: `m-${m.module}`, title: m.status === 'difference' ? `${m.label} differs by ${fmtRp(Math.abs(m.difference))}` : `${m.label} has no details yet`,
+    body: m.status === 'difference' ? `${fmtRp(m.ledger)} here, ${fmtRp(m.subledger)} on the ${m.label} page.`
+      : m.unnamed_lines ? `${fmtRp(m.ledger)} comes from journals that do not say which ${m.module === 'ar' ? 'customer' : 'vendor'} it belongs to.` : `${fmtRp(m.ledger)} here, but nothing is listed on the ${m.label} page.`,
+    href: moduleHref(m, to), action: `Open ${m.label}`,
+  }));
   if (unposted) rows.push({ key: 'p', title: `${plural(unposted, 'transaction')} not posted yet`, href: unpostedHref(to), action: 'Review and post',
     body: <>{i.unposted.map((x, k) => <React.Fragment key={x.module}>{k > 0 && ', '}<Link href={unpostedHref(to, x.module)} className="font-medium text-neutral-900 underline-offset-2 hover:underline">{x.label} {n(x.count)}</Link></React.Fragment>)}. They are not in the statements{oldest ? `; the oldest is from ${fmtDate(oldest)}` : ''}.</> });
   if (i.not_in_coa.length) rows.push({ key: 'n', title: `${plural(i.not_in_coa.length, 'account')} not in the Chart of Accounts`, body: <>{acc(i.not_in_coa, gl)}. They are placed by the first digit of the code.</>, href: '/coa', action: 'Open Chart of Accounts' });
@@ -241,17 +263,18 @@ function Money({ v, bold, muted, className = '' }: { v: number | null | undefine
 /** Kolom data (trialBalanceExport.ts) ditambah gaya layar dan tautannya. */
 interface Col extends TbCol { muted?: boolean; bold?: boolean; line?: boolean; href?: (a: TbAccount) => string }
 
-function columns(tb: TrialBalance, view: View, detail: boolean): Col[] {
+function columns(tb: TrialBalance, view: View, detail: TbDetail): Col[] {
   const { range_start: s, end_date: e, year, months } = tb.periode;
   const gl = (from: string, to: string) => (a: TbAccount) => glHref(a.account_code, from, to).replace('status_filter=posted', `status_filter=${tb.filter.status_filter}`);
   return tbColumns(tb, view, detail).map(c => {
     if (c.month !== undefined) {
       const start = `${year}-${String(c.month + 1).padStart(2, '0')}-01`;
       const end = c.month === months.length - 1 ? e : `${start.slice(0, 8)}${new Date(year, c.month + 1, 0).getDate()}`;
-      return { ...c, muted: !c.balance, line: c.key.startsWith('d'), href: c.balance ? gl(start, end) : undefined };
+      const last = c.key.startsWith('b'); // saldo akhir bulan itu
+      return { ...c, muted: !c.balance, bold: last && detail === 'worksheet', line: c.key.startsWith('d'), href: last ? gl(start, end) : undefined };
     }
     const last = ['closing', 'after', 'ytd'].includes(c.key);
-    return { ...c, muted: c.key === 'opening' || c.key.startsWith('ytd_'), bold: last, line: c.key === (detail ? 'ytd_d' : 'ytd'), href: last && c.key !== 'ytd' ? gl(s, e) : undefined };
+    return { ...c, muted: c.key === 'opening' || c.key.startsWith('ytd_'), bold: last, line: c.key === (detail === 'balance' ? 'ytd' : 'ytd_d'), href: last && c.key !== 'ytd' ? gl(s, e) : undefined };
   });
 }
 
@@ -267,7 +290,11 @@ function GoesTo({ g }: { g: TbGoesTo | null }) {
 
 function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: View; search: string; setSearch: (v: string) => void }) {
   const [closed, setClosed] = useState<Set<string>>(new Set());
-  const [detail, setDetail] = useState(false);
+  const [picked, setPicked] = useState<TbDetail | null>(null);
+  const adjMonths = useMemo(() => hasMonthlyAdj(tb), [tb]);
+  // Bawaannya selengkap worksheet Excel; kolom penyesuaian hanya muncul kalau periodenya memang punya jurnal penyesuaian.
+  const detail: TbDetail = picked && (picked !== 'worksheet' || adjMonths) ? picked : adjMonths ? 'worksheet' : 'movement';
+  const banded = view === 'monthly' && detail !== 'balance';
   const [allAdj, setAllAdj] = useState(false);
   const cols = useMemo(() => columns(tb, view, detail), [tb, view, detail]);
   const q = search.trim().toLowerCase();
@@ -303,11 +330,11 @@ function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: Vie
     <section className={`${cardCls} min-w-0`}>
       <header className="flex flex-wrap items-center gap-3 px-5 pb-3 pt-4">
         <div className="min-w-0">
-          <h2 data-zafeb-type="card-title" className="text-neutral-900">{view === 'summary' ? 'Accounts' : view === 'monthly' ? 'Balance at the end of each month' : 'Balances before and after adjustments'}</h2>
-          <p className="mt-0.5 text-xs text-neutral-500">{view === 'adjustments' ? <>Adjusting entries dated {rangeLabel(tb)}. <Link href={`/reports/adjustment${month}`} className="font-medium text-neutral-900 underline-offset-2 hover:underline">See the journals</Link></> : 'Click an amount to see its transactions in the General Ledger.'}</p>
+          <h2 data-zafeb-type="card-title" className="text-neutral-900">{view === 'summary' ? 'Accounts' : view === 'monthly' ? 'Accounts by month' : 'Balances before and after adjustments'}</h2>
+          <p className="mt-0.5 text-xs text-neutral-500">{view === 'adjustments' ? <>Adjusting entries dated {rangeLabel(tb)}. <Link href={`/reports/adjustment${month}`} className="font-medium text-neutral-900 underline-offset-2 hover:underline">See the journals</Link></> : view === 'monthly' && detail === 'movement' && adjMonths ? 'Debit and credit include the adjusting entries. Click a balance to see its transactions.' : view === 'monthly' ? 'Revenue and expense balances are for that month only. Click a balance to see its transactions.' : 'Click an amount to see its transactions in the General Ledger.'}</p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2 print:hidden">
-          {view === 'monthly' && <Segmented value={detail ? 'd' : 'b'} onChange={v => setDetail(v === 'd')} options={[['b', 'Balance'], ['d', 'With debit and credit']] as const} />}
+          {view === 'monthly' && <Segmented value={detail} onChange={setPicked} options={[...(adjMonths ? [['worksheet', 'With adjustments'] as const] : []), ['movement', 'Debit and credit'] as const, ['balance', 'Balance'] as const]} />}
           {view === 'adjustments' && adjusted && <Segmented value={allAdj ? 'a' : 't'} onChange={v => setAllAdj(v === 'a')} options={[['t', 'Adjusted only'], ['a', 'All accounts']] as const} />}
           <button type="button" onClick={() => setClosed(allClosed ? new Set() : new Set(groups.map(x => x.g.key)))} className={btnGhost}><ListTree size={14} /> {allClosed ? 'Expand all' : 'Collapse all'}</button>
           <label className="relative block w-52">
@@ -323,19 +350,19 @@ function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: Vie
           {q ? <>No account matches “{search}” in this period.</> : onlyAdj ? <>No adjusting entries in this period. Tick <b className="font-semibold text-neutral-900">Adjusting entry</b> when you <Link href="/transactions/journal-entry" className="font-medium text-neutral-900 underline">create a journal</Link> to see it here.</> : 'No accounts to show for this filter.'}
         </div>
       ) : (
-        <div className="max-h-[75vh] overflow-auto px-3 pb-3 scrollbar-thin print:max-h-none">
+        <div className={`max-h-[75vh] overflow-auto ${view === 'monthly' ? '' : 'px-3'} pb-3 scrollbar-thin print:max-h-none`}>
           <table className="w-full border-separate border-spacing-0 text-xs">
             <thead className="sticky top-0 z-20">
-              {view === 'monthly' && detail && (
+              {banded && (
                 <tr className={thRowCls}>
                   <th className={`${thCls} ${STICKY} !z-30 bg-neutral-300 border-b-0`} /><th className={`${thCls} border-b-0`} />
-                  {cols.filter(c => c.head === 'Debit').map(c => <th key={c.key} colSpan={3} className={`${thCls} border-l text-center`}>{c.group}{c.month === undefined ? '' : ` ${tb.periode.year}`}</th>)}
+                  {cols.filter(c => c.head === 'Debit').map(c => <th key={c.key} colSpan={cols.filter(x => x.group === c.group).length} className={`${thCls} border-l text-center`}>{c.group}{c.month === undefined ? '' : ` ${tb.periode.year}`}</th>)}
                 </tr>
               )}
               <tr className={thRowCls}>
-                <th className={`${thCls} ${STICKY} !z-30 min-w-44 bg-neutral-300 !text-left sm:min-w-64 ${view === 'monthly' && detail ? 'border-t-0' : ''}`}>Account</th>
+                <th className={`${thCls} ${STICKY} !z-30 min-w-44 bg-neutral-300 !text-left ${view === 'monthly' ? 'sm:min-w-72' : 'sm:min-w-64'} ${banded ? 'border-t-0' : ''}`}>Account</th>
                 {withPlace && <th className={`${thCls} hidden !text-left lg:table-cell`}>Goes to</th>}
-                {cols.map(c => <th key={c.key} className={`${thCls} !text-right ${detail && view === 'monthly' ? 'border-t-0' : ''} ${c.line ? 'border-l' : ''}`}>{c.head}</th>)}
+                {cols.map(c => <th key={c.key} className={`${thCls} !text-right ${banded ? 'border-t-0' : ''} ${c.line ? 'border-l' : ''}`}>{c.head}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -353,7 +380,7 @@ function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: Vie
                     </tr>
                     {!isClosed && accounts.map(a => (
                       <tr key={a.account_code} className={trCls}>
-                        <td className={`${STICKY} max-w-44 bg-white py-1.5 pl-9 pr-3 sm:max-w-none`}>
+                        <td className={`${STICKY} max-w-44 bg-white py-1.5 pl-9 pr-3 ${view === 'monthly' ? 'sm:max-w-72' : 'sm:max-w-none'}`}>
                           <span className="flex items-baseline gap-2">
                             <span className="shrink-0 text-neutral-500">{code(a.account_code)}</span>
                             <span className="truncate text-neutral-900" title={a.account_name}>{a.account_name}</span>
@@ -367,7 +394,7 @@ function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: Vie
                         {cols.map(c => {
                           const v = accountValue(c, a, g);
                           return c.href && a.account_code !== NO_CODE && Math.abs(v) >= 0.005
-                            ? <td key={c.key} className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums ${c.bold ? 'font-semibold' : ''} ${num(v)}`}><Link href={c.href(a)} title="Open in General Ledger" className="underline-offset-2 hover:underline">{fmtAmount(v)}</Link></td>
+                            ? <td key={c.key} className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums ${c.bold ? 'font-semibold' : ''} ${num(v)}`}><Link href={c.href(a)} prefetch={false} title="Open in General Ledger" className="underline-offset-2 hover:underline">{fmtAmount(v)}</Link></td>
                             : <Money key={c.key} v={v} bold={c.bold} muted={c.muted} />;
                         })}
                       </tr>
@@ -383,6 +410,7 @@ function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: Vie
               })}
             </tbody>
             <tfoot>
+              {!filtered && banded && totalRow('Total debit and credit', c => (c.balance ? null : tb.groups.reduce((s, g) => s + c.total(g), 0)), true)}
               {!filtered && view === 'summary' && totalRow('Total debit and credit', c => (c.key === 'debit' ? tb.range.debit : c.key === 'credit' ? tb.range.kredit : null), true)}
               {view === 'adjustments' && !q && totalRow('Total adjustments', c => (c.key === 'adj_debit' ? tb.range.adj_debit : c.key === 'adj_credit' ? tb.range.adj_kredit : null), true)}
               {!filtered && view !== 'adjustments' && (

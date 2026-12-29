@@ -52,6 +52,7 @@ export const navGroups: NavGroup[] = [
           { id: 'nav-cf', label: 'Cash Flow', icon: Activity, href: '/financial-statements/cash-flow' },
           { id: 'nav-coe', label: 'Statement of Changes in Equity', icon: RefreshCcw, href: '/financial-statements/changes-in-equity' },
           { id: 'nav-notes', label: 'Notes to Financial Statements', icon: NotebookText, href: '/financial-statements/notes' },
+          { id: 'nav-fs-psak118', label: 'PSAK 118', icon: Landmark, href: '/financial-statements/psak-118' },
           { id: 'nav-fs-mapping', label: 'Statement Mapping', icon: Link2, href: '/financial-statements/mapping' },
           { id: 'nav-fs-tagging', label: 'Branch Tagging', icon: TxBuilding2, href: '/financial-statements/tagging' },
           { id: 'nav-fs-closed', label: 'Closed Years', icon: TxFileCheck2, href: '/financial-statements/closed-years' },

@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ListChecks, Scale, TrendingUp, RefreshCcw, Activity, NotebookText, SlidersHorizontal, Lock, ShieldCheck, GitBranch, Archive } from 'lucide-react';
+import { ListChecks, Scale, TrendingUp, RefreshCcw, Activity, NotebookText, SlidersHorizontal, Lock, ShieldCheck, GitBranch, Archive, Landmark } from 'lucide-react';
 import { useActiveClient } from '@/lib/activeClient';
 import { formatDate, useLockStatus } from '@/lib/yearEndClosingStore';
 import { salesFont } from '@/app/transactions/sales/components/salesFont';
@@ -25,6 +25,7 @@ export const FS_TABS = [
   { href: '/financial-statements/cash-flow', label: 'Cash Flow', icon: Activity },
   { href: '/financial-statements/changes-in-equity', label: 'Changes in Equity', icon: RefreshCcw },
   { href: '/financial-statements/notes', label: 'Notes (CALK)', icon: NotebookText },
+  { href: '/financial-statements/psak-118', label: 'PSAK 118', icon: Landmark },
   { href: '/financial-statements/mapping', label: 'Mapping', icon: SlidersHorizontal },
   { href: '/financial-statements/tagging', label: 'Branch Tagging', icon: GitBranch },
   { href: '/financial-statements/closed-years', label: 'Closed Years', icon: Archive },

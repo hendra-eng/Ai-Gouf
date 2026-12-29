@@ -72,7 +72,7 @@ def trial_balance(
     kid = filter_["management_client_id"]
     resmi = hanya_posted and bool(kid) and not filter_.get("client_id")
     coa = dbc.list_management_client_coa(kid) if kid else []
-    penyesuaian = jurnal = None
+    penyesuaian = per_bulan = jurnal = None
     sumber = "modules"
     try:
         if resmi:
@@ -89,7 +89,7 @@ def trial_balance(
             sampai = end_date or tbc.akhir_bulan(year, end_month)
             mulai = max(start_date or date(year, 1, 1), date(year, 1, 1))
             tb = tb_sumber.baca(kid, mulai, sampai, {str(c["acc_no"]).strip() for c in coa if c.get("acc_no")})
-            baris, penyesuaian, jurnal, sumber = tb["baris"], tb["penyesuaian"], tb["jurnal"], tb["sumber"]
+            baris, penyesuaian, per_bulan, jurnal, sumber = tb["baris"], tb["penyesuaian"], tb["penyesuaian_bulanan"], tb["jurnal"], tb["sumber"]
         elif year is None:
             baris = _baca_baris(filter_, None, hanya_posted)
             tahun_data = [b["tanggal"].year for b in baris if b.get("tanggal")]
@@ -105,9 +105,11 @@ def trial_balance(
     mulai = max(start_date or date(year, 1, 1), date(year, 1, 1))
     if penyesuaian is None:
         penyesuaian = tb_sumber.penyesuaian_dari_baris(baris, mulai, sampai)
+        per_bulan = tb_sumber.penyesuaian_per_bulan(baris, sampai)
     data = tbc.susun_trial_balance(
         baris, coa, year, sampai_bulan, include, mulai=mulai, sampai=sampai, penyesuaian=penyesuaian,
         tujuan=tb_cocok.tujuan_per_akun(kid, sampai) if kid else None, jumlah_jurnal=jurnal,
+        penyesuaian_bulanan=per_bulan,
     )
     data["filter"] = {"status_filter": status_filter, **filter_}
     data["source"] = sumber

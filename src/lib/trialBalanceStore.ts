@@ -13,7 +13,8 @@ const TB_URL = `${API_BASE_URL}/api/v1/reports/trial-balance`;
 export type TbInclude = 'non_zero' | 'with_activity' | 'all';
 export type TbStatusFilter = 'all' | 'posted';
 
-export interface TbMonth { debit: number; kredit: number; balance: number }
+/** `debit` / `kredit` = seluruh mutasi bulan itu; `adj_*` = bagiannya yang berasal dari jurnal penyesuaian. */
+export interface TbMonth { debit: number; kredit: number; balance: number; adj_debit: number; adj_kredit: number }
 
 /** Kolom tampilan ringkas untuk periode terpilih. Saldo di sisi normal akun. */
 export interface TbRange { opening: number; debit: number; kredit: number; ending: number; adj_debit: number; adj_kredit: number; before_adjustment: number }

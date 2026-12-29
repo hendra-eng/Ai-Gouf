@@ -31,7 +31,7 @@ interface Spec {
 }
 
 /** Penyusun tabel bersama: menerima nilai per index data, menulis kolom tampil, selisih, persen, dan rumusnya. */
-class Builder {
+export class Builder {
   readonly rows: Row[] = [];
   readonly columns: Column[];
   readonly L: Record<string, string>;

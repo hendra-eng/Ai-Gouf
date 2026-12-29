@@ -81,14 +81,17 @@ def _baca_tabel(s, client_id: str, dari: Optional[date], sampai: date, kode_dike
     nama = dict(s.execute(text(
         "SELECT DISTINCT ON (e.account_code) e.account_code, e.account_name FROM gl_entries e WHERE e.client_id = :c AND e.account_code = ANY(:k) "
         f"AND {gl_ledger._BERLAKU} ORDER BY e.account_code, e.entry_date, e.id"), {"c": client_id, "k": luar}).all()) if luar else {}
-    # Penyesuaian hanya di periode yang diminta; tabel bulanan tidak memisahkannya.
-    penyesuaian = {k: (float(d), float(kr)) for k, d, kr in s.execute(text(
-        f"SELECT e.account_code, {_D}, {_K} FROM gl_entries e WHERE e.client_id = :c AND e.is_adjustment AND NOT e.is_closing AND e.entry_date <= :t "
-        f"AND e.entry_date >= :d GROUP BY 1 HAVING {_N} > 0"), {**p, "d": dari or date(sampai.year, 1, 1)}).all()}
+    # Penyesuaian dibaca dari baris buku besar, karena tabel bulanan tidak memisahkannya. Per hari, sejak 1 Januari: untuk
+    # periode yang diminta sekaligus untuk kolom per bulan.
+    harian = [{"tanggal": t, "account_code": k, "debit": float(d), "kredit": float(kr), "is_adjustment": True} for k, t, d, kr in s.execute(text(
+        f"SELECT e.account_code, e.entry_date, {_D}, {_K} FROM gl_entries e WHERE e.client_id = :c AND e.is_adjustment AND NOT e.is_closing "
+        f"AND e.entry_date <= :t AND e.entry_date >= :d GROUP BY 1, 2 HAVING {_N} > 0"),
+        {**p, "d": min(dari or date(sampai.year, 1, 1), date(sampai.year, 1, 1))}).all()]
     jurnal = s.execute(text(f"SELECT count(DISTINCT e.journal_key) FROM gl_entries e WHERE e.client_id = :c AND e.entry_date <= :t "
                             f"AND NOT (e.is_closing AND e.entry_date >= :a) AND {gl_ledger._BERLAKU}"), {**p, "a": date(sampai.year, 1, 1)}).scalar() or 0
     return {
-        "sumber": "ledger", "penyesuaian": penyesuaian, "jurnal": int(jurnal),
+        "sumber": "ledger", "penyesuaian": penyesuaian_dari_baris(harian, dari or date(sampai.year, 1, 1), sampai),
+        "penyesuaian_bulanan": penyesuaian_per_bulan(harian, sampai), "jurnal": int(jurnal),
         "baris": [{"sumber": "year_end_closing" if tutup else "ledger", "tanggal": tgl, "account_code": kode, "account_name": nama.get(kode),
                    "debit": float(d), "kredit": float(k), "status": "posted", "jumlah": int(n)} for kode, tgl, tutup, d, k, n in rows],
     }
@@ -104,15 +107,26 @@ def penyesuaian_dari_baris(baris: List[Dict[str, Any]], dari: date, sampai: date
     return {k: (d, kr) for k, (d, kr) in hasil.items()}
 
 
+def penyesuaian_per_bulan(baris: List[Dict[str, Any]], sampai: date) -> Dict[str, Dict[int, Tuple[float, float]]]:
+    """{kode akun: {bulan 1..12: (debit, kredit)}} jurnal penyesuaian sejak 1 Januari tahun `sampai`."""
+    hasil: Dict[str, Dict[int, Tuple[float, float]]] = {}
+    for bulan in range(1, sampai.month + 1):
+        awal = date(sampai.year, bulan, 1)
+        for kode, nilai in penyesuaian_dari_baris(baris, awal, min(_akhir_bulan(awal), sampai)).items():
+            hasil.setdefault(kode, {})[bulan] = nilai
+    return hasil
+
+
 def baca(client_id: str, dari: Optional[date], sampai: date, kode_dikenal: Set[str]) -> Dict[str, Any]:
-    """Saldo posted s.d. `sampai` untuk Trial Balance: {sumber, baris, penyesuaian, jurnal}. `dari` = awal periode yang diminta;
+    """Saldo posted s.d. `sampai` untuk Trial Balance: {sumber, baris, penyesuaian, penyesuaian_bulanan, jurnal}. `dari` = awal periode yang diminta;
     baris sebelum itu tetap ikut (saldo awal). `sumber`: 'ledger' = tabel saldo bulanan, 'modules' = baris jurnal posted."""
     hasil = _dari_tabel(client_id, dari, sampai, kode_dikenal)
     if hasil is not None:
         return hasil
     baris = dbc.ambil_baris_jurnal_posted_transaksi(management_client_id=client_id, sampai_tanggal=sampai, termasuk_penutup=True, ringkas=True)
     return {"sumber": "modules", "baris": baris, "jurnal": None,
-            "penyesuaian": penyesuaian_dari_baris(baris, dari or date(sampai.year, 1, 1), sampai)}
+            "penyesuaian": penyesuaian_dari_baris(baris, dari or date(sampai.year, 1, 1), sampai),
+            "penyesuaian_bulanan": penyesuaian_per_bulan(baris, sampai)}
 
 
 def periode_terisi(client_id: str) -> Optional[Dict[int, Set[int]]]:
