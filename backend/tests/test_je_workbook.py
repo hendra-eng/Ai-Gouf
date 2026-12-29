@@ -130,3 +130,22 @@ def test_pilihan_pengguna_menggantikan_aturan_nama():
     b.save(f)
     h = w.baca(f.getvalue(), "uji.xlsx", ["Bank"])
     assert [x["sheet"] for x in h["sheets"] if x["used"]] == ["Bank"] and len(h["groups"]) == 1
+
+
+def _baris_bank(n, tgl, akun, nama, d, k, bank="bank permata 8993", bagian=1):
+    from decimal import Decimal as D
+    return dict(row=n, bank=bank, date=tgl, account=akun, name=nama, desc=f"transaksi {n}", party="", debit=D(d), credit=D(k), da=D(d), ca=D(k), blok=1, bagian=bagian, judul="JURNAL BANK", galat=[], bulan="1", ref="", kunci={}, dim={})
+
+
+def test_buku_bank_satu_sisi_dipecah_per_transaksi():
+    from datetime import date
+    susun = w.susun if "w" in globals() else __import__("je_workbook").susun
+    t = lambda h: date(2026, 1, h)  # noqa: E731
+    rows = [_baris_bank(1, t(2), "2210", "Hutang usaha", 700, 0), _baris_bank(2, t(15), "1400", "Piutang", 0, 1000), _baris_bank(3, t(20), "7400", "Biaya Bank", 10, 0), _baris_bank(4, t(31), "1139", "Bank Permata 8993", 290, 0)]
+    j = susun([dict(r) for r in rows])
+    assert [x["how"] for x in j] == ["bank"] * 3 and [x["rows"][0]["date"] for x in j] == [t(2), t(15), t(20)]
+    lawan = [x["rows"][1] for x in j]
+    assert all(r["account"] == "1139" for r in lawan) and sum(r["debit"] - r["credit"] for r in lawan) == 290
+    # total mutasinya tidak menutup, atau akun bank dipakai di tengah: tidak disentuh
+    assert not any(x["how"] == "bank" for x in susun([dict(r) for r in rows[:3]] + [_baris_bank(4, t(31), "1139", "Bank Permata 8993", 291, 0)]))
+    assert not any(x["how"] == "bank" for x in susun([_baris_bank(1, t(2), "1139", "Bank Permata 8993", 0, 700)] + [dict(r) for r in rows[1:3]] + [_baris_bank(4, t(31), "1139", "Bank Permata 8993", 1690, 0)]))

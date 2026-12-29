@@ -247,7 +247,11 @@ def _kode_standar(kode: str, nama: str, klas: str, kategori: str) -> Optional[st
     """Kode standar hanya kalau kelompok di file lebih jelas daripada nama akunnya, mis. "CROSS VERSE" di kelompok "CASH AND BANKS".
     None = aplikasi menebaknya sendiri dari nama, seperti biasa."""
     tebak = lambda n: coa_guess.tebak(dict(standard_account_code=None, account_classification=klas, account_name=n, acc_no=kode))  # noqa: E731
+    if klas == "LIABILITY" and jc.norm(nama).startswith(("akrual", "accrued", "biaya yang masih harus")):   # "Akrual biaya bunga pinjaman" bukan pinjaman
+        return "std_liability_current_accrued"
     dari_nama, dari_grup = tebak(nama), tebak(kategori) if kategori else None
+    if klas == "ASSET" and coa_guess.akumulasi(kategori) and not coa_guess.akumulasi(nama):   # "Akumulasi Aktiva tetap" di kelompok "Akumulasi Penyusutan"
+        return dari_grup
     return dari_grup if (dari_nama or "").endswith("_other") and dari_grup and not dari_grup.endswith("_other") else None
 
 
@@ -283,7 +287,7 @@ def tambah_akun(source_file_id: str, p: AccountsIn, u: Dict[str, Any] = Depends(
         if a["code"].lower() not in minta:
             continue
         klas = a["classification"]
-        kontra = "contra" in jc.norm(a["type"]) or "kontra" in jc.norm(a["type"]) or klas == "ASSET" and coa_guess.akumulasi(a["name"])
+        kontra = "contra" in jc.norm(a["type"]) or "kontra" in jc.norm(a["type"]) or klas == "ASSET" and (coa_guess.akumulasi(a["name"]) or coa_guess.akumulasi(a["category"]))
         normal = "DEBIT" if (klas in jc._DEBIT) != kontra else "CREDIT"
         kepala, std = jc.kepala(klas, a["category"]), _kode_standar(a["code"], a["name"], klas, a["category"])
         tebakan = std or coa_guess.tebak(dict(standard_account_code=None, account_classification=klas, account_name=a["name"], acc_no=a["code"]))

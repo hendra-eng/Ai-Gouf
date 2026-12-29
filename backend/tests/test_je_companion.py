@@ -111,3 +111,13 @@ def test_kelompok_baris_laporan_akun_baru():
     assert k("ASSET", "OCBC UBD 1092 IDR") == "CASH & CASH EQUIVALENTS" and k("ASSET", "SHAREHOLDERS RECEIVABLES") == "RELATED PARTY RECEIVABLES" and k("ASSET", "ACCUM. DEPRE") == "ACCUMULATED DEPRECIATION"
     assert k("ASSET", "PREPAID INCOME TAX ART. 25") == "INCOME TAX RECEIVABLE" and k("ASSET", "Lainnya", kepala="NON-CURRENT ASSET") == "OTHER NON-CURRENT ASSETS" and k("LIABILITY", "LOAN") == "BORROWINGS"
     assert k("OTHER EXPENSE", "INTEREST TAX EXPENSE") == "OTHER EXPENSE" and k("OTHER INCOME", "INTEREST INCOME") == "INTEREST INCOME" and k("EQUITY", "INCOME SUMMARY") == "CURRENT PERIOD EARNINGS"
+
+
+def test_coa_jenis_di_kolom_tanpa_judul():
+    rows = [("COA ", "KETERANGAN", "BS/IS", "English", "LB/LPK", "klasifikasi CF", None), (113993, "Bank Permata", "BS", "x", "Kas dan Setara Kas", "Kas", "ASET"), (182001, "Akumulasi Aktiva tetap", "BS", "x", "Akumulasi Penyusutan", "Non Kas", "ASET"),
+            (221001, "Hutang usaha", "BS", "x", "Utang Usaha", "Operasi", "UTANG"), (311001, "Setoran modal", "BS", "x", "Modal Saham", "Pendanaan", "EKUITAS"), (411001, "Pendapatan Jasa", "IS", "x", "Pendapatan Jasa", "Operasi", "PENDAPATAN"),
+            (431001, "Jasa Giro", "IS", "x", "Pendapatan Bunga", "Operasi", "PENDAPATAN"), (511001, "Biaya bunga pinjaman", "IS", "x", "Beban Bunga", "Operasi", "BEBAN"), (701001, "Biaya Gaji Karyawan", "IS", "x", "Beban Operasional", "Operasi", "BEBAN"),
+            (821001, "Beban Pajak Penghasilan", "IS", "x", "Beban Pajak Penghasilan", "Operasi", "BEBAN")]
+    k = {x["code"]: x["classification"] for x in c.baca_coa(rows)}
+    assert k == {"113993": "ASSET", "182001": "ASSET", "221001": "LIABILITY", "311001": "EQUITY", "411001": "REVENUE", "431001": "OTHER INCOME", "511001": "OTHER EXPENSE", "701001": "EXPENSE", "821001": "INCOME TAX"}
+    assert c.kepala("ASSET", "Akumulasi Penyusutan") == "NON-CURRENT ASSET"

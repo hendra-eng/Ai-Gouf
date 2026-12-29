@@ -24,7 +24,10 @@ _KODE = re.compile(r"^((no|nomor|kode|code|number) (akun|account|acc|coa|perkira
 _NAMA_AKUN = re.compile(r"^((nama|name) (akun|account|perkiraan)|(akun|account|perkiraan) name|akun|account|nama|name|keterangan|description)$")
 _TIPE = re.compile(r"^((account|acc|akun) type|type|tipe( akun)?|jenis( akun)?|klasifikasi|classification|account classification)$")
 _KATEGORI = re.compile(r"^((category|kategori)( name| nama)?( ori)?|sub ?(type|tipe|kategori)|group|kelompok|account head)$")
-_KELOMPOK_PAJAK = re.compile(r"^(notes? to tax|tax (mapping|notes?)|(mapping|pos|akun) (pajak|tax)|fs (group|mapping)|mapping)$")   # dipakai kalau sheet COA tidak punya kolom jenis
+_KELOMPOK_PAJAK = re.compile(r"^(notes? to tax|tax (mapping|notes?)|(mapping|pos|akun) (pajak|tax)|fs (group|mapping)|mapping|lb lpk|lpk lb|lpk|pos laporan( keuangan)?)$")   # dipakai kalau sheet COA tidak punya kolom jenis
+_JENIS_POLOS = {"aset": "ASSET", "asset": "ASSET", "assets": "ASSET", "aktiva": "ASSET", "harta": "ASSET", "utang": "LIABILITY", "hutang": "LIABILITY", "kewajiban": "LIABILITY", "liabilitas": "LIABILITY",
+                "liability": "LIABILITY", "liabilities": "LIABILITY", "ekuitas": "EQUITY", "equity": "EQUITY", "modal": "EQUITY", "pendapatan": "REVENUE", "revenue": "REVENUE", "income": "REVENUE",
+                "beban": "EXPENSE", "biaya": "EXPENSE", "expense": "EXPENSE", "expenses": "EXPENSE", "hpp": "COST OF SALES", "beban pokok penjualan": "COST OF SALES"}
 _JUMLAH = re.compile(r"^(total|jumlah|sub ?total|gross|operating profit|net (profit|income|loss)|laba|rugi)\b")
 _AWAL = re.compile(r"\b(beginning|opening|saldo awal|awal)\b")
 _SALDO = re.compile(r"\b(balance|saldo|closing|ending)\b")
@@ -103,11 +106,33 @@ def baca_coa(rows: List[Tuple[Any, ...]]) -> Optional[List[Dict[str, Any]]]:
             k = _kode(b[kode]) if kode < len(b) else ""
             if k and ambil(b, nama):
                 hasil.setdefault(k.lower(), dict(code=k, name=ambil(b, nama)[:255], type=ambil(b, tipe)[:60], category=ambil(b, kat)[:60]))
-        if tebakan:
-            if not jenis_dari_nomor(list(hasil.values())):
-                continue
+        if tebakan and not _jenis_dari_kolom_polos(rows[i + 1:], kode, nama, hasil) and not jenis_dari_nomor(list(hasil.values())):
+            continue
         return list(hasil.values()) or None
     return None
+
+
+def _jenis_dari_kolom_polos(rows: List[Tuple[Any, ...]], kode: int, nama: int, akun: Dict[str, Dict[str, Any]]) -> bool:
+    """Kolom jenis akun yang judulnya kosong atau tidak dikenal, tetapi isinya hanya ASET / UTANG / EKUITAS / PENDAPATAN / BEBAN.
+    Pendapatan dan beban dirinci lagi dari kelompok dan namanya (bunga, lain-lain, pajak penghasilan)."""
+    baris = {_kode(b[kode]).lower(): b for b in reversed(rows) if kode < len(b) and _kode(b[kode]).lower() in akun}
+    lebar = max(map(len, baris.values()), default=0)
+    for j in range(lebar):
+        if j in (kode, nama):
+            continue
+        isi = {k: _JENIS_POLOS.get(norm(b[j])) for k, b in baris.items() if j < len(b)}
+        if sum(v is not None for v in isi.values()) < 0.9 * len(akun) or not {"ASSET", "LIABILITY", "EQUITY"} <= set(isi.values()):
+            continue
+        for k, a in akun.items():
+            klas, teks = isi.get(k), f"{norm(a['category'])} {norm(a['name'])}"
+            if klas == "REVENUE" and re.search(r"\bbunga\b|\binterest\b|giro|lain|\bother\b|dividen|kurs", teks):
+                klas = "OTHER INCOME"
+            elif klas == "EXPENSE":
+                klas = ("INCOME TAX" if re.search(r"pajak penghasilan|income tax|pajak tangguhan|deferred tax", teks) else "COST OF SALES" if re.search(r"pokok|cost of (sales|goods|revenue)|\bhpp\b", teks)
+                        else "OTHER EXPENSE" if re.search(r"\bbunga\b|\binterest\b|\bkurs\b|non operasional|non operating", teks) else klas)
+            a.update(classification=klas, type=str(baris[k][j]).strip() if klas else "")
+        return True
+    return False
 
 
 _NOMOR = {"1": "ASSET", "2": "LIABILITY", "3": "EQUITY", "4": "REVENUE", "5": "COST OF SALES", "6": "EXPENSE", "7": "OTHER INCOME", "8": "OTHER EXPENSE", "9": "OTHER EXPENSE"}
@@ -265,7 +290,7 @@ def klasifikasi(tipe: str) -> Optional[str]:
 def kepala(klas: str, kategori: str) -> Optional[str]:
     k = norm(kategori)
     if klas == "ASSET":
-        return "NON-CURRENT ASSET" if re.search(r"fixed|non ?current|tetap|tidak lancar|long term|jangka panjang|accum|akumulasi|depre|penyusutan", k) else "CURRENT ASSET"
+        return "NON-CURRENT ASSET" if re.search(r"fixed|non ?current|tetap|tidak lancar|long term|jangka panjang|accum|akumulasi|depre|penyusutan|tangguhan|deferred", k) else "CURRENT ASSET"
     if klas == "LIABILITY":
         return "NON-CURRENT LIABILITY" if re.search(r"non ?current|long|jangka panjang", k) else "CURRENT LIABILITY"
     return "EQUITY" if klas == "EQUITY" else None

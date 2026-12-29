@@ -44,8 +44,8 @@ _LIABILITAS = (
 )
 _EKUITAS = (
     (re.compile(r"current year|tahun berjalan|current period|profit ?/ ?loss|ikhtisar|income summary", _I), "std_equity_current_period_earnings"),
-    (re.compile(r"retained|laba ditahan|saldo laba", _I), "std_equity_retained_earnings"),
-    (re.compile(r"dividend|dividen", _I), "std_equity_dividend"),
+    (re.compile(r"retained|laba ditahan|saldo laba|laba usaha|dicadangkan", _I), "std_equity_retained_earnings"),
+    (re.compile(r"dividend|di?e?viden", _I), "std_equity_dividend"),
     (re.compile(r"drawing|prive|penarikan", _I), "std_equity_owner_drawing"),
     (re.compile(r"additional paid|agio|premium", _I), "std_equity_additional_paid_in_capital"),
     (re.compile(r"capital|modal", _I), "std_equity_share_capital"),
@@ -68,11 +68,11 @@ _KELOMPOK = (
     ("std_liability_current_tax", "TAX PAYABLES"), ("std_liability_current_accrued", "ACCRUED EXPENSES"), ("std_liability_current_deferred_revenue", "CONTRACT LIABILITIES"),
     ("std_liability_current_payable_trade", "TRADE PAYABLES"), ("std_liability_current_payable", "OTHER PAYABLES"), ("std_equity_share_capital", "SHARE CAPITAL"),
     ("std_equity_additional_paid_in_capital", "ADDITIONAL PAID-IN CAPITAL"), ("std_equity_retained_earnings", "RETAINED EARNINGS"), ("std_equity_current_period_earnings", "CURRENT PERIOD EARNINGS"),
-    ("std_equity_oci", "OTHER COMPREHENSIVE INCOME"), ("std_equity_owner_drawing", "OWNER DRAWINGS"), ("std_equity", "OTHER EQUITY"),
+    ("std_equity_oci", "OTHER COMPREHENSIVE INCOME"), ("std_equity_owner_drawing", "OWNER DRAWINGS"), ("std_equity_dividend", "OWNER DRAWINGS"), ("std_equity", "OTHER EQUITY"),
 )
 _PPH = re.compile(r"\bpph\b|income tax|pajak penghasilan", _I)
 _KURS = re.compile(r"\bkurs\b|foreign exchange|\bforex\b|\bfx\b", _I)
-_BUNGA = re.compile(r"\bbunga\b|\binterest\b", _I)
+_BUNGA = re.compile(r"\bbunga\b|\binterest\b|jasa giro", _I)
 _PAJAK = re.compile(r"\btax\b|pajak|\bpph\b", _I)
 _JUALAN = re.compile(r"marketing|pemasaran|iklan|advert|promo|penjualan|selling", _I)
 _POTONGAN = re.compile(r"discount|diskon|potongan|return|retur", _I)

@@ -4,14 +4,17 @@ Untuk file yang belum punya Import Template. Yang menjadi jurnal hanya sheet buk
 penyesuaian ("ADJ", "Adjustment"), berapa pun jumlah sheet di file. Kalau tidak ada satu pun yang bernama begitu dan lebih dari satu
 sheet berisi jurnal, pengguna memilih sendiri (`PilihSheet`). Sheet COA dan TB dibaca terpisah oleh je_companion.py.
 
-Baris disatukan menjadi jurnal dari petunjuk paling kuat ke paling lemah:
+Buku bank satu sisi: tiap transaksi hanya ditulis akun lawannya, lalu satu baris total mutasi bank di akhir bulan. Total itu dibagi lagi
+ke tiap transaksinya (lihat `_Susun.bank`), sehingga tanggal dan nominalnya sesuai rekening koran. Saldo bank per bulan tidak berubah.
+
+Baris lainnya disatukan menjadi jurnal dari petunjuk paling kuat ke paling lemah:
   1. nomor voucher / bukti yang seimbang;
   2. blok baris yang dipisah baris kosong, satu tanggal, dan seimbang;
   3. pasangan debit-kredit dengan tanggal, nominal, dan keterangan yang sama. Dipakai untuk buku besar yang menulis semua
      sisi debit di satu blok dan sisi kreditnya di blok lain;
   4. petunjuk yang lebih lemah (tanggal + nominal), ditulis di catatan jurnalnya.
 Yang tetap tidak seimbang TIDAK dibuang dan TIDAK ditebak: menjadi baris bermasalah lengkap dengan nomor barisnya.
-Akun dan nominal tiap baris tidak pernah diubah, jadi saldo per akun selalu sama dengan isi file.
+Selain total mutasi bank tadi, akun dan nominal tiap baris tidak pernah diubah, jadi saldo per akun selalu sama dengan isi file.
 """
 from __future__ import annotations
 
@@ -100,6 +103,7 @@ def _baris_sheet(b: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[int]]:
     kunci = [h for h in b["headers"] if h not in b["kosong"] and _KUNCI.search(n := k.p.norm(h)) and not _BUKAN_KUNCI.search(n)]
     ref = next((h for h in b["headers"] if h not in b["kosong"] and _REF.match(k.p.norm(h))), None)
     bln = next((h for h in b["headers"] if h not in b["kosong"] and k.p.norm(h) in ("month", "bulan", "bln")), None)
+    bank = next((h for h in b["headers"] if h not in b["kosong"] and k.p.norm(h) in ("bank", "rekening", "bank_account", "akun_bank", "nama_bank")), None)
     out, asing = [], []
     blok = bagian = 0
     judul = ""
@@ -134,7 +138,7 @@ def _baris_sheet(b: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[int]]:
             c, ca, d, da = c - d, ca - da, NOL, NOL
         if c < 0:
             d, da, c, ca = d - c, da - ca, NOL, NOL
-        out.append(dict(row=r["row"], date=tgl, account=akun, name=str(ambil(sel, "account_name")).strip() if m.get("account_name") != m.get("account") else "",
+        out.append(dict(row=r["row"], bank=_norm(sel[kol[bank]]) if bank else "", date=tgl, account=akun, name=str(ambil(sel, "account_name")).strip() if m.get("account_name") != m.get("account") else "",
                         desc=ket, party=pihak, debit=d, credit=c, da=da, ca=ca, blok=blok, bagian=bagian, judul=judul, galat=galat,
                         bulan=str(sel[kol[bln]]).strip() if bln else "-",
                         ref=str(sel[kol[ref]]).strip() if ref else "", kunci={h: str(sel[kol[h]]).strip() for h in kunci},
@@ -201,6 +205,24 @@ class _Susun:
         self.sisa = [r for r in self.sisa if id(r) not in pakai]
         self.jurnal += [dict(rows=sorted(rs, key=lambda r: r["row"]), how=cara, note=ct) for rs, cara, ct in kelompok]
 
+    def bank(self) -> None:
+        """Buku bank satu sisi. Syaratnya ketat supaya buku bank biasa tidak tersentuh: dalam satu bagian, satu bulan, dan satu nilai kolom Bank,
+        baris TERAKHIR adalah satu-satunya baris berakun bank itu, dan nilainya persis menutup jumlah semua baris lain. Tiap baris lain
+        menjadi jurnal sendiri dengan lawan akun bank."""
+        hasil = []
+        for (_, nama, _), rs in _kelompok(self.sisa, lambda r: (r["bagian"], r["bank"], (r["date"].year, r["date"].month)) if r["bank"] and r["date"] and r["account"] else None).items():
+            t, lain = rs[-1], rs[:-1]
+            akun = _norm(t["name"])
+            if len(lain) < 2 or not akun or not (nama.startswith(akun) or akun.startswith(nama)) or any(r["account"] == t["account"] for r in lain):
+                continue
+            if abs(_selisih(rs)) > SELISIH_BULAT or any(bool(r["debit"]) == bool(r["credit"]) or r["galat"] for r in rs) or t["date"] < max(r["date"] for r in lain):
+                continue
+            for r in lain:
+                lawan = dict(r, account=t["account"], name=t["name"], debit=r["credit"], credit=r["debit"], da=r["ca"], ca=r["da"], galat=[])
+                hasil.append(([r, lawan], f"The file has one side only. The other side is {t['name']}, from its monthly total on row {t['row']}."))
+            self.sisa = [r for r in self.sisa if not any(r is x for x in rs)]
+        self.jurnal += [dict(rows=rs, how="bank", note=ct) for rs, ct in hasil]
+
     def nomor(self) -> None:
         judul = OrderedDict((h, None) for r in self.sisa for h in r["kunci"])
         nilai = []
@@ -255,6 +277,7 @@ def susun(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     s = _Susun(rows)
     n = lambda r: abs(r["debit"] - r["credit"])
     ket, pihak = lambda r: _norm(r["desc"]), lambda r: _norm(r["party"])
+    s.bank()
     s.nomor()
     s.blok()
     bagian = lambda f: (lambda r: None if (x := f(r)) is None else (r["bagian"], x))
@@ -426,9 +449,12 @@ def baca(raw: bytes, filename: str, pilihan: Optional[List[str]] = None) -> Dict
             continue
         adj = bool(_ADJ.search(info["sheet"].replace("_", " ")))
         hasil = [_jadi(j, info["sheet"], adj) for j in susun(rows)]
+        n_bank = sum(g["how"] == "bank" for g in hasil)
         info.update(used=True, journals=len(hasil), problems=sum(bool(g["errors"]) for g in hasil))
         if asing:
             info["reason"] = f"Row {_rentang(asing)} has numbers without an account or date, so it was not read."
+        elif n_bank:
+            info["reason"] = f"{n_bank:,} bank transactions were written with one side and a monthly total. Each one is now its own journal, on its own date."
         groups += hasil
     if not groups:
         raise ValueError("No journals were found in this file. A sheet needs a date, account code, debit and credit column.")
