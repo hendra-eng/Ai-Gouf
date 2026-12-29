@@ -181,6 +181,11 @@ _KATA = {g: re.compile(p, re.I) for g, p in {   # kata yang harus ada di nama ak
     "OTHER COMPREHENSIVE INCOME": r"komprehensif|comprehensive|\boci\b|revaluas|translat"}.items()}
 
 
+# Sheet COA yang hanya menulis Revenue / Expense lebih umum daripada jenis di aplikasi: bunga bank di OTHER INCOME dan pajak penghasilan
+# di INCOME TAX tidak dikembalikan ke pendapatan usaha atau beban usaha.
+_LEBIH_UMUM = {("REVENUE", "OTHER INCOME"), ("EXPENSE", "OTHER EXPENSE"), ("EXPENSE", "INCOME TAX")}
+
+
 def _beda_jenis(coa: Optional[Dict[str, Any]], peta: Dict[str, Dict[str, Any]], per_acc: Dict[str, Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """Akun yang sudah ada tetapi jenisnya, atau kelompoknya di neraca, berbeda dari sheet COA. Laba bersih tidak terpengaruh; yang berubah
     letaknya di laporan (mis. bunga pinjaman di beban pokok). Neraca dan laba rugi tidak pernah ditukar otomatis."""
@@ -198,7 +203,7 @@ def _beda_jenis(coa: Optional[Dict[str, Any]], peta: Dict[str, Dict[str, Any]], 
             # Kelompok yang dipilih orang biasanya lebih teliti daripada tebakan dari nama; disarankan hanya kalau jelas bertentangan.
             if baru == lama or lama not in _KATA or baru not in _KATA or _KATA[lama].search(a["name"]) or not _KATA[baru].search(a["name"]):
                 continue
-        elif klas == x["klas"]:
+        elif klas == x["klas"] or (klas, x["klas"]) in _LEBIH_UMUM:
             continue
         hasil.append(dict(code=a["code"], name=a["name"], acc_no=x["acc_no"], file_type=klas, file_group=baru, app_type=x["klas"], app_group=lama or None))
     return {"sheet": coa["sheet"], "guessed": any(a.get("guessed") for a in coa["accounts"]), "rows": hasil}

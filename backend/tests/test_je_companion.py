@@ -151,9 +151,11 @@ def test_nomor_sama_nama_lain_bukan_akun_yang_sama(monkeypatch):
 def test_saran_jenis_akun_hanya_kalau_jelas_bertentangan():
     from modules.transactions import je_companion_v1 as v
     app = {"1": ("ASSET", "TRADE RECEIVABLES"), "2": ("ASSET", "ALLOWANCE FOR CREDIT LOSSES"), "3": ("LIABILITY", "TRADE PAYABLES"), "4": ("EQUITY", "ADDITIONAL PAID-IN CAPITAL"), "5": ("COST OF SALES", "PURCHASE RETURN"),
-           "6": ("EXPENSE", "SELLING EXPENSES"), "7": ("ASSET", "OTHER CURRENT ASSETS"), "8": ("LIABILITY", "DEFERRED TAX LIABILITY")}
+           "6": ("EXPENSE", "SELLING EXPENSES"), "7": ("ASSET", "OTHER CURRENT ASSETS"), "8": ("LIABILITY", "DEFERRED TAX LIABILITY"),
+           "9": ("OTHER INCOME", "INTEREST INCOME"), "10": ("INCOME TAX", "INCOME TAX EXPENSE")}
     file = [("1", "Prepaid Expenses", "ASSET"), ("2", "Cadangan Kerugian Piutang", "ASSET"), ("3", "Pinjaman - Bank", "LIABILITY"), ("4", "Tambahan Modal Disetor", "EQUITY"), ("5", "Biaya bunga pinjaman", "OTHER EXPENSE"),
-            ("6", "Biaya Gaji", "EXPENSE"), ("7", "Beban dibayar", "EXPENSE"), ("8", "Hutang pajak tangguhan", "LIABILITY")]
+            ("6", "Biaya Gaji", "EXPENSE"), ("7", "Beban dibayar", "EXPENSE"), ("8", "Hutang pajak tangguhan", "LIABILITY"),
+            ("9", "Interest Income (Bank Interest)", "REVENUE"), ("10", "Income Tax Expense", "EXPENSE")]   # jenis di file lebih umum: tidak disarankan
     per_acc = {k: dict(acc_no=k, name=n, klas=app[k][0], sub=app[k][1], id=k, code=k) for k, n, _ in file}
     coa = {"sheet": "COA", "accounts": [dict(code=k, name=n, type="", category="", classification=j) for k, n, j in file]}
     h = {x["code"]: (x["file_type"], x["file_group"]) for x in v._beda_jenis(coa, per_acc, per_acc)["rows"]}
