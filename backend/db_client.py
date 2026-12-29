@@ -7817,7 +7817,7 @@ def je_aset_cek_file(source_file_id: str) -> Optional[Dict[str, Any]]:
                     "asset_id": al_d.get("asset_id"), "asset_code": al_d.get("asset_code") or "",
                     "disposal_date": al_d.get("disposal_date"),
                 })
-        if r.get("draft_id"):
+        if r.get("draft_id") or (r.get("payload") or {}).get("left_out"):   # yang ditinggalkan tidak akan dibuat, jadi tidak perlu dicocokkan
             continue
         hasil["rows_checked"] += 1
         lines = (r.get("payload") or {}).get("lines") or []
