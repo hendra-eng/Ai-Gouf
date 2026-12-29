@@ -43,7 +43,7 @@ _LIABILITAS = (
     (re.compile(r"payable|hutang|utang", _I), "std_liability_current_payable"),
 )
 _EKUITAS = (
-    (re.compile(r"current year|tahun berjalan|current period|profit ?/ ?loss|ikhtisar", _I), "std_equity_current_period_earnings"),
+    (re.compile(r"current year|tahun berjalan|current period|profit ?/ ?loss|ikhtisar|income summary", _I), "std_equity_current_period_earnings"),
     (re.compile(r"retained|laba ditahan|saldo laba", _I), "std_equity_retained_earnings"),
     (re.compile(r"dividend|dividen", _I), "std_equity_dividend"),
     (re.compile(r"drawing|prive|penarikan", _I), "std_equity_owner_drawing"),
@@ -51,6 +51,56 @@ _EKUITAS = (
     (re.compile(r"capital|modal", _I), "std_equity_share_capital"),
     (re.compile(r"comprehensive|komprehensif|revaluation|revaluasi", _I), "std_equity_oci"),
 )
+
+
+def akumulasi(nama: Optional[str]) -> bool:
+    """Akumulasi penyusutan / amortisasi: akun aset yang saldo normalnya kredit."""
+    return bool(_ASET[0][0].search(nama or ""))
+
+
+# Kelompok baris laporan (account_sub) untuk akun yang ditambahkan dari file. Tulisannya sama dengan COA standar ZAFEB, supaya
+# baris di Balance Sheet dan Profit & Loss sama untuk semua perusahaan. Urutan = prioritas, dicocokkan ke awal kode standar.
+_KELOMPOK = (
+    ("std_asset_current_cash", "CASH & CASH EQUIVALENTS"), ("std_asset_current_receivable_related_party", "RELATED PARTY RECEIVABLES"), ("std_asset_current_receivable_trade", "TRADE RECEIVABLES"),
+    ("std_asset_current_receivable", "OTHER RECEIVABLES"), ("std_asset_current_inventory", "INVENTORIES"), ("std_asset_current_tax", "INDIRECT TAX RECEIVABLE"), ("std_asset_current_prepayment", "PREPAYMENTS"),
+    ("std_asset_noncurrent_ppe_accum", "ACCUMULATED DEPRECIATION"), ("std_asset_noncurrent_ppe", "PROPERTY, PLANT & EQUIPMENT"), ("std_asset_noncurrent_intangible", "INTANGIBLE ASSETS"),
+    ("std_asset_noncurrent_investment", "INVESTMENTS"), ("std_liability_noncurrent_lease", "LEASE LIABILITIES"), ("std_liability_noncurrent_borrowing", "BORROWINGS"), ("std_liability_current_borrowing", "BORROWINGS"),
+    ("std_liability_current_tax", "TAX PAYABLES"), ("std_liability_current_accrued", "ACCRUED EXPENSES"), ("std_liability_current_deferred_revenue", "CONTRACT LIABILITIES"),
+    ("std_liability_current_payable_trade", "TRADE PAYABLES"), ("std_liability_current_payable", "OTHER PAYABLES"), ("std_equity_share_capital", "SHARE CAPITAL"),
+    ("std_equity_additional_paid_in_capital", "ADDITIONAL PAID-IN CAPITAL"), ("std_equity_retained_earnings", "RETAINED EARNINGS"), ("std_equity_current_period_earnings", "CURRENT PERIOD EARNINGS"),
+    ("std_equity_oci", "OTHER COMPREHENSIVE INCOME"), ("std_equity_owner_drawing", "OWNER DRAWINGS"), ("std_equity", "OTHER EQUITY"),
+)
+_PPH = re.compile(r"\bpph\b|income tax|pajak penghasilan", _I)
+_KURS = re.compile(r"\bkurs\b|foreign exchange|\bforex\b|\bfx\b", _I)
+_BUNGA = re.compile(r"\bbunga\b|\binterest\b", _I)
+_PAJAK = re.compile(r"\btax\b|pajak|\bpph\b", _I)
+_JUALAN = re.compile(r"marketing|pemasaran|iklan|advert|promo|penjualan|selling", _I)
+_POTONGAN = re.compile(r"discount|diskon|potongan|return|retur", _I)
+
+
+def kelompok(klasifikasi: str, nama: Optional[str], kode: Optional[str], kepala: Optional[str] = None) -> str:
+    """account_sub untuk akun baru. `kode` = kode standar (atau tebakannya), `kepala` = CURRENT / NON-CURRENT."""
+    klas, nama = (klasifikasi or "").upper(), nama or ""
+    if klas in ("ASSET", "LIABILITY", "EQUITY"):
+        if (kode or "").startswith("std_asset_current_tax") and _PPH.search(nama):
+            return "INCOME TAX RECEIVABLE"
+        ketemu = next((g for awal, g in _KELOMPOK if (kode or "").startswith(awal)), None)
+        lain = "NON-CURRENT" if (kepala or "").upper().startswith("NON") else "CURRENT"
+        return ketemu or f"OTHER {lain} {'ASSETS' if klas == 'ASSET' else 'LIABILITIES'}"
+    if klas == "REVENUE":
+        return "SALES DEDUCTIONS" if _POTONGAN.search(nama) else "SALES REVENUE"
+    if klas == "COST OF SALES":
+        return "COST OF SALES"
+    if klas == "EXPENSE":
+        return "SELLING EXPENSES" if _JUALAN.search(nama) else "GENERAL & ADMINISTRATIVE EXPENSES"
+    if klas == "INCOME TAX":
+        return "INCOME TAX EXPENSE"
+    masuk = klas == "OTHER INCOME"
+    if _KURS.search(nama):
+        return "FOREIGN EXCHANGE GAIN" if masuk else "FOREIGN EXCHANGE LOSS"
+    if _BUNGA.search(nama) and not _PAJAK.search(nama):
+        return "INTEREST INCOME" if masuk else "INTEREST EXPENSE"
+    return "OTHER INCOME" if masuk else "OTHER EXPENSE"
 
 
 def awalan_kas(akun: Iterable[Any]) -> Set[str]:

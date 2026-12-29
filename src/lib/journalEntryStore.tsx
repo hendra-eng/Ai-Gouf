@@ -592,7 +592,7 @@ export interface JeCompanionLine { acc_no: string; name: string; net: number }
 export interface JeCompanionDiff { code: string; name: string; file: number; app: number; difference?: number }
 export type JeOpeningStatus = 'ready' | 'matched' | 'different' | 'draft' | 'has_history' | 'mid_year' | 'accounts_missing' | 'no_retained_earnings' | 'not_balanced';
 export interface JeCompanion {
-  accounts: { sheet: string; total: number; matched: { code: string; name: string; acc_no: string; account_name: string }[]; missing: { code: string; name: string; type: string; classification: string; used: boolean }[]; no_type: string[] } | null;
+  accounts: { sheet: string; total: number; matched: { code: string; name: string; acc_no: string; account_name: string }[]; missing: { code: string; name: string; type: string; classification: string; used: boolean }[]; no_type: string[]; guessed?: boolean } | null;
   opening: { sheet: string; label: string | null; fiscal_year: number; as_of: string; status: JeOpeningStatus; lines: JeCompanionLine[]; moved: number; difference: number; total_debit: number;
     unknown: { code: string; name: string; amount: number }[]; existing: { id: string; status: string; fiscal_year: number; as_of: string } | null; differences: JeCompanionDiff[] } | null;
   check: { sheet: string; period: string; as_of: string; matched: number; differences: JeCompanionDiff[]; not_posted: number; undecided: number; with_opening: boolean } | null;

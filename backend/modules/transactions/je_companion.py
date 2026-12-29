@@ -24,6 +24,8 @@ _KODE = re.compile(r"^((no|nomor|kode|code|number) (akun|account|acc|coa|perkira
 _NAMA_AKUN = re.compile(r"^((nama|name) (akun|account|perkiraan)|(akun|account|perkiraan) name|akun|account|nama|name|keterangan|description)$")
 _TIPE = re.compile(r"^((account|acc|akun) type|type|tipe( akun)?|jenis( akun)?|klasifikasi|classification|account classification)$")
 _KATEGORI = re.compile(r"^((category|kategori)( name| nama)?( ori)?|sub ?(type|tipe|kategori)|group|kelompok|account head)$")
+_KELOMPOK_PAJAK = re.compile(r"^(notes? to tax|tax (mapping|notes?)|(mapping|pos|akun) (pajak|tax)|fs (group|mapping)|mapping)$")   # dipakai kalau sheet COA tidak punya kolom jenis
+_JUMLAH = re.compile(r"^(total|jumlah|sub ?total|gross|operating profit|net (profit|income|loss)|laba|rugi)\b")
 _AWAL = re.compile(r"\b(beginning|opening|saldo awal|awal)\b")
 _SALDO = re.compile(r"\b(balance|saldo|closing|ending)\b")
 _YTD = re.compile(r"^(ytd|year to date|saldo|balance)( 31 (12|des\w*|dec\w*))? 20\d\d$")   # "YTD 2025" sebelum kolom bulan = saldo akhir tahun lalu
@@ -81,7 +83,8 @@ def _periode(teks: str) -> Tuple[Optional[int], Optional[int]]:
 
 
 def baca_coa(rows: List[Tuple[Any, ...]]) -> Optional[List[Dict[str, Any]]]:
-    """[{code, name, type, category}] atau None bila bukan daftar akun."""
+    """[{code, name, type, category}] atau None bila bukan daftar akun. Tanpa kolom jenis akun, jenisnya dibaca dari nomor akun dan
+    ditandai `guessed` (lihat jenis_dari_nomor)."""
     for i, r in enumerate(rows[:20]):
         t = [norm(c) for c in r]
         kode = next((j for j, x in enumerate(t) if _KODE.match(x)), None)
@@ -89,16 +92,55 @@ def baca_coa(rows: List[Tuple[Any, ...]]) -> Optional[List[Dict[str, Any]]]:
         tipe = next((j for j, x in enumerate(t) if _TIPE.match(x)), None)
         kat = next((j for j, x in enumerate(t) if _KATEGORI.match(x)), None)
         tipe = kat if tipe is None else tipe   # ekspor Jurnal.id / Accurate: hanya kategori ("Cash & Bank", "Fixed Assets")
-        if None in (kode, nama, tipe):
+        if None in (kode, nama):
             continue
+        tebakan = tipe is None
+        if tebakan:
+            kat = next((j for j, x in enumerate(t) if _KELOMPOK_PAJAK.match(x)), None)
         ambil = lambda b, j: str(b[j] or "").strip() if j is not None and j < len(b) else ""
         hasil: Dict[str, Dict[str, Any]] = {}
         for b in rows[i + 1:]:
             k = _kode(b[kode]) if kode < len(b) else ""
             if k and ambil(b, nama):
                 hasil.setdefault(k.lower(), dict(code=k, name=ambil(b, nama)[:255], type=ambil(b, tipe)[:60], category=ambil(b, kat)[:60]))
+        if tebakan:
+            if not jenis_dari_nomor(list(hasil.values())):
+                continue
         return list(hasil.values()) or None
     return None
+
+
+_NOMOR = {"1": "ASSET", "2": "LIABILITY", "3": "EQUITY", "4": "REVENUE", "5": "COST OF SALES", "6": "EXPENSE", "7": "OTHER INCOME", "8": "OTHER EXPENSE", "9": "OTHER EXPENSE"}
+_NAMA_BEBAN = re.compile(r"\b(expenses?|charges?|beban|biaya|loss|rugi|kerugian)\b")
+_NAMA_HASIL = re.compile(r"\b(income|revenue|pendapatan|penghasilan|gain|laba)\b")
+
+
+def jenis_dari_nomor(akun: List[Dict[str, Any]]) -> bool:
+    """Isi `classification` dari angka pertama nomor akun (1 aset, 2 utang, 3 modal, 4 pendapatan, 5 beban pokok, 6 beban, 7-9 lain-lain).
+    False kalau nomornya tidak mengikuti susunan itu: aset, utang, modal, dan pendapatan harus ada semua."""
+    angka = [next((c for c in a["code"] if c.isdigit()), "") for a in akun]
+    if not {"1", "2", "3", "4"} <= set(angka):
+        return False
+    for a, x in zip(akun, angka):
+        klas, nama = _NOMOR.get(x), norm(a["name"])
+        if x in "789" and klas:   # susunan 7-9 berbeda antar perusahaan: namanya lebih dipercaya
+            klas = "OTHER EXPENSE" if _NAMA_BEBAN.search(nama) else "OTHER INCOME" if _NAMA_HASIL.search(nama) else klas
+        a.update(classification=klas, guessed=True)
+    return True
+
+
+def sesuaikan_dengan_tb(akun: List[Dict[str, Any]], tb: Optional[Dict[str, Any]]) -> None:
+    """Akun yang di TB ditulis di antara pendapatan / beban lain-lain ikut kelompok itu, walau nomornya 4-6. Hanya untuk jenis tebakan."""
+    peta = {a["code"].lower(): a for a in akun if a.get("guessed")}
+    kelompok: Dict[int, List[Dict[str, Any]]] = {}
+    for r in (tb or {}).get("rows", []):
+        if r["code"].lower() in peta:
+            kelompok.setdefault(r.get("block", 0), []).append(peta[r["code"].lower()])
+    for isi in kelompok.values():
+        lain = sum(a["classification"] in ("OTHER INCOME", "OTHER EXPENSE") for a in isi)
+        if lain * 2 > len(isi):
+            for a in isi:
+                a["classification"] = {"REVENUE": "OTHER INCOME", "COST OF SALES": "OTHER EXPENSE", "EXPENSE": "OTHER EXPENSE"}.get(a["classification"], a["classification"])
 
 
 def baca_tb(rows: List[Tuple[Any, ...]]) -> Optional[Dict[str, Any]]:
@@ -168,11 +210,15 @@ def baca_tb(rows: List[Tuple[Any, ...]]) -> Optional[Dict[str, Any]]:
         k_awal = kolom(awal[-1][0]) if awal else None
         k_bulan = [kolom(bulan[p]) for p in urut] or ([kolom(akhir)] if akhir is not None else [])
         hasil: Dict[str, Dict[str, Any]] = {}
+        blok = 0   # naik di setiap baris jumlah; akun di antara dua baris jumlah = satu kelompok
         for b in rows[i + 1:]:
             k = _kode(b[kode]) if kode < len(b) else ""
-            if not k or k.lower() in hasil:
+            if not k:
+                blok += any(isinstance(x, str) and _JUMLAH.match(norm(x)) for x in b[:8])
                 continue
-            hasil[k.lower()] = dict(code=k, name=str(b[nama] or "").strip()[:255] if nama is not None and nama < len(b) else "",
+            if k.lower() in hasil:
+                continue
+            hasil[k.lower()] = dict(code=k, block=blok, name=str(b[nama] or "").strip()[:255] if nama is not None and nama < len(b) else "",
                                     opening=float(nilai(b, k_awal)) if k_awal else None, closing=[float(nilai(b, x)) for x in k_bulan])
         if not hasil:
             return None
@@ -198,6 +244,8 @@ def baca(raw: bytes) -> Dict[str, Any]:
                 hasil[j] = {"sheet": ws.title, "accounts": isi} if j == "coa" else {"sheet": ws.title, **isi}
     finally:
         b.close()
+    if hasil["coa"]:
+        sesuaikan_dengan_tb(hasil["coa"]["accounts"], hasil["tb"])
     return hasil
 
 
@@ -217,7 +265,7 @@ def klasifikasi(tipe: str) -> Optional[str]:
 def kepala(klas: str, kategori: str) -> Optional[str]:
     k = norm(kategori)
     if klas == "ASSET":
-        return "NON-CURRENT ASSET" if re.search(r"fixed|non ?current|tetap|tidak lancar", k) else "CURRENT ASSET"
+        return "NON-CURRENT ASSET" if re.search(r"fixed|non ?current|tetap|tidak lancar|long term|jangka panjang|accum|akumulasi|depre|penyusutan", k) else "CURRENT ASSET"
     if klas == "LIABILITY":
         return "NON-CURRENT LIABILITY" if re.search(r"non ?current|long|jangka panjang", k) else "CURRENT LIABILITY"
     return "EQUITY" if klas == "EQUITY" else None

@@ -158,9 +158,9 @@ def _ringkas_akun(coa: Optional[Dict[str, Any]], tb: Optional[Dict[str, Any]], p
         return {"sheet": tb["sheet"], "total": len(tb["rows"]), "matched": cocok, "missing": [], "no_type": []}
     lewat = {c["code"].lower() for c in cocok}
     dipakai = {r["code"].lower() for r in (tb or {}).get("rows", []) if r.get("opening") or any(r["closing"])}
-    baru = [{**a, "classification": jc.klasifikasi(a["type"]), "used": a["code"].lower() in dipakai} for a in coa["accounts"] if a["code"].lower() not in peta and a["code"].lower() not in lewat]
+    baru = [{**a, "classification": a.get("classification") or jc.klasifikasi(a["type"]), "used": a["code"].lower() in dipakai} for a in coa["accounts"] if a["code"].lower() not in peta and a["code"].lower() not in lewat]
     return {"sheet": coa["sheet"], "total": len(coa["accounts"]), "matched": cocok, "missing": [a for a in baru if a["classification"]],
-            "no_type": [a["code"] for a in baru if not a["classification"]]}
+            "no_type": [a["code"] for a in baru if not a["classification"]], "guessed": any(a.get("guessed") for a in baru)}
 
 
 def _ringkas_awal(session, kid: str, tb: Optional[Dict[str, Any]], tahun_jurnal: Optional[int], akun: Any) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
@@ -243,6 +243,14 @@ def lihat(source_file_id: str, u: Dict[str, Any] = Depends(get_current_user_v1))
         return sukses(data=susun(s, _file(s, source_file_id)), message="OK")
 
 
+def _kode_standar(kode: str, nama: str, klas: str, kategori: str) -> Optional[str]:
+    """Kode standar hanya kalau kelompok di file lebih jelas daripada nama akunnya, mis. "CROSS VERSE" di kelompok "CASH AND BANKS".
+    None = aplikasi menebaknya sendiri dari nama, seperti biasa."""
+    tebak = lambda n: coa_guess.tebak(dict(standard_account_code=None, account_classification=klas, account_name=n, acc_no=kode))  # noqa: E731
+    dari_nama, dari_grup = tebak(nama), tebak(kategori) if kategori else None
+    return dari_grup if (dari_nama or "").endswith("_other") and dari_grup and not dari_grup.endswith("_other") else None
+
+
 class AccountsIn(BaseModel):
     codes: List[str] = Field(..., min_length=1, max_length=2000)
 
@@ -275,10 +283,15 @@ def tambah_akun(source_file_id: str, p: AccountsIn, u: Dict[str, Any] = Depends(
         if a["code"].lower() not in minta:
             continue
         klas = a["classification"]
-        kontra = "contra" in jc.norm(a["type"]) or "kontra" in jc.norm(a["type"])
+        kontra = "contra" in jc.norm(a["type"]) or "kontra" in jc.norm(a["type"]) or klas == "ASSET" and coa_guess.akumulasi(a["name"])
         normal = "DEBIT" if (klas in jc._DEBIT) != kontra else "CREDIT"
+        kepala, std = jc.kepala(klas, a["category"]), _kode_standar(a["code"], a["name"], klas, a["category"])
+        tebakan = std or coa_guess.tebak(dict(standard_account_code=None, account_classification=klas, account_name=a["name"], acc_no=a["code"]))
+        if "noncurrent" in (tebakan or ""):
+            kepala = f"NON-CURRENT {klas}"
         res = buat_coa(CoaCreateRequest(client_id=kid, acc_no=a["code"], account_name=a["name"], account_classification=klas,
-                                        account_head=jc.kepala(klas, a["category"]), normal_balance=normal), u)
+                                        account_head=kepala, account_sub=coa_guess.kelompok(klas, a["name"], tebakan, kepala), normal_balance=normal,
+                                        standard_account_code=std), u)
         if res.status_code < 300:
             dibuat += 1
         else:

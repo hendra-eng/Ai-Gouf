@@ -88,3 +88,26 @@ def test_dua_akun_laba_berjalan():
     akun = {"1": dict(acc_no="1", name="Kas", klas="ASSET"), "3": dict(acc_no="3", name="LD", klas="EQUITY"), "4": dict(acc_no="4", name="CPE", klas="EQUITY")}
     h = c.saldo_awal(c.baca_tb(rows), akun, ["99", "4"], "3")
     assert [(l["acc_no"], l["net"]) for l in h["lines"]] == [("1", 100.0), ("3", -100.0)] and h["moved"] == 40.0
+
+
+def test_coa_tanpa_kolom_jenis_dibaca_dari_nomor_dan_tb():
+    rows = [("ACCOUNT NO.", "ACCOUNT NAME", "NOTES TO TAX"), ("1-10015", "CROSS VERSE", "CASH AND BANKS"), ("2-20101", "LOAN", "LOAN"), ("3-30101", "CAPITAL", "CAPITAL"), ("4-40101", "PROJECT INCOME", "TOTAL SALES"),
+            ("5-50102", "PROJECT EXPENSES", "COST OF GOOD SALES"), ("5-50105", "OWNER EXPENSES", "COST OF GOOD SALES"), ("6-60106", "PAYROLL", "PAYROLL"), ("7-70101", "INTEREST INCOME", ""), ("8-80101", "BANK CHARGES", ""), ("8-80104", "OTHER INCOME", "")]
+    a = c.baca_coa(rows)
+    k = lambda: {x["code"]: x["classification"] for x in a}  # noqa: E731
+    assert k()["5-50105"] == "COST OF SALES" and k()["8-80104"] == "OTHER INCOME" and all(x["guessed"] for x in a) and a[0]["category"] == "CASH AND BANKS"
+    tb = c.baca_tb([("NO ACCOUNT", "ACCOUNT", "YTD 2025", "ENDING 31/01/2026"), ("5-50102", "PROJECT EXPENSES", 0, 5), (None, "TOTAL COGS", 0, 5), ("6-60106", "PAYROLL", 0, 5), (None, "OPERATING PROFIT (LOSS)", 0, 5),
+                    ("7-70101", "INTEREST INCOME", 0, 1), ("5-50105", "OWNER EXPENSES", 0, 9), ("8-80101", "BANK CHARGES", 0, 1), (None, "NET PROFIT", 0, 1)])
+    c.sesuaikan_dengan_tb(a, tb)
+    assert k()["5-50105"] == "OTHER EXPENSE" and k()["5-50102"] == "COST OF SALES" and k()["6-60106"] == "EXPENSE"
+    # nomor yang tidak mengikuti susunan 1 = aset, 2 = utang, ... tidak ditebak
+    assert c.baca_coa([("Account No", "Account Name"), (100, "Cash"), (110, "Sales")]) is None
+    assert c.kepala("ASSET", "LONG TERM INVESTMENT") == c.kepala("ASSET", "ACCUM. DEPRE") == "NON-CURRENT ASSET"
+
+
+def test_kelompok_baris_laporan_akun_baru():
+    from modules.financial_statements import coa_guess as g
+    k = lambda klas, nama, kode=None, kepala=None: g.kelompok(klas, nama, kode or g.tebak(dict(account_classification=klas, account_name=nama, acc_no="1")), kepala)  # noqa: E731
+    assert k("ASSET", "OCBC UBD 1092 IDR") == "CASH & CASH EQUIVALENTS" and k("ASSET", "SHAREHOLDERS RECEIVABLES") == "RELATED PARTY RECEIVABLES" and k("ASSET", "ACCUM. DEPRE") == "ACCUMULATED DEPRECIATION"
+    assert k("ASSET", "PREPAID INCOME TAX ART. 25") == "INCOME TAX RECEIVABLE" and k("ASSET", "Lainnya", kepala="NON-CURRENT ASSET") == "OTHER NON-CURRENT ASSETS" and k("LIABILITY", "LOAN") == "BORROWINGS"
+    assert k("OTHER EXPENSE", "INTEREST TAX EXPENSE") == "OTHER EXPENSE" and k("OTHER INCOME", "INTEREST INCOME") == "INTEREST INCOME" and k("EQUITY", "INCOME SUMMARY") == "CURRENT PERIOD EARNINGS"
