@@ -28,8 +28,10 @@ const YTD = 'Year to date';
 /** Jumlah saldo akun di sisi normal kelompoknya. */
 const sumSide = (g: TbGroup, v: (a: TbAccount) => number) => g.accounts.reduce((s, a) => s + (a.normal_balance === g.normal_balance ? 1 : -1) * v(a), 0);
 const side = (a: TbAccount) => (a.normal_balance === 'DEBIT' ? 1 : -1);
+/** Pengaruh jurnal penyesuaian bulan ke-i pada saldo akun: plus menambah saldo, minus menguranginya. */
+const netAdj = (a: TbAccount, i: number) => side(a) * (a.months[i].adj_debit - a.months[i].adj_kredit);
 /** Saldo bulan ke-i sebelum jurnal penyesuaian bulan itu. */
-const beforeAdj = (a: TbAccount, i: number) => a.months[i].balance - side(a) * (a.months[i].adj_debit - a.months[i].adj_kredit);
+const beforeAdj = (a: TbAccount, i: number) => a.months[i].balance - netAdj(a, i);
 /** Pengaruh jurnal penyesuaian bulan ke-i pada laba. */
 const profitAdj = (tb: TrialBalance, i: number) => tb.groups.filter(g => g.tipe === 'pnl').reduce((s, g) => s + g.total.months[i].adj_kredit - g.total.months[i].adj_debit, 0);
 
@@ -44,6 +46,8 @@ export interface TbCol {
   profit?: (tb: TrialBalance) => number;
   /** Laba tahun lalu yang belum ditutup ikut di kolom ini. */
   prior?: boolean;
+  /** Pengaruh penyesuaian (debit dan kredit digabung): Balance + kolom ini = After adj. Ditampilkan dengan tanda plus atau minus. */
+  signed?: boolean;
 }
 
 /** `full` = kolom bulan selalu mulai Januari, walau periode yang dipilih mulai di tengah tahun. */
@@ -77,8 +81,7 @@ export function tbColumns(tb: TrialBalance, view: TbView, detail: TbDetail, full
     if (split) {
       cols.push({ key: `p${i}`, head: 'Balance', group: m, month: i, balance: true, account: a => beforeAdj(a, i), total: g => sumSide(g, a => beforeAdj(a, i)),
         profit: t => t.current_year_profit.cumulative[i] - profitAdj(t, i), prior: true });
-      cols.push({ key: `x${i}`, head: 'Adj. debit', group: m, month: i, account: a => a.months[i].adj_debit, total: g => g.total.months[i].adj_debit });
-      cols.push({ key: `y${i}`, head: 'Adj. credit', group: m, month: i, account: a => a.months[i].adj_kredit, total: g => g.total.months[i].adj_kredit });
+      cols.push({ key: `j${i}`, head: 'Adjustment', group: m, month: i, balance: true, signed: true, account: a => netAdj(a, i), total: g => sumSide(g, a => netAdj(a, i)), profit: t => profitAdj(t, i) });
     }
     cols.push({ key: `b${i}`, head: split ? 'After adj.' : detail === 'movement' ? 'Balance' : m, group: detail === 'balance' ? undefined : m, month: i, balance: true, account: a => a.months[i].balance, total: g => g.total.months[i].balance,
       profit: t => t.current_year_profit.cumulative[i], prior: true });
@@ -114,7 +117,7 @@ function buildModel(tb: TrialBalance, view: TbView, displayCode: (c: string) => 
   const columns: Column[] = [
     { key: 'account_code', header: 'Account Code', type: 'code', width: 16 }, { key: 'name', header: 'Account Name', type: 'text', width: 38 },
     ...(summary || adj ? [{ key: 'place', header: 'Goes To', type: 'text', width: 46 } as Column] : []),
-    ...cols.map(c => ({ key: c.key, header: c.group ? `${c.group} ${c.head}` : HEAD[c.key] ?? c.head, type: 'money', width: monthly ? 17 : 20, fileOnly: monthly && (!c.balance || c.key.startsWith('p')),
+    ...cols.map(c => ({ key: c.key, header: c.group ? `${c.group} ${c.head}` : HEAD[c.key] ?? c.head, type: 'money', width: monthly ? 17 : 20, fileOnly: monthly && (!c.balance || c.signed || c.key.startsWith('p')),
       ...(c.group ? { band: c.month === undefined ? c.group : `${c.group} ${tb.periode.year}`, short: c.head } : {}) } as Column)),
     ...(summary ? [{ key: 'closing_debit', header: 'Closing Debit', type: 'money', width: 20 } as Column, { key: 'closing_credit', header: 'Closing Credit', type: 'money', width: 20 } as Column] : []),
     ...(flagged ? [{ key: 'note', header: 'Note', type: 'text', width: 32, fileOnly: true } as Column] : []),
@@ -148,9 +151,10 @@ function buildModel(tb: TrialBalance, view: TbView, displayCode: (c: string) => 
         months.forEach((i, x) => {
           const end = split ? `p${i}` : `b${i}`; // saldo dari jurnal biasa; sesudahnya baru ditambah penyesuaian
           cells[end].f = pnl ? `ROUND(${net(`d${i}`, `k${i}`)},2)` : move(x ? `b${i - 1}` : 'opening', `d${i}`, `k${i}`);
-          if (split) cells[`b${i}`].f = move(`p${i}`, `x${i}`, `y${i}`);
+          if (split) cells[`b${i}`].f = `ROUND(${L[`p${i}`]}{r}+${L[`j${i}`]}{r},2)`;
         });
-        if (fromJan) { cells.ytd_d.f = split ? sum('d', 'x') : sum('d'); cells.ytd_k.f = split ? sum('k', 'y') : sum('k'); }
+        // Debit & kredit setahun termasuk penyesuaian. Kolom penyesuaian sudah berupa selisih, jadi di sini berupa angka, bukan rumus.
+        if (fromJan && !split) { cells.ytd_d.f = sum('d'); cells.ytd_k.f = sum('k'); }
         if (!pnl) cells.ytd.f = `${L[`b${months[months.length - 1]}`]}{r}`;
         else if (fromJan) cells.ytd.f = sum('b');
       }
@@ -188,9 +192,9 @@ function buildModel(tb: TrialBalance, view: TbView, displayCode: (c: string) => 
   if (monthly && profitRow && fromJan) {
     const pnl = tb.groups.filter(g => g.tipe === 'pnl' && totalRow[g.key]);
     months.forEach((i, x) => {
-      (split ? ['p', 'b'] : ['b']).forEach(p => {
+      (split ? ['p', 'j', 'b'] : ['b']).forEach(p => {
         const parts = pnl.map(g => `${g.normal_balance === 'CREDIT' ? '+' : '-'}${L[p + i]}${totalRow[g.key]}`).join('');
-        if (parts) profitRow.cells[p + i].f = `ROUND(${x ? `${L[`b${i - 1}`]}{r}` : '0'}${parts},2)`;
+        if (parts) profitRow.cells[p + i].f = `ROUND(${x && p !== 'j' ? `${L[`b${i - 1}`]}{r}` : '0'}${parts},2)`;
       });
     });
     profitRow.cells.ytd.f = `${L[`b${months[months.length - 1]}`]}{r}`;
@@ -212,7 +216,7 @@ function buildModel(tb: TrialBalance, view: TbView, displayCode: (c: string) => 
     const get = (key: string, c: TbCol) => { const g = tb.groups.find(x => x.key === key); return g ? groupTotal(tb, g, c) : 0; };
     const line = (label: string, keys: string[]) => {
       const cells: Record<string, Cell> = { name: { v: label } };
-      cols.filter(c => c.prior).forEach(c => { cells[c.key] = { v: keys.reduce((s, k) => s + get(k, c), 0), f: keys.filter(k => totalRow[k]).map(k => `${L[c.key]}${totalRow[k]}`).join('+') || '0' }; });
+      cols.filter(c => c.prior || c.signed).forEach(c => { cells[c.key] = { v: keys.reduce((s, k) => s + get(k, c), 0), f: keys.filter(k => totalRow[k]).map(k => `${L[c.key]}${totalRow[k]}`).join('+') || '0' }; });
       rows.push({ kind: 'grand', cells });
       return HEADER_ROW + rows.length;
     };
@@ -222,7 +226,7 @@ function buildModel(tb: TrialBalance, view: TbView, displayCode: (c: string) => 
   return {
     sheet: NAME(view), columns, rows, redKeys: ['closing', 'note'],
     // Per bulan: 2 sampai 3 bulan tiap halaman cetak, kode & nama akun diulang.
-    ...(view === 'monthly' ? { freezeColumns: 2, pagesWide: Math.max(1, Math.ceil((columns.length - 2) / (split ? 12 : 9))) } : {}),
+    ...(view === 'monthly' ? { freezeColumns: 2, pagesWide: Math.max(1, Math.ceil((columns.length - 2) / (split ? 10 : 9))) } : {}),
     pdfWidths: view === 'monthly' ? { account_code: 14, name: 36 } : view === 'summary' ? { account_code: 24, name: 45, place: 56 } : { account_code: 22, name: 60, place: 70 },
   };
 }

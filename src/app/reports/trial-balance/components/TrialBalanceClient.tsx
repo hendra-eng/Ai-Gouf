@@ -22,7 +22,7 @@ import { kodeAkun, useKodeAkun } from '@/lib/accountCode';
 import { reportPeriodRange } from '@/lib/reportPeriodQuery';
 import { PRIOR_LABEL, PROFIT_LABEL, accountValue, buildTrialBalanceReport, goesTo, groupLabel, groupTotal, hasAdj, hasMonthlyAdj, tbColumns, type TbCol, type TbDetail, type TbView } from '@/lib/trialBalanceExport';
 import { fetchControlStatus, type ControlSummary } from '@/lib/controlStore';
-import { fetchTrialBalance, type TbAccount, type TbCheck, type TbGoesTo, type TbInclude, type TbStatusFilter, type TrialBalance } from '@/lib/trialBalanceStore';
+import { fetchTrialBalance, type TbAccount, type TbCheck, type TbGoesTo, type TbInclude, type TbMonth, type TbStatusFilter, type TrialBalance } from '@/lib/trialBalanceStore';
 
 // Trial Balance: semua saldo akun yang menjadi sumber laporan keuangan, sekaligus tempat memeriksa sebelum laporan dibuka.
 //   Transaksi -> Post -> General Ledger -> Trial Balance -> Balance Sheet, P&L, Cash Flow, Changes in Equity
@@ -42,6 +42,11 @@ const STATEMENT_HREF: Record<string, string> = {
 };
 const NO_CODE = '(no code)';
 const n = (v: number) => v.toLocaleString('id-ID');
+/** Pengaruh penyesuaian: tandanya selalu tertulis, supaya jelas menambah atau mengurangi saldo. */
+const fmtSigned = (v: number) => (v >= 0.5 ? `+${fmtAmount(v)}` : v <= -0.5 ? `−${fmtAmount(-v)}` : fmtAmount(0));
+const cell = (c: TbCol, v: number) => (c.signed ? fmtSigned(v) : fmtAmount(v));
+/** Rincian saat kursor diarahkan ke angka penyesuaian. */
+const adjTitle = (m: TbMonth) => (Math.abs(m.adj_debit) >= 0.005 || Math.abs(m.adj_kredit) >= 0.005 ? `Adjustment debit ${fmtAmount(m.adj_debit)}, credit ${fmtAmount(m.adj_kredit)}` : undefined);
 const plural = (v: number, s: string) => `${n(v)} ${s}${v === 1 ? '' : 's'}`;
 const code = (c: string) => (c === NO_CODE ? c : kodeAkun(c));
 
@@ -256,8 +261,8 @@ function Issues({ tb, check, modules, from, to }: { tb: TrialBalance; check?: Tb
 
 const STICKY = 'sticky left-0 z-10';
 const num = (v: number) => (v < -0.004 ? 'text-red-700' : 'text-neutral-900');
-function Money({ v, bold, muted, className = '' }: { v: number | null | undefined; bold?: boolean; muted?: boolean; className?: string }) {
-  return <td className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums ${bold ? 'font-semibold' : ''} ${muted && (v ?? 0) >= 0 ? 'text-neutral-500' : num(v ?? 0)} ${className}`}>{fmtAmount(v)}</td>;
+function Money({ v, bold, muted, signed, title, className = '' }: { v: number | null | undefined; bold?: boolean; muted?: boolean; signed?: boolean; title?: string; className?: string }) {
+  return <td title={title} className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums ${bold ? 'font-semibold' : ''} ${signed ? 'text-neutral-900' : muted && (v ?? 0) >= 0 ? 'text-neutral-500' : num(v ?? 0)} ${className}`}>{signed ? fmtSigned(v ?? 0) : fmtAmount(v)}</td>;
 }
 
 /** Kolom data (trialBalanceExport.ts) ditambah gaya layar dan tautannya. */
@@ -276,6 +281,18 @@ function columns(tb: TrialBalance, view: View, detail: TbDetail): Col[] {
     const last = ['closing', 'after', 'ytd'].includes(c.key);
     return { ...c, muted: c.key === 'opening' || c.key.startsWith('ytd_'), bold: last, line: c.key === (detail === 'balance' ? 'ytd' : 'ytd_d'), href: last && c.key !== 'ytd' ? gl(s, e) : undefined };
   });
+}
+
+/** Kolom penyesuaian hanya berisi selisihnya, jadi bukti debit = kredit ditulis di bawah tabel. */
+function AdjCheck({ tb, cols }: { tb: TrialBalance; cols: Col[] }) {
+  const months = cols.filter(c => c.signed).map(c => c.month!);
+  const sum = (k: 'adj_debit' | 'adj_kredit') => tb.groups.reduce((s, g) => s + months.reduce((t, i) => t + g.total.months[i][k], 0), 0);
+  const d = sum('adj_debit'), k = sum('adj_kredit'), ok = Math.abs(d - k) < 1;
+  return (
+    <p className={`sticky left-0 w-fit px-3 pt-3 text-xs font-medium ${ok ? 'text-neutral-600' : 'text-red-700'}`}>
+      {ok ? <>Adjustments are balanced: debit and credit are both {fmtRp(d)}.</> : <>Adjustments are not balanced: debit {fmtRp(d)}, credit {fmtRp(k)}.</>}
+    </p>
+  );
 }
 
 function GoesTo({ g }: { g: TbGoesTo | null }) {
@@ -314,14 +331,14 @@ function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: Vie
     <tr key={key} className={trCls}>
       <td className={`${STICKY} bg-white py-1.5 pl-9 pr-3 text-neutral-600`} title={title}><span className="inline-flex items-center gap-2"><span className="rounded bg-neutral-200 px-1.5 text-[10px] font-semibold text-neutral-700">Auto</span>{label}</span></td>
       {withPlace && <td className="hidden px-3 text-neutral-500 lg:table-cell">Balance Sheet <ChevronRight size={11} className="inline text-neutral-400" /> <span className="text-neutral-900">Equity</span></td>}
-      {cols.map(c => { const v = value(c); return v === null ? <td key={c.key} className="px-3" /> : <Money key={c.key} v={v} bold={c.bold} muted={c.muted} />; })}
+      {cols.map(c => { const v = value(c); return v === null ? <td key={c.key} className="px-3" /> : <Money key={c.key} v={v} bold={c.bold} muted={c.muted} signed={c.signed} />; })}
     </tr>
   );
   const totalRow = (label: string, value: (c: Col) => number | null, strong?: boolean) => (
     <tr key={label} className={strong ? 'bg-neutral-800 text-xs font-semibold text-white' : `${trCls} font-semibold`}>
       <td className={`${STICKY} ${strong ? 'bg-neutral-800' : 'bg-neutral-100'} px-3 py-2`}>{label}</td>
       {withPlace && <td className={`hidden lg:table-cell ${strong ? '' : 'bg-neutral-100'}`} />}
-      {cols.map(c => { const v = value(c); return <td key={c.key} className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${strong ? '' : `bg-neutral-100 ${num(v ?? 0)}`}`}>{v === null ? '' : fmtAmount(v)}</td>; })}
+      {cols.map(c => { const v = value(c); return <td key={c.key} className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${strong ? '' : `bg-neutral-100 ${c.signed ? '' : num(v ?? 0)}`}`}>{v === null ? '' : cell(c, v)}</td>; })}
     </tr>
   );
   const sum = (key: string, c: Col) => { const g = tb.groups.find(x => x.key === key); return g ? groupTotal(tb, g, c) : 0; };
@@ -331,7 +348,7 @@ function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: Vie
       <header className="flex flex-wrap items-center gap-3 px-5 pb-3 pt-4">
         <div className="min-w-0">
           <h2 data-zafeb-type="card-title" className="text-neutral-900">{view === 'summary' ? 'Accounts' : view === 'monthly' ? 'Accounts by month' : 'Balances before and after adjustments'}</h2>
-          <p className="mt-0.5 text-xs text-neutral-500">{view === 'adjustments' ? <>Adjusting entries dated {rangeLabel(tb)}. <Link href={`/reports/adjustment${month}`} className="font-medium text-neutral-900 underline-offset-2 hover:underline">See the journals</Link></> : view === 'monthly' && detail === 'movement' && adjMonths ? 'Debit and credit include the adjusting entries. Click a balance to see its transactions.' : view === 'monthly' ? 'Revenue and expense balances are for that month only. Click a balance to see its transactions.' : 'Click an amount to see its transactions in the General Ledger.'}</p>
+          <p className="mt-0.5 text-xs text-neutral-500">{view === 'adjustments' ? <>Adjusting entries dated {rangeLabel(tb)}. <Link href={`/reports/adjustment${month}`} className="font-medium text-neutral-900 underline-offset-2 hover:underline">See the journals</Link></> : view === 'monthly' && detail === 'movement' && adjMonths ? 'Debit and credit include the adjusting entries. Click a balance to see its transactions.' : view === 'monthly' && detail === 'worksheet' ? 'Balance + Adjustment = After adj. Year to date debit and credit include adjustments. Click a balance to see its transactions.' : view === 'monthly' ? 'Revenue and expense balances are for that month only. Click a balance to see its transactions.' : 'Click an amount to see its transactions in the General Ledger.'}</p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2 print:hidden">
           {view === 'monthly' && <Segmented value={detail} onChange={setPicked} options={[...(adjMonths ? [['worksheet', 'With adjustments'] as const] : []), ['movement', 'Debit and credit'] as const, ['balance', 'Balance'] as const]} />}
@@ -376,7 +393,7 @@ function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: Vie
                         <button type="button" aria-expanded={!isClosed} className={`inline-flex items-center gap-1.5 rounded ${focusCls}`}>{isClosed ? <ChevronRight size={14} className="text-neutral-500" /> : <ChevronDown size={14} className="text-neutral-500" />}{label}<span className="font-normal text-neutral-500">{n(accounts.length)}</span></button>
                       </td>
                       {withPlace && <td className="hidden border-b border-neutral-300 bg-neutral-100 lg:table-cell" />}
-                      {cols.map(c => <td key={c.key} className={`whitespace-nowrap border-b border-neutral-300 bg-neutral-100 px-3 py-2 text-right tabular-nums ${filtered ? '' : num(groupTotal(tb, g, c))}`}>{filtered ? '' : fmtAmount(groupTotal(tb, g, c))}</td>)}
+                      {cols.map(c => <td key={c.key} className={`whitespace-nowrap border-b border-neutral-300 bg-neutral-100 px-3 py-2 text-right tabular-nums ${filtered || c.signed ? '' : num(groupTotal(tb, g, c))}`}>{filtered ? '' : cell(c, groupTotal(tb, g, c))}</td>)}
                     </tr>
                     {!isClosed && accounts.map(a => (
                       <tr key={a.account_code} className={trCls}>
@@ -395,7 +412,7 @@ function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: Vie
                           const v = accountValue(c, a, g);
                           return c.href && a.account_code !== NO_CODE && Math.abs(v) >= 0.005
                             ? <td key={c.key} className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums ${c.bold ? 'font-semibold' : ''} ${num(v)}`}><Link href={c.href(a)} prefetch={false} title="Open in General Ledger" className="underline-offset-2 hover:underline">{fmtAmount(v)}</Link></td>
-                            : <Money key={c.key} v={v} bold={c.bold} muted={c.muted} />;
+                            : <Money key={c.key} v={v} bold={c.bold} muted={c.muted} signed={c.signed} title={c.signed && c.month !== undefined ? adjTitle(a.months[c.month]) : undefined} />;
                         })}
                       </tr>
                     ))}
@@ -415,12 +432,13 @@ function Accounts({ tb, view, search, setSearch }: { tb: TrialBalance; view: Vie
               {view === 'adjustments' && !q && totalRow('Total adjustments', c => (c.key === 'adj_debit' ? tb.range.adj_debit : c.key === 'adj_credit' ? tb.range.adj_kredit : null), true)}
               {!filtered && view !== 'adjustments' && (
                 <>
-                  {totalRow('Total assets', c => (c.prior ? sum('ASSET', c) : null))}
-                  {totalRow('Total liabilities and equity', c => (c.prior ? sum('LIABILITY', c) + sum('EQUITY', c) : null))}
+                  {totalRow('Total assets', c => (c.prior || c.signed ? sum('ASSET', c) : null))}
+                  {totalRow('Total liabilities and equity', c => (c.prior || c.signed ? sum('LIABILITY', c) + sum('EQUITY', c) : null))}
                 </>
               )}
             </tfoot>
           </table>
+          {!filtered && view === 'monthly' && detail === 'worksheet' && <AdjCheck tb={tb} cols={cols} />}
           {!isBalanced(tb) && <p className="px-3 pt-2 text-xs font-medium text-red-700">Debit minus credit is {fmtRp(tb.balance_check.difference)}.</p>}
         </div>
       )}

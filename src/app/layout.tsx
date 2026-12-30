@@ -48,6 +48,8 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: '/apple-icon.png', sizes: '180x180' }],
   },
+  // Google Translate mengganti potongan teks halaman, sehingga angka dan nama perusahaan yang berubah sesudahnya tetap menampilkan nilai lama.
+  other: { google: 'notranslate' },
 };
 
 export default function RootLayout({
@@ -56,7 +58,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" data-scroll-behavior="smooth" className={`${salesFont.variable} ${ibmPlexMono.variable} ${cormorant.variable} ${outfit.variable}`}>
+    <html lang="en" translate="no" data-scroll-behavior="smooth" className={`${salesFont.variable} ${ibmPlexMono.variable} ${cormorant.variable} ${outfit.variable}`}>
       <body className={`${salesFont.className} zafeb-ui`}>
         <AppLayout>{children}</AppLayout>
         <Toaster
