@@ -85,6 +85,7 @@ WADAH_KUNCI_PERIODE: "contextvars.ContextVar[Optional[Dict[str, Any]]]" = contex
 # worker lain) tidak terlihat di sini; itu dibatasi oleh TTL cache (FS_CACHE_DETIK).
 # ------------------------------------------------------------
 import re as _re_gen
+import re as _re
 import threading as _threading_gen
 
 _GENERASI_DATA = 0
