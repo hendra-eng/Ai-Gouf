@@ -487,7 +487,7 @@ export default function SalesSourceData({ actionSlot }: { actionSlot?: HTMLEleme
             </p>
           </div>
         </div>
-        <div className="overflow-x-auto scrollbar-thin">
+        <div className={`overflow-x-auto scrollbar-thin ${menuFileId ? 'pb-12' : ''}`}>
           <table className="w-full min-w-[900px] select-text border-separate border-spacing-0">
             <thead>
               <tr className="bg-neutral-300">
