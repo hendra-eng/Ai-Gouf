@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
-from datetime import date, timedelta
+from datetime import date, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -57,20 +57,36 @@ def baca_aman(content: bytes, filename: str) -> Dict[str, Any]:
         return dict(KOSONG)
 
 
+VERSI_BACA = 2   # dinaikkan setiap cara membaca sheet COA / TB berubah; hasil baca lama yang jenis akunnya tebakan dibaca ulang sekali
+
+
+def _perlu_dibaca_ulang(aturan: Dict[str, Any]) -> bool:
+    if int(aturan.get("companion_version") or 1) >= VERSI_BACA:
+        return False
+    akun = ((aturan.get("companion") or {}).get("coa") or {}).get("accounts", [])
+    return any(a.get("guessed") or not (a.get("classification") or jc.klasifikasi(a.get("type") or "")) or jc.norm(a.get("type")) in jc._JENIS_XERO for a in akun)
+
+
 def _isi(session, f: Any) -> Dict[str, Any]:
     aturan = dict(f.mapping_rules or {})
-    if aturan.get("companion") is not None:
-        return aturan["companion"]
+    lama = aturan.get("companion")
+    if lama is not None and not _perlu_dibaca_ulang(aturan):
+        return lama
     isi = None
     X = dbc.DocumentRow
-    for d in session.query(X).filter(X.client_id == f.management_client_id, X.name == (f.file_name or "")[:200], X.file_path.isnot(None)).order_by(X.created_at.desc()).all():
+    # Dua file bisa bernama sama: salinan yang waktunya paling dekat dengan upload file ini yang dipakai.
+    salinan = session.query(X).filter(X.client_id == f.management_client_id, X.name == (f.file_name or "")[:200], X.file_path.isnot(None)).order_by(X.created_at.desc()).all()
+    detik = lambda t: t.replace(tzinfo=t.tzinfo or timezone.utc).timestamp()  # noqa: E731
+    if f.created_at is not None:
+        salinan.sort(key=lambda d: abs(detik(d.created_at) - detik(f.created_at)) if d.created_at else float("inf"))
+    for d in salinan:
         p = Path(d.file_path)
         if p.is_file() and document_files.BASE_DIR.resolve() in p.resolve().parents:
             isi = baca_aman(p.read_bytes(), f.file_name or "")
             break
-    if isi is None:
-        return dict(KOSONG)   # salinannya tidak ada: jangan disimpan, supaya bisa dicoba lagi
-    f.mapping_rules = {**aturan, "companion": isi}
+    if isi is None or lama is not None and not (isi.get("coa") or isi.get("tb")):
+        return lama if lama is not None else dict(KOSONG)   # salinannya tidak ada: jangan disimpan, supaya bisa dicoba lagi
+    f.mapping_rules = {**aturan, "companion": isi, "companion_version": VERSI_BACA}
     session.commit()
     return isi
 
@@ -163,6 +179,8 @@ _EKUITAS = re.compile(r"\b(share capital|paid (in|up) capital|unpaid capital|cap
 def _jenis(a: Dict[str, Any]) -> Optional[str]:
     """Jenis akun di file. Modal dan laba yang ditulis di kelompok Liabilities, dan pajak penghasilan di kelompok Expense, mengikuti namanya."""
     klas, nama = a.get("classification") or jc.klasifikasi(a["type"]), jc.norm(a["name"])
+    if not a.get("classification") and jc.norm(a["type"]) == "depreciation" and coa_guess.akumulasi(a["name"]):   # Xero menulis "Depreciation" juga untuk akumulasinya
+        return "ASSET"
     if klas == "LIABILITY" and _EKUITAS.search(nama) and not re.search(r"\b(loan|hutang|utang|pinjaman|payable)\b", nama):
         return "EQUITY"
     return "INCOME TAX" if klas == "EXPENSE" and re.fullmatch(r"(corporate |current |deferred )?income tax( expenses?)?|(beban |biaya )?pajak penghasilan( badan)?", nama) else klas
@@ -191,6 +209,7 @@ _KATA = {g: re.compile(p, re.I) for g, p in {   # kata yang harus ada di nama ak
 
 # Sheet COA yang hanya menulis Revenue / Expense lebih umum daripada jenis di aplikasi: bunga bank di OTHER INCOME dan pajak penghasilan
 # di INCOME TAX tidak dikembalikan ke pendapatan usaha atau beban usaha.
+_HASIL = {"REVENUE", "OTHER INCOME"}
 _LEBIH_UMUM = {("REVENUE", "OTHER INCOME"), ("EXPENSE", "OTHER EXPENSE"), ("EXPENSE", "INCOME TAX")}
 
 
@@ -212,6 +231,8 @@ def _beda_jenis(coa: Optional[Dict[str, Any]], peta: Dict[str, Dict[str, Any]], 
             if baru == lama or lama not in _KATA or baru not in _KATA or _KATA[lama].search(a["name"]) or not _KATA[baru].search(a["name"]):
                 continue
         elif klas == x["klas"] or (klas, x["klas"]) in _LEBIH_UMUM:
+            continue
+        elif a.get("guessed") and (klas in _HASIL) != (x["klas"] in _HASIL):   # pendapatan tidak pernah disarankan menjadi beban (atau sebaliknya) dari tebakan
             continue
         hasil.append(dict(code=a["code"], name=a["name"], acc_no=x["acc_no"], file_type=klas, file_group=baru, app_type=x["klas"], app_group=lama or None))
     return {"sheet": coa["sheet"], "guessed": any(a.get("guessed") for a in coa["accounts"]), "rows": hasil}

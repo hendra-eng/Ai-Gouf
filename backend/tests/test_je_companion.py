@@ -216,3 +216,29 @@ def test_modal_di_kelompok_liabilities_tetap_ekuitas():
     assert f("Income Tax Payable", "Current Liability") == "LIABILITY"
     assert f("Income Tax Expense", "Expense") == "INCOME TAX"
     assert f("Other Tax Expense", "Expense") == "EXPENSE"
+
+
+def test_tabel_coretan_di_kanan_bukan_judul_kelompok():
+    from modules.transactions import je_companion as jc
+    kosong = [None] * 3
+    rows = [("TRIAL BALANCE",), (None,), ("NO ACCOUNT", "ACCOUNT", "YTD 2025", "JANUARI 2026 BALANCE", "FEBRUARI 2026 BALANCE", *kosong, "Catatan"),
+            (None, "Current Assets", None, None, None, *kosong, None), ("1-1000", "Kas", 10, 10, 10, *kosong, None),
+            (None, "Trading Income", None, None, None, *kosong, None), ("4-0000", "Sales - cash", 0, 5, 5, *kosong, None),
+            (None, None, None, None, None, *kosong, "Beban Gaji"), ("4-0100", "Deli Sales - cash", 0, 5, 5, *kosong, None)]
+    tb = jc.baca_tb([tuple(r) for r in rows])
+    assert {r["code"]: r["section"] for r in tb["rows"]}["4-0100"] == "Trading Income"
+
+
+def test_jenis_xero_dikenali():
+    from modules.transactions import je_companion as jc
+    from modules.transactions.je_companion_v1 import _jenis
+    assert [jc.klasifikasi(x) for x in ("Overhead", "Prepayment", "Direct Costs")] == ["EXPENSE", "ASSET", "COST OF SALES"]
+    assert _jenis({"name": "Less Accumulated Depreciation - Buildings", "type": "Depreciation"}) == "ASSET"
+    assert _jenis({"name": "Depreciation Expense", "type": "Depreciation"}) == "EXPENSE"
+
+
+def test_kategori_di_daftar_akun_kedua_mengikuti_kodenya():
+    from modules.transactions import je_companion as jc
+    rows = [("*Code", "*Name", "*Type", None, "Kode Akun", "Nama Akun", "Sub-Kategori"), (2100, "Accounts Payable", "Current Liability", None, 1100, "Bank", "Current Assets"),
+            (1600, "Land", "Fixed Asset", None, 2100, "Accounts Payable", "Current Liabilities"), (1100, "Bank", "Bank", None, 1600, "Land", "Non-Current Assets")]
+    assert {a["code"]: a["category"] for a in jc.baca_coa(rows)} == {"2100": "Current Liabilities", "1600": "Non-Current Assets", "1100": "Current Assets"}

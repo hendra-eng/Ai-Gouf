@@ -866,7 +866,7 @@ def _saring_sudah_masuk(groups: List[Dict[str, Any]], company: str) -> Tuple[Lis
         g["replaced"] = {"row_id": str(r.id), "number": r.je_number}
     for b, l in h.tahan:
         b.asal["version_of"] = {"number": l.nomor, "row_id": None if l.luar else str(l.asal.id), "draft_id": str(l.asal.id) if l.luar else str(l.asal.draft_id) if l.asal.draft_id else None,
-                                "changes": jv.perubahan(b, l),
+                                "changes": h.susunan.get(id(b)) or jv.perubahan(b, l),
                                 "status": "left out" if l.dikeluarkan else _status(l)}
     buang = {id(b.asal) for b in h.sama} | {id(b.asal) for b, _ in h.simpan} | {id(g) for g in penutup_sama}
     hilang = [{"je_number": l.nomor, "date": l.tanggal.isoformat() if l.tanggal else None, "description": (l.asal.payload or {}).get("description"),
@@ -1100,6 +1100,7 @@ async def upload_journal_entry_import(
         template["mapping_rules"]["already_uploaded"] = sudah_masuk
         # Sheet COA dan TB di file yang sama: untuk akun baru, saldo awal, dan pencocokan (bukan jurnal).
         template["mapping_rules"]["companion"] = await run_in_threadpool(je_companion_v1.baca_aman, content, nama_baca)
+        template["mapping_rules"]["companion_version"] = je_companion_v1.VERSI_BACA
 
     hilang, kembali = info_versi["hilang"], info_versi["kembali"]
     kembar = [{"date": x[0]["entry_date"].isoformat() if x[0].get("entry_date") else None, "description": x[0].get("description"), "amount": x[0].get("total_debit") or 0,

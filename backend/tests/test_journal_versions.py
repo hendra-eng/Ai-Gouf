@@ -97,3 +97,49 @@ def test_versi_lebih_kosong_tidak_mengganti():
 def test_catatan_perubahan():
     a, b = j("Bunga", "1", "2", 10), j("Bunga", "1", "2", 12.5, date(2026, 10, 30))
     assert jv.perubahan(b, a) == "date 31 Oct 2026 to 30 Oct 2026, amount 10 to 12,50"
+
+
+# ------------------------------------------------------------------ satu jurnal dipecah, atau beberapa digabung
+def _j(asal, baris, tgl=date(2026, 5, 7), **k):
+    return jv.buat(asal, tgl, [dict(account_code=a, debit=d, credit=c, description=u) for a, d, c, u in baris], lambda l: l["account_code"], **k)
+
+
+def _isi_bulan(n=6, **k):
+    """Jurnal lain di bulan yang sama yang tidak berubah, supaya bulannya dikenali sebagai dimuat ulang."""
+    return [_j(f"X{i}", [("6", 100.0 + i, 0, f"biaya {i}"), ("1", 0, 100.0 + i, f"biaya {i}")], date(2026, 5, 20), nomor=f"X{i}", berkas="lama", **k) for i in range(n)]
+
+
+PECAHAN = [[("242", 102041.0, 0, f"PAY BILLING {k}"), ("241", 0, 102041.0, f"PAY BILLING {k}")] for k in ("0420473467", "0420176721", "0420239063")]
+
+
+@pytest.mark.parametrize("utuh", [
+    [b for p in PECAHAN for b in p],                                                     # baris lamanya sudah terpisah, hanya jurnalnya satu
+    [("242", 306123.0, 0, "PAY BILLING 0420473467"), ("241", 0, 306123.0, "PAY BILLING 0420473467")],   # lamanya satu baris berisi jumlahnya
+])
+def test_posted_dipecah_semua_pecahannya_ditahan(utuh):
+    lama = [_j("JE-1", utuh, nomor="JE-1", berkas="lama", terkunci=True), *_isi_bulan(terkunci=True)]
+    baru = [_j(f"N{i}", p) for i, p in enumerate(PECAHAN)] + _isi_bulan() + [_j("LAIN", [("242", 102041.0, 0, "PAY BILLING 0421735642"), ("241", 0, 102041.0, "PAY BILLING 0421735642")], date(2026, 6, 11))]
+    h = jv.cocokkan(baru, lama)
+    assert sorted(b.asal for b, _ in h.tahan) == ["N0", "N1", "N2"] and {l.nomor for _, l in h.tahan} == {"JE-1"}
+    assert set(h.susunan.values()) <= {"split into 3 journals"} and not h.hilang
+
+
+def test_draft_dipecah_diganti_tanpa_bertanya():
+    lama = [_j("JE-1", [b for p in PECAHAN for b in p], nomor="JE-1", berkas="lama"), *_isi_bulan()]
+    h = jv.cocokkan([_j(f"N{i}", p) for i, p in enumerate(PECAHAN)] + _isi_bulan(), lama)
+    lolos = {"N0", "N1", "N2"} - {b.asal for b, _ in h.tahan}
+    assert not h.tahan or len(h.tahan) == 3                                               # tidak pernah sebagian saja
+    assert len(h.ganti) == 1 if lolos else not h.ganti
+
+
+def test_beberapa_jurnal_posted_digabung_ditahan():
+    lama = [_j(f"JE-{i}", p, nomor=f"JE-{i}", berkas="lama", terkunci=True) for i, p in enumerate(PECAHAN)] + _isi_bulan(terkunci=True)
+    h = jv.cocokkan([_j("N", [("242", 306123.0, 0, "Pajak Mei"), ("241", 0, 306123.0, "Pajak Mei")])] + _isi_bulan(), lama)
+    assert [b.asal for b, _ in h.tahan] == ["N"] and h.susunan and "JE-0" in next(iter(h.susunan.values())) and not h.hilang
+
+
+def test_jurnal_baru_di_hari_yang_sama_tidak_dianggap_pecahan():
+    lama = [_j("JE-1", [("242", 306123.0, 0, "Pajak"), ("241", 0, 306123.0, "Pajak")], nomor="JE-1", berkas="lama", terkunci=True), *_isi_bulan(terkunci=True)]
+    baru = [_j("SAMA", [("242", 306123.0, 0, "Pajak"), ("241", 0, 306123.0, "Pajak")])] + [_j(f"N{i}", p) for i, p in enumerate(PECAHAN)] + _isi_bulan()
+    h = jv.cocokkan(baru, lama)
+    assert not h.tahan and not h.ganti                                                    # jurnal lamanya masih ada di file, jadi ketiganya memang tambahan

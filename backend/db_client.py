@@ -7086,7 +7086,9 @@ def hapus_total_je_source_file(source_file_id: str, deleted_by: Optional[str] = 
         baris=session.query(JournalEntrySourceRow.id, JournalEntrySourceRow.draft_id).filter(JournalEntrySourceRow.source_file_id==source_file_id).with_for_update().all()
         linked_count = sum(1 for r in baris if r[1] is not None)
         if not linked_count:
-            linked_count=session.query(JournalEntryDraft.id).filter(JournalEntryDraft.management_client_id==sf.management_client_id,JournalEntryDraft.source_reference==sf.file_name).count()
+            # Jurnal lama yang hanya dikenali dari nama filenya. Yang sudah tercatat milik file lain (namanya kebetulan sama) tidak dihitung.
+            milik_lain=session.query(JournalEntrySourceRow.id).filter(JournalEntrySourceRow.draft_id==JournalEntryDraft.id).exists()
+            linked_count=session.query(JournalEntryDraft.id).filter(JournalEntryDraft.management_client_id==sf.management_client_id,JournalEntryDraft.source_reference==sf.file_name,~milik_lain).count()
         if linked_count:
             return {"ok":False,"kode":"SOURCE_ALREADY_PROMOTED","jumlah":linked_count}
         # A file with asset side effects must be resolved explicitly in Match Assets.

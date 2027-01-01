@@ -96,6 +96,7 @@ class Hasil:
     tahan: List[Tuple[Jurnal, Jurnal]] = field(default_factory=list)
     simpan: List[Tuple[Jurnal, Jurnal]] = field(default_factory=list)
     hilang: List[Jurnal] = field(default_factory=list)                            # ada di aplikasi, tidak ada lagi di file yang memuat ulang bulannya
+    susunan: Dict[int, str] = field(default_factory=dict)                         # id(jurnal baru) -> "split into 3 journals" / "combines JE-1, JE-2"
 
 
 def _uraian_mirip(a: Jurnal, b: Jurnal) -> float:
@@ -155,6 +156,33 @@ def _kunci_bukti(j: Jurnal) -> List[Tuple[Any, ...]]:
         if len(u) >= 4:
             k.append(("h", u, d, c))
     return k
+
+
+def _menyusun(utuh: Jurnal, calon: List[Jurnal], wajib: Optional[Jurnal]) -> Optional[List[Jurnal]]:
+    """Jurnal-jurnal di `calon` yang kalau digabung isinya sama dengan `utuh`: akun dan nilainya, uraiannya boleh berbeda. `wajib` harus ikut.
+    None kalau tidak ada, atau hanya satu (itu bukan pecahan)."""
+    kunci = lambda j: Counter((b[0], round(b[1], 2), round(b[2], 2)) for b in j.baris)  # noqa: E731
+    calon = [j for j in calon if j is not wajib and set(j.akun) <= set(utuh.akun)]
+    if wajib is not None and not set(wajib.akun) <= set(utuh.akun) or len(calon) + (wajib is not None) < 2 or len(calon) > MAKS_CALON:
+        return None
+    sisa, dipakai = kunci(utuh), []
+    for j in ([wajib] if wajib is not None else []) + calon:      # baris demi baris
+        k = kunci(j)
+        if k and not k - sisa:
+            sisa -= k
+            dipakai.append(j)
+    if not sisa and len(dipakai) >= 2 and (wajib is None or dipakai[0] is wajib):
+        return dipakai
+
+    def jumlah(js: List[Jurnal]) -> Dict[str, Tuple[float, float]]:
+        t: Dict[str, List[float]] = defaultdict(lambda: [0.0, 0.0])
+        for j in js:
+            for b in j.baris:
+                t[b[0]][0] += b[1]
+                t[b[0]][1] += b[2]
+        return {a: (round(d, 2), round(c, 2)) for a, (d, c) in t.items()}
+    semua = ([wajib] if wajib is not None else []) + calon        # satu baris dipecah nilainya: semua calon hari itu harus pas
+    return semua if jumlah(semua) == jumlah([utuh]) else None
 
 
 def cocokkan(baru: List[Jurnal], lama: List[Jurnal], terjawab: Iterable[str] = ()) -> Hasil:
@@ -237,7 +265,46 @@ def cocokkan(baru: List[Jurnal], lama: List[Jurnal], terjawab: Iterable[str] = (
             ragu.add(id(b))
         if m and m[1] is not b and abs(m[0] - skor) < 0.01 and (m[1].tanggal, m[1].baris) != (b.tanggal, b.baris):
             ragu.add(id(m[1]))
+    # Satu jurnal lama dipecah menjadi beberapa jurnal, atau beberapa jurnal lama digabung menjadi satu. Uraian pecahannya bisa sama sekali
+    # lain (tiap pecahan kode billing sendiri), jadi dikenali dari jumlahnya: gabungannya persis sama, di tanggal yang sama.
+    bebas = [b for b in sisa if id(b) not in dapat and id(b) not in sisa_klaim and b.seimbang and b.baris and b.tanggal]
+    lama_bebas = [l for l in tinggal if ulang(l) and l.dipakai and l.baris and l.tanggal]
+    hari_baru: Dict[Any, List[Jurnal]] = defaultdict(list)
+    hari_lama: Dict[Any, List[Jurnal]] = defaultdict(list)
+    for b in bebas:
+        hari_baru[b.tanggal].append(b)
+    for l in lama_bebas:
+        if id(l) not in terambil and not l.dikeluarkan:
+            hari_lama[l.tanggal].append(l)
+    paksa: Dict[int, Jurnal] = {}
+    for l in lama_bebas:
+        calon = [b for b in hari_baru.get(l.tanggal, ()) if id(b) not in paksa]
+        m = milik.get(id(l))
+        mitra = m[1] if m and m[1].tanggal == l.tanggal and m[1].seimbang else None
+        pecahan = _menyusun(l, calon, mitra) if calon else None
+        if not pecahan:
+            continue
+        terambil.add(id(l))
+        if mitra is not None and dapat[id(mitra)][1] and id(mitra) not in ragu and not (l.terkunci or l.dikeluarkan or l.punya_aset or l.disunting):
+            continue                                              # draft lamanya diganti pecahan pertama, pecahan lainnya memang jurnal tambahan
+        for b in pecahan:
+            paksa[id(b)] = l
+            hasil.susunan[id(b)] = f"split into {len(pecahan)} journals"
     for b in sisa:
+        if id(b) in paksa or id(b) in sisa_klaim or not b.seimbang or not b.baris:
+            continue
+        calon_lama = [l for l in hari_lama.get(b.tanggal, ()) if id(l) not in terambil]
+        mitra_lama = dapat[id(b)][3] if id(b) in dapat and dapat[id(b)][3].tanggal == b.tanggal else None
+        bagian = _menyusun(b, calon_lama, mitra_lama) if calon_lama else None
+        if bagian:
+            paksa[id(b)] = bagian[0]
+            terambil.update(id(l) for l in bagian)
+            nomor = [l.nomor for l in bagian if l.nomor]
+            hasil.susunan[id(b)] = f"combines {', '.join(nomor[:4])}" + (f" and {len(nomor) - 4} more" if len(nomor) > 4 else "")
+    for b in sisa:
+        if id(b) in paksa:
+            hasil.tahan.append((b, paksa[id(b)]))
+            continue
         if id(b) not in dapat:
             if id(b) in sisa_klaim:
                 hasil.tahan.append((b, sisa_klaim[id(b)]))

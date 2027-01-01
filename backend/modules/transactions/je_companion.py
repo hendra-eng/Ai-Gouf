@@ -105,11 +105,14 @@ def baca_coa(rows: List[Tuple[Any, ...]], tanpa_jenis: bool = False) -> Optional
         if tebakan:
             kat = next((j for j, x in enumerate(t) if _KELOMPOK_PAJAK.match(x)), None)
         ambil = lambda b, j: str(b[j] or "").strip() if j is not None and j < len(b) else ""
+        # Dua daftar akun bersebelahan di satu sheet: kategori di daftar kedua dibaca lewat kode di daftar itu, karena barisnya bisa bergeser.
+        kode_kat = next((j for j in range((kat or 0) - 1, kode, -1) if _KODE.match(t[j])), None) if kat is not None and kat != tipe else None
+        kat_dari = {_kode(b[kode_kat]).lower(): ambil(b, kat) for b in reversed(rows[i + 1:]) if kode_kat < len(b) and _kode(b[kode_kat])} if kode_kat is not None else None
         hasil: Dict[str, Dict[str, Any]] = {}
         for b in rows[i + 1:]:
             k = _kode(b[kode]) if kode < len(b) else ""
             if k and ambil(b, nama):
-                hasil.setdefault(k.lower(), dict(code=k, name=ambil(b, nama)[:255], type=ambil(b, tipe)[:60], category=ambil(b, kat)[:60]))
+                hasil.setdefault(k.lower(), dict(code=k, name=ambil(b, nama)[:255], type=ambil(b, tipe)[:60], category=(ambil(b, kat) if kat_dari is None else kat_dari.get(k.lower(), ""))[:60]))
         if tebakan and not _jenis_dari_kolom_polos(rows[i + 1:], kode, nama, hasil) and not jenis_dari_nomor(list(hasil.values())):
             if not (tanpa_jenis and hasil):
                 continue
@@ -257,6 +260,14 @@ def _klas_bagian(teks: Any) -> Optional[str]:
         (k for p, k in (("current asset", "ASSET"), ("fixed asset", "ASSET"), ("non current asset", "ASSET"), ("current liabilit", "LIABILITY"), ("non current liabilit", "LIABILITY")) if n.startswith(p)), None) or judul_kelompok(n)
 
 
+def _jenis_serumpun(akun: List[Dict[str, Any]], kode: str) -> Optional[str]:
+    """Jenis yang tertulis di sheet COA untuk akun-akun yang tiga huruf pertama kodenya sama (4-0000, 4-0001 untuk 4-0100), kalau semuanya sama."""
+    if len(kode) < 4:
+        return None
+    isi = [a.get("classification") or klasifikasi(a["type"]) for a in akun if a["code"] != kode and a["code"][:3] == kode[:3] and len(a["code"]) == len(kode) and a.get("type") and not a.get("guessed")]
+    return isi[0] if len(isi) >= 2 and isi[0] and len(set(isi)) == 1 else None
+
+
 def lengkapi_dari_tb(coa: Optional[Dict[str, Any]], tb: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """Akun yang hanya ada di TB ikut masuk daftar akun, dan akun yang jenisnya belum diketahui diisi dari letaknya di TB."""
     if not tb:
@@ -281,6 +292,8 @@ def lengkapi_dari_tb(coa: Optional[Dict[str, Any]], tb: Optional[Dict[str, Any]]
         if kd in ada or not r["name"]:
             continue
         k = klas(r)
+        if r.get("kind") is None and (s := _jenis_serumpun(akun, r["code"])) and k != s:   # judulnya bertentangan dengan jenis akun lain yang senomor
+            k = s
         if k is None and (awal := re.match(r"\d", kd)):   # tidak bertanda di TB: mengikuti akun lain yang nomornya paling mirip
             mirip = [a.get("classification") or klasifikasi(a["type"]) for a in akun if a["code"].startswith(kd[:2])]
             k = max(set(mirip), key=mirip.count) if mirip else "OTHER EXPENSE" if awal.group() in "789" and r.get("kind") is None and any(x.get("kind") for x in baris.values()) else None
@@ -402,7 +415,10 @@ def baca_tb(rows: List[Tuple[Any, ...]]) -> Optional[Dict[str, Any]]:
         judul = ""
         bagian = ""
         blok = 0   # naik di setiap baris jumlah; akun di antara dua baris jumlah = satu kelompok
-        for b in rows[i + 1:]:
+        # Judul kelompok hanya dicari sampai kolom saldo terakhir. Tabel coretan di kanannya ("Beban Gaji", "Modal Saham") bukan judul TB.
+        tepi = max([kode, nama or 0, *(x for a in [k_awal, *k_bulan] if a for x in a if x is not None)]) + 1
+        for utuh in rows[i + 1:]:
+            b = utuh[:tepi] if kode >= len(utuh) or not _kode(utuh[kode]) else utuh
             k = _kode(b[kode]) if kode < len(b) else ""
             if not k:
                 blok += any(isinstance(x, str) and _JUMLAH.match(norm(x)) for x in b[:8])
@@ -505,8 +521,14 @@ _KLAS = (("income tax", "INCOME TAX"), ("accumulated depreciation", "ASSET"), ("
          ("payable", "LIABILITY"), ("credit card", "LIABILITY"), ("kartu kredit", "LIABILITY"), ("beban", "EXPENSE"), ("biaya", "EXPENSE"))
 
 
+# Jenis akun Xero yang namanya tidak menyebut aset / beban.
+_JENIS_XERO = {"overhead": "EXPENSE", "overheads": "EXPENSE", "prepayment": "ASSET", "prepayments": "ASSET", "depreciation": "EXPENSE", "wages expense": "EXPENSE", "superannuation expense": "EXPENSE"}
+
+
 def klasifikasi(tipe: str) -> Optional[str]:
     t = norm(tipe)
+    if t in _JENIS_XERO:
+        return _JENIS_XERO[t]
     return next((k for p, k in _KLAS if p in t), None)
 
 
