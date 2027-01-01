@@ -100,6 +100,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
@@ -3256,13 +3257,15 @@ def _buang_yang_sudah_ada(company: str, baris: List[Dict[str, Any]], template: D
     return [r for i, r in enumerate(baris) if i not in buang], len(ada), None
 
 
-def _versi_baru(company: str, baris: List[Dict[str, Any]], template: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[Tuple[str, Optional[str]]], int]:
-    """(baris yang disimpan, versi lama yang diganti, jumlah yang tidak menggantikan). File kumulatif punya aturan pembatalannya sendiri."""
+def _versi_baru(company: str, baris: List[Dict[str, Any]], template: Dict[str, Any], nomor_file: List[Any]) -> Tuple[List[Dict[str, Any]], List[Tuple[str, Optional[str]]], int, List[str]]:
+    """(baris yang disimpan, versi lama yang diganti, jumlah yang tidak menggantikan, nomor yang berubah tetapi sudah posted). File kumulatif punya aturan pembatalannya sendiri."""
     resep = template.get("mapping_rules") or {}
     if any((v.get("mapping_rules") or v).get("file_kumulatif") for v in (resep.get("variants") or [resep])):
-        return baris, [], 0
+        return baris, [], 0, []
     r = versi.rencana("sales", company, [dict(no=b.get("no_invoice"), date=b.get("tanggal"), party=b.get("nama_customer"), total=b.get("total"), valid=bool(b.get("is_valid"))) for b in baris])
-    return [b for i, b in enumerate(baris) if i not in r.lewati], [x for l in r.ganti.values() for x in l], r.disimpan
+    for i, l in versi.periksa_nomor("sales", company, [dict(no=b.get("no_invoice"), date=b.get("tanggal"), party=b.get("nama_customer"), total=b.get("total"), valid=bool(b.get("is_valid"))) for b in baris], r, nomor_file).items():
+        baris[i] = {**baris[i], "is_valid": False, "is_duplicate_candidate": True, "validation_notes": versi.catatan_nomor(l)}
+    return [b for i, b in enumerate(baris) if i not in r.lewati], [x for l in r.ganti.values() for x in l], r.disimpan, r.terkunci
 
 
 def _jumlah_dari_template(company: str, template_id: str) -> int:
@@ -3366,11 +3369,12 @@ async def upload_source_file(
         )
 
     # Data yang sudah ada di aplikasi (halaman mana pun) tidak diproses lagi.
+    nomor_file = [b.get("no_invoice") for b in baris_ekstrak]
     baris_ekstrak, sudah_ada, tolak = await run_in_threadpool(_buang_yang_sudah_ada, management_client_id, baris_ekstrak, template)
     if tolak:
         return ganda.respon(tolak)
     # Invoice yang sama dengan isi berbeda: versi yang lebih lengkap menang (newer_version).
-    baris_ekstrak, ganti, disimpan = await run_in_threadpool(_versi_baru, management_client_id, baris_ekstrak, template)
+    baris_ekstrak, ganti, disimpan, terkunci = await run_in_threadpool(_versi_baru, management_client_id, baris_ekstrak, template, nomor_file)
     if not baris_ekstrak:
         return ganda.respon("Nothing was changed. The data already in the app is the same or more complete.")
 
@@ -3426,15 +3430,17 @@ async def upload_source_file(
         )
 
     await run_in_threadpool(dbc.touch_sales_import_template_usage, template["id"])
+    await run_in_threadpool(versi.catat_penggantian, "sales", source_file["id"], ganti)
+    ditahan = sum(1 for r in baris_ekstrak if (r.get("validation_notes") or "").startswith(versi.CATATAN_NOMOR))
     diganti = await run_in_threadpool(versi.terapkan, "sales", ganti, user_id, current_user.get("nama") or current_user.get("username"))
 
     return sukses(
-        data={**source_file, "template_matched": True, "rows_extracted": len(baris_ekstrak), "already_in_app": sudah_ada, "replaced": diganti, "kept": disimpan},
+        data={**source_file, "template_matched": True, "rows_extracted": len(baris_ekstrak), "already_in_app": sudah_ada, "replaced": diganti, "kept": disimpan, "locked": terkunci, "renumbered": ditahan},
         message=(
             f"File berhasil diekstrak pakai template yang sudah dipelajari sebelumnya ({len(baris_ekstrak)} baris)."
             + (f" Periode {info_periode['label']} (dari nama file): {info_periode['diambil']} baris diambil, "
                f"{info_periode['dilewati']} baris di luar periode dilewati." if info_periode else "")
-            + ganda.catatan_sebagian(sudah_ada) + versi.catatan(diganti, disimpan)
+            + ganda.catatan_sebagian(sudah_ada) + versi.catatan(diganti, disimpan, terkunci, ditahan)
         ),
         status_code=201,
     )
@@ -3453,6 +3459,18 @@ async def upload_source_file(
 # ditinjau. User (lewat tombol di SalesSourceData.tsx) yang memutuskan
 # kapan baris hasil upload ini "resmi" jadi transaksi Sales.
 # ============================================================
+
+class NomorDiputuskan(BaseModel):
+    row_ids: List[str] = Field(..., min_length=1, max_length=5000)
+
+
+@router.post("/source-files/{source_file_id}/rows/keep", summary="Baris yang ditahan karena nomornya berganti tetap dibuat (khusus Supervisor ke atas)")
+def putuskan_nomor_sales(source_file_id: str, payload: NomorDiputuskan, current_user: Dict[str, Any] = Depends(_require_level_v1(3))):
+    with source_operation(source_file_id):
+        source_access(current_user, dbc.SalesSourceFile, source_file_id, 3)
+        n = versi.putuskan_nomor("sales", source_file_id, payload.row_ids, current_user.get("nama") or current_user.get("username") or "user", current_user.get("id"))
+        return sukses(data={"rows_changed": n}, message=f"{n} row(s) will be created.")
+
 
 @router.post(
     "/source-files/{source_file_id}/promote-to-invoices",

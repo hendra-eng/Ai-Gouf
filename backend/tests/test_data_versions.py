@@ -129,6 +129,17 @@ def test_transaksi_versi_baru():
     assert nv.pilih([versi(None, "PT A", 100, False)], versi(None, "PT A", 100, False)) == "same"
 
 
+def test_nomor_berganti_hanya_di_bulan_yang_dimuat_ulang():
+    tr = lambda no, isi, berkas="f": dict(no=no, nomor=no, date=date(2026, 7, 5), isi=isi, berkas=berkas)  # noqa: E731
+    lama = [tr(f"inv-{i}", ("pt a", 100 + i)) for i in range(4)]
+    baru = [tr("inv-3b", ("pt a", 103))]
+    assert [(i, l["no"], pasti) for i, l, pasti in nv.nomor_berganti(baru, lama, ["INV-0", "inv-1", "inv-2", "inv-3b"])] == [(0, "inv-3", True)]
+    assert nv.nomor_berganti(baru, lama) == []                                                             # file lain: penjualan senilai sama bukan data ganda
+    assert nv.nomor_berganti(baru, lama, ["inv-0", "inv-1", "inv-2", "inv-3"]) == []                       # nomor lamanya masih ada
+    kembar = [*lama, tr("inv-9", ("pt a", 103))]
+    assert [p for *_, p in nv.nomor_berganti(baru, kembar, ["inv-0", "inv-1", "inv-2"])] == [False]        # dua calon: ditanyakan, tidak ditebak
+
+
 def test_top_item_naik_turun_hanya_kalau_ada_pembanding():
     from modules.assets_and_equity import inventory_v1 as inv
     mv = lambda t, i, qty, nilai, balik=False: N(tanggal=t, item=i, qin=max(D(qty), D(0)), qout=max(-D(qty), D(0)), vin=max(D(nilai), D(0)), vout=max(-D(nilai), D(0)), balik=balik)  # noqa: E731

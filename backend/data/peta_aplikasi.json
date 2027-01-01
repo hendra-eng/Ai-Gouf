@@ -1,13 +1,13 @@
 {
  "ringkas": {
-  "dibuat": "2026-12-29T13:59:48",
+  "dibuat": "2027-01-01T15:10:25",
   "jumlah_halaman": 107,
   "jumlah_menu": 0,
   "jumlah_grup_menu": 0,
-  "jumlah_file_tsx": 484,
-  "jumlah_tag_button": 1678,
+  "jumlah_file_tsx": 513,
+  "jumlah_tag_button": 1771,
   "total": {
-   "tombol": 2716,
+   "tombol": 2725,
    "tanpa_label": 130,
    "link": 409,
    "tab": 374,
@@ -541,7 +541,7 @@
      "dinamis": false
     },
     {
-     "label": "Save … / Nothing to save",
+     "label": "balance / Nothing to save",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
@@ -557,7 +557,7 @@
      "dinamis": false
     },
     {
-     "label": "Fill in from the journals",
+     "label": "Fill in per … / Fill in from the journals",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
@@ -2225,7 +2225,7 @@
      "dinamis": false
     },
     {
-     "label": "Save … / Nothing to save",
+     "label": "balance / Nothing to save",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
@@ -2241,7 +2241,7 @@
      "dinamis": false
     },
     {
-     "label": "Fill in from the journals",
+     "label": "Fill in per … / Fill in from the journals",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
@@ -20391,6 +20391,14 @@
      "dinamis": false
     },
     {
+     "label": "Show it / them",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": false,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "No number",
      "tipe": "button",
      "tujuan": "",
@@ -23774,12 +23782,13 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/journal-entry/source-data/page.tsx",
-   "jumlah_file_komponen": 24,
+   "jumlah_file_komponen": 25,
    "komponen": [
     "ZafebSelect",
     "JournalEntryTabs",
     "NewJournalEntryModal",
     "CoaMatchModal",
+    "VersionDecisionModal",
     "AssetMatchModal",
     "ImportJournalModal",
     "MappingRulesModal",
@@ -23805,6 +23814,7 @@
     "Journal Source File List",
     "Journal Entry",
     "Match Accounts to Chart of Accounts",
+    "Compare the two versions",
     "Match Journal Lines to Fixed Assets",
     "Import Journal",
     "Mapping Rules",
@@ -23963,7 +23973,23 @@
      "dinamis": false
     },
     {
+     "label": "Put back / Leave out",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "Put back",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Compare and decide",
      "tipe": "button",
      "tujuan": "",
      "nonaktif": true,
@@ -24187,6 +24213,30 @@
      "dinamis": false
     },
     {
+     "label": "Record both",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Use the version in this file",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
+     "label": "Keep the one in the app",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
+    },
+    {
      "label": "Use suggestions for blanks",
      "tipe": "",
      "tujuan": "",
@@ -24296,6 +24346,14 @@
      "tujuan": "",
      "nonaktif": true,
      "tooltip": "Only a Supervisor or above can add accounts.",
+     "dinamis": false
+    },
+    {
+     "label": "jenis Use the types in the file",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "Only a Supervisor or above can change accounts.",
      "dinamis": false
     },
     {
@@ -27524,9 +27582,10 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/purchase/source-data/page.tsx",
-   "jumlah_file_komponen": 6,
+   "jumlah_file_komponen": 7,
    "komponen": [
     "ZafebSelect",
+    "RenumberedRows",
     "PurchaseTabs",
     "MappingRulesModal",
     "SimpleKpiCard",
@@ -27630,6 +27689,14 @@
      "tujuan": "",
      "nonaktif": true,
      "tooltip": "Create draft purchase transactions from all source files at once (files already created ar",
+     "dinamis": false
+    },
+    {
+     "label": "Create it too",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
      "dinamis": false
     },
     {
@@ -28065,7 +28132,7 @@
    "menu": null,
    "grup_menu": null,
    "file": "app/transactions/sales/page.tsx",
-   "jumlah_file_komponen": 15,
+   "jumlah_file_komponen": 16,
    "komponen": [
     "SalesClient",
     "SalesOverview",
@@ -28080,6 +28147,7 @@
     "SalesLoading",
     "SalesCandleLayer",
     "SimpleKpiCard",
+    "RenumberedRows",
     "PrintMenu",
     "PreviewLayout"
    ],
@@ -28644,6 +28712,14 @@
      "nonaktif": false,
      "tooltip": "",
      "dinamis": true
+    },
+    {
+     "label": "Create it too",
+     "tipe": "button",
+     "tujuan": "",
+     "nonaktif": true,
+     "tooltip": "",
+     "dinamis": false
     },
     {
      "label": "Preparing…",

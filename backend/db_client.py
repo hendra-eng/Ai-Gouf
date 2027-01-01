@@ -6415,11 +6415,13 @@ def hapus_total_source_file(source_file_id: str) -> Dict[str, Any]:
         linked_count = session.query(SalesInvoice.id).filter(SalesInvoice.source_row_id.in_(id_baris)).count() if id_baris else 0
         if linked_count:
             return {"ok":False,"kode":"SOURCE_ALREADY_PROMOTED","jumlah":linked_count}
+        from modules.transactions.newer_version import pulihkan_berkas   # versi lama yang digantikan file ini dikembalikan
+        dipulihkan=pulihkan_berkas(session,"sales",source_file_id,None)
         if id_baris:session.query(SalesException).filter(SalesException.source_row_id.in_(id_baris),SalesException.invoice_id.is_(None)).delete(synchronize_session=False)
         session.query(SalesSourceRow).filter(SalesSourceRow.source_file_id==source_file_id).delete(synchronize_session=False)
         session.query(SalesSourceFile).filter(SalesSourceFile.id==source_file_id).delete(synchronize_session=False)
         session.commit()
-        return {"ok":True,"invoice_dihapus":0,"baris_dihapus":len(baris)}
+        return {"ok":True,"invoice_dihapus":0,"baris_dihapus":len(baris),"versions_restored":dipulihkan}
     except Exception as e:
         session.rollback()
         print(f"Error hapus_total_source_file: {e}")
@@ -7090,10 +7092,14 @@ def hapus_total_je_source_file(source_file_id: str, deleted_by: Optional[str] = 
         payloads=session.query(JournalEntrySourceRow.payload).filter(JournalEntrySourceRow.source_file_id==source_file_id).all()
         if any(line.get("asset_link") for (payload,) in payloads for line in (payload or {}).get("lines") or []):
             return {"ok":False,"kode":"SOURCE_ASSET_LINKED"}
+        # Versi lama yang digantikan file ini dikembalikan, supaya transaksinya tidak ikut hilang.
+        from modules.transactions.newer_version import pulihkan_jurnal
+        pengganti=session.query(JournalEntrySourceRow).filter(JournalEntrySourceRow.source_file_id==source_file_id,JournalEntrySourceRow.deleted_at.is_(None),JournalEntrySourceRow.payload["replaced"].isnot(None)).all()
+        dipulihkan=pulihkan_jurnal(session,pengganti,deleted_by,None)
         session.query(JournalEntrySourceRow).filter(JournalEntrySourceRow.source_file_id==source_file_id).delete(synchronize_session=False)
         session.query(JournalEntrySourceFile).filter(JournalEntrySourceFile.id==source_file_id).delete(synchronize_session=False)
         session.commit()
-        return {"ok":True,"draft_dihapus":0,"baris_dihapus":len(baris), "assets_restored": [], "drafts_removed": [], "assets_kept": []}
+        return {"ok":True,"draft_dihapus":0,"baris_dihapus":len(baris), "versions_restored":[v["number"] for v in dipulihkan.values()], "assets_restored": [], "drafts_removed": [], "assets_kept": []}
     except Exception as e:
         session.rollback()
         print(f"Error hapus_total_je_source_file: {e}")
@@ -7163,10 +7169,26 @@ def update_je_source_row(source_row_id: str, data: Dict[str, Any], updated_by: O
 JE_COA_NOTE_PREFIX = "Account code not in COA"
 JE_MONTH_NOTE_PREFIX = "Month is blank"
 JE_LEFT_OUT_PREFIX = "Left out"
+JE_VERSION_NOTE_PREFIX = "Changed version of"
 
 
 def je_catatan_bulan_kosong(baris: str) -> str:
     return f"{JE_MONTH_NOTE_PREFIX} on row {baris}, so a trial balance in the file that adds up by month does not count this journal. Create it only if it is a real transaction"
+
+
+def je_catatan_versi(v: Dict[str, Any]) -> str:
+    """Catatan jurnal yang ditahan karena mirip jurnal yang sudah ada (journal_entry_import_v1._saring_sudah_masuk)."""
+    no, status = v.get("number") or "another journal", str(v.get("status") or "")
+    awal = f"{JE_VERSION_NOTE_PREFIX} {no}" + (f" ({v['changes']})" if v.get("changes") else "")
+    if status == "left out":
+        teks = f"{awal}, which was left out before. Leave this one out too, or create it if it is needed now"
+    elif status == "not created":
+        teks = f"{awal}, which is waiting in an earlier file. Use only one: leave this one out, or leave {no} out in that file and create this one"
+    elif status in ("draft", "pending", "exception", "rejected"):
+        teks = f"{awal}, which is not posted yet. Choose which version to keep"
+    else:
+        teks = f"{awal}, which is already {status}. It is never replaced by an upload. Leave this one out and correct {no}, or create it if it is a different transaction"
+    return teks.replace("; ", ", ")
 
 
 # --- Pemetaan permanen (alias) kode akun file -> COA (nomor 2) ---
@@ -7380,7 +7402,12 @@ def _je_evaluasi_baris_staging(je_number: Optional[str], tanggal: Any, payload: 
     # Bulan kosong ditahan sampai pengguna memutuskan; jurnal yang dikeluarkan pengguna tidak pernah dibuat.
     bulan = payload.get("month_blank")
     valid = valid and not payload.get("left_out") and not (bulan and not payload.get("month_ok"))
-    catatan = [x for x in (notes_lama or "").split("; ") if x and not x.startswith((JE_COA_NOTE_PREFIX, JE_MONTH_NOTE_PREFIX, JE_LEFT_OUT_PREFIX))]
+    # Mirip jurnal yang sudah ada: ditahan sampai pengguna memutuskan.
+    versi = payload.get("version_of") if not payload.get("version_ok") and not payload.get("left_out") else None
+    valid = valid and not versi
+    catatan = [x for x in (notes_lama or "").split("; ") if x and not x.startswith((JE_COA_NOTE_PREFIX, JE_MONTH_NOTE_PREFIX, JE_LEFT_OUT_PREFIX, JE_VERSION_NOTE_PREFIX))]
+    if versi:
+        catatan.append(je_catatan_versi(versi))
     if bulan and not payload.get("month_ok") and not payload.get("left_out"):
         catatan.append(je_catatan_bulan_kosong(bulan))
     if payload.get("left_out"):
@@ -7615,18 +7642,30 @@ def je_coa_terapkan_pemetaan(source_file_id: str, mappings: List[Dict[str, Any]]
 
 def je_putuskan_baris(source_file_id: str, row_ids: List[str], aksi: str, oleh_nama: str, updated_by: Optional[str] = None,
                       alasan: Optional[str] = None) -> Optional[Dict[str, Any]]:
-    """Keputusan pengguna atas baris staging yang belum jadi jurnal: include = bulan kosong tetap dibuat, leave_out = tidak
-    dibuat dan tidak lagi dihitung perlu diperiksa, undo = batalkan keputusan. Angka ringkasan file dihitung ulang."""
+    """Keputusan pengguna atas baris staging yang belum jadi jurnal: include = bulan kosong atau mirip jurnal lain tetap dibuat, replace = menggantikan
+    versi lama yang belum posted, leave_out = tidak dibuat dan tidak lagi dihitung perlu diperiksa, undo = batalkan keputusan. Angka ringkasan file dihitung ulang."""
     if get_je_source_file_by_id(source_file_id) is None:
         return None
     session = SessionLocal()
     try:
         R = JournalEntrySourceRow
         rows = session.query(R).filter(R.source_file_id == source_file_id, R.id.in_(row_ids), R.deleted_at.is_(None), R.draft_id.is_(None)).with_for_update().all()
+        # Versi pengganti yang dikeluarkan: versi lamanya dikembalikan. Kalau keputusannya dibatalkan, jurnal ini ditahan dulu supaya tidak dobel.
+        kembali: Dict[str, Dict[str, Any]] = {}
+        ditolak: List[str] = []
+        if aksi == "replace":
+            from modules.transactions.newer_version import pakai_versi_baru
+            rows = [r for r in rows if (r.payload or {}).get("version_of")]
+            ditolak = pakai_versi_baru(session, rows, updated_by, oleh_nama)
+        if aksi == "leave_out" and any((r.payload or {}).get("replaced") for r in rows):
+            from modules.transactions.newer_version import pulihkan_jurnal
+            kembali = pulihkan_jurnal(session, [r for r in rows if (r.payload or {}).get("replaced")], updated_by, oleh_nama)
         for r in rows:
-            p = {k: v for k, v in (r.payload or {}).items() if k not in ("month_ok", "left_out")}
-            if aksi == "include" and p.get("month_blank"):
-                p["month_ok"] = True
+            if str(r.id) in kembali:
+                r.payload = {**{k: v for k, v in r.payload.items() if k != "replaced"}, "version_of": kembali[str(r.id)]}
+            p = {k: v for k, v in (r.payload or {}).items() if k not in ("month_ok", "version_ok", "left_out")} if aksi != "replace" else r.payload
+            if aksi == "include" and (p.get("month_blank") or p.get("version_of")):
+                p.update({k: True for k, ada in (("month_ok", "month_blank"), ("version_ok", "version_of")) if p.get(ada)})
             elif aksi == "leave_out":
                 p["left_out"] = (oleh_nama + (f" ({alasan})" if alasan else "")).replace("; ", ", ")[:300]
             r.payload = p
@@ -7639,7 +7678,7 @@ def je_putuskan_baris(source_file_id: str, row_ids: List[str], aksi: str, oleh_n
     finally:
         session.close()
     ringkas = je_coa_terapkan_pemetaan(source_file_id, [], updated_by=updated_by) or {}
-    return {"rows_changed": n, "rows_valid": ringkas.get("rows_valid", 0), "rows_invalid": ringkas.get("rows_invalid", 0)}
+    return {"rows_changed": n, "rows_valid": ringkas.get("rows_valid", 0), "rows_invalid": ringkas.get("rows_invalid", 0), "refused": ditolak}
 
 
 # ============================================================
@@ -9344,10 +9383,12 @@ def hapus_total_purchase_source_file(source_file_id: str) -> Dict[str, Any]:
         linked_count = sum(1 for r in baris if r[1] is not None)
         if linked_count:
             return {"ok":False,"kode":"SOURCE_ALREADY_PROMOTED","jumlah":linked_count}
+        from modules.transactions.newer_version import pulihkan_berkas   # versi lama yang digantikan file ini dikembalikan
+        dipulihkan=pulihkan_berkas(session,"purchase",source_file_id,None)
         session.query(PurchaseSourceRow).filter(PurchaseSourceRow.source_file_id==source_file_id).delete(synchronize_session=False)
         session.query(PurchaseSourceFile).filter(PurchaseSourceFile.id==source_file_id).delete(synchronize_session=False)
         session.commit()
-        return {"ok":True,"transaksi_dihapus":0,"baris_dihapus":len(baris)}
+        return {"ok":True,"transaksi_dihapus":0,"baris_dihapus":len(baris),"versions_restored":dipulihkan}
     except Exception as e:
         session.rollback()
         print(f"Error hapus_total_purchase_source_file: {e}")

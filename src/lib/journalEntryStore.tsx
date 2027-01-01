@@ -325,6 +325,13 @@ export interface UploadJeSourceFileResult extends Partial<BackendJeSourceFile> {
   /** Versi lama yang diganti, dan versi baru yang tidak dipakai karena data di aplikasi lebih lengkap. */
   replaced?: number;
   kept?: number;
+  /** Jurnal yang mirip jurnal lama tetapi isinya berubah (menunggu keputusan), dan jurnal lama yang tidak ada lagi di file ini. */
+  changed_count?: number;
+  missing_count?: number;
+  /** Jurnal yang pernah dihapus di aplikasi dan muncul lagi di file ini. */
+  returned_count?: number;
+  /** Jurnal yang isinya sama persis dengan jurnal lain. */
+  twin_count?: number;
   /** Pesan tambahan dari backend (mis. ekstraksi gagal walau template cocok). */
   note?: string;
   /** Jumlah kode akun unik di file yang TIDAK ada / nonaktif di COA company (0 = semua cocok). */
@@ -511,11 +518,17 @@ export async function promoteJeSourceFileToJournals(
 // Backend: GET /source-files/{id}/coa-check, POST /source-files/{id}/coa-map
 // ------------------------------------------------------------
 
-/** Awalan catatan backend (db_client.JE_MONTH_NOTE_PREFIX / JE_LEFT_OUT_PREFIX). */
+/** Awalan catatan backend (db_client.JE_MONTH_NOTE_PREFIX / JE_LEFT_OUT_PREFIX / JE_VERSION_NOTE_PREFIX). */
 export const jeRowMonthBlank = (r: BackendJeSourceRow) => /(^|; )Month is blank/.test(r.validation_notes ?? '') && !jeRowLeftOut(r);
 export const jeRowLeftOut = (r: BackendJeSourceRow) => (r.validation_notes ?? '').startsWith('Left out');
 
+/** Mirip jurnal yang sudah ada, tetapi isinya berubah: ditahan sampai pengguna memilih. */
+export const jeRowVersion = (r: BackendJeSourceRow) => /(^|; )Changed version of/.test(r.validation_notes ?? '') && !jeRowLeftOut(r);
+
+/** Jurnal yang sudah ada di aplikasi, pasangan dari baris yang ditahan. */
+export interface JeVersionOf { number: string; changes: string; status: string; date: string | null; description: string | null; lines: JeSourceRowDetail['lines'] }
 export interface JeSourceRowDetail {
+  version_of: JeVersionOf | null;
   id: string; tanggal: string | null; description: string | null; reference: string | null; notes: string | null;
   is_adjustment: boolean; adjustment_category: string | null;
   lines: { account_code?: string; account_name?: string | null; description?: string | null; debit?: number; credit?: number; party?: string; branch?: string; department?: string; project?: string; cost_center?: string | null }[];
@@ -523,8 +536,8 @@ export interface JeSourceRowDetail {
 export async function getJeSourceRowDetail(sourceFileId: string, rowId: string): Promise<JeSourceRowDetail> {
   return baca<JeSourceRowDetail>(await authenticatedFetch(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/rows/${encodeURIComponent(rowId)}`));
 }
-/** include = tetap dibuat, leave_out = tidak dibuat dan tidak lagi dihitung perlu diperiksa, undo = batalkan keputusan. */
-export async function reviewJeSourceRows(sourceFileId: string, rowIds: string[], action: 'include' | 'leave_out' | 'undo', reason?: string): Promise<void> {
+/** include = tetap dibuat, replace = menggantikan versi lama yang belum posted, leave_out = tidak dibuat dan tidak lagi dihitung perlu diperiksa, undo = batalkan keputusan. */
+export async function reviewJeSourceRows(sourceFileId: string, rowIds: string[], action: 'include' | 'leave_out' | 'undo' | 'replace', reason?: string): Promise<void> {
   try {
     for (let i = 0; i < rowIds.length; i += 5000) {
       await post(`${JE_BASE_URL}/source-files/${encodeURIComponent(sourceFileId)}/rows/review`, { row_ids: rowIds.slice(i, i + 5000), action, reason });

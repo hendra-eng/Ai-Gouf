@@ -1,6 +1,7 @@
 """Translate normalized V8 rows to native draft structures; never approve/post."""
 import re
 from decimal import Decimal
+from calendar import monthrange
 from datetime import date
 from sqlalchemy import func,or_
 import db_client as db
@@ -289,6 +290,26 @@ def _already(s,cid,module,groups,results,plans,ctx):
         elif module=="purchase":dok.append(ganda.dok_pembelian(r["reference"],day,v["vendor"],r["debit"],r["details"].get("tax"),v["invoice_number"],v.get("description")))
         else:dok.append(ganda.dok_jurnal(r["reference"],day,v.get("description"),lines,ctx.kelas,r["reference"],module,party=v.get("counterparty") or v.get("party") or ""))
     ada=ganda.sudah_ada(s,cid,dok,ctx.kelas)
+    if module=="journal-entry":   # isinya berubah dari jurnal yang sudah ada: diberi tahu, karena pemeriksaan data ganda hanya mengenali isi yang sama
+        from . import journal_versions as jv
+        akun=lambda l:str(l["account"] or "").strip().lower()  # noqa: E731
+        lama=[j for j in ganda.jurnal_tersimpan(s,cid,[d.date for d in dok]) if j.nomor not in {d.number for d in ada.values()}]
+        baru=[jv.buat(n,dok[n].date,results[plans[n][0]]["lines"],akun,voucher=results[plans[n][0]]["reference"]) for n in range(len(dok)) if n not in ada]
+        h=jv.cocokkan(baru,lama)
+        for b,l in [*h.tahan,*h.ganti]:
+            r=results[plans[b.asal][0]]
+            r["details"]={**r["details"],"version_of":l.nomor}
+            r["warnings"]=[*r["warnings"],f"Looks like a changed version of {l.nomor} ({jv.perubahan(b,l)}), which is already in Journal Entry. Importing it records both."]
+    elif module in ("sales","purchase"):   # nomornya diganti, isinya sama
+        from . import newer_version as nv
+        rek=lambda d:dict(no=nv.kunci_nomor(d.number),nomor=d.number,date=d.date,isi=(nv._rapi(d.party),d.sig),berkas="app")  # noqa: E731
+        bulan={(d.date.year,d.date.month) for d in dok if d.date}
+        hari={date(y,m,h) for y,m in bulan for h in range(1,monthrange(y,m)[1]+1)}
+        lama=[rek(d) for d in ganda.muat(s,cid,hari,ctx.kelas,staging=False) if d.module==module]
+        for n,l,_ in nv.nomor_berganti([rek(d) for d in dok],lama,[r["reference"] for r in results]):
+            if n in ada:continue
+            r=results[plans[n][0]];r["details"]={**r["details"],"version_of":l["nomor"]}
+            r["warnings"]=[*r["warnings"],f"Same date, name and amount as {l['nomor']}, which is no longer in this file. Only the number changed. Importing it records both."]
     for n,d in ada.items():
         r=results[plans[n][0]];r.update(errors=[ganda.kalimat([d]).partition(" If this is")[0]],warnings=[],lines=[],debit=None,credit=None)
     return [x for n,(_,x) in enumerate(plans) if n not in ada]

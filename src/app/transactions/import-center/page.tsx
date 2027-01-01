@@ -84,7 +84,7 @@ export default function ImportCenterPage() {
     if (id) u.searchParams.set('batch', id); else u.searchParams.delete('batch');
     window.history.replaceState(null, '', u);
   };
-  const pasang = useCallback((p: ImportPackage | null) => { setPkg(p); setFilter(FILTER_AWAL); setBuang(new Set()); }, []);
+  const pasang = useCallback((p: ImportPackage | null) => { setPkg(p); setFilter(FILTER_AWAL); setBuang(new Set(p?.documents.filter(d => d.version_of && p.status === 'staged').map(docKey) ?? [])); }, []);
   const kosongkan = useCallback(() => { pasang(null); setFile(null); setInfo(null); setPilih({}); setBacaan(''); setPeriode({ from: '', to: '' }); setError(''); }, [pasang]);
   const tampil = (p: ImportPackage) => { pasang(p); setTab('new'); alamat('new', p.id); atas.current?.scrollIntoView({ block: 'end' }); };
   /** Hasil untuk perusahaan yang sudah tidak dibuka diabaikan. */
@@ -170,7 +170,7 @@ export default function ImportCenterPage() {
             <Problems pkg={pkg} onPick={q => lihatDokumen({ q, state: 'blocked' })} />
             <Documents ref={dokumen} cid={cid} pkg={pkg} filter={filter} onFilter={setFilter} buang={buang} onBuang={setBuang} pilihBoleh={bekerja} />
             {bekerja && <CreateBar pkg={pkg} buang={buang} busy={busy} error={error} onShowNotes={() => lihatDokumen({ state: 'warning' })}
-              onCreate={() => void jalankan('commit', () => commitImport(cid, pkg, pkg.documents.filter(d => buang.has(docKey(d))).map(docKey)), p => { tampil(p); toast.success(`${plural(total(p, 'created'), 'draft')} created`, { description: 'Open each page to review and post them.' }); })}
+              onCreate={() => void jalankan('commit', () => commitImport(cid, pkg, pkg.documents.filter(d => buang.has(docKey(d))).map(docKey), pkg.documents.filter(d => d.version_of && !buang.has(docKey(d))).map(docKey)), p => { tampil(p); toast.success(`${plural(total(p, 'created'), 'draft')} created`, { description: 'Open each page to review and post them.' }); })}
               onCancel={a => void jalankan('cancel', () => cancelImport(cid, pkg, a), p => { tampil(p); toast.success('Import cancelled'); })} />}
           </>}
         </>}

@@ -65,6 +65,7 @@ from decimal import Decimal
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 import db_client as dbc
@@ -1297,10 +1298,14 @@ async def upload_purchase_import(
     if ada and len(ada) == len(idx):
         return ganda.respon(ganda.kalimat(list(ada.values()), len(idx)))
     buang = {idx[i] for i in ada}
+    nomor_file = [t["purchase_no"] for t in blok]
     blok = [t for i, t in enumerate(blok) if i not in buang]
     # Transaksi yang sama dengan isi berbeda: versi yang lebih lengkap menang (newer_version).
     r_versi = await run_in_threadpool(versi.rencana, "purchase", management_client_id, [
         dict(no=(t["purchase_no"] or "")[:100], date=t["purchase_date"], party=t["vendor_name"], total=t["total_akhir"], valid=not t["errors"]) for t in blok])
+    berganti = await run_in_threadpool(versi.periksa_nomor, "purchase", management_client_id, [
+        dict(no=(t["purchase_no"] or "")[:100], date=t["purchase_date"], party=t["vendor_name"], total=t["total_akhir"], valid=not t["errors"]) for t in blok], r_versi, nomor_file)
+    ditahan = {id(blok[i]): versi.catatan_nomor(l) for i, l in berganti.items()}
     ganti = [x for l in r_versi.ganti.values() for x in l]
     boleh = {id(blok[i]) for i in r_versi.ganti}
     blok = [t for i, t in enumerate(blok) if i not in r_versi.lewati]
@@ -1382,7 +1387,10 @@ async def upload_purchase_import(
         if peringatan:
             pesan += " Warning: " + " ".join(peringatan)
         hasil_tx.append({"purchase_no": t["purchase_no"], "ok": True, "message": pesan})
-        baris_sumber.append(_baris_sumber(t, True, "; ".join(peringatan) or None, False, data_transaksi))
+        if id(t) in ditahan:   # isinya disimpan lengkap, jadi tetap bisa dibuat kalau memang transaksi lain
+            staged -= 1
+            hasil_tx[-1] = {"purchase_no": t["purchase_no"], "ok": False, "message": ditahan[id(t)]}
+        baris_sumber.append(_baris_sumber(t, True, ditahan.get(id(t)) or "; ".join(peringatan) or None, id(t) in ditahan, data_transaksi))
 
     dbc.touch_purchase_import_template_usage(template["id"])
 
@@ -1402,6 +1410,8 @@ async def upload_purchase_import(
         period_label=label_periode, durasi_ms=int((time.perf_counter() - t0) * 1000),
     )
 
+    if file_sumber:
+        await run_in_threadpool(versi.catat_penggantian, "purchase", file_sumber["id"], ganti)
     diganti = await run_in_threadpool(versi.terapkan, "purchase", ganti, client_id, created_by_name, file_sumber["id"]) if file_sumber else 0
 
     return sukses(
@@ -1409,6 +1419,8 @@ async def upload_purchase_import(
             **(file_sumber or {}),
             "replaced": diganti,
             "kept": r_versi.disimpan,
+            "locked": r_versi.terkunci,
+            "renumbered": len(ditahan),
             "template_matched": True,
             "transactions_detected": len(blok),
             "created": 0,  # upload tidak lagi membuat transaksi (kompatibilitas field lama)
@@ -1423,7 +1435,7 @@ async def upload_purchase_import(
         message=(
             f"{staged} of {len(blok)} purchase transactions saved to Source Data using a previously learned template -- use Create Transaction to turn them into drafts."
             + (f" Period {info_periode['label']} (from the file name): {info_periode['diambil']} taken, {info_periode['dilewati']} outside the period skipped." if info_periode else "")
-            + ganda.catatan_sebagian(len(ada)) + versi.catatan(diganti, r_versi.disimpan)
+            + ganda.catatan_sebagian(len(ada)) + versi.catatan(diganti, r_versi.disimpan, r_versi.terkunci, len(ditahan))
         ),
         status_code=201,
     )
@@ -1443,6 +1455,18 @@ def daftar_purchase_source_rows(
         return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
     # payload (header + item lengkap) berat dan tidak dipakai preview -- dibuang; transaction_id terisi = sudah dibuat.
     return sukses(data=dbc.list_purchase_source_rows(source_file_id=source_file_id, dengan_payload=False), message="OK")
+
+
+class NomorDiputuskan(BaseModel):
+    row_ids: List[str] = Field(..., min_length=1, max_length=5000)
+
+
+@router.post("/import/source-files/{source_file_id}/rows/keep", summary="Baris yang ditahan karena nomornya berganti tetap dibuat (khusus Supervisor ke atas)")
+def putuskan_nomor_purchase(source_file_id: str, payload: NomorDiputuskan, current_user: Dict[str, Any] = Depends(_require_level_v1(3))):
+    with source_operation(source_file_id):
+        source_access(current_user, dbc.PurchaseSourceFile, source_file_id, 3)
+        n = versi.putuskan_nomor("purchase", source_file_id, payload.row_ids, current_user.get("nama") or current_user.get("username") or "user", current_user.get("id"))
+        return sukses(data={"rows_changed": n}, message=f"{n} row(s) will be created.")
 
 
 @router.post(

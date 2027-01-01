@@ -5,13 +5,14 @@ import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import ExcelJS from 'exceljs';
 import { toast } from 'sonner';
+import RenumberedRows, { isRenumbered } from '@/components/shared/RenumberedRows';
 import PurchaseTabs from '@/app/transactions/purchase/components/PurchaseTabs';
 import { downloadBlob } from '@/app/transactions/components/exportTemplates/exportExcelShared';
 import MappingRulesModal from '@/app/transactions/components/MappingRulesModal';
 import { salesFont as sourceFont } from '@/app/transactions/sales/components/salesFont';
 import { useActiveClient } from '@/lib/activeClient';
 import {
-  usePurchaseSourceFiles, usePurchaseSourceRows, listPurchaseImportTemplates, deletePurchaseSourceFile, promotePurchaseSourceFile,
+  usePurchaseSourceFiles, usePurchaseSourceRows, listPurchaseImportTemplates, deletePurchaseSourceFile, promotePurchaseSourceFile, keepPurchaseSourceRows,
   type BackendPurchaseSourceFile, type BackendPurchaseSourceRow,
 } from '@/lib/purchaseStore';
 import { formatTanggalWaktu, formatTanggalSingkat } from '@/lib/salesStore';
@@ -565,6 +566,7 @@ export default function PurchaseSourceDataPage() {
           {selectedFile && !loadingRows && previewRows.length === 0 && (
             <p className="py-6 text-center text-xs text-neutral-500">No rows for this file.</p>
           )}
+          {selectedFile && <RenumberedRows canEdit rows={previewRows.filter(r => !r.transaction_id && isRenumbered(r.validation_notes)).map(r => ({ ...r, nama: r.nama_vendor }))} onKeep={ids => keepPurchaseSourceRows(selectedFile.id, ids)} />}
           {selectedFile && semuaSudahDibuat && (
             <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
               <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">

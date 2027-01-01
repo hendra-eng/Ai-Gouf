@@ -200,19 +200,21 @@ export const Documents = React.forwardRef<HTMLElement, {
   useEffect(() => setPage(1), [filter, size, pkg.id]);
   const bisa = (d: ImportDoc) => d.state === 'ready' || d.state === 'warning';
   const kandidat = rows.filter(bisa), masuk = kandidat.filter(d => !buang.has(docKey(d))).length;
+  const mirip = pkg.documents.filter(d => bisa(d) && d.version_of && buang.has(docKey(d))).length;
   const ubah = (ds: ImportDoc[], ikut: boolean) => { const s = new Set(buang); ds.forEach(d => (ikut ? s.delete(docKey(d)) : s.add(docKey(d)))); onBuang(s); };
   const adaState = [...new Set(pkg.documents.map(d => d.state))].sort((a, b) => URUT[a] - URUT[b]);
   const berubah = filter.module !== 'all' || filter.state !== 'all' || !!filter.q;
   return (
     <section ref={ref} className="scroll-mt-4">
       <ListHead title="Documents" note={pilihBoleh ? 'Untick a document to leave it out. Click a number to see its journal.' : 'Click a number to see its journal.'}><button type="button" className={textBtn} disabled={!berubah} onClick={() => onFilter(FILTER_AWAL)}>Reset</button></ListHead>
+      {pilihBoleh && mirip > 0 && <p className="mb-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"><AlertTriangle size={14} className="mt-px shrink-0" /><span>{plural(mirip, 'document')} {mirip === 1 ? 'looks' : 'look'} like one already in the app and {mirip === 1 ? 'is' : 'are'} left out. Tick {mirip === 1 ? 'it' : 'one'} only if it is a different transaction. <button type="button" className="font-semibold underline" onClick={() => onFilter({ ...FILTER_AWAL, state: 'warning' })}>Show {mirip === 1 ? 'it' : 'them'}</button></span></p>}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterSelect ariaLabel="Page" value={filter.module} onChange={v => onFilter({ ...filter, module: v as Filter['module'] })} options={[{ value: 'all', label: 'All Pages' }, ...pkg.modules.map(m => ({ value: m.module, label: MODULE_LABEL[m.module] }))]} />
         <FilterSelect ariaLabel="Status" value={filter.state} onChange={v => onFilter({ ...filter, state: v as Filter['state'] })} options={[{ value: 'all', label: 'All Statuses' }, ...adaState.map(s => ({ value: s, label: DOC_STATUS[s].label }))]} />
         <SearchBox value={filter.q} onChange={q => onFilter({ ...filter, q })} placeholder="Search number, name or problem..." />
       </div>
       <div className="relative overflow-x-auto"><table className={table}>
-        <thead><tr>{pilihBoleh && <th className="w-8"><input type="checkbox" aria-label="Include all listed documents" checked={kandidat.length > 0 && masuk === kandidat.length} ref={el => { if (el) el.indeterminate = masuk > 0 && masuk < kandidat.length; }} disabled={!kandidat.length} onChange={e => ubah(kandidat, e.target.checked)} /></th>}
+        <thead><tr>{pilihBoleh && <th className="w-8"><input type="checkbox" aria-label="Include all listed documents" checked={kandidat.length > 0 && masuk === kandidat.length} ref={el => { if (el) el.indeterminate = masuk > 0 && masuk < kandidat.length; }} disabled={!kandidat.length} onChange={e => ubah(e.target.checked ? kandidat.filter(d => !d.version_of) : kandidat, e.target.checked)} /></th>}
           <th>Date</th><th>Document</th><th>Goes to</th><th>Customer / Vendor</th><th>Description</th><th>Amount</th><th>Status</th><th>Note</th></tr></thead>
         <tbody>
           {rows.slice((page - 1) * size, page * size).map(d => { const k = docKey(d), pesan = d.errors.length ? d.errors : d.warnings; return (

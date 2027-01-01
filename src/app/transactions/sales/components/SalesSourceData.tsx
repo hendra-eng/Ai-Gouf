@@ -6,13 +6,14 @@ import { createPortal } from 'react-dom';
 import { salesFont as sourceFont } from './salesFont';
 import ExcelJS from 'exceljs';
 import { toast } from 'sonner';
+import RenumberedRows, { isRenumbered } from '@/components/shared/RenumberedRows';
 import { Upload, Download, Settings, CheckCircle, Clock, AlertTriangle, FileText, ShieldCheck, MoreHorizontal, ChevronLeft, ChevronRight, X, Trash2, Layers, Loader2 } from 'lucide-react';
 import { useLanguage } from '@/lib/language';
 import { useActiveClient } from '@/lib/activeClient';
 import { downloadBlob } from '../../components/exportTemplates/exportExcelShared';
 import {
   useSalesSourceFiles, updateSalesSourceFile, deleteSalesSourceFile,
-  useSalesSourceRows, promoteSourceFileToInvoices, formatTanggalWaktu, formatTanggalSingkat,
+  useSalesSourceRows, promoteSourceFileToInvoices, keepSalesSourceRows, formatTanggalWaktu, formatTanggalSingkat,
   type BackendSalesSourceFile,
 } from '@/lib/salesStore';
 
@@ -646,6 +647,7 @@ export default function SalesSourceData({ actionSlot }: { actionSlot?: HTMLEleme
           {selectedFile && !loadingRows && previewRows.length === 0 && (
             <p className="py-6 text-center text-xs text-neutral-500">{t('Belum ada baris data untuk file ini (ekstraksi otomatis belum tersambung).')}</p>
           )}
+          {selectedFile && <RenumberedRows canEdit rows={previewRows.filter(r => isRenumbered(r.validation_notes)).map(r => ({ ...r, nama: r.nama_customer }))} onKeep={ids => keepSalesSourceRows(selectedFile.id, ids)} />}
           {selectedFile && semuaSudahInvoice && (
             <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
               <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">

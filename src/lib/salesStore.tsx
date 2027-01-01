@@ -159,6 +159,10 @@ export interface UploadSalesSourceFileResult extends BackendSalesSourceFile {
   rows_extracted: number;
   /** Baris yang sudah ada di aplikasi (halaman mana pun) dan tidak diproses. */
   already_in_app?: number;
+  /** Nomor yang isinya berubah di file, tetapi sudah approved / posted: tidak diubah. */
+  locked?: string[];
+  /** Nomornya diganti, isinya sama dengan transaksi yang sudah ada: ditahan. */
+  renumbered?: number;
   /** Versi lama yang diganti, dan versi baru yang tidak dipakai karena data di aplikasi lebih lengkap. */
   replaced?: number;
   kept?: number;
@@ -216,6 +220,12 @@ export interface PromoteToInvoicesResult {
  * sudah pernah dipromosikan atau invoice_no-nya bentrok otomatis
  * dilewati, lihat ringkasan di hasilnya.
  */
+/** Baris yang ditahan karena nomornya berganti memang transaksi lain: boleh dibuat. */
+export async function keepSalesSourceRows(sourceFileId: string, rowIds: string[]): Promise<void> {
+  await post(`${SALES_BASE_URL}/source-files/${sourceFileId}/rows/keep`, { row_ids: rowIds });
+  notifySalesChanged();
+}
+
 export async function promoteSourceFileToInvoices(sourceFileId: string): Promise<PromoteToInvoicesResult> {
   const result = await post<PromoteToInvoicesResult>(`${SALES_BASE_URL}/source-files/${sourceFileId}/promote-to-invoices`, {});
   notifySalesChanged();

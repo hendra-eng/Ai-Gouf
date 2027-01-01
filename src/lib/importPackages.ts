@@ -31,7 +31,7 @@ export type DocState = 'ready' | 'warning' | 'blocked' | 'existing' | 'created' 
 export type FileAccount = { code: string; name: string; documents: number; amount: string; suggestions?: string[]; /** Nama akunnya nyaris sama persis, aman diisi otomatis. */ sure?: boolean; acc_no?: string; account_name?: string };
 export type ImportDoc = {
   batch_id: string; key: string; module: ImportModule; sheet: string | null; reference: string; date: string | null; party: string; description: string; amount: string | null;
-  rows: number[]; entries: boolean; errors: string[]; warnings: string[]; sorted_from_journal: boolean; state: DocState; id: string | null; number: string | null;
+  rows: number[]; entries: boolean; errors: string[]; warnings: string[]; sorted_from_journal: boolean; /** Nomor dokumen di aplikasi yang mirip: tidak dibuat kecuali dicentang. */ version_of?: string | null; state: DocState; id: string | null; number: string | null;
 };
 export type ImportPackage = ImportHead & {
   digest: string; period: [string, string] | null; unmatched: FileAccount[]; matched: FileAccount[];
@@ -102,8 +102,8 @@ export async function stageImport(cid: string, file: File, sha: string, sections
   }
 }
 
-export async function commitImport(cid: string, p: ImportPackage, exclude: string[]) {
-  const body = JSON.stringify({ management_client_id: cid, expected_revision: p.revision, digest: p.digest, accept_warnings: true, skip_blocked: true, exclude });
+export async function commitImport(cid: string, p: ImportPackage, exclude: string[], confirm: string[]) {
+  const body = JSON.stringify({ management_client_id: cid, expected_revision: p.revision, digest: p.digest, accept_warnings: true, skip_blocked: true, exclude, confirm });
   try { return await kirim<ImportPackage>(`/${p.id}/commit`, body); } catch (e) {
     if (e instanceof Terputus) return tunggu(cid, p.id, x => x.status !== 'staged');
     throw e;

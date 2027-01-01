@@ -13,12 +13,13 @@ import {
   useJeSourceFiles, useJeSourceRows, deleteJeSourceFile, promoteJeSourceFileToJournals, listJeImportTemplates,
   getJeCoaCheck, applyJeCoaMapping, type JeCoaCheckResult,
   getJeAssetCheck, type JeAssetCheckResult,
-  useJeDrafts, mapJeDraftToUi, jeRoleLevel, jeRowMonthBlank, jeRowLeftOut, reviewJeSourceRows, getJeSourceRowDetail,
+  useJeDrafts, mapJeDraftToUi, jeRoleLevel, jeRowMonthBlank, jeRowLeftOut, jeRowVersion, reviewJeSourceRows, getJeSourceRowDetail,
   type BackendJeSourceFile, type BackendJeSourceRow, type JeUiEntry, type JeUiLine,
 } from '@/lib/journalEntryStore';
 import { COA_CHANGED_EVENT } from '@/lib/coaStore';
 import NewJournalEntryModal from '@/app/transactions/journal-entry/components/NewJournalEntryModal';
 import CoaMatchModal from '@/app/transactions/journal-entry/components/CoaMatchModal';
+import VersionDecisionModal from '@/app/transactions/journal-entry/components/VersionDecisionModal';
 import AssetMatchModal from '@/app/transactions/journal-entry/components/AssetMatchModal';
 import { formatTanggalWaktu, formatTanggalSingkat } from '@/lib/salesStore';
 import { HEADER_ALIASES, JE_REQUIRED_COLUMNS } from '@/app/transactions/journal-entry/components/ImportJournalModal';
@@ -34,6 +35,8 @@ const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 const PREVIEW_PAGE_SIZE = 20;
 
 interface JeSheetInfo { sheet: string; used: boolean; rows: number; journals: number; problems: number; debit: number; credit: number; reason: string | null }
+interface JeTwin { date: string | null; description: string | null; amount: number; journals: (string | null)[]; existing: string[] }
+interface JeMissing { je_number: string; date: string | null; description: string | null; amount: number; status: string }
 const formatIDR = (n: number) => 'Rp ' + (n || 0).toLocaleString('id-ID');
 
 // Label field sistem untuk bagian "Generic Column Mapping" di modal Mapping Rules.
@@ -157,11 +160,12 @@ export default function SourceDataPage() {
   const problemRows = useMemo(() => previewRows.filter(r => !r.is_valid && !r.draft_id && !jeRowLeftOut(r) && !diputuskan.has(r.id)), [previewRows, diputuskan]);
   const leftOutRows = useMemo(() => previewRows.filter(r => !r.draft_id && jeRowLeftOut(r)), [previewRows]);
   const monthRows = useMemo(() => problemRows.filter(jeRowMonthBlank), [problemRows]);
+  const versionRows = useMemo(() => problemRows.filter(r => jeRowVersion(r) && !jeRowMonthBlank(r)), [problemRows]);
   // Bulan kosong tampil paling atas: hanya butuh keputusan, bukan perbaikan.
   const shownRows = useMemo(() => (onlyProblems ? [...monthRows, ...problemRows.filter(r => !monthRows.includes(r)), ...leftOutRows] : previewRows), [onlyProblems, monthRows, problemRows, leftOutRows, previewRows]);
   const bolehPutuskan = jeRoleLevel(user?.role) >= 3;
   const [reviewBusy, setReviewBusy] = useState(false);
-  const putuskan = async (rows: BackendJeSourceRow[], action: 'include' | 'leave_out' | 'undo', reason?: string) => {
+  const putuskan = async (rows: BackendJeSourceRow[], action: 'include' | 'leave_out' | 'undo' | 'replace', reason?: string) => {
     if (!selectedFile || rows.length === 0) return;
     setReviewBusy(true);
     try {
@@ -169,12 +173,13 @@ export default function SourceDataPage() {
       if (action !== 'undo') setDiputuskan(prev => new Set([...prev, ...rows.map(r => r.id)]));
       const teks = `${rows.length.toLocaleString('id-ID')} ${rows.length === 1 ? 'journal' : 'journals'}`;
       // Keputusan sekaligus banyak bisa dibatalkan langsung dari pemberitahuannya.
-      if (!reason) toast.success(action === 'include' ? `${teks} will be created` : action === 'leave_out' ? `${teks} left out` : `${teks} back on the review list`,
+      if (!reason) toast.success(action === 'include' ? `${teks} will be created` : action === 'replace' ? `${teks} will replace the earlier version` : action === 'leave_out' ? `${teks} left out` : `${teks} back on the review list`,
         rows.length > 1 && action !== 'undo' ? { duration: 12000, action: { label: 'Undo', onClick: () => void putuskan(rows, 'undo') } } : undefined);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'The change could not be saved');
     } finally { setReviewBusy(false); }
   };
+  const [membandingkan, setMembandingkan] = useState<BackendJeSourceRow | null>(null);
   // Jurnal bermasalah dibuka di form dengan isi dari file; setelah disimpan, jurnal aslinya di file tidak ikut dibuat lagi.
   const [fixing, setFixing] = useState<{ row: BackendJeSourceRow; entry: JeUiEntry; lines: JeUiLine[] } | null>(null);
   const bukaPerbaikan = async (row: BackendJeSourceRow) => {
@@ -192,7 +197,10 @@ export default function SourceDataPage() {
     } finally { setReviewBusy(false); }
   };
   // File tanpa template: sheet mana yang dibaca, dan mana yang dilewati beserta alasannya.
-  const rules = selectedFile?.mapping_rules as { format_type?: string; sheets?: JeSheetInfo[]; already_uploaded?: number } | null | undefined;
+  const rules = selectedFile?.mapping_rules as { format_type?: string; sheets?: JeSheetInfo[]; already_uploaded?: number; missing_in_file?: { count: number; journals: JeMissing[] }; twins?: { count: number; groups: JeTwin[] } } | null | undefined;
+  const hilang = rules?.missing_in_file;
+  const kembar = rules?.twins;
+  const barisNomor = useMemo(() => new Map(previewRows.map(r => [r.je_number, r])), [previewRows]);
   const sheets = rules?.format_type === 'journal_workbook' ? rules.sheets ?? [] : null;
   const previewTotalPages = Math.max(1, Math.ceil(shownRows.length / PREVIEW_PAGE_SIZE));
   const previewPageSafe = Math.min(previewPage, previewTotalPages);
@@ -426,6 +434,10 @@ export default function SourceDataPage() {
       <JournalEntryTabs activeTab="source" />
       {showCoaMatch && selectedFile && (
         <CoaMatchModal file={selectedFile} onClose={() => setShowCoaMatch(false)} onChanged={() => { refresh(); loadCoaCheck(); }} />
+      )}
+      {membandingkan && selectedFile && (
+        <VersionDecisionModal fileId={selectedFile.id} row={membandingkan} busy={reviewBusy} onClose={() => setMembandingkan(null)}
+          onDecide={async aksi => { const r = membandingkan; await putuskan([r], aksi); setMembandingkan(null); }} />
       )}
       {fixing && user && (
         <NewJournalEntryModal
@@ -667,7 +679,7 @@ export default function SourceDataPage() {
                   <p className="font-semibold">{problemRows.length
                     ? `${problemRows.length.toLocaleString('id-ID')} journal entr${problemRows.length === 1 ? 'y needs' : 'ies need'} your decision`
                     : `${leftOutRows.length.toLocaleString('id-ID')} journal entr${leftOutRows.length === 1 ? 'y was' : 'ies were'} left out`}</p>
-                  {problemRows.length > 0 && <p className="mt-0.5">{monthRows.length > 0 ? `${monthRows.length.toLocaleString('id-ID')} with no month in the file. ` : ''}They are not created until you decide.</p>}
+                  {problemRows.length > 0 && <p className="mt-0.5">{monthRows.length > 0 ? `${monthRows.length.toLocaleString('id-ID')} with no month in the file. ` : ''}{versionRows.length > 0 ? `${versionRows.length.toLocaleString('id-ID')} changed since an earlier upload. ` : ''}They are not created until you decide.</p>}
                 </div>
                 <button
                   onClick={() => { setOnlyProblems(v => !v); setPreviewPage(1); }}
@@ -676,7 +688,7 @@ export default function SourceDataPage() {
                   {onlyProblems ? 'Show all' : 'Show them'}
                 </button>
                 </div>
-                {bolehPutuskan && (monthRows.length > 1 || (problemRows.length === 0 && leftOutRows.length > 1)) && (
+                {bolehPutuskan && (monthRows.length > 1 || versionRows.length > 1 || (problemRows.length === 0 && leftOutRows.length > 1)) && (
                   <div className={`mt-3 flex flex-wrap items-center gap-2 border-t pt-3 ${problemRows.length ? 'border-red-200' : 'border-neutral-200'}`}>
                     {monthRows.length > 1 ? (
                       <>
@@ -684,12 +696,54 @@ export default function SourceDataPage() {
                         <button type="button" disabled={reviewBusy} onClick={() => putuskan(monthRows, 'include')} className={ROW_BTN}>Create all</button>
                         <button type="button" disabled={reviewBusy} onClick={() => putuskan(monthRows, 'leave_out')} className={ROW_BTN}>Leave out all</button>
                       </>
-                    ) : (
+                    ) : versionRows.length <= 1 && (
                       <button type="button" disabled={reviewBusy} onClick={() => putuskan(leftOutRows, 'undo')} className={ROW_BTN}>Put all back</button>
+                    )}
+                    {versionRows.length > 1 && (
+                      <>
+                        <span className="w-full text-xs font-medium text-neutral-800">All {versionRows.length.toLocaleString('id-ID')} that changed</span>
+                        <button type="button" disabled={reviewBusy} onClick={() => putuskan(versionRows, 'leave_out')} className={ROW_BTN}>Leave out all</button>
+                      </>
                     )}
                   </div>
                 )}
               </div>
+            )}
+            {selectedFile && hilang && hilang.count > 0 && (
+              <details className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+                <summary className="cursor-pointer font-semibold">{hilang.count.toLocaleString('id-ID')} {hilang.count === 1 ? 'journal' : 'journals'} in the app not found in this file</summary>
+                <p className="mt-1">This file repeats the same months, but these are gone or changed. Nothing was deleted. Check whether they should be corrected.</p>
+                <ul className="mt-2 max-h-60 select-text divide-y divide-amber-200 overflow-y-auto border-t border-amber-200">
+                  {hilang.journals.map(j => (
+                    <li key={j.je_number} className="flex items-baseline justify-between gap-3 py-1.5">
+                      <span className="min-w-0"><span className="font-semibold">{j.je_number}</span>, {j.date ? formatTanggalSingkat(j.date) : 'no date'}, {j.status}<span className="block truncate" title={j.description || ''}>{j.description || '-'}</span></span>
+                      <span className="shrink-0 tabular-nums">{j.amount.toLocaleString('id-ID')}</span>
+                    </li>
+                  ))}
+                </ul>
+                {hilang.count > hilang.journals.length && <p className="mt-1">Showing the first {hilang.journals.length.toLocaleString('id-ID')}.</p>}
+              </details>
+            )}
+            {selectedFile && kembar && kembar.count > 0 && (
+              <details className="mb-3 rounded-xl border border-neutral-300 bg-neutral-50 p-3 text-xs text-neutral-700">
+                <summary className="cursor-pointer font-semibold text-neutral-900">{kembar.count.toLocaleString('id-ID')} {kembar.count === 1 ? 'transaction appears' : 'transactions appear'} more than once</summary>
+                <p className="mt-1">Same date, accounts, amount and description. They may have really happened twice, so they are created. Check them against the bank statement and leave out the extra ones.</p>
+                <ul className="mt-2 max-h-72 select-text divide-y divide-neutral-200 overflow-y-auto border-t border-neutral-200">
+                  {kembar.groups.map((g, i) => (
+                    <li key={i} className="py-2">
+                      <div className="flex items-baseline justify-between gap-3"><span className="min-w-0 font-semibold text-neutral-900">{g.description || '-'}</span><span className="shrink-0 tabular-nums text-neutral-900">{g.amount.toLocaleString('id-ID')}</span></div>
+                      <p>{g.date ? formatTanggalSingkat(g.date) : 'no date'}, {g.journals.length + g.existing.length} times{g.existing.length > 0 ? `, already in the app: ${g.existing.join(', ')}` : ''}</p>
+                      <div className="mt-1 flex flex-wrap gap-2">{g.journals.map((no, k) => {
+                        const r = no ? barisNomor.get(no) : undefined;
+                        const keluar = !!r && jeRowLeftOut(r), jadi = !r || !!r.draft_id;
+                        return <span key={no ?? k} className="inline-flex items-center gap-1.5"><span className={keluar ? 'text-neutral-400 line-through' : ''}>{no}</span>
+                          {bolehPutuskan && !jadi && <button type="button" disabled={reviewBusy} onClick={() => putuskan([r!], keluar ? 'undo' : 'leave_out')} className={ROW_BTN}>{keluar ? 'Put back' : 'Leave out'}</button>}</span>;
+                      })}</div>
+                    </li>
+                  ))}
+                </ul>
+                {kembar.count > kembar.groups.length && <p className="mt-1">Showing the {kembar.groups.length.toLocaleString('id-ID')} largest.</p>}
+              </details>
             )}
             {selectedFile && semuaSudahJurnal && !onlyProblems && (
               <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
@@ -720,8 +774,10 @@ export default function SourceDataPage() {
                             {jeRowLeftOut(r)
                               ? <button type="button" disabled={reviewBusy} onClick={() => putuskan([r], 'undo')} className={ROW_BTN}>Put back</button>
                               : <>
-                                  {jeRowMonthBlank(r) && <button type="button" disabled={reviewBusy} onClick={() => putuskan([r], 'include')} className={ROW_BTN}>Create it</button>}
-                                  {!(r.validation_notes ?? '').includes('Account code not in COA') && <button type="button" disabled={reviewBusy} onClick={() => void bukaPerbaikan(r)} className={ROW_BTN}>Fix in form</button>}
+                                  {jeRowVersion(r)
+                                    ? <button type="button" disabled={reviewBusy} onClick={() => setMembandingkan(r)} className={ROW_BTN}>Compare and decide</button>
+                                    : jeRowMonthBlank(r) && <button type="button" disabled={reviewBusy} onClick={() => putuskan([r], 'include')} className={ROW_BTN}>Create it</button>}
+                                  {!jeRowVersion(r) && !(r.validation_notes ?? '').includes('Account code not in COA') && <button type="button" disabled={reviewBusy} onClick={() => void bukaPerbaikan(r)} className={ROW_BTN}>Fix in form</button>}
                                   <button type="button" disabled={reviewBusy} onClick={() => putuskan([r], 'leave_out')} className={ROW_BTN}>Leave out</button>
                                 </>}
                           </div>

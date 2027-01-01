@@ -397,6 +397,10 @@ export interface UploadPurchaseSourceFileResult {
   skipped_duplicate?: number;
   /** Transaksi yang sudah ada di aplikasi (halaman mana pun) dan tidak diproses. */
   already_in_app?: number;
+  /** Nomor yang isinya berubah di file, tetapi sudah approved / posted: tidak diubah. */
+  locked?: string[];
+  /** Nomornya diganti, isinya sama dengan transaksi yang sudah ada: ditahan. */
+  renumbered?: number;
   /** Versi lama yang diganti, dan versi baru yang tidak dipakai karena data di aplikasi lebih lengkap. */
   replaced?: number;
   kept?: number;
@@ -565,6 +569,12 @@ export interface PromotePurchaseToTransactionsResult {
 }
 
 /** Buat Purchase Transaction (draft) dari baris valid 1 file. Aman dipanggil ulang -- baris yang sudah dibuat dilewati. */
+/** Baris yang ditahan karena nomornya berganti memang transaksi lain: boleh dibuat. */
+export async function keepPurchaseSourceRows(sourceFileId: string, rowIds: string[]): Promise<void> {
+  await post(`${PURCHASE_BASE_URL}/import/source-files/${sourceFileId}/rows/keep`, { row_ids: rowIds });
+  notifyPurchaseChanged();
+}
+
 export async function promotePurchaseSourceFile(sourceFileId: string): Promise<PromotePurchaseToTransactionsResult> {
   const result = await post<PromotePurchaseToTransactionsResult>(`${PURCHASE_BASE_URL}/import/source-files/${sourceFileId}/promote-to-transactions`, {});
   notifyPurchaseChanged();

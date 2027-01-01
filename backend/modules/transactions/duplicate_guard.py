@@ -21,6 +21,7 @@ from sqlalchemy import Text, cast, func, or_, text
 import db_client as dbc
 from ..api_response import gagal
 from .bank_cash_helpers import _Gagal, _jenis_kas
+from . import journal_versions as jv
 from .duplicate_policy import KODE, PESAN, Dok, baris, catatan_sebagian, cocokkan, kalimat, nomor, uang  # noqa: F401
 
 _MATI = ("rejected", "reversed", "void", "voided", "cancelled", "canceled", "deleted", "ditolak", "dibatalkan")
@@ -159,6 +160,26 @@ def muat(session, company: str, hari: Set[date], kelas: Dict[str, Any], staging:
             R.je_number, R.tanggal, R.description, R.payload, F.file_name).join(F, F.id == R.source_file_id).filter(
             F.management_client_id == company, F.deleted_at.is_(None), R.deleted_at.is_(None), R.is_valid.is_(True), R.draft_id.is_(None), R.tanggal.between(a, z)).all() if ok(x.tanggal)]
     return out
+
+
+def jurnal_tersimpan(session, company: str, hari: Iterable[Any], hanya_luar: bool = False) -> List[jv.Jurnal]:
+    """Jurnal di halaman Journal Entry pada bulan-bulan itu, untuk mengenali versi yang berubah (journal_versions).
+    hanya_luar = hanya yang tidak berasal dari Source Data: diketik, atau dari Import Center dan halaman lain."""
+    bulan = {(h.year, h.month) for h in hari if h is not None}
+    if not bulan:
+        return []
+    J, JL, R = dbc.JournalEntryDraft, dbc.JournalEntryDraftLine, dbc.JournalEntrySourceRow
+    a, z = date(*min(bulan), 1), max(bulan)
+    q = session.query(J.id, J.je_number, J.entry_date, J.source_type, J.source_reference, J.status).filter(
+        J.management_client_id == company, J.deleted_at.is_(None), J.reversal_of.is_(None), J.entry_date >= a,
+        J.entry_date < (date(z[0] + 1, 1, 1) if z[1] == 12 else date(z[0], z[1] + 1, 1)))
+    F = dbc.JournalEntrySourceFile
+    dari_file = {i for (i,) in session.query(R.draft_id).join(F, F.id == R.source_file_id).filter(
+        F.management_client_id == company, R.deleted_at.is_(None), R.draft_id.isnot(None)).all()} if hanya_luar else set()
+    js = [x for x in q.all() if x.id not in dari_file and (x.entry_date.year, x.entry_date.month) in bulan and (x.source_type or "").strip().lower() not in _SUMBER_LAIN and (x.status or "").lower() not in _MATI]
+    lines = _baris_per(session, JL, JL.draft_id, [x.id for x in js], JL.deleted_at.is_(None))
+    return [jv.buat(x, x.entry_date, lines.get(str(x.id), []), lambda l: str(l.get("account_code") or "").strip().lower(), voucher=x.source_reference if nomor(x.source_reference) else "",
+                    berkas="app", nomor=x.je_number or "", terkunci=(x.status or "").lower() not in ("draft", "pending", "exception"), disunting=True, luar=True) for x in js]
 
 
 # ------------------------------------------------------------------ pemeriksaan

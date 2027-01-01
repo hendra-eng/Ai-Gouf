@@ -1,11 +1,11 @@
 # PETA APLIKASI DASHBOARDORI (dibuat otomatis dari kode)
-Dibuat: 2026-12-29T13:59:48. Jangan diedit manual; jalankan `python scripts/buat_peta_aplikasi.py`.
+Dibuat: 2027-01-01T15:10:25. Jangan diedit manual; jalankan `python scripts/buat_peta_aplikasi.py`.
 
 ## Ringkasan angka (dihitung dari kode)
 - Total halaman (URL): 107, terdiri dari 0 halaman yang ada di menu sidebar dan 107 halaman tambahan (form baru, pratinjau, exceptions, posted, dst.) yang dibuka dari tombol/tab di halaman lain.
 - Entri menu sidebar: 0 dalam 0 grup.
-- File komponen UI (.tsx): 484.
-- Tag <button> di source code: 1678. Entri tombol berlabel yang tercatat per halaman: 2716 (komponen bersama seperti tabel/modal dihitung di tiap halaman yang memakainya); link antarhalaman: 409.
+- File komponen UI (.tsx): 513.
+- Tag <button> di source code: 1771. Entri tombol berlabel yang tercatat per halaman: 2725 (komponen bersama seperti tabel/modal dihitung di tiap halaman yang memakainya); link antarhalaman: 409.
 
 ## Menu sidebar (urutan tampil)
 
@@ -78,9 +78,9 @@ Tombol/aksi (87):
 - [label dari data: t.label]
 - Check line
 - Back (bisa nonaktif sesuai kondisi)
-- Save … / Nothing to save (bisa nonaktif sesuai kondisi)
+- balance / Nothing to save (bisa nonaktif sesuai kondisi)
 - Let AI find the columns (bisa nonaktif sesuai kondisi)
-- Fill in from the journals (bisa nonaktif sesuai kondisi)
+- Fill in per … / Fill in from the journals (bisa nonaktif sesuai kondisi)
 - Check them (bisa nonaktif sesuai kondisi)
 - Hide the … / Show the …
 - [label dari data: label]
@@ -272,9 +272,9 @@ Tombol/aksi (87):
 - [label dari data: t.label]
 - Check line
 - Back (bisa nonaktif sesuai kondisi)
-- Save … / Nothing to save (bisa nonaktif sesuai kondisi)
+- balance / Nothing to save (bisa nonaktif sesuai kondisi)
 - Let AI find the columns (bisa nonaktif sesuai kondisi)
-- Fill in from the journals (bisa nonaktif sesuai kondisi)
+- Fill in per … / Fill in from the journals (bisa nonaktif sesuai kondisi)
 - Check them (bisa nonaktif sesuai kondisi)
 - Hide the … / Show the …
 - [label dari data: label]
@@ -2434,7 +2434,7 @@ Judul/seksi di halaman: Import Center; Files the app can read
 Tab di halaman (termasuk tab di panel detail): New Import; Import History
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): All Pages; All Statuses
 Komponen (14): JeTablePagination, moduleUi, importUi, UploadStep, CheckStep, ZafebSelect, arapUi, SimpleKpiCard, FilterSelect, arapSalesUi, JournalDocDrawer, RegisterCheckCard, JournalItemDialogs, ControlCard
-Tombol/aksi (50):
+Tombol/aksi (51):
 - Refresh
 - [label dari data: h.filename] (bisa nonaktif sesuai kondisi)
 - staged / Continue / Open (bisa nonaktif sesuai kondisi)
@@ -2459,6 +2459,7 @@ Tombol/aksi (50):
 - Show all / Show documents
 - Rows and sheets that were skipped
 - Reset (bisa nonaktif sesuai kondisi)
+- Show it / them
 - No number
 - Close (bisa nonaktif sesuai kondisi)
 - Cancel import (bisa nonaktif sesuai kondisi)
@@ -2847,11 +2848,11 @@ Isian/filter: text:Search number or description; file; date; label:Adjustment ca
 
 ### `/transactions/journal-entry/source-data` — Journal Source File List
 Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
-Judul/seksi di halaman: Journal Source File List; Journal Entry; Match Accounts to Chart of Accounts; Match Journal Lines to Fixed Assets; Import Journal; Mapping Rules; Checked against this file; Finished with notes / Please check these first
+Judul/seksi di halaman: Journal Source File List; Journal Entry; Match Accounts to Chart of Accounts; Compare the two versions; Match Journal Lines to Fixed Assets; Import Journal; Mapping Rules; Checked against this file; Finished with notes / Please check these first
 Tab di halaman (termasuk tab di panel detail): Overview; Source Data; JE Transaction; Journal Preview; Exceptions; Posted; Automation & Controls
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Total JE Detected; Valid JE; Invalid JE
-Komponen (24): ZafebSelect, JournalEntryTabs, NewJournalEntryModal, CoaMatchModal, AssetMatchModal, ImportJournalModal, MappingRulesModal, WorkbookCheckPanel, JeProgress, JeUploadContext, JeNotice, SheetChoiceDialog, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput, arapSalesUi, JeBulkDialog, JournalItemDialogs, JournalDocDrawer, RegisterCheckCard, ControlCard
-Tombol/aksi (89):
+Komponen (25): ZafebSelect, JournalEntryTabs, NewJournalEntryModal, CoaMatchModal, VersionDecisionModal, AssetMatchModal, ImportJournalModal, MappingRulesModal, WorkbookCheckPanel, JeProgress, JeUploadContext, JeNotice, SheetChoiceDialog, JournalVoucherField, DimensionFields, TransactionFormLayout, arapUi, AccountNameAutocomplete, JeAmountInput, arapSalesUi, JeBulkDialog, JournalItemDialogs, JournalDocDrawer, RegisterCheckCard, ControlCard
+Tombol/aksi (95):
 - Excel Template
 - Mapping Rules
 - Export List
@@ -2869,7 +2870,9 @@ Tombol/aksi (89):
 - Create all (bisa nonaktif sesuai kondisi)
 - Leave out all (bisa nonaktif sesuai kondisi)
 - Put all back (bisa nonaktif sesuai kondisi)
+- Put back / Leave out (bisa nonaktif sesuai kondisi)
 - Put back (bisa nonaktif sesuai kondisi)
+- Compare and decide (bisa nonaktif sesuai kondisi)
 - Create it (bisa nonaktif sesuai kondisi)
 - Fix in form (bisa nonaktif sesuai kondisi)
 - Leave out (bisa nonaktif sesuai kondisi)
@@ -2897,6 +2900,9 @@ Tombol/aksi (89):
 - Applying… (bisa nonaktif sesuai kondisi)
 - Add <u.code> to the Chart of Accounts (bisa nonaktif sesuai kondisi)
 - Adding… / Add account (bisa nonaktif sesuai kondisi)
+- Record both (bisa nonaktif sesuai kondisi)
+- Use the version in this file (bisa nonaktif sesuai kondisi)
+- Keep the one in the app (bisa nonaktif sesuai kondisi)
 - Use suggestions for blanks
 - Create draft assets for blank acquisitions
 - Mark blanks as not a fixed asset
@@ -2911,6 +2917,7 @@ Tombol/aksi (89):
 - Try again
 - cocok Match account (bisa nonaktif sesuai kondisi)
 - akun Add account (bisa nonaktif sesuai kondisi)
+- jenis Use the types in the file (bisa nonaktif sesuai kondisi)
 - awal Post opening balance (bisa nonaktif sesuai kondisi)
 - Show journal
 - Create journals (bisa nonaktif sesuai kondisi)
@@ -3292,8 +3299,8 @@ Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Purchase Source File List; Purchase; Mapping Rules
 Tab di halaman (termasuk tab di panel detail): Overview; Source Data; Purchase Transaction; Journal Preview; Exceptions; Posted
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Total Rows Detected; Valid Rows; Invalid Rows
-Komponen (6): ZafebSelect, PurchaseTabs, MappingRulesModal, SimpleKpiCard, moduleUi, arapUi
-Tombol/aksi (18):
+Komponen (7): ZafebSelect, RenumberedRows, PurchaseTabs, MappingRulesModal, SimpleKpiCard, moduleUi, arapUi
+Tombol/aksi (19):
 - Template Excel
 - Export (bisa nonaktif sesuai kondisi)
 - Mapping Rules
@@ -3304,6 +3311,7 @@ Tombol/aksi (18):
 - Next page (bisa nonaktif sesuai kondisi)
 - Processing... / Create Transaction (…) (bisa nonaktif sesuai kondisi)
 - Processing …/… / Create All Transactions (bisa nonaktif sesuai kondisi)
+- Create it too (bisa nonaktif sesuai kondisi)
 - Uploading …/…... / Uploading... / Upload File (bisa nonaktif sesuai kondisi)
 - Close
 - [label dari data: isi]
@@ -3359,8 +3367,8 @@ Tidak ada di sidebar (dibuka lewat tombol/link dari halaman lain).
 Judul/seksi di halaman: Sales; Sales Trend; Daftar Invoice Penjualan; Daftar File Sumber Penjualan; Mapping Rules; Daftar Transaksi Penjualan; Daftar Exception; Detail Exception; Daftar Transaksi Penjualan (Posted)
 Tab di halaman (termasuk tab di panel detail): Overview; Source Data; Sales Transaction; Journal Preview; Exceptions; Posted; Semua; Diproses; Siap Posting; Diposting
 Label lain yang tampil (kolom tabel, opsi filter, kartu KPI; BUKAN tab): Auto; Area; Line; Column; All Branches; Tanggal Transaksi; No. Invoice; Nama Customer; DPP (Sebelum Pajak); PPN (11%); Total Nilai; Total Baris Terdeteksi; Baris Valid; Baris Tidak Valid; Semua Customer; Semua Status (Pajak); Semua Status (Posting); Semua Project; Detail; Pembayaran; Jurnal; Riwayat; Akun Piutang Usaha; Akun Pendapatan; Akun PPN Keluaran; Akun PPh (Jika ada); Semua (Severity); High; Medium; Low; Semua (Exception Type); Semua (Assigned To); Belum Ditugaskan; Ditugaskan ke Saya; Semua Pelanggan; Status Pembayaran; Paid; Partial; Unpaid; Status Jurnal
-Komponen (15): SalesClient, SalesOverview, SalesSourceData, SalesTransaction, SalesJournalPreview, SalesExceptions, SalesPosted, ZafebSelect, InteractiveDonutChart, SalesChartCrosshair, SalesLoading, SalesCandleLayer, SimpleKpiCard, PrintMenu, PreviewLayout
-Tombol/aksi (67):
+Komponen (16): SalesClient, SalesOverview, SalesSourceData, SalesTransaction, SalesJournalPreview, SalesExceptions, SalesPosted, ZafebSelect, InteractiveDonutChart, SalesChartCrosshair, SalesLoading, SalesCandleLayer, SimpleKpiCard, RenumberedRows, PrintMenu, PreviewLayout
+Tombol/aksi (68):
 - Mengunggah / Mengunggah... / Upload File (bisa nonaktif sesuai kondisi)
 - [ikon Chevron Down]
 - [label dari data: o.label]
@@ -3423,6 +3431,7 @@ Tombol/aksi (67):
 - Cetak
 - Sembunyikan / Lihat Semua
 - [label dari data: isi]
+- Create it too (bisa nonaktif sesuai kondisi)
 - Preparing… (bisa nonaktif sesuai kondisi)
 - [label dari data: o.icon, o.label, o.hint]
 - [label dari data: header]

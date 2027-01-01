@@ -27,9 +27,11 @@ function tampilkanGagal(file: File, err: unknown, cadangan: string): HasilFile {
 
 const infoSudahAda = (n?: number) => (n ? ` ${n.toLocaleString('id-ID')} already in the app and not processed.` : '');
 /** Versi yang lebih lengkap menggantikan yang lama; yang lebih kosong tidak (backend modules/transactions/newer_version.py). */
-const infoVersi = (h: { replaced?: number; kept?: number }) =>
+const infoVersi = (h: { replaced?: number; kept?: number; locked?: string[]; renumbered?: number }) =>
   (h.replaced ? ` ${h.replaced.toLocaleString('id-ID')} older version${h.replaced === 1 ? '' : 's'} replaced.` : '')
-  + (h.kept ? ` ${h.kept.toLocaleString('id-ID')} not replaced, the data in the app is more complete.` : '');
+  + (h.kept ? ` ${h.kept.toLocaleString('id-ID')} not replaced, the data in the app is more complete.` : '')
+  + (h.locked?.length ? ` ${h.locked.length.toLocaleString('id-ID')} changed in the file but already approved, posted or edited in the app, so nothing was changed: ${h.locked.slice(0, 5).join(', ')}${h.locked.length > 5 ? '…' : ''}.` : '')
+  + (h.renumbered ? ` ${h.renumbered.toLocaleString('id-ID')} not created yet: same date, name and amount as one in the app, with a new number. Open Source Data to check.` : '');
 
 export function buatHandlerSales(clientId: string, t: (text: string) => string): BatchHandler {
   return {
@@ -83,6 +85,18 @@ export function buatHandlerJournal(clientId: string, sheets?: string[]): BatchHa
           const infoPeriode = dilewati > 0 ? ` ${dilewati} entries outside ${hasil.file_name_period ?? 'the file-name period'} were skipped.` : '';
           if ((hasil.month_blank_count ?? 0) > 0) {
             toast.warning(`${hasil.month_blank_count} journals have no month in the file`, { description: 'They are not created until you decide. Click Show them in File Preview.', duration: 20000 });
+          }
+          if ((hasil.changed_count ?? 0) > 0) {
+            toast.warning(`${hasil.changed_count} ${hasil.changed_count === 1 ? 'journal looks' : 'journals look'} like a changed version of one already in the app`, { description: 'Not created until you decide. Click Show them in File Preview.', duration: 20000 });
+          }
+          if ((hasil.missing_count ?? 0) > 0) {
+            toast.warning(`${hasil.missing_count} ${hasil.missing_count === 1 ? 'journal' : 'journals'} in the app not found in this file`, { description: 'Nothing was deleted. The list is in File Preview.', duration: 20000 });
+          }
+          if ((hasil.returned_count ?? 0) > 0) {
+            toast.warning(`${hasil.returned_count} ${hasil.returned_count === 1 ? 'journal' : 'journals'} deleted before ${hasil.returned_count === 1 ? 'is' : 'are'} back in this file`, { description: 'Leave out the ones you do not need before you click Create Journal.', duration: 20000 });
+          }
+          if ((hasil.twin_count ?? 0) > 0) {
+            toast.info(`${hasil.twin_count} ${hasil.twin_count === 1 ? 'transaction appears' : 'transactions appear'} more than once`, { description: 'Check them against the bank statement. The list is in File Preview.', duration: 15000 });
           }
           toast.success('File extracted', {
             description: `${file.name}: ${hasil.groups_detected} journal entries detected and added to Source Data.${perluCek}${infoSudahAda(sudahAda)}${infoVersi(hasil)}${infoPeriode}`,

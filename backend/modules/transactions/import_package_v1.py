@@ -180,7 +180,7 @@ def tampil(x,batches):
         for g,r in zip(b.groups,b.preview):
             v=g["rows"][0]["values"];m=nomor.get((r["reference"] or "").casefold()) if not r["errors"] else None
             dok.append(dict(batch_id=b.id,key=r["key"],module=b.module,sheet=b.sheet,reference=r["reference"],date=v.get("date"),party=(r["details"] or {}).get("customer") or _pihak(b.module,v),
-              description=v.get("description") or v.get("product") or "",amount=r["debit"],rows=r["row_numbers"],entries=bool(g.get("entries")),errors=r["errors"],warnings=r["warnings"],sorted_from_journal=bool(g.get("journal_rows")),
+              description=v.get("description") or v.get("product") or "",amount=r["debit"],rows=r["row_numbers"],entries=bool(g.get("entries")),errors=r["errors"],warnings=r["warnings"],sorted_from_journal=bool(g.get("journal_rows")),version_of=(r["details"] or {}).get("version_of"),
               state="existing" if sudah_ada(r) else "blocked" if r["errors"] else "created" if m else "left_out" if b.status!="staged" and x.status=="committed" else "warning" if r["warnings"] else "ready",id=m["id"] if m else None,number=m["number"] if m else None))
     lewat=x.skipped if isinstance(x,P) else [];opsi=x.options if isinstance(x,P) else {}
     return dict(unmatched=opsi.get("unmatched") or [],matched=opsi.get("matched") or [],period=opsi.get("period"),**_kepala(x,ringkas(batches)),digest=p.digest([b.preview_digest for b in batches]),skipped=lewat,documents=dok)
@@ -590,6 +590,7 @@ class CommitIn(RevisionIn):
     accept_warnings:bool=False
     skip_blocked:bool=False
     exclude:list[str]=Field(default_factory=list,max_length=k.MAX_DOCS)  # "batch_id:key" dokumen yang tidak dicentang
+    confirm:list[str]=Field(default_factory=list,max_length=k.MAX_DOCS)  # "batch_id:key" dokumen mirip yang sudah ada, tetapi dicentang pengguna
 @router.post("/{ident}/commit")
 def commit(ident:UUID,q:CommitIn,user=Depends(_require_level_v1(3))):
     """Semua dokumen yang siap dibuat sekaligus; bila satu gagal, tidak ada yang tersimpan."""
@@ -603,7 +604,9 @@ def commit(ident:UUID,q:CommitIn,user=Depends(_require_level_v1(3))):
             periksa=validasi(s,cid,[(b.module,b.groups) for b in batches],user)
             if any(p.preview_digest(b.canonical_digest,h)!=b.preview_digest for b,(_,h,_r) in zip(batches,periksa)):
                 err("Accounts, periods or transactions changed since this file was checked. Click Check again.",409)
-            buang=set(q.exclude);periksa=[(ctx,h,[(r,pl) for r,pl in zip((r for r in h if not r["errors"]),rn) if f"{b.id}:{r['key']}" not in buang]) for b,(ctx,h,rn) in zip(batches,periksa)]
+            # Mirip dokumen yang sudah ada: tidak pernah dibuat kecuali dicentang sendiri oleh pengguna.
+            buang=set(q.exclude)|({f"{b.id}:{r['key']}" for b,(_,h,_r) in zip(batches,periksa) for r in h if (r.get("details") or {}).get("version_of")}-set(q.confirm))
+            periksa=[(ctx,h,[(r,pl) for r,pl in zip((r for r in h if not r["errors"]),rn) if f"{b.id}:{r['key']}" not in buang]) for b,(ctx,h,rn) in zip(batches,periksa)]
             semua=[r for _,h,_r in periksa for r in h];masuk=[r for *_,rn in periksa for r,_ in rn]
             if not masuk:err("No document is ready. Fix the file and upload it again.",409)
             if any(r["errors"] for r in semua) and not q.skip_blocked:err("Confirm that the documents with problems will be left out.")

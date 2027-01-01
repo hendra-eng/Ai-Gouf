@@ -554,7 +554,7 @@ def promote_source_file_to_journals(
 
 class JeRowReviewRequest(BaseModel):
     row_ids: List[str] = Field(..., min_length=1, max_length=5000)
-    action: Literal["include", "leave_out", "undo"]
+    action: Literal["include", "leave_out", "undo", "replace"]
     reason: Optional[str] = Field(None, max_length=200)
 
 
@@ -567,7 +567,18 @@ def detail_source_row(source_file_id: str, row_id: str, _current_user: Dict[str,
         if r is None:
             return gagal(message="Journal not found in this file.", errors={"code": "NOT_FOUND"}, status_code=404)
         p = r.payload or {}
-        return sukses(data={"id": str(r.id), "tanggal": r.tanggal, "description": r.description, "reference": p.get("reference"), "notes": p.get("notes"),
+        v = p.get("version_of")
+        if v:   # jurnal yang sudah ada, untuk dibandingkan berdampingan
+            D, L = dbc.JournalEntryDraft, dbc.JournalEntryDraftLine
+            lama = s.query(R).filter(R.id == v["row_id"]).first() if v.get("row_id") else None
+            did = (lama.draft_id if lama is not None else None) or v.get("draft_id")
+            d = s.query(D).filter(D.id == did).first() if did else None
+            isi = [{"account_code": l.account_code, "account_name": l.account_name, "description": l.description, "debit": float(l.debit or 0), "credit": float(l.credit or 0)}
+                   for l in s.query(L).filter(L.draft_id == did, L.deleted_at.is_(None)).order_by(L.line_no).all()] if d is not None else ((lama.payload or {}).get("lines") if lama is not None else None) or []
+            v = {"number": v.get("number"), "changes": v.get("changes"), "status": (d.status if d is not None else v.get("status")) or "",
+                 "date": str((d.entry_date if d is not None else lama.tanggal if lama is not None else None) or "") or None,
+                 "description": (d.description if d is not None else lama.description if lama is not None else None), "lines": isi}
+        return sukses(data={"version_of": v, "id": str(r.id), "tanggal": r.tanggal, "description": r.description, "reference": p.get("reference"), "notes": p.get("notes"),
                             "is_adjustment": bool(p.get("is_adjustment")), "adjustment_category": p.get("adjustment_category"), "lines": p.get("lines") or []}, message="OK")
 
 
@@ -579,6 +590,8 @@ def putuskan_source_rows(source_file_id: str, payload: JeRowReviewRequest, curre
                                       updated_by=current_user.get("id"), alasan=payload.reason)
         if hasil is None:
             return gagal(message="Source file not found.", errors={"code": "NOT_FOUND"}, status_code=404)
+        if hasil.get("refused"):
+            return gagal(message=f"{', '.join(hasil['refused'][:5])} is already approved or posted, so it was not replaced. Correct it in the app, or leave this one out.", errors={"code": "ALREADY_POSTED"}, status_code=409)
         return sukses(data=hasil, message=f"{hasil['rows_changed']} journal entries updated.")
 
 
