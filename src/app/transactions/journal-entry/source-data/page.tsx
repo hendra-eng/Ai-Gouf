@@ -488,7 +488,7 @@ export default function SourceDataPage() {
               <button onClick={handleExport} className={`${ACTION_BTN_SECONDARY} ${GREEN}`}><Download size={13} /> Export List</button>
             </div>
           </div>
-          <div className="overflow-x-auto scrollbar-thin">
+          <div className={`overflow-x-auto scrollbar-thin ${menuFileId ? 'pb-12' : ''}`}>
             <table className="w-full min-w-[820px] select-text border-separate border-spacing-0">
               <thead>
                 <tr className="bg-neutral-300">
