@@ -26,6 +26,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from xml.etree import ElementTree as ET
 
 MAKS_BUKA = 600 * 1024 * 1024      # isi arsip setelah dibuka
+MAKS_BUKA_XLSX = 3 * 1024 ** 3     # buku kerja .xlsx: hanya sheet jurnalnya yang dibuka, satu per satu
 MAKS_BARIS = 1_000_000
 MAKS_KOLOM = 300
 MAKS_HALAMAN_PDF = 400
@@ -145,7 +146,7 @@ def _dari_zip(isi: bytes, nama: str, dalam: int) -> Tuple[bytes, str]:
     try:
         with zipfile.ZipFile(BytesIO(isi)) as z:
             daftar = {x.filename: x for x in z.infolist() if not x.is_dir()}
-            if sum(x.file_size for x in daftar.values()) > MAKS_BUKA:
+            if sum(x.file_size for x in daftar.values()) > (MAKS_BUKA_XLSX if "xl/workbook.xml" in daftar else MAKS_BUKA):
                 raise ValueError("This file is too large to open safely. Split it by month.")
             if any(x.flag_bits & 1 for x in daftar.values()):
                 raise ValueError("This file has a password. Remove the password, then upload it again.")

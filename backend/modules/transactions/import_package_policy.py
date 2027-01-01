@@ -123,6 +123,10 @@ def _aliases(field: str) -> Tuple[str, ...]:
     return (field,) + tuple(p.ALIASES.get(field, ())) + _TAMBAHAN.get(field, ())
 
 
+class BarisTerlaluBanyak(ValueError):
+    """Satu sheet melewati batas baris. Journal Entry membacanya lagi dengan pembaca file besar (je_besar.py)."""
+
+
 # ------------------------------------------------------------------ baca file
 def _sel(v: Any) -> str:
     if v is None:
@@ -148,14 +152,14 @@ def _baris(rows, maks: Optional[int] = None) -> List[Tuple[int, List[str]]]:
     hasil = []
     for n, r in enumerate(rows, 1):
         if n > maks_scan:
-            raise ValueError(f"A sheet has more than {maks_scan:,} rows. Split the file by month.")
+            raise BarisTerlaluBanyak(f"A sheet has more than {maks_scan:,} rows. Split the file by month.")
         nilai = [_sel(v) for v in list(r)[:MAX_COLS]]
         while nilai and not nilai[-1]:
             nilai.pop()
         if nilai:
             hasil.append((n, nilai))
             if len(hasil) > maks_baris + HEADER_SCAN + 1000:
-                raise ValueError(f"A sheet has more than {maks_baris:,} filled rows. Split the file by month.")
+                raise BarisTerlaluBanyak(f"A sheet has more than {maks_baris:,} filled rows. Split the file by month.")
     return hasil
 
 

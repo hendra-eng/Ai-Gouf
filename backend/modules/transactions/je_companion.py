@@ -31,13 +31,14 @@ _KELOMPOK_PAJAK = re.compile(r"^(notes? to tax|tax (mapping|notes?)|(mapping|pos
 _JENIS_POLOS = {"aset": "ASSET", "asset": "ASSET", "assets": "ASSET", "aktiva": "ASSET", "harta": "ASSET", "utang": "LIABILITY", "hutang": "LIABILITY", "kewajiban": "LIABILITY", "liabilitas": "LIABILITY",
                 "liability": "LIABILITY", "liabilities": "LIABILITY", "ekuitas": "EQUITY", "equity": "EQUITY", "modal": "EQUITY", "pendapatan": "REVENUE", "revenue": "REVENUE", "income": "REVENUE",
                 "beban": "EXPENSE", "biaya": "EXPENSE", "expense": "EXPENSE", "expenses": "EXPENSE", "hpp": "COST OF SALES", "beban pokok penjualan": "COST OF SALES",
-                "equities": "EQUITY", "sales": "REVENUE", "penjualan": "REVENUE", "cogs": "COST OF SALES", "cost": "EXPENSE", "costs": "EXPENSE"}
+                "equities": "EQUITY", "adm umum": "EXPENSE", "adm unum": "EXPENSE", "administrasi umum": "EXPENSE", "biaya lainnya": "OTHER EXPENSE", "biaya liannya": "OTHER EXPENSE", "beban lainnya": "OTHER EXPENSE",
+                "pendapatan lainnya": "OTHER INCOME", "sales": "REVENUE", "penjualan": "REVENUE", "cogs": "COST OF SALES", "cost": "EXPENSE", "costs": "EXPENSE"}
 _JUMLAH = re.compile(r"^(total|jumlah|sub ?total|gross|operating profit|net (profit|income|loss)|laba|rugi)\b")
 _AWAL = re.compile(r"\b(beginning|opening|saldo awal|awal)\b")
 _SALDO = re.compile(r"\b(balance|saldo|closing|ending)\b")
 _YTD = re.compile(r"^(ytd|year to date|saldo|balance)( 31 (12|des\w*|dec\w*))? 20\d\d$")   # "YTD 2025" sebelum kolom bulan = saldo akhir tahun lalu
 _AKHIR = re.compile(r"\b(saldo akhir|ending|closing)\b")
-_D, _K = re.compile(r"^(debit|debet|debits|d|dr)$"), re.compile(r"^(credit|kredit|credits|k|c|cr)$")
+_D, _K = re.compile(r"^(debit|debet|debits|d|dr|db)$"), re.compile(r"^(credit|kredit|credits|k|c|cr)$")
 _BULAN = [(re.compile(r"\b" + p), i) for i, p in enumerate(("jan", "feb", "mar", "apr", "(mei|may)", "jun", "jul", "(ag|aug)", "sep", "(ok|oct)", "nov", "(des|dec)"), 1)]
 
 
@@ -160,6 +161,8 @@ def _jenis_dari_kolom_polos(rows: List[Tuple[Any, ...]], kode: int, nama: int, a
             elif klas == "EXPENSE":
                 klas = ("INCOME TAX" if re.search(r"pajak penghasilan|income tax|pajak tangguhan|deferred tax", teks) else "COST OF SALES" if re.search(r"pokok|cost of (sales|goods|revenue)|\bhpp\b", teks)
                         else "OTHER EXPENSE" if re.search(r"\bbunga\b|\binterest\b|\bkurs\b|non operasional|non operating", teks) else klas)
+            elif klas == "OTHER EXPENSE" and re.search(r"pajak penghasilan|income tax|pajak tangguhan|deferred tax", teks):
+                klas = "INCOME TAX"
             a.update(classification=klas, type=str(baris[k][j]).strip() if klas else "")
         return True
     return False
@@ -331,6 +334,7 @@ def baca_tb(rows: List[Tuple[Any, ...]]) -> Optional[Dict[str, Any]]:
             for j, x in enumerate(t):
                 if not x and j < len(rows[i - 1]) and isinstance(rows[i - 1][j], str) and _AWAL.search(norm(rows[i - 1][j])):
                     t[j] = norm(rows[i - 1][j])
+        _bulan_polos(t, rows[:i])
         kode = next((j for j, x in enumerate(t) if _KODE.match(x)), None)
         if kode is None and t.count("no") == 1:   # kolom "No." yang isinya nomor akun, bukan nomor urut
             j = t.index("no")
@@ -438,6 +442,22 @@ def baca_tb(rows: List[Tuple[Any, ...]]) -> Optional[Dict[str, Any]]:
         return dict(opening_label=str(r[awal[-1][0]] or awal[-1][1].title()).strip() if awal else None, opening_year=_periode(awal[-1][1])[0] if awal else None,
                     first_month=f"{urut[0][0]}-{urut[0][1]:02d}" if urut else None, months=[f"{a}-{b:02d}" for a, b in urut], rows=list(hasil.values()))
     return None
+
+
+def _bulan_polos(t: List[str], atas: List[Tuple[Any, ...]]) -> None:
+    """"ENDING 2025 | DB | CR | JANUARI | DB | CR | FEBRUARI": kolom berjudul nama bulan saja sesudah kolom debit dan kredit adalah saldo akhir
+    bulan itu, dan kolom "ENDING 2025" sebelum bulan pertama adalah saldo awal. Judulnya ditulis ulang di `t`; tahunnya dari judul laporan."""
+    bulan = [(j, b) for j, x in enumerate(t) if j >= 2 and _D.match(t[j - 2]) and _K.match(t[j - 1]) and re.fullmatch(r"[a-z]{3,9}", x) and (b := _periode(x)[1])]
+    if [b for _, b in bulan][:3] != [1, 2, 3]:
+        return
+    awal = [(j, y) for j, x in enumerate(t[:bulan[0][0]]) if _SALDO.search(x) and (y := _periode(x)[0])]
+    th = next((int(m.group()) for a in reversed(atas) for c in a if (m := re.fullmatch(r"20\d\d", _kode(c)))), None) or (awal[-1][1] + 1 if awal else None)
+    if th is None:
+        return
+    for j, b in bulan:
+        t[j] = f"ending {('jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec')[b - 1]} {th}"
+    for j, y in awal:
+        t[j] = f"beginning balance {y}"
 
 
 def _kolom_jenis_tb(rows: List[Tuple[Any, ...]], kode: int) -> Optional[int]:
@@ -570,7 +590,7 @@ def saldo_awal(tb: Dict[str, Any], akun: Dict[str, Dict[str, Any]], laba_berjala
     rows = [r for r in tb["rows"] if r.get("opening")]
     klas = {r["code"].lower(): akun[r["code"].lower()]["klas"] for r in rows if r["code"].lower() in akun}
     unknown = [dict(code=r["code"], name=r["name"], amount=r["opening"]) for r in rows if r["code"].lower() not in klas]
-    semua_debit = debit_positif(rows, klas, lambda r: r["opening"])
+    semua_debit = bool(tb.get("debit_positive")) or debit_positif(rows, klas, lambda r: r["opening"])
     net: Dict[str, Decimal] = {}
     nama: Dict[str, str] = {}
     pindah = laba_rugi = NOL
@@ -628,7 +648,7 @@ def cocokkan_saldo(tb: Dict[str, Any], sampai: date, akun: Dict[str, Dict[str, A
         return None
     tahun_ini = [j for j, b in enumerate(bulan) if b[:4] == kunci[:4] and j <= i] or [i]
     kenal = {r["code"].lower() for r in tb["rows"]} & set(akun)
-    semua_debit = debit_positif(tb["rows"], {k: akun[k]["klas"] for k in kenal}, lambda r: r["closing"][i])
+    semua_debit = bool(tb.get("debit_positive")) or debit_positif(tb["rows"], {k: akun[k]["klas"] for k in kenal}, lambda r: r["closing"][i])
     buang = set(abaikan)
     # Laba tahun lalu yang di file tetap di akun laba berjalan (aplikasi memindahkannya ke laba ditahan saat saldo awal): bukan selisih.
     laba_lalu = sum((ke_debit(r.get("opening"), "EQUITY", semua_debit) for r in tb["rows"] if (akun.get(r["code"].lower()) or {}).get("acc_no") in buang), NOL)

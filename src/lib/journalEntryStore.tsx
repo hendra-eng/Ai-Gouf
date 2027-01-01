@@ -368,12 +368,49 @@ export class JeChooseSheetsError extends Error {
   constructor(message: string, public sheets: JeSheetOption[]) { super(message); }
 }
 
+/** File di atas ukuran ini dikirim sepotong demi sepotong dan dibaca di latar belakang (backend je_unggah_bertahap_v1.py), supaya tidak
+ *  tertahan batas ukuran atau batas waktu di antara browser dan server. */
+const BATAS_BERTAHAP = 15 * 1024 * 1024;
+const tunggu = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+
+/** Jaringan putus sebentar atau server sibuk: dicoba lagi. Jawaban 4xx adalah keputusan server, jadi langsung dikembalikan. */
+async function kirimUlang(kirim: () => Promise<Response>, kali = 5): Promise<Response> {
+  for (let i = 1; ; i += 1) {
+    try {
+      const res = await kirim();
+      if (res.status < 500 || i >= kali) return res;
+    } catch (err) {
+      if (i >= kali) throw err;
+    }
+    await tunggu(1000 * 2 ** i);
+  }
+}
+
+async function unggahBertahap(file: File, managementClientId: string, sheets?: string[]): Promise<Response> {
+  const dasar = `${JE_BASE_URL}/import/parts`;
+  const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const { upload_id: id, part_size: ukuran } = await baca<{ upload_id: string; part_size: number }>(
+    await kirimUlang(() => authenticatedFetch(dasar, json({ management_client_id: managementClientId, file_name: file.name, size: file.size }))));
+  for (let i = 0; i * ukuran < file.size; i += 1) {
+    const potongan = file.slice(i * ukuran, (i + 1) * ukuran);
+    await baca(await kirimUlang(() => authenticatedFetch(`${dasar}/${id}/${i}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: potongan })));
+  }
+  await baca(await kirimUlang(() => authenticatedFetch(`${dasar}/${id}/finish`, json({ sheets: sheets?.length ? sheets : null }))));
+  for (;;) {
+    await tunggu(3000);
+    const k = await baca<{ state: string; result?: { code: number; body: unknown } }>(await kirimUlang(() => authenticatedFetch(`${dasar}/${id}`)));
+    if (k.state === 'done' && k.result) {
+      return new Response(JSON.stringify(k.result.body), { status: k.result.code, headers: { 'Content-Type': 'application/json' } });
+    }
+  }
+}
+
 export async function uploadJeSourceFile(file: File, managementClientId: string, sheets?: string[]): Promise<UploadJeSourceFileResult> {
   const form = new FormData();
   form.append('file', file);
   form.append('management_client_id', managementClientId);
   if (sheets?.length) form.append('sheets', JSON.stringify(sheets));
-  const res = await authenticatedFetch(`${JE_BASE_URL}/import/upload`, {
+  const res = file.size > BATAS_BERTAHAP ? await unggahBertahap(file, managementClientId, sheets) : await authenticatedFetch(`${JE_BASE_URL}/import/upload`, {
     method: 'POST',
     body: form, // JANGAN set Content-Type manual -- browser yang mengisi boundary multipart-nya
   });

@@ -63,7 +63,7 @@ from ..api_response import gagal, sukses
 from ..auth.v1 import get_current_user_v1
 from ..logging_config import get_module_logger
 from .. import document_files
-from . import je_companion_v1, je_file, je_workbook
+from . import import_package_policy, je_besar, je_companion_v1, je_file, je_workbook
 from . import duplicate_guard as ganda, journal_versions as jv, newer_version as versi
 from .journal_entry_v1 import _require_level_v1  # dependency level-3 yang sama, hindari duplikasi
 from .sales_import_v1 import (  # algoritma baca-file & signature SAMA PERSIS, tidak ada alasan duplikasi
@@ -759,7 +759,16 @@ PENUTUP = "the app (closing entry, the app moves profit to equity itself)"
 
 
 def _baca_otomatis(content: bytes, filename: str, pilihan: Optional[List[str]] = None) -> Dict[str, Any]:
-    return je_workbook.baca(content, filename, pilihan)   # sudah lewat je_file.ke_xlsx
+    """`content` sudah lewat je_file.ke_xlsx. General Ledger Detail dari Xero dan buku besar yang terlalu besar dibaca je_besar."""
+    bentuk = None if pilihan else je_besar.kenali(content)
+    try:
+        return je_besar.baca_terpisah(content, bentuk) if bentuk else je_workbook.baca(content, filename, pilihan)
+    except import_package_policy.BarisTerlaluBanyak:
+        return je_besar.baca_terpisah(content, "tabel")
+    except ValueError:
+        if bentuk != "xero" or len(content) > je_workbook.MAKS_MB * 1048576:
+            raise
+        return je_workbook.baca(content, filename)        # ada sheet Xero di file ini, tetapi buku besarnya berbentuk lain
 
 
 def _penyama_akun(company: str) -> Callable[[Dict[str, Any]], str]:
@@ -981,9 +990,9 @@ async def upload_journal_entry_import(
 ):
     require_company(current_user,management_client_id,3)
     content = await file.read()
-    if len(content) > MAX_UPLOAD_BYTES:
+    if len(content) > je_besar.MAKS_MB * 1024 * 1024:
         return gagal(
-            message=f"File size ({len(content) / (1024*1024):.1f} MB) exceeds the {MAX_UPLOAD_BYTES // (1024*1024)} MB limit.",
+            message=f"File size ({len(content) / (1024*1024):.1f} MB) exceeds the {je_besar.MAKS_MB} MB limit.",
             errors={"code": "FILE_TOO_LARGE"},
             status_code=400,
         )
@@ -1009,7 +1018,7 @@ async def upload_journal_entry_import(
 
     cocok = None
     try:
-        if not pilihan:
+        if not pilihan and len(content) <= MAX_UPLOAD_BYTES:      # template dibuat untuk laporan kecil satu sheet
             cocok = await run_in_threadpool(_cocokkan_template, content, file_type, management_client_id)
     except Exception as e:
         logger.warning(f"Gagal mencocokkan template Journal Entry Import untuk file {file.filename}: {e}")

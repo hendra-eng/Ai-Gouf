@@ -32,6 +32,7 @@ from ..financial_statements import coa_guess
 from ..logging_config import get_module_logger
 from ..management import opening_balance_v1 as ob
 from ..management.clients_v1 import _require_level_v1
+from . import je_besar
 from . import je_companion as jc
 from . import je_file
 from .final_access import source_access, source_operation
@@ -50,6 +51,8 @@ def baca_aman(content: bytes, filename: str) -> Dict[str, Any]:
     """Isi sheet COA dan TB. Gagal membaca tidak pernah menggagalkan upload jurnalnya."""
     nama = filename.lower()
     try:
+        if je_besar.kenali(content) == "xero" and (isi := je_besar.pendamping_xero(content)):
+            return isi
         content, nama = je_file.ke_xlsx(content, nama)
         return jc.baca(content) if nama.endswith((".xlsx", ".xlsm")) else dict(KOSONG)
     except Exception as e:  # noqa: BLE001
