@@ -137,7 +137,7 @@ export default function CompanySwitcher({ open, onOpenChange }: CompanySwitcherP
       >
         <span className="zafeb-context-icon"><Building2 size={17} /></span>
         <div className="zafeb-context-copy">
-          <p className="nav-chip-label">Company</p>
+          <p className="nav-chip-label">Active company</p>
           <p className="zafeb-context-value zafeb-company-name">
             {activeName || 'No clients yet'}
           </p>

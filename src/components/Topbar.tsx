@@ -3,14 +3,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, Calendar, Check, ChevronDown, ChevronRight, LogOut, Menu, Search, Settings } from 'lucide-react';
+import { Bell, Calendar, Check, ChevronDown, LogOut, Menu, Search, Settings } from 'lucide-react';
 import BrandMark from '@/components/ui/BrandMark';
 import CompanySwitcher from '@/components/CompanySwitcher';
 import { useAuth, userInitials } from '@/lib/auth';
 import { useLanguage } from '@/lib/language';
 import { useNavBadges, type NavBadge } from '@/lib/navBadges';
 import { PERIOD_GROUPS, formatPeriodRange, useActivePeriod } from '@/lib/activePeriod';
-import { findNavEntry, navEntryById, type NavEntry } from '@/components/navConfig';
+import { navEntryById, type NavEntry } from '@/components/navConfig';
 import { searchPages, type PageEntry } from '@/components/pageIndex';
 
 interface TopbarProps {
@@ -206,16 +206,6 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
     logout();
   };
 
-  // ---- Judul halaman + breadcrumb (dari navConfig) -------------------------
-  const entry = useMemo(() => findNavEntry(pathname || ''), [pathname]);
-  const title = entry ? t(entry.item.label) : '';
-  const crumbs = useMemo(() => {
-    if (!entry) return [] as string[];
-    const parts = [t(entry.group), ...(entry.parent ? [t(entry.parent.label)] : [])];
-    // Buang bagian yang sama dengan judul (mis. grup "Overview" di halaman Overview).
-    return parts.filter((p) => p.toLowerCase() !== title.toLowerCase());
-  }, [entry, t, title]);
-
   // ---- Notifikasi: diambil dari badge live per menu (data asli database) ------
   const liveBadges = useNavBadges();
   const alerts = useMemo(() => {
@@ -236,46 +226,21 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
 
   return (
     <header className="nav-topbar zafeb-topbar">
+      {/* Logo desktop tetap sepenuhnya di Sidebar. Mobile memakai tombol drawer. */}
       <div className="zafeb-topbar-location">
         <button
           type="button"
           onClick={onMobileMenuToggle}
-          className="zafeb-mobile-menu lg:hidden"
+          className="zafeb-mobile-menu"
           aria-label="Open menu"
         >
           <Menu size={20} />
         </button>
-        {entry ? (
-          <nav aria-label="Breadcrumb" className="zafeb-topbar-breadcrumb">
-            {crumbs.map((c, i) => (
-              <React.Fragment key={`${c}-${i}`}>
-                <span className="zafeb-topbar-crumb" title={c}>{c}</span>
-                <ChevronRight size={13} className="zafeb-topbar-crumb-separator" />
-              </React.Fragment>
-            ))}
-            <span className="zafeb-topbar-title" title={title} aria-current="page">{title}</span>
-          </nav>
-        ) : (
-          <div className="lg:hidden flex items-center gap-2.5">
-            <BrandMark size={32} />
-            <span className="nav-wordmark"><span className="wm-za">za</span><span className="wm-feb">feb</span></span>
-          </div>
-        )}
+        <div className="zafeb-mobile-brand flex items-center gap-2">
+          <BrandMark size={28} />
+          <span className="nav-wordmark"><span className="wm-za">za</span><span className="wm-feb">feb</span></span>
+        </div>
       </div>
-
-      <button
-        type="button"
-        onClick={() => toggleMenu('search')}
-        className="nav-icon-btn zafeb-topbar-search"
-        aria-label="Search pages"
-        aria-keyshortcuts="Control+K Meta+K"
-        aria-expanded={openMenu === 'search'}
-        title="Search pages"
-      >
-        <Search size={17} />
-        <span className="zafeb-search-text">Search pages</span>
-        <kbd className="nav-kbd zafeb-search-text">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
-      </button>
 
       <div className="zafeb-topbar-context">
         <CompanySwitcher open={openMenu === 'company'} onOpenChange={handleCompanyOpen} />
@@ -356,6 +321,21 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
 
       </div>
 
+      <button
+        type="button"
+        onClick={() => toggleMenu('search')}
+        className="nav-icon-btn zafeb-topbar-search"
+        aria-label="Search pages"
+        aria-keyshortcuts="Control+K Meta+K"
+        aria-expanded={openMenu === 'search'}
+        title="Search pages"
+      >
+        <Search size={17} />
+        <span className="zafeb-search-text">Search pages…</span>
+        <kbd className="nav-kbd zafeb-search-text">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+      </button>
+
+      <div className="zafeb-topbar-actions">
         {/* Notifikasi */}
         <div ref={notifRef} className="relative zafeb-topbar-notification">
           <button
@@ -369,8 +349,8 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
             <Bell size={17} />
             {alertTotal > 0 && (
               <span
-                className={`absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-bold leading-[17px] text-center tabular-nums ring-2 ring-white ${
-                  hasUrgent ? 'bg-rose-600 text-white' : 'bg-amber-100 text-amber-800'
+                className={`absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-bold leading-[17px] text-center tabular-nums ring-2 ring-[#10352B] ${
+                  hasUrgent ? 'bg-rose-600 text-white' : 'bg-amber-200 text-amber-950'
                 }`}
               >
                 {alertTotal > 99 ? '99+' : alertTotal}
@@ -468,6 +448,7 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
             </div>
           )}
         </div>
+      </div>
       {openMenu === 'search' && <SearchPalette onClose={() => setOpenMenu(null)} />}
     </header>
   );

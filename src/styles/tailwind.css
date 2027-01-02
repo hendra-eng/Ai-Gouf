@@ -845,142 +845,117 @@
   box-shadow: 0 10px 30px -12px rgba(3,15,11,.48);
 }
 
-/* Desktop: one line, natural reading order. Context selectors stay visible. */
+/* ===== Balanced Enterprise Topbar =====
+   Desktop: context / centered search / account utilities.
+   The Sidebar header, brand and navigation styles above remain untouched. */
 .nav-topbar.zafeb-topbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto auto;
-  grid-template-areas: "location search context bell user";
+  grid-template-columns: minmax(0, 1fr) minmax(0, 338px) minmax(0, 1fr);
+  grid-template-areas: "context search actions";
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
   height: var(--header-height);
-  padding: 0 20px;
+  padding: 0 22px;
   flex-shrink: 0;
   z-index: 30;
-  background: #FFFFFF;
-  color: #172D24;
-  border-bottom: 1px solid #E2E8E5;
+  background: #10352B;
+  color: #F4F9F6;
+  border-bottom: 1px solid #36594C;
   box-shadow: none;
 }
 .zafeb-topbar-location {
   grid-area: location;
-  display: flex;
+  display: none;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
-.zafeb-topbar-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  width: 100%;
-  white-space: nowrap;
-}
-.zafeb-topbar-crumb {
-  color: #64748B;
-  font-size: 12px;
-  line-height: 18px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex: 0 1 auto;
-  min-width: 0;
-}
-.zafeb-topbar-crumb-separator { color: #A0ADA6; flex: 0 0 auto; }
-.zafeb-topbar-title {
-  color: #172D24;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.zafeb-topbar .nav-wordmark { color: #172D24; }
+.zafeb-mobile-brand { display: none; min-width: 0; }
+.zafeb-topbar .nav-wordmark { color: #F4F9F6; }
 .zafeb-mobile-menu {
-  color: #52665B;
-  border-radius: 8px;
-  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #C7DDD2;
+  border-radius: 7px;
+  width: 36px;
+  height: 36px;
   flex: 0 0 auto;
 }
-.zafeb-mobile-menu:hover { background: #F1F5F3; color: #0F7D4E; }
+.zafeb-mobile-menu:hover { background: #22483B; color: #FFFFFF; }
 
-.zafeb-topbar .zafeb-topbar-search {
-  grid-area: search;
-  gap: 8px;
-  height: 38px;
-  min-width: 38px;
-  color: #52665B;
-  background: #F6F8F7;
-  border: 1px solid #E2E8E5;
-  border-radius: 8px;
-  padding: 0 10px;
-}
-.zafeb-topbar-search svg { flex-shrink: 0; }
-.zafeb-search-text { font-size: 12px; white-space: nowrap; }
-.zafeb-topbar-search .nav-kbd {
-  color: #64748B;
-  background: #FFFFFF;
-  border: 1px solid #DCE4DF;
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 500;
-  padding: 3px 5px;
-}
+/* Company and period: a single open context group, no permanent boxes. */
 .zafeb-topbar .zafeb-topbar-context {
   grid-area: context;
   display: flex;
-  align-items: stretch;
-  gap: 8px;
+  align-items: center;
+  gap: 14px;
   min-width: 0;
+  width: 100%;
 }
-.zafeb-company-switcher { width: 280px; min-width: 0; }
-.zafeb-period-switcher { width: 242px; min-width: 0; }
+.zafeb-company-switcher { width: 270px; min-width: 0; flex: 0 1 270px; }
+.zafeb-period-switcher {
+  width: 260px;
+  min-width: 0;
+  flex: 0 1 260px;
+  position: relative;
+  padding-left: 15px;
+}
+.zafeb-period-switcher::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 1px;
+  background: #36594C;
+  pointer-events: none;
+}
 .zafeb-topbar .nav-chip.zafeb-context-chip {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
   min-height: 46px;
-  padding: 5px 9px;
-  color: #172D24;
-  background: #FFFFFF;
-  border: 1px solid #DDE6E0;
-  border-radius: 8px;
+  padding: 5px 4px;
+  color: #F4F9F6;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
   text-align: left;
   transition: background 150ms, border-color 150ms;
 }
 .zafeb-topbar .nav-chip.zafeb-context-chip:hover,
 .zafeb-topbar .nav-chip.zafeb-context-chip[aria-expanded="true"] {
-  background: #F5FAF7;
-  border-color: #93BBA4;
+  background: #1C4537;
+  border-color: #36594C;
 }
 .zafeb-context-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 22px;
+  height: 26px;
   flex: 0 0 auto;
-  border-radius: 6px;
-  color: #0F7D4E;
-  background: #E8F3ED;
+  color: #C7DDD2;
+  background: transparent;
 }
-.zafeb-period-switcher .zafeb-context-icon { color: #566B60; background: #F2F5F3; }
-.zafeb-context-copy { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
+.zafeb-context-icon svg { width: 19px; height: 19px; }
+.zafeb-context-copy { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
 .zafeb-topbar .nav-chip-label {
-  font-size: 10px;
-  line-height: 12px;
-  letter-spacing: .02em;
+  font-size: 11px;
+  line-height: 13px;
+  letter-spacing: 0;
   text-transform: none;
-  font-weight: 500;
-  color: #64748B;
+  font-weight: 400;
+  color: #A6C4B8;
 }
 .zafeb-context-value {
-  font-size: 12px;
-  line-height: 15px;
+  font-size: 13px;
+  line-height: 16px;
   font-weight: 600;
-  color: #172D24;
+  color: #F4F9F6;
   overflow-wrap: anywhere;
 }
 .zafeb-company-name {
@@ -990,80 +965,140 @@
   overflow: hidden;
 }
 .zafeb-period-range {
-  color: #586A61;
-  font-size: 11px;
-  line-height: 13px;
+  color: #B8D0C5;
+  font-size: 11.5px;
+  line-height: 14px;
   font-variant-numeric: tabular-nums;
 }
 .zafeb-context-chevron, .zafeb-user-chevron {
-  color: #77877D;
+  color: #A6C4B8;
   flex-shrink: 0;
   transition: transform 150ms;
+}
+
+/* Global search is centered in the usable workspace on wide screens. */
+.zafeb-topbar .zafeb-topbar-search {
+  grid-area: search;
+  justify-self: center;
+  justify-content: flex-start;
+  gap: 10px;
+  height: 38px;
+  min-width: 38px;
+  width: 100%;
+  max-width: 338px;
+  color: #C7DDD2;
+  background: #1A4134;
+  border: 1px solid #36594C;
+  border-radius: 8px;
+  padding: 0 12px;
+  overflow: hidden;
+}
+.zafeb-topbar-search svg { flex-shrink: 0; }
+.zafeb-search-text {
+  font-size: 12px;
+  color: #B8D0C5;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zafeb-topbar-search .nav-kbd {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: #C7DDD2;
+  background: #264B3E;
+  border: 1px solid #426559;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 500;
+  padding: 3px 5px;
+}
+.zafeb-topbar .zafeb-topbar-search:hover,
+.zafeb-topbar .zafeb-topbar-search[aria-expanded="true"] {
+  color: #FFFFFF;
+  background: #254D40;
+  border-color: #759B89;
+}
+
+/* Compact utilities, aligned at far right. */
+.zafeb-topbar-actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  justify-self: end;
+  min-width: 0;
+}
+.zafeb-topbar-notification { flex-shrink: 0; }
+.zafeb-topbar-account {
+  flex-shrink: 0;
+  border-left: 1px solid #36594C;
+  padding-left: 14px;
 }
 .zafeb-topbar .zafeb-topbar-bell {
   height: 38px;
   width: 38px;
   min-width: 38px;
   padding: 0;
-  color: #52665B;
+  color: #C7DDD2;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 7px;
   background: transparent;
 }
-.zafeb-topbar-notification { grid-area: bell; }
-.zafeb-topbar-account { grid-area: user; }
 .zafeb-topbar .zafeb-topbar-bell:hover,
-.zafeb-topbar .zafeb-topbar-bell[aria-expanded="true"],
-.zafeb-topbar .zafeb-topbar-search:hover,
-.zafeb-topbar .zafeb-topbar-search[aria-expanded="true"] {
-  color: #0F7D4E;
-  background: #E8F3ED;
-  border-color: #D9E9E0;
+.zafeb-topbar .zafeb-topbar-bell[aria-expanded="true"] {
+  color: #FFFFFF;
+  background: #22483B;
+  border-color: #36594C;
 }
 .zafeb-topbar .zafeb-topbar-user {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 4px 6px;
+  gap: 10px;
+  padding: 4px 0 4px 4px;
   border: 1px solid transparent;
-  border-radius: 8px;
-  color: #172D24;
+  border-radius: 7px;
+  color: #F4F9F6;
   background: transparent;
   box-shadow: none;
 }
 .zafeb-topbar .zafeb-topbar-user:hover,
 .zafeb-topbar .zafeb-topbar-user[aria-expanded="true"] {
-  background: #F2F6F3;
-  border-color: #DDE6E0;
+  background: #22483B;
+  border-color: #36594C;
 }
 .zafeb-user-avatar {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  background: #E2F1E8;
-  border: 1px solid #D1E7DA;
-  color: #0F7047;
+  background: #2A5748;
+  border: 1px solid #365F50;
+  color: #FFFFFF;
   flex-shrink: 0;
 }
-.zafeb-user-copy { min-width: 0; max-width: 160px; text-align: left; }
+.zafeb-user-copy { min-width: 0; max-width: 226px; text-align: left; }
 .zafeb-user-name, .zafeb-user-role {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.zafeb-user-name { font-size: 13px; line-height: 17px; font-weight: 600; color: #172D24; }
-.zafeb-user-role { font-size: 11px; line-height: 15px; color: #64748B; }
+.zafeb-user-name { font-size: 13px; line-height: 17px; font-weight: 600; color: #F4F9F6; }
+.zafeb-user-role { font-size: 11.5px; line-height: 15px; color: #B8D0C5; }
 
+/* Existing dropdown interactions use light panels regardless of dark chrome. */
 .zafeb-topbar .nav-panel {
+  color: var(--foreground);
+  background: #FFFFFF;
   border-color: #DDE6E0;
   border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(20,50,35,.12);
+  box-shadow: 0 8px 24px rgba(20,50,35,.16);
   margin-top: 9px;
 }
-.zafeb-company-panel { right: 0; width: 340px; max-width: calc(100vw - 24px); }
+.zafeb-company-panel { left: 0; right: auto; width: 340px; max-width: calc(100vw - 24px); }
 .zafeb-current-company {
   padding: 0 12px 9px;
   color: #64748B;
@@ -1072,7 +1107,9 @@
   overflow-wrap: anywhere;
 }
 .zafeb-current-company strong { color: #0F7D4E; font-weight: 600; }
-.zafeb-period-panel {
+.zafeb-topbar .zafeb-period-panel {
+  left: 0;
+  right: auto;
   width: 34rem;
   max-width: calc(100vw - 24px);
   max-height: calc(100dvh - 88px);
@@ -1080,51 +1117,80 @@
 }
 .zafeb-period-custom { flex-shrink: 0; }
 .zafeb-topbar button:focus-visible {
-  outline: 2px solid #0F7D4E;
+  outline: 2px solid #B8DFCC;
   outline-offset: 2px;
 }
-@media (max-width: 1599px) {
-  .zafeb-topbar .zafeb-search-text { display: none; }
-  .zafeb-company-switcher { width: 246px; }
-  .zafeb-period-switcher { width: 226px; }
+.zafeb-topbar .nav-panel button:focus-visible { outline-color: #0F7D4E; }
+
+/* Fit the available width as the desktop sidebar expands or collapses. */
+@media (max-width: 1699px) {
+  .nav-topbar.zafeb-topbar {
+    grid-template-columns: auto minmax(38px, 1fr) auto;
+    padding-inline: 16px;
+  }
+  .zafeb-company-switcher { width: 246px; flex-basis: 246px; }
+  .zafeb-period-switcher { width: 236px; flex-basis: 236px; }
+  .zafeb-user-copy { max-width: 185px; }
 }
-@media (max-width: 1359px) {
+@media (max-width: 1399px) {
   .nav-topbar.zafeb-topbar { padding-inline: 12px; gap: 8px; }
-  .zafeb-topbar-crumb, .zafeb-topbar-crumb-separator { display: none; }
+  .zafeb-topbar .zafeb-topbar-context { gap: 8px; }
+  .zafeb-company-switcher { width: 212px; flex-basis: 212px; }
+  .zafeb-period-switcher { width: 216px; flex-basis: 216px; padding-left: 8px; }
   .zafeb-user-copy, .zafeb-user-chevron { display: none; }
-  .zafeb-company-switcher { width: 210px; }
-  .zafeb-period-switcher { width: 204px; }
+  .zafeb-topbar-actions { gap: 8px; }
+  .zafeb-topbar-account { padding-left: 8px; }
+  .zafeb-topbar .zafeb-period-panel {
+    left: auto;
+    right: 12px;
+    top: 55px;
+    position: fixed;
+  }
 }
 @media (min-width: 1024px) and (max-width: 1159px) {
-  .zafeb-company-switcher { width: 188px; }
-  .zafeb-period-switcher { width: 180px; }
-  .zafeb-topbar .nav-chip.zafeb-context-chip { gap: 6px; padding-inline: 7px; }
-  .zafeb-context-icon { width: 25px; height: 25px; }
+  .zafeb-company-switcher { width: 182px; flex-basis: 182px; }
+  .zafeb-period-switcher { width: 190px; flex-basis: 190px; }
+  .zafeb-topbar .nav-chip.zafeb-context-chip { gap: 6px; padding-inline: 3px; }
+  .zafeb-context-icon { width: 19px; }
+  .zafeb-topbar-search .nav-kbd { display: none; }
 }
-/* Narrow screens: account/alerts/search on the first row; keep financial
-   scope controls readable and accessible on a dedicated second row. */
+@media (max-width: 1023px) {
+  .nav-topbar.zafeb-topbar {
+    grid-template-columns: auto auto minmax(38px, 1fr) auto;
+    grid-template-areas: "location context search actions";
+  }
+  .zafeb-topbar-location { display: flex; }
+  .zafeb-topbar-search .nav-kbd { display: none; }
+}
 @media (max-width: 767px) {
   .nav-topbar.zafeb-topbar {
-    grid-template-columns: minmax(0,1fr) auto auto auto;
-    grid-template-areas: "location search bell user" "context context context context";
+    grid-template-columns: auto minmax(38px,1fr) auto;
+    grid-template-areas: "location search actions" "context context context";
     height: auto;
     min-height: 64px;
     padding: 7px 10px 9px;
     gap: 7px;
   }
   .zafeb-topbar-location { gap: 4px; }
+  .zafeb-mobile-brand { display: flex; }
   .zafeb-topbar .zafeb-topbar-context { width: 100%; gap: 6px; }
   .zafeb-company-switcher, .zafeb-period-switcher { width: 0; flex: 1 1 0; }
-  .zafeb-topbar .nav-chip.zafeb-context-chip { height: 52px; gap: 6px; padding: 5px 7px; }
-  .zafeb-context-icon { width: 24px; height: 24px; }
-  .zafeb-context-icon svg { width: 14px; height: 14px; }
+  .zafeb-period-switcher { padding-left: 6px; }
+  .zafeb-topbar .nav-chip.zafeb-context-chip { min-height: 48px; gap: 6px; padding: 4px 3px; }
+  .zafeb-context-icon { width: 20px; height: 24px; }
+  .zafeb-context-icon svg { width: 16px; height: 16px; }
   .zafeb-context-chevron { width: 12px; }
-  .zafeb-company-panel { left: 0; right: auto; }
-  .zafeb-period-panel { max-height: calc(100dvh - 132px); }
+  .zafeb-topbar .zafeb-period-panel {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: auto;
+    max-height: calc(100dvh - 132px);
+  }
   .zafeb-notif-panel { position: fixed; top: 48px; right: 10px; }
 }
 @media (max-width: 520px) {
-  .zafeb-topbar-title { font-size: 13px; }
+  .zafeb-mobile-brand { display: none; }
   .zafeb-context-icon { display: none; }
   .zafeb-context-value { font-size: 11px; line-height: 14px; }
   .zafeb-period-range { font-size: 10px; line-height: 12px; }
