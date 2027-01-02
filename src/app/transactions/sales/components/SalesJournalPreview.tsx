@@ -266,9 +266,13 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
   const clientId = user?.id ?? null;
   const { activeClientId } = useActiveClient();
 
-  // Drafts remain in Sales Transaction until explicitly submitted. Paid invoices remain in Posted.
+  // Semua invoice langsung masuk sini begitu dibuat (Draft), untuk diperiksa, disetujui, lalu diposting. Yang Paid ada di tab Posted.
   const { invoices: backendInvoices, loading, refresh } = useSalesInvoices(activeClientId ?? null);
-  const invoices = useMemo(() => backendInvoices.filter(i => ['Review', 'Approved', 'Posted', 'Partial'].includes(i.posting_status)), [backendInvoices]);
+  const invoices = useMemo(() => {
+    const ada = backendInvoices.filter(i => ['Draft', 'Review', 'Approved', 'Posted', 'Partial'].includes(i.posting_status));
+    const sudah = (i: BackendSalesInvoice) => keUiStatus(i.posting_status) === 'Diposting';
+    return [...ada.filter(i => !sudah(i)), ...ada.filter(sudah)]; // yang masih perlu diperiksa di atas
+  }, [backendInvoices]);
 
   // Mapping tersimpan per invoice; null = sudah dicek, belum ada mapping.
   const [mappings, setMappings] = useState<Record<string, BackendSalesAccountMapping | null>>({});
@@ -327,7 +331,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
   //   Approve All -> yang berstatus Diproses;  Post All -> yang berstatus Siap Posting (sudah Approved).
   // Tiap tombol hanya dirender kalau masih ada invoice yang bisa diproses; kalau sudah habis, tombolnya hilang.
   const [bulkBusy, setBulkBusy] = useState<'approve' | 'post' | null>(null);
-  const bisaDiapprove = useMemo(() => filteredInvoices.filter(i => i.posting_status === 'Review'), [filteredInvoices]);
+  const bisaDiapprove = useMemo(() => filteredInvoices.filter(i => keUiStatus(i.posting_status) === 'Diproses'), [filteredInvoices]);
   const bisaDipost = useMemo(() => filteredInvoices.filter(i => keUiStatus(i.posting_status) === 'Siap Posting'), [filteredInvoices]);
 
   // t() tidak punya parameter: kalimat utuh dengan placeholder {n}/{s}/{total} diterjemahkan dulu, baru diisi
@@ -428,7 +432,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
       <div><button className="text-sm underline" onClick={()=>{setSearch("");setStatusFilter("all");}}>Clear search and filters</button><SalesLoading
         loading={loading}
         emptyIcon={Inbox}
-        message={loading ? t('Memuat...') : 'No invoices in review. Submit a draft from Sales Transaction first.'}
+        message={loading ? t('Memuat...') : 'No invoices to check. Upload a file in Source Data and create invoices, and they will appear here.'}
       /></div>
     );
   }
@@ -498,7 +502,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
   };
 
   const handleApprove = async () => {
-    if (selectedInvoice.posting_status !== 'Review') return;
+    if (uiStatus !== 'Diproses') return;
     try {
       // Klien tanpa akun default: simpan usulan yang sedang tampil supaya
       // jurnal yang disetujui == jurnal yang dilihat user.
@@ -886,7 +890,7 @@ export default function SalesJournalPreview({ actionSlot }: { actionSlot?: HTMLE
               </button>
               <button
                 onClick={handleApprove}
-                disabled={selectedInvoice.posting_status !== 'Review'}
+                disabled={uiStatus !== 'Diproses' || isEditingMapping}
                 className={BTN_SECONDARY}
               >
                 <CheckCircle size={13} /> {t('Approve')}

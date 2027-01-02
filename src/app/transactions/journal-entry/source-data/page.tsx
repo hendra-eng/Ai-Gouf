@@ -3,6 +3,7 @@
 import { GREEN } from '@/lib/buttonStyles';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import Link from 'next/link';
 import ExcelJS from 'exceljs';
 import { toast } from 'sonner';
 import JournalEntryTabs from '@/app/transactions/journal-entry/JournalEntryTabs';
@@ -752,9 +753,10 @@ export default function SourceDataPage() {
                 </span>
                 <p className="text-sm font-semibold text-emerald-700">Journals already created</p>
                 <p className="max-w-xs text-xs text-neutral-500">
-                  {jumlahSudahJurnal} journal entries from this file are already in the JE Transaction tab.
+                  {jumlahSudahJurnal} journal entries from this file are in Journal Preview until they are posted. They are also listed in JE Transaction.
                   {jumlahTidakValid > 0 ? ` ${jumlahTidakValid} still need your decision.` : ''}
                 </p>
+                <Link href="/transactions/journal-entry/preview" className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-blue-600 bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700">Open Journal Preview</Link>
               </div>
             )}
             {selectedFile && previewRows.length > 0 && (!semuaSudahJurnal || onlyProblems) && (

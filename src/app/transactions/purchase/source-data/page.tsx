@@ -3,6 +3,7 @@
 import { GREEN } from '@/lib/buttonStyles';
 import ZafebSelect from '@/components/shared/ZafebSelect';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import ExcelJS from 'exceljs';
 import { toast } from 'sonner';
 import RenumberedRows, { isRenumbered } from '@/components/shared/RenumberedRows';
@@ -574,9 +575,10 @@ export default function PurchaseSourceDataPage() {
               </span>
               <p className="text-sm font-semibold text-emerald-700">Transactions have been created</p>
               <p className="max-w-xs text-xs text-neutral-500">
-                {jumlahDibuat.toLocaleString('id-ID')} transactions from this file are now in the Purchase Transaction tab.
+                {jumlahDibuat.toLocaleString('id-ID')} transactions from this file are ready to check in Journal Preview. They are also listed in Purchase Transaction.
                 {jumlahTidakDibuat > 0 ? ` ${jumlahTidakDibuat.toLocaleString('id-ID')} invalid or duplicate rows were not created.` : ''}
               </p>
+              <Link href="/transactions/purchase/preview" className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-blue-600 bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700">Open Journal Preview</Link>
             </div>
           )}
           {selectedFile && previewRows.length > 0 && !semuaSudahDibuat && (

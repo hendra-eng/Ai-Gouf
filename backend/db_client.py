@@ -6173,7 +6173,7 @@ def validasi_posting_sales(invoice_id: str) -> List[str]:
         return ["Invoice amounts do not produce a positive balanced journal. Review the source or use the correction workflow."]
     m = get_sales_account_mapping_by_invoice(invoice_id)
     if not m:
-        return ["Accounts are not mapped yet -- set the accounts in Journal Preview first."]
+        return ["Accounts are not mapped yet. Set them for all invoices in Settings > Account Mapping, or for this invoice with Edit Mapping in Journal Preview."]
     # Mapping lama / hasil import bisa membawa kode lama klien (source_acc_no) -> ubah ke acc_no COA & simpan,
     # supaya jurnal GL / laporan (yang memakai acc_no) cocok.
     peta_coa = peta_kode_ke_acc_no(inv["management_client_id"])
@@ -9786,7 +9786,7 @@ def ubah_status_purchase_transactions(
             if aksi == "approve" and tx.created_by and str(tx.created_by) == str(oleh_id):
                 setting = session.get(JeControlSetting, tx.management_client_id) if tx.management_client_id else None
                 if not setting or not setting.allow_self_approval:
-                    hasil["skipped"].append({"id":tx_id,"purchase_no":tx.purchase_no,"reason":"A different user must approve this bill."})
+                    hasil["skipped"].append({"id":tx_id,"purchase_no":tx.purchase_no,"reason":"A different user must approve this bill. To approve your own work, turn on Settings > Company > Manual transaction approval."})
                     continue
             status_lama = (tx.status or "").lower()
             # Akun yang masih kosong (transaksi lama / input manual) diisi dari

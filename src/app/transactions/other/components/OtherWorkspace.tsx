@@ -637,7 +637,7 @@ function RejectModal({ count, onClose, onConfirm }: { count: number; onClose: ()
 // JOURNAL PREVIEW
 // ============================================================
 
-function PreviewTab({ txs, loading, open }: Ctx) {
+function PreviewTab({ clientId, meta, txs, loading, open }: Ctx) {
   const [q, setQ] = useState('');
   const [type, setType] = useState<'' | TypeKey>('');
   const [status, setStatus] = useState<'' | TxStatus>('');
@@ -648,6 +648,17 @@ function PreviewTab({ txs, loading, open }: Ctx) {
   const nBelum = belum.length;
   const nSeimbangSemua = belum.filter(isBalanced).length;
   const nTidak = nBelum - nSeimbangSemua;
+  // Approve (draft / under review) dan Post (approved) langsung dari tab ini; mengikuti filter yang sedang dipakai.
+  const [busy, setBusy] = useState<string | null>(null);
+  const perluApprove = (t: OtherTx) => ['draft', 'pending_review'].includes(t.status) && isBalanced(t);
+  const bisaApprove = rows.filter(perluApprove), bisaPost = rows.filter(t => t.status === 'approved');
+  const jalan = async (aksi: 'approve' | 'post', daftar: OtherTx[], kunci: string) => {
+    if (!daftar.length || busy) return;
+    if ((daftar.length > 1 || aksi === 'post') && !window.confirm(aksi === 'post' ? `Post ${daftar.length} transaction(s) to the ledger?` : `Approve ${daftar.length} transactions?`)) return;
+    setBusy(kunci);
+    for (let i = 0; i < daftar.length; i += 200) if (!await runBulk(clientId, aksi, daftar.slice(i, i + 200).map(t => t.id))) break;
+    setBusy(null);
+  };
   const totalDebit = belum.reduce((n, t) => n + t.total_debit, 0);
   const pctOf = (n: number, of: number) => (of > 0 ? (n / of) * 100 : 0);
   return (
@@ -658,7 +669,11 @@ function PreviewTab({ txs, loading, open }: Ctx) {
         <EKpiTile loading={loading} label="Not Balanced" value={String(nTidak)} pct={pctOf(nTidak, nBelum)} icon={AlertTriangle} note="Fix before submitting" />
         <EKpiTile loading={loading} label="Total Debit" value={rupiah(totalDebit)} pct={nBelum > 0 ? 100 : 0} icon={LayoutGrid} note="All unposted journals" />
       </div>
-      <EPanel title="Journal Preview" subtitle={`Journals generated from the template rules for transactions not posted yet — ${seimbang} of ${rows.length} balanced.`}>
+      <EPanel title="Journal Preview" subtitle={`Journals generated from the template rules for transactions not posted yet — ${seimbang} of ${rows.length} balanced.`}
+        action={<>
+          {bisaApprove.length > 0 && <button type="button" disabled={!!busy} onClick={() => jalan('approve', bisaApprove, 'approve-all')} className={ACTION_BTN_SECONDARY}>{busy === 'approve-all' && <Loader2 size={14} className="animate-spin" />} Approve filtered ({bisaApprove.length})</button>}
+          {meta?.can_post && bisaPost.length > 0 && <button type="button" disabled={!!busy} onClick={() => jalan('post', bisaPost, 'post-all')} className={ACTION_BTN_PRIMARY}>{busy === 'post-all' && <Loader2 size={14} className="animate-spin" />} Post filtered ({bisaPost.length})</button>}
+        </>}>
         <Filters q={q} setQ={setQ} type={type} setType={setType} status={status} setStatus={setStatus} statuses={['draft', 'pending_review', 'approved', 'rejected']} />
         <div className="grid grid-cols-1 gap-4 bg-neutral-50/60 p-4 lg:grid-cols-2">
           {loading && [0, 1].map(i => <div key={i} className="h-48 animate-pulse rounded-[10px] border border-neutral-200 bg-neutral-100" />)}
@@ -693,6 +708,12 @@ function PreviewTab({ txs, loading, open }: Ctx) {
                   <p className="flex items-start gap-1.5 border-t border-neutral-200 bg-neutral-50 px-4 py-2 text-[11px] font-semibold text-neutral-800">
                     <AlertTriangle size={12} className="mt-px shrink-0 text-neutral-600" />{err.message}
                   </p>
+                )}
+                {(perluApprove(t) || (t.status === 'approved' && meta?.can_post)) && (
+                  <footer className="flex justify-end gap-2 border-t border-neutral-200 px-4 py-2.5">
+                    {perluApprove(t) && <button type="button" disabled={!!busy} onClick={() => jalan('approve', [t], t.id)} className={ACTION_BTN_SECONDARY}>{busy === t.id && <Loader2 size={14} className="animate-spin" />} Approve</button>}
+                    {t.status === 'approved' && <button type="button" disabled={!!busy} onClick={() => jalan('post', [t], t.id)} className={ACTION_BTN_PRIMARY}>{busy === t.id && <Loader2 size={14} className="animate-spin" />} Post</button>}
+                  </footer>
                 )}
               </article>
             );

@@ -81,12 +81,13 @@ def _sales_transition(row, new_status, user):
         if old != "approved":
             raise HTTPException(409, "Approve the invoice before posting.")
     elif new == "approved":
-        if old != "review":
-            raise HTTPException(409, "Submit the draft for review before approving.")
+        # Draft hasil Create Invoice boleh langsung disetujui di Journal Preview (sama dengan Purchase & Journal Entry).
+        if old not in {"draft", "review"}:
+            raise HTTPException(409, "Only draft or submitted invoices can be approved.")
         with dbc.SessionLocal() as session:
             obj = session.get(dbc.SalesInvoice,row["id"])
             if obj and str(obj.created_by or "") == str(user.get("id")) and not allow_self(session,row["management_client_id"]):
-                raise HTTPException(409, "A different user must approve this invoice.")
+                raise HTTPException(409, "A different user must approve this invoice. To approve your own work, turn on Settings > Company > Manual transaction approval.")
     elif new in {"draft","review"}:
         if old in FINAL_SALES:
             raise HTTPException(409, "Posted invoices cannot be reopened.")
@@ -786,7 +787,8 @@ def bulk_approve_invoices(
     """Aturan sama dengan PUT /invoices/{id} posting_status=Approved: mapping akun otomatis dari akun
     default klien (pastikan_mapping_sales), lalu status jadi Approved (= \"Siap Posting\" di Journal Preview).
     Yang sudah Approved/Posted/Partial/Paid dilewati; 1 invoice bermasalah tidak menghentikan sisanya.
-    Tidak ada validasi akun di sini -- validasi COA tetap dilakukan saat POSTING (validasi_posting_sales)."""
+    Akun dan nilainya diperiksa di sini juga (validasi_posting_sales): invoice yang sudah Approved tidak bisa diubah
+    akunnya, jadi yang belum lengkap jangan sampai lolos lalu gagal saat diposting."""
     uid = current_user.get("id")
     approved: List[Dict[str, Any]] = []
     skipped: List[Dict[str, Any]] = []
@@ -808,6 +810,10 @@ def bulk_approve_invoices(
         try:
             _sales_transition(lama,"Approved",current_user)
             dbc.pastikan_mapping_sales(invoice_id, dibuat_oleh=uid)
+            alasan = dbc.validasi_posting_sales(invoice_id)
+            if alasan:
+                failed.append({"id": invoice_id, "invoice_no": no, "reason": " ".join(alasan)})
+                continue
             diupdate = dbc.update_sales_invoice(invoice_id, {"posting_status": "Approved"}, updated_by=uid, expected_status=lama.get("posting_status"))
             if diupdate is None:
                 failed.append({"id": invoice_id, "invoice_no": no, "reason": "Failed to update the invoice."})

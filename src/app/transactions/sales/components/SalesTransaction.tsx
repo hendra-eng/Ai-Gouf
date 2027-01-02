@@ -805,7 +805,7 @@ export default function SalesTransaction() {
                               <Send size={12} /> Submit for Review
                             </button>
                           )}
-                          {row.status === 'Review' && (
+                          {(row.status === 'Draft' || row.status === 'Review') && (
                             <button onClick={() => approveTrx(row.uuid, row.id)} className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-neutral-800 hover:bg-neutral-100 rounded-md">
                               <CheckCircle size={12} /> {t('Approve')}
                             </button>
@@ -981,11 +981,11 @@ export default function SalesTransaction() {
                 </div>
                 <div className="flex gap-2">
                   <button
-                    onClick={() => selectedTrx.status === 'Draft' ? submitTrx(selectedTrx.uuid, selectedTrx.id) : approveTrx(selectedTrx.uuid, selectedTrx.id)}
+                    onClick={() => approveTrx(selectedTrx.uuid, selectedTrx.id)}
                     disabled={selectedTrx.status !== 'Draft' && selectedTrx.status !== 'Review'}
                     className={`flex-1 py-1.5 ${BTN_SECONDARY} text-center disabled:opacity-40 disabled:cursor-not-allowed`}
                   >
-                    {selectedTrx.status === 'Draft' ? 'Submit for Review' : t('Approve')}
+                    {t('Approve')}
                   </button>
                   <button
                     onClick={() => postTrx(selectedTrx.uuid, selectedTrx.id)}

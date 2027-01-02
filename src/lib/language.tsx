@@ -1479,6 +1479,7 @@ const translations: Dict = {
   'baris gagal disimpan.': { en: 'rows failed to save.', id: 'baris gagal disimpan.', zh: '行保存失败。' },
   'Invoice sudah dibuat': { en: 'Invoices have been created', id: 'Invoice sudah dibuat', zh: '发票已创建' },
   'invoice dari file ini sudah ada di tab Sales Transaction.': { en: 'invoices from this file are now in the Sales Transaction tab.', id: 'invoice dari file ini sudah ada di tab Sales Transaction.', zh: '此文件的发票已在 Sales Transaction 标签中。' },
+  'invoice dari file ini siap diperiksa di tab Journal Preview. Daftarnya juga ada di Sales Transaction.': { en: 'invoices from this file are ready to check in Journal Preview. They are also listed in Sales Transaction.', id: 'invoice dari file ini siap diperiksa di tab Journal Preview. Daftarnya juga ada di Sales Transaction.', zh: '张发票已可在“日记账预览”标签页中检查，也列在 Sales Transaction 中。' },
   'baris tidak valid tidak dibuat invoice.': { en: 'invalid rows were not turned into invoices.', id: 'baris tidak valid tidak dibuat invoice.', zh: '无效行未生成发票。' },
   'Belum ada file yang dipilih.': { en: 'No file selected yet.', id: 'Belum ada file yang dipilih.', zh: '尚未选择文件。' },
   'Belum ada baris data untuk file ini (ekstraksi otomatis belum tersambung).': { en: 'No data rows for this file yet (automatic extraction is not connected yet).', id: 'Belum ada baris data untuk file ini (ekstraksi otomatis belum tersambung).', zh: '此文件暂无数据行（自动提取尚未接入）。' },

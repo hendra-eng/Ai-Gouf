@@ -655,9 +655,10 @@ export default function SalesSourceData({ actionSlot }: { actionSlot?: HTMLEleme
               </span>
               <p className="text-sm font-semibold text-emerald-700">{t('Invoice sudah dibuat')}</p>
               <p className="max-w-xs text-xs text-neutral-500">
-                {jumlahSudahInvoice} {t('invoice dari file ini sudah ada di tab Sales Transaction.')}
+                {jumlahSudahInvoice} {t('invoice dari file ini siap diperiksa di tab Journal Preview. Daftarnya juga ada di Sales Transaction.')}
                 {jumlahTidakValid > 0 ? ` ${jumlahTidakValid} ${t('baris tidak valid tidak dibuat invoice.')}` : ''}
               </p>
+              <button type="button" onClick={() => { window.history.pushState(null, '', '/transactions/sales?tab=journal-preview'); window.dispatchEvent(new PopStateEvent('popstate')); }} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-blue-600 bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700">Open Journal Preview</button>
             </div>
           )}
           {selectedFile && previewRows.length > 0 && !semuaSudahInvoice && (

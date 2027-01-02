@@ -1101,9 +1101,20 @@ def _aksi_massal(payload: AksiRequest, user: Dict[str, Any], ke: str, label: str
                     continue
             elif ke == "approve":
                 from ..transactions.je_controls import allow_self
-                if t.created_by and str(t.created_by)==str(user.get("id")) and not allow_self(session,kid):
-                    tolak(t,"A different user must approve this transaction.")
+                perlu_setuju = t.status != "draft" or t.requires_approval
+                if perlu_setuju and t.created_by and str(t.created_by)==str(user.get("id")) and not allow_self(session,kid):
+                    tolak(t,"A different user must approve this transaction. To approve your own work, turn on Settings > Company > Manual transaction approval.")
                     continue
+                if t.status == "draft":
+                    # Approve langsung dari Journal Preview: ajukan dulu, lalu setujui dalam langkah yang sama.
+                    alasan = _ajukan(session, kid, t, user)
+                    if alasan:
+                        tolak(t, alasan)
+                        continue
+                    if t.status != "pending_review":   # template tanpa persetujuan: sudah approved / posted
+                        t.edited_at, t.edited_by = waktu, user.get("id")
+                        selesai.append(t.journal_no)
+                        continue
                 if t.status != "pending_review":
                     tolak(t, f"Status is {status_awal}.")
                     continue

@@ -3429,7 +3429,7 @@ def _aksi_status(payload: AksiStatusRequest, user: Dict[str, Any], dari: Tuple[s
             if ke == "approved":
                 from .je_controls import allow_self
                 if tx.created_by and str(tx.created_by)==str(user.get("id")) and not allow_self(session,kid):
-                    gagal_.append({"id":i,"tx_number":tx.tx_number,"reason":"A different user must approve this transaction."})
+                    gagal_.append({"id":i,"tx_number":tx.tx_number,"reason":"A different user must approve this transaction. To approve your own work, turn on Settings > Company > Manual transaction approval."})
                     continue
                 tx.status, tx.approved_at, tx.approved_by, tx.approved_by_name = "approved", waktu, user.get("id"), _nama(user)
             elif ke == "draft":
