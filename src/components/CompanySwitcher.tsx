@@ -21,19 +21,6 @@ const DEBOUNCE_MS = 300;
 // daftar sudah bisa di-scroll (max-h-80), jadi desain dropdown tidak berubah.
 const LIMIT = 100;
 
-// Indonesian legal-entity prefixes to skip when generating a short 2–3 letter
-// code for the company switcher (e.g. "PT Nusantara Teknologi" -> "NT").
-const LEGAL_PREFIXES = new Set(['PT', 'CV', 'UD', 'TBK', 'PD', 'FA']);
-
-function companyShortCode(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return '—';
-  const significant = words[0] && LEGAL_PREFIXES.has(words[0].toUpperCase()) ? words.slice(1) : words;
-  const source = significant.length > 0 ? significant : words;
-  const initials = source.slice(0, 3).map((w) => w[0]?.toUpperCase() ?? '').join('');
-  return initials || name.replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase() || '—';
-}
-
 interface CompanySwitcherProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -139,31 +126,29 @@ export default function CompanySwitcher({ open, onOpenChange }: CompanySwitcherP
   };
 
   return (
-    <div ref={wrapperRef} className="relative hidden sm:block">
+    <div ref={wrapperRef} className="relative zafeb-company-switcher">
       <button
         onClick={() => onOpenChange(!open)}
-        className="nav-chip text-sm"
+        className="nav-chip zafeb-context-chip"
+        title={activeName || 'Select company'}
+        aria-label={activeName ? `Active company: ${activeName}` : 'Select company'}
         aria-haspopup="listbox"
         aria-expanded={open}
       >
-        <div className="w-7 h-7 rounded-lg bg-muted border border-border flex items-center justify-center flex-shrink-0">
-          <Building2 size={14} className="text-muted-foreground" />
-        </div>
-        <div className="text-left leading-none min-w-0">
+        <span className="zafeb-context-icon"><Building2 size={17} /></span>
+        <div className="zafeb-context-copy">
           <p className="nav-chip-label">Company</p>
-          <p className="mt-1 text-[13px] font-semibold text-foreground truncate max-w-[180px] hidden lg:block">
-            {activeName ? pisahBadanUsaha(activeName).nama : 'No clients yet'}
-          </p>
-          <p className="mt-1 text-[13px] font-semibold text-foreground lg:hidden">
-            {activeName ? companyShortCode(activeName) : '—'}
+          <p className="zafeb-context-value zafeb-company-name">
+            {activeName || 'No clients yet'}
           </p>
         </div>
-        <ChevronDown size={14} className={`text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={14} className={`zafeb-context-chevron ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
-        <div className="nav-panel absolute left-0 top-full mt-[14px] w-80 z-50 py-1 fade-in">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground px-3 py-2">Switch Company</p>
+        <div className="nav-panel zafeb-company-panel absolute top-full z-50 py-1 fade-in">
+          <p className="text-xs font-semibold text-foreground px-3 pt-3 pb-1">Switch Company</p>
+          {activeName && <p className="zafeb-current-company">Active: <strong>{activeName}</strong></p>}
 
           {noClientsAtAll ? (
             <button

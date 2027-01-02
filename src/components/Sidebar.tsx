@@ -116,7 +116,7 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
             className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[12.5px] font-medium ${on ? 'nav-sub-active' : 'nav-item-inactive'}`}
           >
             <EntryIcon size={15} className="flex-shrink-0" />
-            <span className="truncate">{t(entry.label)}</span>
+            <span className="zafeb-nav-label" title={t(entry.label)}>{t(entry.label)}</span>
           </Link>
         );
       })}
@@ -209,7 +209,7 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
       <span
         title={b.title}
         aria-label={b.title}
-        className={`text-[11px] min-w-[22px] text-center px-1.5 py-0.5 rounded-full font-semibold tabular-nums ${getBadgeClasses(b.variant)}`}
+        className={`text-[11px] shrink-0 min-w-[22px] text-center px-1.5 py-0.5 rounded-md font-semibold tabular-nums ${getBadgeClasses(b.variant)}`}
       >
         {b.text}
       </span>
@@ -227,7 +227,7 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
       return (
         <div key={item.id}>
           <div
-            className={`flex items-center rounded-xl text-[13px] font-medium transition-all duration-150 ${
+            className={`flex items-center rounded-lg text-[13px] font-medium transition-all duration-150 ${
               active ? 'nav-item-active' : 'nav-item-inactive'
             }`}
           >
@@ -236,10 +236,10 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => { expandItem(item.id); onNavigate?.(); }}
-                className="flex-1 flex items-center gap-3 pl-3 pr-1 py-2 min-w-0"
+                className="flex-1 flex items-center gap-2.5 pl-2.5 pr-1 py-2 min-w-0"
               >
                 <Icon size={18} className="flex-shrink-0" />
-                <span className="flex-1 text-left truncate">{t(item.label)}</span>
+                <span className="zafeb-nav-label flex-1 text-left" title={t(item.label)}>{t(item.label)}</span>
                 {renderBadge(item)}
               </Link>
             ) : (
@@ -248,10 +248,10 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
                 type="button"
                 onClick={() => toggleExpand(item.id)}
                 aria-expanded={isExpanded}
-                className="flex-1 flex items-center gap-3 pl-3 pr-1 py-2 min-w-0"
+                className="flex-1 flex items-center gap-2.5 pl-2.5 pr-1 py-2 min-w-0"
               >
                 <Icon size={18} className="flex-shrink-0" />
-                <span className="flex-1 text-left truncate">{t(item.label)}</span>
+                <span className="zafeb-nav-label flex-1 text-left" title={t(item.label)}>{t(item.label)}</span>
                 {renderBadge(item)}
               </button>
             )}
@@ -269,7 +269,7 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
             </button>
           </div>
           {isExpanded && (
-            <div className="ml-[22px] mt-1 mb-1 border-l border-white/10 pl-2.5 space-y-0.5 fade-in">
+            <div className="ml-[19px] mt-1 mb-1 border-l border-white/10 pl-2 space-y-0.5 fade-in">
               {item.children!.map((child) => renderNavItem(child, collapsed, onNavigate, depth + 1))}
             </div>
           )}
@@ -307,7 +307,7 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
               aria-label={t(item.label)}
               aria-current={on ? 'page' : undefined}
               aria-haspopup={hasChildren ? 'menu' : undefined}
-              className={`flex items-center justify-center w-10 h-10 mx-auto rounded-xl transition-all duration-150 ${
+              className={`flex items-center justify-center w-10 h-10 mx-auto rounded-lg transition-all duration-150 ${
                 on ? 'nav-item-active' : 'nav-item-inactive'
               }`}
             >
@@ -319,7 +319,7 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
               aria-label={t(item.label)}
               aria-haspopup="menu"
               onClick={(e) => openFlyout(item, e.currentTarget.parentElement as HTMLElement)}
-              className={`flex items-center justify-center w-10 h-10 mx-auto rounded-xl transition-all duration-150 ${
+              className={`flex items-center justify-center w-10 h-10 mx-auto rounded-lg transition-all duration-150 ${
                 on ? 'nav-item-active' : 'nav-item-inactive'
               }`}
             >
@@ -346,10 +346,10 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
       const inline = !!onNavigate; // hanya drawer mobile yang punya onNavigate
       return (
         <div key={item.id}>
-          <div className={`flex items-center rounded-xl text-[12.5px] font-medium ${active ? 'nav-sub-active' : 'nav-item-inactive'}`}>
-            <Link href={item.href!} onClick={onNavigate} aria-current={active ? 'page' : undefined} className="flex-1 flex items-center gap-3 px-2.5 py-1.5 min-w-0">
+          <div className={`flex items-center rounded-lg text-[12.5px] font-medium ${active ? 'nav-sub-active' : 'nav-item-inactive'}`}>
+            <Link href={item.href!} onClick={onNavigate} aria-current={active ? 'page' : undefined} className="flex-1 flex items-center gap-2 px-2 py-1.5 min-w-0">
               <Icon size={15} className="flex-shrink-0" />
-              <span className="flex-1 truncate">{t(item.label)}</span>
+              <span className="zafeb-nav-label flex-1" title={t(item.label)}>{t(item.label)}</span>
             </Link>
             {renderTxArrow(inline)}
           </div>
@@ -363,14 +363,14 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
         href={item.href || '/'}
         onClick={onNavigate}
         aria-current={active ? 'page' : undefined}
-        className={`flex items-center gap-3 rounded-xl font-medium transition-all duration-150 ${
+        className={`flex items-center gap-2.5 rounded-lg font-medium transition-all duration-150 ${
           isSub
             ? `px-2.5 py-1.5 text-[12.5px] ${active ? 'nav-sub-active' : 'nav-item-inactive'}`
-            : `px-3 py-2 text-[13px] ${active ? 'nav-item-active' : 'nav-item-inactive'}`
+            : `px-2.5 py-2 text-[13px] ${active ? 'nav-item-active' : 'nav-item-inactive'}`
         }`}
       >
         <Icon size={isSub ? 15 : 18} className="flex-shrink-0" />
-        <span className="flex-1 truncate">{t(item.label)}</span>
+        <span className="zafeb-nav-label flex-1" title={t(item.label)}>{t(item.label)}</span>
         {renderBadge(item)}
       </Link>
     );
@@ -424,7 +424,7 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
           </button>
         )}
 
-        <nav aria-label="Main navigation" className="flex-1 overflow-y-auto scrollbar-thin scrollbar-on-dark py-4 px-3 space-y-5">
+        <nav aria-label="Main navigation" className="zafeb-sidebar-menu flex-1 overflow-y-auto scrollbar-thin scrollbar-on-dark py-3 px-3 space-y-4">
           {navGroups.map((group, gi) => (
             <div key={`${mobile ? 'm-' : ''}group-${group.label}`}>
               {collapsed ? (
@@ -440,7 +440,7 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
         </nav>
 
         {/* Settings: permanen di bawah, tidak ikut ter-scroll bersama daftar menu */}
-        <div className="border-t border-white/[0.07] p-3 flex-shrink-0">
+        <div className="zafeb-sidebar-footer border-t border-white/[0.07] p-3 flex-shrink-0">
           {renderNavItem(settingsItem, collapsed, onNavigate)}
         </div>
       </div>
@@ -501,7 +501,7 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
                     <div className="flex items-center">
                       <Link href={child.href!} role="menuitem" onClick={() => setFlyout(null)} className={`flex-1 flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium ${childOn ? 'nav-sub-active' : 'nav-item-inactive'}`}>
                         <ChildIcon size={15} className="flex-shrink-0" />
-                        <span className="flex-1 truncate">{t(child.label)}</span>
+                        <span className="zafeb-nav-label flex-1" title={t(child.label)}>{t(child.label)}</span>
                       </Link>
                       {renderTxArrow(true)}
                     </div>
@@ -521,7 +521,7 @@ export default function Sidebar({ collapsed, onToggle, currentPath = '', mobileO
                   }`}
                 >
                   <ChildIcon size={15} className="flex-shrink-0" />
-                  <span className="flex-1 truncate">{t(child.label)}</span>
+                  <span className="zafeb-nav-label flex-1" title={t(child.label)}>{t(child.label)}</span>
                   {renderBadge(child)}
                 </Link>
               );

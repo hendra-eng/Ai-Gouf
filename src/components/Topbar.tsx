@@ -235,32 +235,26 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
   const hasUrgent = alerts.some((r) => r.badge.severity === 'negative');
 
   return (
-    <header className="nav-topbar h-16 border-b border-[rgba(255,255,255,0.38)] flex items-center px-4 lg:px-6 gap-3 flex-shrink-0 z-30">
-      {/* Mobile menu */}
-      <button
-        onClick={onMobileMenuToggle}
-        className="lg:hidden p-2 rounded-full text-white/80 hover:bg-white/10 hover:text-white transition-colors"
-        aria-label="Open menu"
-      >
-        <Menu size={20} />
-      </button>
-
-      {/* Judul halaman (breadcrumb hanya di layar lebar). Di mobile tanpa judul -> logo. */}
-      <div className="flex-1 min-w-0">
+    <header className="nav-topbar zafeb-topbar">
+      <div className="zafeb-topbar-location">
+        <button
+          type="button"
+          onClick={onMobileMenuToggle}
+          className="zafeb-mobile-menu lg:hidden"
+          aria-label="Open menu"
+        >
+          <Menu size={20} />
+        </button>
         {entry ? (
-          <div className="min-w-0">
-            {crumbs.length > 0 && (
-              <nav aria-label="Breadcrumb" className="hidden xl:flex items-center gap-1 mb-1 text-[12px] leading-none text-white/65">
-                {crumbs.map((c, i) => (
-                  <React.Fragment key={`${c}-${i}`}>
-                    {i > 0 && <ChevronRight size={11} className="text-white/35 flex-shrink-0" />}
-                    <span className="truncate">{c}</span>
-                  </React.Fragment>
-                ))}
-              </nav>
-            )}
-            <p className="text-[15px] font-semibold leading-tight text-white truncate" title={title}>{title}</p>
-          </div>
+          <nav aria-label="Breadcrumb" className="zafeb-topbar-breadcrumb">
+            {crumbs.map((c, i) => (
+              <React.Fragment key={`${c}-${i}`}>
+                <span className="zafeb-topbar-crumb" title={c}>{c}</span>
+                <ChevronRight size={13} className="zafeb-topbar-crumb-separator" />
+              </React.Fragment>
+            ))}
+            <span className="zafeb-topbar-title" title={title} aria-current="page">{title}</span>
+          </nav>
         ) : (
           <div className="lg:hidden flex items-center gap-2.5">
             <BrandMark size={32} />
@@ -269,52 +263,45 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
         )}
       </div>
 
-      {/* Kontrol di kanan */}
-      <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-        {/* Rail kontrol: satu bingkai tipis, sel dipisah garis vertikal */}
-        <div className="nav-seg">
-        {/* Search */}
-        <button
-          type="button"
-          onClick={() => toggleMenu('search')}
-          className="nav-icon-btn"
-          aria-label="Search pages"
-          aria-keyshortcuts="Control+K Meta+K"
-        >
-          <Search size={16} className="text-[color:var(--nav-accent)] flex-shrink-0" />
-          <span className="hidden 2xl:inline text-[13px] text-white/70 pr-4">Search pages</span>
-          <kbd className="hidden 2xl:inline nav-kbd">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
-        </button>
+      <button
+        type="button"
+        onClick={() => toggleMenu('search')}
+        className="nav-icon-btn zafeb-topbar-search"
+        aria-label="Search pages"
+        aria-keyshortcuts="Control+K Meta+K"
+        aria-expanded={openMenu === 'search'}
+        title="Search pages"
+      >
+        <Search size={17} />
+        <span className="zafeb-search-text">Search pages</span>
+        <kbd className="nav-kbd zafeb-search-text">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+      </button>
 
-        {/* Company selector (autocomplete, lihat CompanySwitcher.tsx).
-            Dropdown-nya diratakan ke kanan chip supaya tidak keluar layar sekarang chip ada di sisi kanan bar. */}
-        <div className="contents [&>div>div.absolute]:left-auto [&>div>div.absolute]:right-0">
-          <CompanySwitcher open={openMenu === 'company'} onOpenChange={handleCompanyOpen} />
-        </div>
+      <div className="zafeb-topbar-context">
+        <CompanySwitcher open={openMenu === 'company'} onOpenChange={handleCompanyOpen} />
 
         {/* Period selector: preset (Today ... Last Year) + rentang Custom, lihat src/lib/activePeriod.tsx */}
-        <div ref={periodRef} className="relative hidden md:block">
+        <div ref={periodRef} className="relative zafeb-period-switcher">
           <button
             onClick={() => {
               if (openMenu !== 'period') { setCustomStart(period.start); setCustomEnd(period.end); }
               toggleMenu('period');
             }}
-            className="nav-chip text-sm"
+            className="nav-chip zafeb-context-chip"
+            title={siap ? `${period.label} · ${period.range}` : period.label}
+            aria-label={siap ? `Financial period: ${period.label}, ${period.range}` : `Financial period: ${period.label}`}
             aria-haspopup="dialog"
             aria-expanded={openMenu === 'period'}
           >
-            <Calendar size={16} className="text-[color:var(--nav-accent)] flex-shrink-0" />
-            <div className="text-left leading-none">
-              <p className="nav-chip-label">Period</p>
-              <p className="mt-1 text-[13px] font-semibold text-white whitespace-nowrap">
-                {period.label}
-                <span className="hidden 2xl:inline font-normal text-white/65"> · {siap ? period.range : ''}</span>
-              </p>
+            <span className="zafeb-context-icon"><Calendar size={17} /></span>
+            <div className="zafeb-context-copy">
+              <p className="zafeb-context-value">{period.label}</p>
+              <p className="zafeb-period-range" suppressHydrationWarning>{siap ? period.range : ''}</p>
             </div>
-            <ChevronDown size={14} className={`text-white/60 transition-transform ${openMenu === 'period' ? 'rotate-180' : ''}`} />
+            <ChevronDown size={14} className={`zafeb-context-chevron ${openMenu === 'period' ? 'rotate-180' : ''}`} />
           </button>
           {openMenu === 'period' && (
-            <div className="nav-panel absolute right-0 top-full mt-[14px] w-[34rem] max-w-[calc(100vw-2rem)] z-50 fade-in flex">
+            <div className="nav-panel zafeb-period-panel absolute right-0 top-full z-50 fade-in flex">
               <div className="flex-1 py-1 border-r border-border">
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground px-3 py-2">Financial Period</p>
                 {PERIOD_GROUPS.map((g) => (
@@ -333,7 +320,7 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
                   </div>
                 ))}
               </div>
-              <div className="w-56 p-3 space-y-2.5">
+              <div className="zafeb-period-custom w-56 p-3 space-y-2.5">
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Custom Range</p>
                 <label className="block text-xs text-muted-foreground">
                   From
@@ -367,12 +354,14 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
           )}
         </div>
 
+      </div>
+
         {/* Notifikasi */}
-        <div ref={notifRef} className="relative">
+        <div ref={notifRef} className="relative zafeb-topbar-notification">
           <button
             type="button"
             onClick={() => toggleMenu('notif')}
-            className="nav-icon-btn relative w-10 !px-0"
+            className="nav-icon-btn zafeb-topbar-bell relative"
             aria-haspopup="dialog"
             aria-expanded={openMenu === 'notif'}
             aria-label={alertTotal > 0 ? `Notifications, ${alertTotal} need attention` : 'Notifications'}
@@ -380,8 +369,8 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
             <Bell size={17} />
             {alertTotal > 0 && (
               <span
-                className={`absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-bold leading-[17px] text-center tabular-nums ring-1 ring-[#0F362B] ${
-                  hasUrgent ? 'bg-rose-500 text-white' : 'bg-[color:var(--nav-accent)] text-[#0E2F26]'
+                className={`absolute -top-1.5 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-bold leading-[17px] text-center tabular-nums ring-2 ring-white ${
+                  hasUrgent ? 'bg-rose-600 text-white' : 'bg-amber-100 text-amber-800'
                 }`}
               >
                 {alertTotal > 99 ? '99+' : alertTotal}
@@ -389,7 +378,7 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
             )}
           </button>
           {openMenu === 'notif' && (
-            <div className="nav-panel absolute right-0 top-full mt-[14px] w-[22rem] max-w-[calc(100vw-2rem)] z-50 fade-in overflow-hidden">
+            <div className="nav-panel zafeb-notif-panel absolute right-0 top-full w-[22rem] max-w-[calc(100vw-2rem)] z-50 fade-in overflow-hidden">
               <div className="px-3 py-2.5 border-b border-border">
                 <p className="text-sm font-semibold text-foreground">Needs attention</p>
                 <p className="text-[11px] text-muted-foreground">
@@ -433,27 +422,25 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
           )}
         </div>
 
-        </div>
-
-        <div className="hidden sm:block w-px h-7 bg-white/15" />
-
         {/* User -- satu-satunya tempat identitas user & Log out (kartu user di sidebar sudah dihapus) */}
-        <div ref={userRef} className="relative">
+        <div ref={userRef} className="relative zafeb-topbar-account">
           <button
             type="button"
             onClick={() => toggleMenu('user')}
             aria-haspopup="menu"
             aria-expanded={openMenu === 'user'}
-            className="nav-user flex items-center gap-2.5 pl-1.5 pr-2 py-1.5"
+            className="nav-user zafeb-topbar-user"
+            aria-label={`Account: ${displayName}`}
+            title={`${displayName} · ${user?.role_label || '—'}`}
           >
-            <div className="w-9 h-9 rounded-full bg-white/10 ring-1 ring-[rgba(255,255,255,0.6)] flex items-center justify-center">
-              <span className="text-xs font-bold text-white">{userInitials(displayName)}</span>
+            <div className="zafeb-user-avatar">
+              <span className="text-xs font-semibold">{userInitials(displayName)}</span>
             </div>
-            <div className="hidden xl:block text-left">
-              <p className="text-[13px] font-semibold text-white leading-none">{displayName}</p>
-              <p className="text-[12px] text-white/65 mt-1 leading-none">{user?.role_label || '—'}</p>
+            <div className="zafeb-user-copy">
+              <p className="zafeb-user-name">{displayName}</p>
+              <p className="zafeb-user-role">{user?.role_label || '—'}</p>
             </div>
-            <ChevronDown size={14} className={`text-white/60 hidden xl:block transition-transform ${openMenu === 'user' ? 'rotate-180' : ''}`} />
+            <ChevronDown size={14} className={`zafeb-user-chevron ${openMenu === 'user' ? 'rotate-180' : ''}`} />
           </button>
           {openMenu === 'user' && (
             <div role="menu" className="nav-panel absolute right-0 top-full mt-[10px] w-56 z-50 py-1 fade-in">
@@ -481,8 +468,6 @@ export default function Topbar({ onMobileMenuToggle }: TopbarProps) {
             </div>
           )}
         </div>
-      </div>
-
       {openMenu === 'search' && <SearchPalette onClose={() => setOpenMenu(null)} />}
     </header>
   );
